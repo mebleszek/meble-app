@@ -153,6 +153,9 @@ test('existing session collector and copy/format UI expose safe transfer metadat
  let valid=true;Object.defineProperty(w,'__FC_MAIN_ACCESS__',{value:Object.freeze({isValid:()=>valid}),writable:false,configurable:false});
  const {api,w:diagnosticWindow}=normalStart(async({onStage,onDiagnostic})=>{
   onStage('initial-project-revisions');onDiagnostic({ok:false,code:'LF_PROJECT_SCHEMA_BLOCKED',projectTransferBlocked:true});
+  onDiagnostic({ok:false,code:'LF_REMOTE_UNCONFIRMED',receiveFailure:{channel:'PRIVATE_ROOM',phase:'read-head',providerCode:'PRIVATE_MESSAGE'}});
+  onDiagnostic({ok:false,code:'LF_REMOTE_UNCONFIRMED',receiveFailure:{channel:'quote',phase:'read-body',providerCode:'unavailable',scope:'PRIVATE_ROOM'}});
+  onDiagnostic({ok:false,code:'LF_REMOTE_UNCONFIRMED',receiveFailure:{channel:'project',phase:'read-head',providerCode:'permission-denied'}});
   return {status:()=>({state:'active'})};
  });
  await api.beforeBusiness({ownerUid:'PRIVATE_UID'});await api.start({ownerUid:'PRIVATE_UID'});w.FC.applicationStartup=api;
@@ -163,7 +166,9 @@ test('existing session collector and copy/format UI expose safe transfer metadat
  for(const key of ['setItem','removeItem','clear'])r.storage[key]=()=>{writes.push(key);throw Error('Forbidden write');};
  w.fetch=()=>{throw Error('Forbidden network');};w.indexedDB={open(){throw Error('Forbidden IDB open');}};
  const out=collect(w);assert.equal(out.status,'READ_ONLY');assert.deepEqual(out.localFirst,api.diagnostics());
- assert.deepEqual(Object.keys(out.localFirst).sort(),['aliasConflict','code','firstError','projectTransferBlocked','stage','status','transferStatus']);
+ assert.deepEqual(Object.keys(out.localFirst).sort(),['aliasConflict','code','firstError','firstReceiveFailure','projectTransferBlocked','stage','status','transferStatus']);
+ assert.deepEqual(out.localFirst.firstReceiveFailure,{stage:'initial-project-revisions',code:'LF_REMOTE_UNCONFIRMED',channel:'quote',phase:'read-body',providerCode:'unavailable'});
+ assert.doesNotMatch(JSON.stringify(out),/PRIVATE_ROOM|PRIVATE_MESSAGE/);
  let modal,copied;w.FC.infoBox={open:options=>{modal=options;}};
  new Function('window','navigator',read('js/app/ui/session-diagnostics.js'))(w,{clipboard:{writeText:async text=>{copied=text;}}});
  await w.FC.sessionDiagnostics.open();assert.match(modal.message,/LOCAL-FIRST:/);

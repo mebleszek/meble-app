@@ -53,6 +53,18 @@ export async function variantsCase(c){
  });
  assert.equal(receiverBefore.draft.commercial.versionName,workingName);
  const peerDraft=rows(await image(computer)).fc_quote_offer_drafts_v1;
+ // A read-only, one-shot failure targets exactly the new quote body on DEMO.
+ await peer.evaluate(investorId=>{
+  const reader=window.normalConnections[1].firestore,read=reader.getDocFromServer;
+  reader.getDocFromServer=ref=>{
+   if(ref.parent.id==='revisions'&&ref.parent.parent?.path.endsWith('/p0bRoomQuotes/'+investorId)){
+    reader.getDocFromServer=read;
+    window.normalQuoteReadRefused=true;
+    return Promise.reject(Object.assign(Error('Synthetic interrupted read'),{code:'unavailable'}));
+   }
+   return read(ref);
+  };
+ },iid);
  // Only explicit synthetic commercial inputs differ, never a price list/rule.
  const amount=page.locator('.quote-offer-field').filter({has:page.getByText('Rabat kwotowy',{exact:true})}).locator('input');
  if(!await amount.isVisible())await page.locator('.quote-offer-accordion__trigger').click();
@@ -112,6 +124,7 @@ export async function variantsCase(c){
  const receiver=await image(computer),received=JSON.parse(rows(receiver).fc_quote_snapshots_v1);
  const verified=restarted.outbox.find(op=>op.key===added[0].key);
  const replica=receiver.replicas.find(row=>row.key===scope);
+ assert.equal(await peer.evaluate(()=>window.normalQuoteReadRefused),true,'The transient Firestore read fault must have fired');
  assert.equal(verified.phase,'verified');
  assert.deepEqual(JSON.parse(verified.json).offers.find(row=>row.id===second.id),second);
  assert.equal(replica.hash,verified.hash);

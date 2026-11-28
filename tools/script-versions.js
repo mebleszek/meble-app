@@ -139,7 +139,7 @@ const versions = Object.freeze({
 
   "js/app/wycena/wycena-summary-details-modal.js": "20261024_session_quota_exact_v1",
   "js/app/ui/session-diagnostics.js": "20261102_global_diagnostics_v1",
-  "js/app/ui/session-diagnostics-readonly.js": "20261102_global_diagnostics_v1",
+  "js/app/ui/session-diagnostics-readonly.js": "20261128_receive_diagnostics_v1",
   "js/app/pricing/labor-catalog-definitions.js": "20261125_quote_preparation_v1",
   "js/app/pricing/labor-catalog.js":"20261123_drawer_opening_pricing_v1",
   "js/app/pricing/work-quantity-sources.js": "20261125_quote_preparation_v1",
@@ -180,7 +180,7 @@ const authVersions=Object.freeze({
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
   "js/app/cloud/offline-shell.js": "20261114_first_offline_install_v1",
   "js/app/cloud/local-access-profile.js": "20261103_android_globals_recovery_v1",
-  "js/app/cloud/application-bootstrap.js": "20261127_one_click_update_v1",
+  "js/app/cloud/application-bootstrap.js": "20261128_receive_diagnostics_v1",
   "js/main-login.js": "20261122_desktop_reconnect_v1"
 });
 function assertHtmlVersions(index, dev){

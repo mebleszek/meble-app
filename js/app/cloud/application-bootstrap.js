@@ -76,7 +76,11 @@
   AbortError QuotaExceededError SecurityError UNRECOGNIZED_ERROR aborted auth/invalid-user-token auth/network-request-failed auth/operation-not-allowed auth/requires-recent-login auth/user-disabled auth/user-token-expired cancelled deadline-exceeded failed-precondition internal permission-denied resource-exhausted unauthenticated unavailable unknown
  `.trim().split(/\s+/));
  const diagnosticStages=new Set(('idle preparing-source source-ready opening-runtime authorizing-cloud binding-runtime checking-installation opening-idb installing-authority initial-global-revision initial-project-revisions ready reconnect-auth reconnect-runtime login-startup checking-local-access loading-business-styles loading-business-scripts starting-business starting-local-first').split(' '));
- let firstError=null,projectTransferBlocked=null,aliasConflict=null,transferStatus='not-started',globalConsistency=null,diagnosing=null;
+ let firstError=null,firstReceiveFailure=null,projectTransferBlocked=null,aliasConflict=null,transferStatus='not-started',globalConsistency=null,diagnosing=null;
+ const receiveChannels=new Set(['globals','project','contact','quote']);
+ const receivePhases=new Set(['read-head','read-body','project-image','apply','refresh']);
+ const providerCodes=new Set(['aborted','unavailable','deadline-exceeded','cancelled','failed-precondition','internal','not-found',
+  'permission-denied','resource-exhausted','unauthenticated','unknown']);
  async function inspectGlobalConsistency(){
   if(diagnosing)return diagnosing;
   const context=lastContext,source=boot;let expired=false,timer;
@@ -114,6 +118,11 @@
   if(!firstError&&code!=='AUTH_RELOAD_REQUIRED')firstError=Object.freeze({stage:diagnosticStage(at),code});
  }
  function diagnosticState(value){
+  const failure=value.receiveFailure;
+  if(!firstReceiveFailure&&value.ok===false&&receiveChannels.has(failure?.channel)&&receivePhases.has(failure?.phase)){
+   firstReceiveFailure=Object.freeze({stage:diagnosticStage(stage),code:errorCode(value),channel:failure.channel,phase:failure.phase,
+    providerCode:providerCodes.has(failure.providerCode)?failure.providerCode:null});
+  }
   if(value.projectTransferBlocked===true){
    if(!projectTransferBlocked)projectTransferBlocked=Object.freeze({stage:diagnosticStage(stage),code:errorCode(value)});
    transferStatus='blocked';recordFailure(value);
@@ -194,7 +203,8 @@
   errorCode,
   recordFailure(error,at){recordFailure(error,at==='starting-local-first'?stage:at);},
   inspectGlobalConsistency,
-  diagnostics:()=>Object.freeze({status:'READ_ONLY',stage:diagnosticStage(stage),code:lastError?errorCode(lastError):null,firstError:firstError&&{...firstError},transferStatus,projectTransferBlocked:projectTransferBlocked&&{...projectTransferBlocked},aliasConflict:aliasConflict&&{...aliasConflict,keys:[...aliasConflict.keys]},...(globalConsistency?{globalConsistency:JSON.parse(JSON.stringify(globalConsistency))}:{})}),
+  diagnostics:()=>Object.freeze({status:'READ_ONLY',stage:diagnosticStage(stage),code:lastError?errorCode(lastError):null,firstError:firstError&&{...firstError},
+   ...(firstReceiveFailure?{firstReceiveFailure:{...firstReceiveFailure}}:{}),transferStatus,projectTransferBlocked:projectTransferBlocked&&{...projectTransferBlocked},aliasConflict:aliasConflict&&{...aliasConflict,keys:[...aliasConflict.keys]},...(globalConsistency?{globalConsistency:JSON.parse(JSON.stringify(globalConsistency))}:{})}),
   inspect:()=>({...runtime?.status(),state:runtime?.status().state||'not-activated',stage,code:lastError,location:lastLocation}),
   async prepareClientUpdate(operation){
    if(!runtime||document.body.dataset.businessState!=='ready')throw Error('UPDATE_LOGIN_REQUIRED');
