@@ -1,5 +1,19 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Odbiór ofert po chwilowej odmowie odczytu — 28.11.2026
+
+- **USTALONE** — na opublikowanym PR #181 Edge potwierdził wariant D w generacji 4, a replika Chrome pozostała w generacji 3. Po jednej odmowie startu `LF_REMOTE_UNCONFIRMED` kolejne zwykłe logowanie w tej samej karcie pokazało D i zachowało podgląd C. Ręczna synchronizacja po wejściu zakończyła się sukcesem. Raport z aplikacji zachował kod ogólny, więc pierwotny wyjątek LIVE pozostaje nieustalony.
+- **WDROŻONE NA GAŁĘZI** — synchronizator raz ponawia odczyt po stronie odbiorcy przy `aborted`, `unavailable` albo `deadline-exceeded`. Wynik zamkniętego synchronizatora nie trafia do diagnostyki sesji. Potwierdzenie zapisu i zabezpieczenia dostępu, integralności oraz aktywnej pracy działają według istniejących reguł. Kopiowany raport sesji zawiera bezpieczny kod, rodzaj kanału i etap pierwszej odmowy odbioru.
+- **SPRAWDZONE** — regresja pojedynczej odmowy zatrzymuje się na bazie `d67ebdf87daa1e1e818ad88da5a1c60b2eb7b8a5` i przechodzi po poprawce. Przeszły także kontrole trwałej odmowy, zamknięcia sesji, diagnostyki 10/10 i wycen 8/8. Wspólny pakiet z Rysunkiem oczekuje na pełne CI.
+- **DEMO NA WINDOWS** — Edge 158.0.4370.33 → Chrome 158.0.8127.89 w osobnych profilach, 1/1 PASS. Jednorazowa odmowa `unavailable` nastąpiła przy odczycie tej samej rewizji oferty. Potwierdzono zgodny snapshot w replice, zapisanej historii i otwartej WYCENIE oraz ponowne logowanie, ochronę formularza i niezapisanej szafki. Zachowano poprzedni podgląd i kwoty.
+
+## Blaty i panele w Rysunku 2D — 28.11.2026
+
+- **USTALONE:** właściciel zatwierdził wspólny etap dla blatów, paneli LED i paneli ściennych. Element może obejmować kilka szafek lub pustą ścianę. Zmiana szafki wpływająca na geometrię otwiera wybór „Tak, dostosuj” lub „Nie, zachowaj”. Gałąź `feat/drawing-surfaces`, baza `d67ebdf87daa1e1e818ad88da5a1c60b2eb7b8a5`.
+- **WDROŻONE:** obrys i wymiary w mm, rzut i elewacja, styk odcinków blatu w narożniku, poziome i pionowe panele LED oraz mocowanie ścienne. Dopasowanie zachowuje ręczne korekty wymiarów. Po „Nie” geometrię i powiązania można wykorzystać do późniejszego dopasowania. Szafka i zaakceptowane dopasowanie trafiają do jednej operacji zapisu. Cofanie ruchu przywraca obie geometrie. Kopia pomieszczenia nadaje nowe identyfikatory elementom i przepina ich powiązania.
+- **SPRAWDZONE:** syntetyczna kuchnia w Edge na Windows. Rzut i elewacja, wspólny blat i panel LED na kilku szafkach, elementy na pustych ścianach, zmiana pozycji i rozmiaru szafki, „Tak” i „Nie”, odmowa zapisu bez częściowych zmian, cofanie i restart offline. Eksport projektu 66/66, APP 110/110, regresja modala 12/12 oraz kontrakty LOCAL-FIRST i offline.
+- **BRAKUJE** — pełny Preflight wspólnego pakietu z poprawką odbioru ofert. Wymiary wyposażenia blatu i rozliczanie materiałów pozostają w kolejnych etapach ROADMAP.
+
 ## Odświeżanie otwartej historii WYCENY — 28.11.2026
 
 - **USTALONE** — w odbiorze PR #179 oferta z Edge pojawiła się w Chrome dopiero po ponownym logowaniu i przejściu MATERIAŁ → WYCENA. Baza poprawki `3e5dbaf4c78c98cbc0ee6879d426c3374620af97` zawiera ten sam kod odbioru i widoku WYCENY co `7d8421ffd28ffe17d25273d41093e14960159584`.

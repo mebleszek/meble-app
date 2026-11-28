@@ -18,7 +18,53 @@ async function fixture({phase='queued',handover=false,online=true,batch={version
  return {sync,op,timers,advance,idle,takeover(editor={active:true,deviceId:'other',epoch:2}){remoteEditor=editor;},refuseEditor(code){editorError=code;},get published(){return published;},get dirty(){return replica.dirty;},get now(){return time;},
   online(){connected=true;events.dispatchEvent(new Event('online'));},wake(){events.dispatchEvent(new Event('pageshow'));}};
 }
+async function quoteReceive({headErrors=[],bodyErrors=[],applyError,heldRead}={}){
+ const {createDurableSynchronizer}=await import('../sync/local-first-sync.mjs');
+ const scope='test-quotes',value={offers:['existing','new-variant']},remote={head:{generation:4},value};
+ let replica={version:3,base:{generation:3},dirty:false},reads=0,heads=0,applies=0,rendered=0;
+ const states=[];let observe;
+ const observed=new Promise(resolve=>{observe=resolve;});
+ const refuse=code=>{if(code)throw Object.assign(Error('Private underlying message'),{code});};
+ const sync=createDurableSynchronizer({eventTarget:new EventTarget(),onState:state=>{states.push(state);observe(state);},
+  store:{exclusive:fn=>fn(),snapshot:async()=>({replica,operations:[]}),
+   async apply({head,expectedVersion,value:received}){applies++;assert.equal(expectedVersion,3);assert.deepEqual(received,value);refuse(applyError);replica={version:4,base:head,dirty:false};}},
+  channels:[{kind:'quote',scope,async readHead(){refuse(headErrors[heads++]);return remote.head;},
+   async read(){reads++;await heldRead?.();refuse(bodyErrors[reads-1]);return remote;},prepare(){assert.fail('Receiving must never publish');}}],
+  onApplied:async()=>{assert.equal(replica.base.generation,4);rendered++;}});
+ return {sync,states,observed,metrics:()=>({heads,reads,applies,rendered,generation:replica.base.generation})};
+}
+async function verifyQuoteReceive(){
+ for(const faults of [{headErrors:['unavailable']},{bodyErrors:['aborted']},{bodyErrors:['deadline-exceeded']}]){
+  const fixture=await quoteReceive(faults);
+  assert.equal((await fixture.observed).ok,true,'A single transient read failure must not stop automatic receipt');
+  assert.deepEqual(fixture.metrics(),{heads:faults.headErrors?2:1,reads:faults.bodyErrors?2:1,applies:1,rendered:1,generation:4});
+  await fixture.sync.close();
+ }
+ for(const code of ['permission-denied','LF_QUOTE_REMOTE_INTEGRITY','unavailable']){
+  const fixture=await quoteReceive({bodyErrors:[code,code]});
+  const result=await fixture.observed;
+  assert.equal(result.ok,false);
+  assert.deepEqual(result.receiveFailure,{channel:'quote',phase:'read-body',providerCode:code.startsWith('LF_')?null:code});
+  assert.equal(fixture.metrics().reads,code==='unavailable'?2:1);
+  assert.equal(fixture.metrics().applies,0);assert.equal(fixture.metrics().generation,3);
+  assert.doesNotMatch(JSON.stringify(fixture.states),/Private underlying message|test-quotes/);
+  await fixture.sync.close();
+ }
+ const failedApply=await quoteReceive({applyError:'aborted'});
+ assert.equal((await failedApply.observed).ok,false);
+ assert.deepEqual(failedApply.metrics(),{heads:1,reads:1,applies:1,rendered:0,generation:3});
+ await failedApply.sync.close();
+ let started,finish;
+ const startedRead=new Promise(resolve=>{started=resolve;});
+ const pending=new Promise(resolve=>{finish=resolve;});
+ const closing=await quoteReceive({heldRead:()=>{started();return pending;},bodyErrors:['LF_P0B_REGISTRY_REQUIRED']});
+ await startedRead;
+ const closed=closing.sync.close();finish();await closed;
+ assert.deepEqual(closing.states,[],'A late error from a closed session must not enter the next session diagnostics');
+ assert.deepEqual(closing.metrics(),{heads:1,reads:1,applies:0,rendered:0,generation:3});
+}
 (async()=>{
+ await verifyQuoteReceive();
  const {prepareProjectBatch,projectBatchDelay}=await import('../sync/local-first-project-batching.mjs');
  let x=await fixture();assert.equal(x.published,0);await x.advance(119999);assert.equal(x.published,0);await x.advance(1);assert.equal(x.published,1);assert.equal(x.op.phase,'verified');assert.equal(x.dirty,false);await x.sync.close();assert.equal(x.timers.size,0);
  x=await fixture();await x.advance(60000);x.op.batch.lastAt=x.now;x.sync.notify('room');await x.idle();await x.advance(119999);assert.equal(x.published,0);await x.advance(1);assert.equal(x.published,1);await x.sync.close();

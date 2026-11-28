@@ -3,11 +3,15 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
+  "js/app/ui/confirm-box.js":"20261128_drawing_surfaces_v1",
   "js/app/ui/drawing-geometry.js":"20261127_drawing_mobile_v1",
+  "js/app/ui/drawing-surfaces.js":"20261128_drawing_surfaces_v1",
   "js/app/ui/drawing-storage.js":"20261127_drawing_mobile_v1",
-  "js/app/ui/drawing-canvas.js":"20261127_drawing_mobile_v1",
-  "js/app/ui/drawing-mobile.js":"20261127_drawing_mobile_v1",
-  "js/tabs/drawing-editor.js":"20261127_drawing_mobile_v1",
+  "js/app/ui/drawing-canvas.js":"20261128_drawing_surfaces_v1",
+  "js/app/ui/drawing-mobile.js":"20261128_drawing_surfaces_v1",
+  "js/app/ui/drawing-editor-controls.js":"20261128_drawing_surfaces_v1",
+  "js/app/ui/drawing-surface-controls.js":"20261128_drawing_surfaces_v1",
+  "js/tabs/drawing-editor.js":"20261128_drawing_surfaces_v1",
   "js/tabs/rysunek.js":"20261127_drawing_mobile_v1",
   "js/app/catalog/hardware-technical-read-snapshot.js":"20261125_quote_preparation_v1",
   "js/app/cabinet/cabinet-modal-standing.js":"20261125_quote_preparation_v1",
@@ -98,7 +102,7 @@ const versions = Object.freeze({
   "js/app/rozrys/rozrys-pickers.js":"20261126_quote_reservation_v1",
   "js/app/wycena/wycena-tab-selection-pickers.js":"20261126_quote_reservation_v1",
   "js/app/project/project-store.js":"20261118_room_quote_v1",
-  "js/app/cabinet/cabinet-modal-finalize.js":"20261126_drawing_2d_v1",
+  "js/app/cabinet/cabinet-modal-finalize.js":"20261128_drawing_surfaces_v1",
   "js/app/ui/wywiad-room-settings.js":"20261103_local_first_start_v1",
   "js/app/investor/project-autosave.js":"20261114_cabinet_drafts_v1",
   "js/app/investor/investor-room-actions.js":"20261103_local_first_start_v1",
@@ -135,7 +139,7 @@ const versions = Object.freeze({
 
   "js/app/wycena/wycena-summary-details-modal.js": "20261024_session_quota_exact_v1",
   "js/app/ui/session-diagnostics.js": "20261102_global_diagnostics_v1",
-  "js/app/ui/session-diagnostics-readonly.js": "20261102_global_diagnostics_v1",
+  "js/app/ui/session-diagnostics-readonly.js": "20261128_receive_diagnostics_v1",
   "js/app/pricing/labor-catalog-definitions.js": "20261125_quote_preparation_v1",
   "js/app/pricing/labor-catalog.js":"20261123_drawer_opening_pricing_v1",
   "js/app/pricing/work-quantity-sources.js": "20261125_quote_preparation_v1",
@@ -143,7 +147,7 @@ const versions = Object.freeze({
   "js/app/material/price-modal-item-form.js":"20261111_automation_ci_repair_v1",
   "js/app/material/price-modal-list.js":"20261108_material_catalog_authority_v1",
   "js/app/cabinet/cabinet-cutlist.js": "20261126_shared_quantities_v1",
-  "js/app/project/project-export-contract.js":"20261127_drawing_obstacles_v1",
+  "js/app/project/project-export-contract.js":"20261128_drawing_surfaces_v1",
   "js/app/cabinet/cabinet-hardware-requirements.js": "20261125_quote_preparation_v1",
   "js/app/pricing/work-quantity-prepared.js":"20261126_shared_quantities_v1",
   "js/app/pricing/work-quantity-facts.js":"20261125_quote_preparation_v1",
@@ -176,7 +180,7 @@ const authVersions=Object.freeze({
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
   "js/app/cloud/offline-shell.js": "20261114_first_offline_install_v1",
   "js/app/cloud/local-access-profile.js": "20261103_android_globals_recovery_v1",
-  "js/app/cloud/application-bootstrap.js": "20261127_one_click_update_v1",
+  "js/app/cloud/application-bootstrap.js": "20261128_receive_diagnostics_v1",
   "js/main-login.js": "20261122_desktop_reconnect_v1"
 });
 function assertHtmlVersions(index, dev){

@@ -88,9 +88,10 @@ function pixelSessionReadonly(w,options){
     // This snapshot is memory-only, closed-vocabulary metadata; no network or IDB access.
     try{
       const diagnostic=w.FC?.applicationStartup?.diagnostics?.();
-      const fault=value=>value?{stage:value.stage,code:value.code}:null;
+      const fault=value=>value?{stage:value.stage,code:value.code}:null,receive=diagnostic?.firstReceiveFailure;
       if(diagnostic)report.localFirst={status:diagnostic.status,stage:diagnostic.stage,code:diagnostic.code,
         firstError:fault(diagnostic.firstError),transferStatus:diagnostic.transferStatus,projectTransferBlocked:fault(diagnostic.projectTransferBlocked),
+        ...(receive?{firstReceiveFailure:{...fault(receive),channel:receive.channel,phase:receive.phase,providerCode:receive.providerCode}}:{}),
         aliasConflict:diagnostic.aliasConflict?{...fault(diagnostic.aliasConflict),domain:diagnostic.aliasConflict.domain,keys:[...diagnostic.aliasConflict.keys]}:null,
         ...(diagnostic.globalConsistency?{globalConsistency:w.FC.globalDataDiagnostics?.sanitize(diagnostic.globalConsistency)||{status:'BLOCKED',code:'DIAG_READ_BLOCKED'}}:{})};
     }catch(_){report.localFirst={status:'UNAVAILABLE'};}

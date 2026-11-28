@@ -2,6 +2,9 @@ import {copy, digest, fail, equal, safeError} from './local-first-values.mjs';
 import {protectProjectRows,validateProjectDependencies} from './local-first-project.mjs';
 import {assertGlobalConnection} from './firebase-activation.mjs';
 import {projectBatchDelay,PROJECT_SYNC_MAX_MS} from './local-first-project-batching.mjs';
+const retryableReceiveCodes=new Set(['aborted','unavailable','deadline-exceeded']);
+const receiveProviderCodes=new Set([...retryableReceiveCodes,'cancelled','failed-precondition','internal','not-found',
+  'permission-denied','resource-exhausted','unauthenticated','unknown']);
 export function createGlobalChannel({writer,reader,ownerUid,contract,factory,store}) {
   const a=assertGlobalConnection(writer),b=assertGlobalConnection(reader);
   if(a.uid!==ownerUid||b.uid!==ownerUid||writer.db.app===reader.db.app)fail('LF_INDEPENDENT_OWNER_REQUIRED');
@@ -85,6 +88,14 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
   let closing;
   const assertOpen=()=>{if(closed)fail('LF_CLOSED');};
   const state=value=>{try{onState(copy(value));}catch(_){}};
+  async function readForReceive(channel,method){
+    try{return await channel[method]();}
+    catch(error){
+      if(closed||!online()||!retryableReceiveCodes.has(error?.code))throw error;
+      // These reads acquire no editor and have no publication side effects.
+      return channel[method]();
+    }
+  }
   async function resolve(channel,op) {
     const remote=await channel.read();
     if(!equal(remote.head,op.expected))fail('LF_ACK_UNRESOLVED');
@@ -183,19 +194,27 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
         }
         snap=await store.snapshot(channel.scope);
         if(!snap.replica?.dirty && !snap.operations.some(op=>op.phase!=='verified')){
+          let phase='read-head';
           try{
-            if(channel.readHead&&snap.replica?.base&&equal(snap.replica.base,await channel.readHead())){
+            if(channel.readHead&&snap.replica?.base&&equal(snap.replica.base,await readForReceive(channel,'readHead'))){
               blockedReceives.delete(scope);continue;
             }
             if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
-            const remote=await channel.read();if(!closed&&!equal(snap.replica?.base,remote.head)){const application=await projectRemote(channel,remote,snap);
-            if(closed)return {ok:false,code:'LF_CLOSED'};
-            await store.apply({scope:channel.scope,value:remote.value,head:remote.head,application,expectedVersion:snap.replica?.version||0,editor:snap.replica?.editor||null});
-            await onApplied(channel,remote);}
+            phase='read-body';
+            const remote=await readForReceive(channel,'read');
+            if(!closed&&!equal(snap.replica?.base,remote.head)){
+              phase='project-image';const application=await projectRemote(channel,remote,snap);
+              if(closed)return {ok:false,code:'LF_CLOSED'};
+              phase='apply';await store.apply({scope:channel.scope,value:remote.value,head:remote.head,application,expectedVersion:snap.replica?.version||0,editor:snap.replica?.editor||null});
+              phase='refresh';await onApplied(channel,remote);
+            }
             if(!closed)blockedReceives.delete(scope);
           }catch(e){
             if(e.code==='LF_PROJECT_OPERATION_PENDING'){blockedReceives.add(scope);continue;}
-            if(!['GLOBAL_NOT_FOUND','CLOUD_PROJECT_NOT_FOUND',...(channel.kind==='contact'?['LF_P0B_CONTACT_NOT_FOUND']:[]),...(channel.kind==='quote'?['LF_QUOTE_NOT_FOUND']:[])].includes(e.code))return safeError(e);
+            if(!['GLOBAL_NOT_FOUND','CLOUD_PROJECT_NOT_FOUND',...(channel.kind==='contact'?['LF_P0B_CONTACT_NOT_FOUND']:[]),...(channel.kind==='quote'?['LF_QUOTE_NOT_FOUND']:[])].includes(e.code)){
+              const providerCode=receiveProviderCodes.has(e.code)?e.code:null;
+              return {...safeError(e),receiveFailure:{channel:channel.kind,phase,providerCode}};
+            }
           }
         }
       }
@@ -222,7 +241,9 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     running=(async()=>{let result={ok:true};while(pending.size&&!closed){
       const scopes=[...byScope.keys()].filter(scope=>pending.has(scope));pending.clear();
       const force=forceProjects;forceProjects=false;
-      result=await cycle(scopes,force).catch(safeError);state(result.ok?receiveResult():result);
+      result=await cycle(scopes,force).catch(safeError);
+      if(closed)return result;
+      state(result.ok?receiveResult():result);
       if(result.code==='resource-exhausted'&&!closed){
         retryDelay=Math.min(300000,retryDelay?retryDelay*2:30000);
         const delay=result.cooldown?Math.max(1,(quota?.deadline()||Date.now())-Date.now()):retryDelay+Math.floor(Math.random()*5000);
