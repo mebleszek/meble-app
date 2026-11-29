@@ -195,5 +195,25 @@ test('own cutting bills material to the next 0.1 m²; supplier counts each half-
  const hdf=f.wycenaCoreMaterialPlan.buildMaterialLine('HDF',plates,{id:'m2',materialType:'hdf',priceUnit:'m2',price:18,billingIncrement:'half-sheet'},{plan:{sheets:[sheet]}},'supplier');
  assert.equal(hdf.qty,0.5);assert.equal(hdf.realization.sheets,1);assert.equal(hdf.total,18);
 });
+test('right-angle countertop seams independently govern blank sizes and bearing work',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-geometry','ui/drawing-countertop-joints','investor/realization-settings','pricing/realization-quote','project/project-export-contract'])r.load('js/app/'+file+'.js');
+ const wall=(id,length)=>({id,length,height:2500});
+ const section=(wallId,length)=>({wallId,along:0,length,depth:600,height:38,elevation:900,inset:0,cabinetIds:[]});
+ const surface={id:'worktop',kind:'countertop',materialId:'boardQA',sections:[section(1,2300),section(2,2200),section(3,1800)],
+   connections:{'1-2':{mode:'miter',work:'workshop'},'2-3':{mode:'right',work:'site'}}};
+ const drawing={version:1,walls:[wall(1,2300),wall(2,2200),wall(3,1800)],placements:[],surfaces:[surface]};
+ const layout=f.drawingCountertopJoints.resolve(surface,drawing.walls);
+ assert.equal(layout.valid,true);
+ assert.deepEqual(layout.pieces.map(x=>[x.along,x.length,x.frontStart,x.frontEnd]).flat().join(','),'0,2300,0,600,0,1600,600,0,0,1800,0,0');
+ near(layout.joints[0].length,Math.hypot(600,600));assert.equal(layout.joints[1].length,600);
+ f.projectExportContract.validateDrawing(drawing,[]);
+ const bad=clone(drawing);bad.surfaces[0].connections['1-3']={mode:'miter',work:'site'};
+ assert.throws(()=>f.projectExportContract.validateDrawing(bad,[]),{code:'EXPORT_INVALID_REFERENCE'});
+ const {work}=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:{kuchnia:{drawing2d:drawing}},stock:r.rates(),settings:{visits:[],payments:[],cutting:{}}});
+ const minutes=(id,expected)=>near(work.find(row=>row.id==='realization_'+id).hours*60,expected);
+ minutes('joint_prep_workshop',30);minutes('joint_workshop',60);minutes('bolt_workshop',60);
+ minutes('joint_prep_site',30);minutes('joint_site',60);minutes('bolt_site',45);minutes('countertop_join',60);
+});
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

@@ -237,7 +237,8 @@
         rooms: Array.from(group.rooms),
       };
     }
-    return Object.assign({ byMaterial: outByMat, materials, groups: outGroups, selectedRooms: rooms },projectCalculation?{pcvMode:'project',projectId:cfg.projectId,projectPcvRevision:projectCalculation.revision,edgeMeters:projectCalculation.edgeMeters,edgeMetersByMode:projectCalculation.edgeMetersByMode}:{});
+    const aggregate=Object.assign({ byMaterial: outByMat, materials, groups: outGroups, selectedRooms: rooms },projectCalculation?{pcvMode:'project',projectId:cfg.projectId,projectPcvRevision:projectCalculation.revision,edgeMeters:projectCalculation.edgeMeters,edgeMetersByMode:projectCalculation.edgeMetersByMode}:{});
+    return FC.drawingCutParts?.append(aggregate,proj)||aggregate;
   }
 
   function getScopeSummary(scope, aggregate, deps){

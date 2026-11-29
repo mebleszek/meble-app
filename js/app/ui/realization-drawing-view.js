@@ -65,7 +65,7 @@
       numberField(group,'Otwory pod płytę wycinane u klienta','workHobCuts',work.hobCuts);
       numberField(group,'Osadzenie zlewu (szt.)','workSinks',work.sinks);
       const joints=work.joints||[];
-      for(let index=0;index<Math.max(draft.sections.length-1,joints.length);index++){
+      for(let index=0;!draft.connections&&index<Math.max(draft.sections.length-1,joints.length);index++){
         const item=joints[index];
         select(group,'Wcinka '+(index+1),'workJoint'+index,
           [['none','Brak połączenia'],['ready','Gotowa wcinka'],['workshop','Wykonujemy w warsztacie'],['site','Wykonujemy u klienta']],item?.work);

@@ -39,14 +39,16 @@
     const rv = FC.rozrysValidation;
     if(!(rv && typeof rv.aggregateRows === 'function' && typeof rv.summarizePlan === 'function' && typeof rv.validate === 'function')) return null;
     const projectMode=(parts||[]).some(part=>part.effectivePcv);
-    if(projectMode)FC.projectPcvResolver.validatePlanParts(parts,{pcvMode:'project',projectId:parts[0].effectivePcv.projectId});
-    const projectRows=projectMode ? parts.map(part=>({
-      key:FC.projectPcvResolver.planKey(part),name:part.name,material:part.material,w:part.w,h:part.h,qty:part.qty,
-      room:Array.from(new Set(part.effectivePcv.contributions.map(c=>c.address.roomId))).join(' • '),
-      cabinet:Array.from(new Set(part.effectivePcv.contributions.map(c=>c.address.cabinetId || 'Zestaw '+c.address.setId))).join(' • '),
-      source:part.name,sourceRows:part.effectivePcv.contributions.length,
+    const drawings=(parts||[]).some(part=>part.drawingSource);
+    if(projectMode)FC.projectPcvResolver.validatePlanParts(parts,{pcvMode:'project',projectId:parts.find(part=>part.effectivePcv).effectivePcv.projectId});
+    const projectRows=projectMode||drawings ? parts.map(part=>({
+      key:projectMode||part.drawingSource?FC.projectPcvResolver.planKey(part):FC.rozrysPrefs.partSignature(part),
+      name:part.name,material:part.material,w:part.w,h:part.h,qty:part.qty,
+      room:part.drawingSource?.roomId||Array.from(new Set((part.effectivePcv?.contributions||[]).map(c=>c.address.roomId))).join(' • '),
+      cabinet:part.drawingSource?'RYSUNEK':Array.from(new Set((part.effectivePcv?.contributions||[]).map(c=>c.address.cabinetId || 'Zestaw '+c.address.setId))).join(' • '),
+      source:part.name,sourceRows:part.effectivePcv?.contributions.length||1,
     })) : [];
-    const rawRows = projectMode ? projectRows : typeof cfg.buildRawSnapshotForMaterial === 'function'
+    const rawRows = projectMode||drawings ? projectRows : typeof cfg.buildRawSnapshotForMaterial === 'function'
       ? (cfg.buildRawSnapshotForMaterial(targetMaterial, mode, selectedRooms) || [])
       : [];
     const mergedRows = rawRows.length

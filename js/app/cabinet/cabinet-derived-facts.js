@@ -529,7 +529,8 @@
       byMaterial[material] = allParts;
       outGroups[material] = { key:material, frontParts, corpusParts, allParts, hasFronts:frontParts.length > 0, hasCorpus:corpusParts.length > 0, sourceMaterials:Array.from(group.sourceMaterials), rooms:Array.from(group.rooms) };
     });
-    return { byMaterial, materials, groups:outGroups, selectedRooms:ids, source:'cabinet-derived-facts' };
+    const aggregate={ byMaterial, materials, groups:outGroups, selectedRooms:ids, source:'cabinet-derived-facts' };
+    return FC.drawingCutParts?.append(aggregate,proj)||aggregate;
   }
   function stats(){
     const out = clone(sessionStats);

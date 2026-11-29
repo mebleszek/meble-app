@@ -487,8 +487,10 @@
     const material=ctx.currentConfig().formKind==='material';
     setBlockVisible('formMaterialPricingWrap',material);
     if(!material)return;
-    const sheet=['laminat','hdf'].includes(readString('formMaterialType').toLowerCase());
-    setBlockVisible('formMaterialSheetWrap',sheet);
+    const type=readString('formMaterialType').toLowerCase();
+    const sheet=['laminat','hdf'].includes(type);
+    setBlockVisible('formMaterialSheetWrap',sheet||['blat','splashback'].includes(type));
+    setWrapperVisible('formMaterialBillingIncrement',sheet);
     setWrapperVisible('formMaterialOwnCutMarkup',sheet);
     const markup=readString('formMaterialPricingMode')==='markup',price=ctx.byId('formPrice');
     const purchase=Math.max(0,Number(readNumber('formMaterialPurchasePrice'))||0),percent=Math.max(0,Number(readNumber('formMaterialMarkup'))||0);
@@ -509,7 +511,13 @@
       price:normalizePriceValue(ctx.byId('formPrice') && ctx.byId('formPrice').value),
       priceUnit,
       ...(readString('formMaterialPurchasePrice')===''?{}:{purchasePrice:Math.max(0,Number(readNumber('formMaterialPurchasePrice'))||0)}),pricingMode:readString('formMaterialPricingMode')==='markup'?'markup':'manual',markupPercent:Math.max(0,Number(readNumber('formMaterialMarkup'))||0),
-      ...(['laminat','hdf'].includes(materialType.toLowerCase())?{billingIncrement:readString('formMaterialBillingIncrement')||(materialType==='hdf'?'m2':'sheet'),sheetWidthMm:Number(readNumber('formMaterialSheetWidth')),sheetHeightMm:Number(readNumber('formMaterialSheetHeight')),thicknessMm:Number(readNumber('formMaterialThickness')),...(ctx.byId('formMaterialOwnCutMarkup')&&readString('formMaterialOwnCutMarkup')!==''?{ownCutMarkupPercent:Math.max(0,Number(readNumber('formMaterialOwnCutMarkup'))||0)}:{})}:{}),
+      ...(['laminat','hdf'].includes(materialType)?{billingIncrement:readString('formMaterialBillingIncrement')||(materialType==='hdf'?'m2':'sheet'),...(readString('formMaterialOwnCutMarkup')!==''?{ownCutMarkupPercent:Math.max(0,Number(readNumber('formMaterialOwnCutMarkup'))||0)}:{})}:{}),
+      ...(['laminat','hdf','blat','splashback'].includes(materialType.toLowerCase())?{
+        ...(readString('formMaterialSheetWidth')&&readString('formMaterialSheetHeight')?{
+          sheetWidthMm:Number(readNumber('formMaterialSheetWidth')),sheetHeightMm:Number(readNumber('formMaterialSheetHeight')),
+        }:{}),
+        ...(readString('formMaterialThickness')?{thicknessMm:Number(readNumber('formMaterialThickness'))}:{}),
+      }:{}),
       ...(priceUnit==='mb'?{edgeWastePercent:Math.max(0,Number(readNumber('formEdgeWastePercent'))||0)}:{}),
       hasGrain:!!(ctx.byId('formHasGrain') && ctx.byId('formHasGrain').checked)
     };
@@ -664,7 +672,11 @@
     setValue('formMaterialPurchasePrice',item?.purchasePrice??'');setValue('formMaterialPricingMode',item?.pricingMode==='markup'?'markup':'manual');setValue('formMaterialMarkup',item?.markupPercent??0);
     setValue('formMaterialBillingIncrement',item?.billingIncrement||(materialType==='hdf'?'m2':'sheet'));setValue('formMaterialOwnCutMarkup',item?.ownCutMarkupPercent??100);
     const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(item?.name||'',2800,2070)||{width:2800,height:2070};
-    setValue('formMaterialSheetWidth',item?.sheetWidthMm??format.width);setValue('formMaterialSheetHeight',item?.sheetHeightMm??format.height);setValue('formMaterialThickness',item?.thicknessMm??(materialType==='hdf'?3:18));syncMaterialPricing();
+    const strip=['blat','splashback'].includes(materialType.toLowerCase());
+    setValue('formMaterialSheetWidth',item?.sheetWidthMm??(materialType==='blat'?4100:strip?'':format.width));
+    setValue('formMaterialSheetHeight',item?.sheetHeightMm??(strip?'':format.height));
+    setValue('formMaterialThickness',item?.thicknessMm??(materialType==='blat'?38:strip?'':materialType==='hdf'?3:18));
+    syncMaterialPricing();
   }
   function applyAccessoryFormState(item){
     if(ctx.priceModalHardwareForm && typeof ctx.priceModalHardwareForm.applyAccessoryFormState === 'function') ctx.priceModalHardwareForm.applyAccessoryFormState(item);

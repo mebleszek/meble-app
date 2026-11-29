@@ -35,10 +35,11 @@
     if(units)addFacts(accessories,lighting.switch==='front'?'front_switch':lighting.switch==='integrated'?'integrated_switch':'switch',units);
   }
 
-  function surfaceFacts(total,accessories,surface,materialScope){
+  function surfaceFacts(total,accessories,surface,materialScope,walls){
     const work=surface.work||{glued:surface.kind==='wall',lighting:{enabled:surface.kind==='led'}};
     if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
-    const sections=surface.sections||[];
+    const countertop=surface.kind==='countertop'?FC.drawingCountertopJoints?.resolve(surface,walls):null;
+    const sections=countertop?.pieces||surface.sections||[];
     const length=sections.reduce((sum,row)=>sum+metre(row.length),0);
     if(!(length>0))return;
     const templates=work.templates?.length||0;
@@ -46,13 +47,14 @@
     addFacts(total,'silicone',n(work.silicone));
     if(surface.kind==='countertop'){
       addFacts(total,'countertop',length);
-      for(const joint of work.joints||[]){
+      const joints=surface.connections?countertop?.joints.filter(joint=>joint.configured&&joint.work!=='none')||[]:work.joints||[];
+      for(const joint of joints){
         addFacts(total,'countertop_join');
         if(joint.work==='ready') continue;
         const where=joint.work==='site'?'site':'workshop';
         addFacts(total,'joint_prep_'+where);
         addFacts(total,'joint_'+where);
-        addFacts(total,'bolt_'+where,Math.ceil(n(joint.depth)/250));
+        addFacts(total,'bolt_'+where,Math.ceil(n(joint.length??joint.depth)/250));
       }
       if(templates)addFacts(total,'countertop_fit_prep');
       addFacts(total,'countertop_fit',templates);
@@ -188,7 +190,7 @@
         addFacts(totals,'plinth_cut',n(finish.plinthCut));
         addFacts(totals,'silicone',n(finish.silicone));
       }
-      for(const surface of surfaces)surfaceFacts(totals,accessories,surface,materialScope);
+      for(const surface of surfaces)surfaceFacts(totals,accessories,surface,materialScope,room.drawing2d?.walls);
       if(materialScope?.includeCorpus!==false && materialScope?.kind!=='material'){
         addFacts(totals,'wrap',cabinets.length);
         for(const cabinet of cabinets)cabinetLedFacts(totals,accessories,roomId,cabinet,room);

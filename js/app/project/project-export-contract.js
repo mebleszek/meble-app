@@ -68,7 +68,8 @@
     return out;
   };
   const preferences=shape({...fields('finishStandard blendStandard hardwareManufacturer',text),zones:shape({lower:zone,middle:zone,upper:zone}),
-    hardwareProducers:shape(fields('hinges drawers lifts sliding cargo accessories',text)),hardwareDrawerSystems:shape({drawers:text}),drawerPreference:drawer});
+    hardwareProducers:shape(fields('hinges drawers lifts sliding cargo accessories',text)),hardwareDrawerSystems:shape({drawers:text}),drawerPreference:drawer,
+    surfaceMaterials:shape({countertop:ident,wall:ident})});
   const materialSource=shape({...fields('source material color',text)});
   const sourceLabels={lower:'jak dolna / stojące',middle:'jak środkowa / moduły',upper:'jak górna / wiszące',custom:'własny'};
   const sourceFields={source:oneOf(Object.keys(sourceLabels)),...fields('label material color',text)};
@@ -127,7 +128,8 @@
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
   });
   const surface=shape({id:ident,kind:oneOf(['countertop','led','wall']),plane:oneOf(['horizontal','vertical']),
-    sections:array(surfaceSection),work:surfaceWork},['id','kind','sections']);
+    sections:array(surfaceSection),work:surfaceWork,materialId:ident,
+    connections:dict(shape({mode:oneOf(['left','right','miter']),work:oneOf(['ready','workshop','site','none'])},['mode','work']))},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),
     walls:array(shape(fields('id length height',wallMeasure),['id','length','height'])),
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3])},
@@ -331,6 +333,8 @@
       for(const f of r.fronts)materials(f);
       for(const set of r.sets)materials(set);
       const prefs=r.preferences;
+      for(const value of Object.values(prefs.surfaceMaterials||{}))add('material',value);
+      for(const surface of r.drawing2d?.surfaces||[])add('material',surface.materialId);
       for(const zone of Object.values(prefs.zones||{}))materials(zone);
       for(const value of Object.values(prefs.hardwareProducers||{}))add('hardware',value);
       add('hardware',prefs.hardwareManufacturer);
@@ -366,6 +370,12 @@
     unique([...surfaceIds,...(value.obstacles||[]).map(obstacle=>obstacle.id)],p);
     for(const surface of value.surfaces||[]){
       if(cabinets.has(surface.id)||!surface.sections.length || (surface.plane && surface.kind!=='led'))fail('EXPORT_INVALID_REFERENCE',p);
+      if(surface.connections){
+        const sections=new Set(surface.sections.map(section=>section.wallId));
+        const pairs=new Set(value.walls.slice(1).filter((wall,index)=>sections.has(wall.id)&&sections.has(value.walls[index].id))
+          .map(wall=>value.walls[value.walls.indexOf(wall)-1].id+'-'+wall.id));
+        if(surface.kind!=='countertop'||sections.size!==surface.sections.length||Object.keys(surface.connections).some(key=>!pairs.has(key)))fail('EXPORT_INVALID_REFERENCE',p);
+      }
       unique(surface.sections.flatMap(section=>section.cabinetIds),p);
       for(const section of surface.sections){
         if(!walls.has(section.wallId)||section.cabinetIds.some(id=>!cabinets.has(id))

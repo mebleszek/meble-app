@@ -141,6 +141,8 @@
 .drawing2d-surface.is-preview { opacity: .65; pointer-events: none; }
 .drawing2d-surface.is-preview .drawing2d-surface-face { stroke-dasharray: 6 4; pointer-events: none; }
 .drawing2d-surface-seam { stroke: #513717; stroke-width: 2; stroke-dasharray: 3 2; pointer-events: none; }
+.drawing2d-joint-hit { stroke: transparent; stroke-width: 24; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
+[data-counter-joint]:focus .drawing2d-surface-seam { stroke: var(--drawing-line); stroke-width: 4; }
 .drawing2d-surface-size, .drawing2d-surface-cabinets { margin: 0; min-width: 0; padding: 8px; border: 1px solid var(--drawing-line); }
 .drawing2d-surface-size { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 8px; }
 .drawing2d-surface-cabinets label { display: flex; align-items: center; gap: 8px; margin: 0; }

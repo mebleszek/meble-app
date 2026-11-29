@@ -1,5 +1,10 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Dekory, rozkrój i łączenia blatów — 29.11.2026
+
+- W WYWIADZIE można wybrać osobno domyślny blat i panel ścienny pomieszczenia. RYSUNEK dziedziczy pozycje cennika i pozwala zamienić materiał pojedynczego elementu. Do rozkroju potrzebny jest rzeczywisty format zakupu zapisany w cenniku.
+- Przy ścianach pod kątem 90° każdy styk odcinków blatu można kliknąć i ustawić wcinkę lewą, prawą lub łączenie po skosie. ROZRYS układa prostokąty do wycięcia przed wykonaniem skosu. WYCENA bierze liczbę pełnych sztuk z rozkroju oraz długość linii styku do obliczenia liczby gniazd. Splashback ma własny format, a panel z płyty meblowej wchodzi na ten sam rozkrój co formatki z tej samej pozycji cennika.
+
 ## Wycena od pomiaru do odbioru — 29.11.2026
 
 - W WYCENIE zapis wizyt i wpłat jest osobny dla każdego adresu inwestora. Rozliczenie pozycji zostawia wpis w historii oraz wyłącza go z kolejnej wyceny. Wpłata pomniejsza kwotę do zapłaty po rabatach. Wizyta bez dojazdu korzysta ze stawki specjalistycznej, a pomiar u klienta i czas jazdy ze stawki warsztatowej. Czas wizyty i jazdy zaokrągla się osobno do 5 minut w górę.

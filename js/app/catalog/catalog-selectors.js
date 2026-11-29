@@ -76,7 +76,7 @@
   }
   function materialFormat(query){
     const row=findSheetMaterial(query);
-    return row&&Number(row.sheetWidthMm)>0&&Number(row.sheetHeightMm)>0&&['laminat','hdf'].includes(String(row.materialType).toLowerCase())?{
+    return row&&Number(row.sheetWidthMm)>0&&Number(row.sheetHeightMm)>0&&['laminat','hdf','blat','splashback'].includes(String(row.materialType).toLowerCase())?{
       width:Number(row.sheetWidthMm)||2800,height:Number(row.sheetHeightMm)||2070,
       thickness:Number(row.thicknessMm)||(String(row.materialType).toLowerCase()==='hdf'?3:18),hasGrain:!!row.hasGrain,materialId:row.id,
     }:null;
