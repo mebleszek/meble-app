@@ -68,9 +68,9 @@
     });
     card.appendChild(box);return body;
   }
-  function activities(card,room){
+  function activities(card,room,readPlan=()=>FC.laborWorkPlan.collect([room])){
     if(!room)return;
-    let plan,error;try{plan=FC.laborWorkPlan.collect([room]);}catch(e){error=e.code||'WORK_PLAN_UNAVAILABLE';}
+    let plan,error;try{plan=readPlan();}catch(e){error=e.code||'WORK_PLAN_UNAVAILABLE';}
     for(const [scope,title]of Object.entries(labels)){
       const body=accordion(card,title);body.dataset.billingScope=scope;
       const rows=(plan?.scoped||[]).filter(r=>r.billingScope===scope);

@@ -212,6 +212,7 @@
       preliminary,
       discountPercent,
       discountAmount,
+      ...(num(value.paidMeasurement,0)>0?{paidMeasurement:num(value.paidMeasurement,0)}:{}),
       offerValidity: String(value.offerValidity || '').trim(),
       leadTime: String(value.leadTime || '').trim(),
       deliveryTerms: String(value.deliveryTerms || '').trim(),
@@ -285,6 +286,8 @@
       subtotal,
       discount,
       grand,
+      ...(commercial.paidMeasurement>0?{paidMeasurement:commercial.paidMeasurement,
+        amountDue:Math.max(0,Math.round((grand-commercial.paidMeasurement)*100)/100)}:{}),
     };
   }
 

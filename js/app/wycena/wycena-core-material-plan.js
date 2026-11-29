@@ -272,9 +272,10 @@
     return 'Cena = ilość × cena jednostkowa z cennika materiałów.';
   }
 
-  function buildMaterialLine(material, selectedParts, priceItem, planInfo){
-    const priceUnit = normalizeUnit(priceItem && priceItem.priceUnit, material);
-    const unitPrice = Number(priceItem && priceItem.price) || 0;
+  function buildMaterialLine(material, selectedParts, priceItem, planInfo, mode){
+    const originalUnit = normalizeUnit(priceItem && priceItem.priceUnit, material);
+    const priceUnit = mode==='own'?'m2':mode==='supplier'?'sheet':originalUnit;
+    let unitPrice = Number(priceItem && priceItem.price) || 0;
     const drawerPlate=String(priceItem?.id||'').match(/^m_drawer_bottom_(10|16)_(?:white|grey)$/);
     if(partCount(selectedParts)>0&&(!priceItem||!Number.isFinite(Number(priceItem.price))||Number(priceItem.price)<0
       ||Number(priceItem.price)===0&&!priceItem.priceUserEditedAt
@@ -285,10 +286,13 @@
     let qty = 0;
     let note = '';
     const sheetMaterial=priceItem&&['laminat','hdf'].includes(String(priceItem.materialType).toLowerCase());
-    const billingIncrement=sheetMaterial?(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet')):'exact';
+    const billingIncrement=sheetMaterial?(mode==='own'?'m2':mode==='supplier'?(priceItem.billingIncrement==='half-sheet'?'half-sheet':'sheet'):(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))):'exact';
     let billedAreaM2=0,equivalentSheets=0;
+    const parts=partCount(selectedParts);
+    let sheetCount=0;
     if(partCount(selectedParts)===0){qty=0;note='Brak elementów do rozliczenia.';}else if(sheetMaterial?billingIncrement!=='m2':priceUnit==='sheet'){
       const sheets=(Array.isArray(planInfo?.plan?.sheets)?planInfo.plan.sheets:[]).filter(sheet=>sheet?.placements?.length);
+      sheetCount=sheets.length;
       const placed=sheets.reduce((sum,sheet)=>sum+sheet.placements.length,0);
       if(!planInfo?.plan||planInfo.plan.workerFailed||planInfo.plan.unsorted?.length||planInfo.plan.unplaced?.length||placed!==partCount(selectedParts))throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie potwierdzono kompletnego rozkroju materiału: '+material);
       // Fractions are assigned only by the real layout/half-format solver.
@@ -298,12 +302,19 @@
       const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(material,2800,2070)||FC.catalogSelectors?.materialFormat(material)||{width:2800,height:2070};
       billedAreaM2=billedSheets*format.width*format.height/1000000;
       qty=priceUnit==='m2'?billedAreaM2:billedSheets;
+      if(mode==='supplier' && originalUnit==='m2')unitPrice*=format.width*format.height/1000000;
       note=sourceLabel(planInfo?.source)+' • '+billedSheets+' ark. • '+({sheet:'pełny arkusz','half-sheet':'pół arkusza',m2:'pełne m² w górę'}[billingIncrement]||'pełny arkusz');
     }else if(priceUnit==='m2'||sheetMaterial){
       const area=partAreaM2(selectedParts);
-      billedAreaM2=sheetMaterial?Math.ceil(area):round(area,3);
+      billedAreaM2=mode==='own'?Math.ceil(area*10-1e-9)/10:sheetMaterial?Math.ceil(area):round(area,3);
       const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(material,2800,2070)||FC.catalogSelectors?.materialFormat(material)||{width:2800,height:2070};
       qty=priceUnit==='sheet'?billedAreaM2/(format.width*format.height/1000000):billedAreaM2;
+      if(mode==='own'){
+        const purchase=priceItem?.purchasePrice;
+        if(purchase==null||!Number.isFinite(Number(purchase))||Number(purchase)<0)
+          throw selectionApi.createQuoteValidationError('material_purchase_price_required','Uzupełnij cenę zakupu',material);
+        unitPrice=Number(purchase)*(1+(priceItem.ownCutMarkupPercent??100)/100)/(originalUnit==='sheet'?format.width*format.height/1000000:1);
+      }
       note=`${partCount(selectedParts)} elem. • powierzchnia ${round(area,3)} m² • do wyceny ${round(billedAreaM2,3)} m²`;
     }else if(priceUnit==='piece'){
       qty=partCount(selectedParts)>0?1:0;
@@ -318,13 +329,14 @@
       unitPrice,
       total:round(qty * unitPrice, 2),
       priceUnit,billingIncrement,materialId:String(priceItem?.id||''),billedAreaM2,equivalentSheets,
+      ...(sheetMaterial && mode ? {realization:{mode,parts,sheets:sheetCount,hdf:priceItem.materialType==='hdf',thickness:Number(priceItem.thicknessMm)||0}} : {}),
       pricingMode:priceUnit,
       starterPrice:!!(priceItem && priceItem.starterPrice === true && !String(priceItem.priceUserEditedAt || '').trim()),
       priceUserEditedAt:String(priceItem && priceItem.priceUserEditedAt || ''),
       subsection:priceUnit === 'sheet' ? 'Arkusze / rozkrój' : (priceUnit === 'm2' ? (String(material).toLowerCase().includes('hdf') ? 'Plecy / HDF' : 'm² / gotowe fronty') : 'Sztuki / blaty'),
       rooms:'',
       source:planInfo && planInfo.source,
-      note:note+' • cena klienta z cennika: '+(priceItem?.pricingMode==='markup'?'zakup + narzut '+(Number(priceItem.markupPercent)||0)+'%':'ręczna'),
+      note:note+' • '+(mode==='own'?'Tniemy u nas • cena zakupu + '+(priceItem.ownCutMarkupPercent??100)+'%':('cena klienta z cennika: '+(priceItem?.pricingMode==='markup'?'zakup + narzut '+(Number(priceItem.markupPercent)||0)+'%':'ręczna'))),
       calculation:(sheetMaterial?('Ilość po zaokrągleniu '+({sheet:'do pełnego arkusza','half-sheet':'do pół arkusza według rzeczywistego rozkroju',m2:'do pełnych m² w górę'}[billingIncrement])+': '+qty+' '+unitLabel(priceUnit)+'. Cena klienta z cennika ('+(priceItem.pricingMode==='markup'?'zakup + narzut':'ręczna')+'). Cena = ilość po przeliczeniu jednostki × cena klienta.'):materialCalculationText(priceUnit, planInfo && planInfo.source)),
       warnings:priceItem ? [] : ['Brak pozycji materiału w cenniku — koszt może być zaniżony.'],
     };
@@ -350,11 +362,14 @@
       if(!priceItem)throw selectionApi.createQuoteValidationError('material_catalog_unresolved','Sprawdź cennik materiałów','Brak jednoznacznej pozycji materiału w cenniku: '+material);
       const priceUnit = normalizeUnit(priceItem && priceItem.priceUnit, material);
       let planInfo = { plan:null, source:'missing' };
-      if(['laminat','hdf'].includes(String(priceItem.materialType).toLowerCase())?(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2':priceUnit==='sheet'){
+      const sheet=['laminat','hdf'].includes(String(priceItem.materialType).toLowerCase());
+      const mode=sheet && opts.realization ? opts.realization.cutting[priceItem.id]||'supplier' : '';
+      if(sheet ? mode==='supplier'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet'){
         try{ planInfo = await computePlanForMaterial(material, selectedParts,opts); }catch(error){ if(opts.pcvMode === 'project')throw error; }
       }
       assertCurrent();
-      const line = buildMaterialLine(material, selectedParts, priceItem, planInfo);
+      const line = buildMaterialLine(material, selectedParts, priceItem, planInfo, mode);
+      if(mode==='own')line.calculation='Powierzchnia formatek w górę do 0,1 m² × cena zakupu za m² z narzutem '+(priceItem.ownCutMarkupPercent??100)+'%.';
       line.rooms = roomsText;
       lines.push(line);
     }

@@ -232,6 +232,73 @@
   LABOR_REPLACEMENTS.labor_mount_lift=['pdf_lift_hkxs_mount','pdf_lift_hk_prepare','pdf_lift_hk_mount','pdf_lift_other_mount'];
   DEFAULT_LABOR_DEFINITIONS.push({id:'labor_daily_break', breakAfterHours:4, workdayHours:8,category:'Organizacja pracy',name:'Przerwa',price:0,usage:'universal',rateType:'workshop',billingScope:'day',dailyStages:'both',quantitySource:'',pricingMode:'time',quantityMode:'linear',timeBlockHours:0.5,active:true,internalOnly:true,starterPrice:true,note:'Przerwa po przekroczeniu progu czasu pracy, według stawki wybranej w regule. Czas, próg i długość dnia są wspólne z ustawieniami „Stawki i przerwy”. Przejazdy wchodzą do progu, sama przerwa nie. Krótki ostatni dzień może być bez przerwy.'});
   DEFAULT_LABOR_DEFINITIONS.push({id:'labor_delivery_loading',category:'Transport i logistyka',name:'Załadunek i rozładunek korpusów',price:0,usage:'universal',rateType:'assembly',billingScope:'room',quantitySource:'cabinet.count',pricingMode:'time',quantityMode:'linear',timeBlockHours:5/60,active:true,internalOnly:true,starterPrice:true,note:'Łącznie 5 minut na korpus za załadunek i rozładunek. Jednorazowo dla dostarczanych szafek; stawka montażowa obejmuje całą ekipę dwóch osób. Bez wnoszenia i czasu przejazdu, które mają osobne pozycje.'});
+  function realization(id, name, unit, minutes, rateType, category, options={}){
+    DEFAULT_LABOR_DEFINITIONS.push({
+      id:'realization_'+id, name, category, rateType, usage:'project', price:0,
+      quantitySource:'realization.'+id, pricingMode:'time', quantityMode:'linear',
+      timeBlockHours:minutes/60, active:true, internalOnly:true, starterPrice:true,
+      ...options,
+    });
+    return {code:'realization.'+id,label:name,unit,group:category,status:'system'};
+  }
+  const orderStep=(startQty,stepEveryQty,stepMinutes)=>({
+    pricingMode:'timeStartStep',startHours:5/60,startQty,stepEveryQty,stepHours:stepMinutes/60,
+  });
+  const realizationSources=[
+    realization('survey','Pomiar u klienta','min',1,'workshop','Pomiar'),
+    realization('survey_travel','Przejazd na pomiar','min',1,'workshop','Pomiar'),
+    realization('survey_km','Kilometry przejazdu na pomiar','km',0,'workshop','Pomiar',{pricingMode:'perUnit',unitPriceSource:'fuel'}),
+    realization('changes','Uzgodnienia i zmiany projektu','min',1,'specialist','Projekt'),
+    realization('order_hardware','Zamówienie i kompletowanie akcesoriów','artykuł',0,'workshop','Zamówienia',orderStep(0,1,1)),
+    realization('order_parts','Przygotowanie zamówienia formatek','szt.',0,'workshop','Zamówienia',orderStep(30,30,5)),
+    realization('order_boards','Rozpisanie zamówienia według płyt','rodzaj',5,'workshop','Zamówienia'),
+    realization('read_cut','Odczyt wymiaru formatki','szt.',1,'specialist','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
+    realization('own_cut','Wycięcie formatki','szt.',1,'specialist','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
+    realization('supplier_cut','Cięcie płyty od 10 mm w hurtowni','ark.',0,'workshop','Cięcie płyt',{pricingMode:'perUnit',price:50,note:'Tniemy w hurtowni. Pełna cena również za półarkusz.'}),
+    realization('supplier_hdf','Cięcie płyty HDF w hurtowni','ark.',0,'workshop','Cięcie płyt',{pricingMode:'perUnit',price:30,note:'Tniemy w hurtowni. Pełna cena również za półarkusz.'}),
+    realization('wrap','Pakowanie korpusów','szt.',5,'workshop','Przygotowanie do dostawy'),
+    realization('floor','Zabezpieczenie podłogi','montaż',15,'assembly','Organizacja montażu'),
+    realization('tools_in','Wniesienie narzędzi','piętro',0,'assembly','Organizacja montażu',{...orderStep(1,1,5),startHours:0.5}),
+    realization('tools_out','Zniesienie narzędzi','piętro',0,'assembly','Organizacja montażu',{...orderStep(1,1,5),startHours:0.5}),
+    realization('tools_store','Uporządkowanie narzędzi między dniami','przerwa',15,'assembly','Organizacja montażu'),
+    realization('tools_open','Rozłożenie narzędzi po przerwie','przerwa',5,'assembly','Organizacja montażu'),
+    realization('filler_fit','Dopasowanie blendy do ściany','mb',15,'assembly','Dopasowanie na montażu'),
+    realization('filler_length','Skrócenie blendy','szt.',5,'assembly','Dopasowanie na montażu'),
+    realization('plinth','Montaż cokołu','mb',5,'assembly','Dopasowanie na montażu'),
+    realization('plinth_cut','Skrócenie cokołu','szt.',5,'assembly','Dopasowanie na montażu'),
+    realization('countertop','Montaż gotowego blatu','mb',15,'assembly','Blaty'),
+    realization('countertop_join','Uszczelnienie i skręcenie blatów','szt.',30,'assembly','Blaty'),
+    realization('joint_prep_workshop','Przygotowanie wcinki w warsztacie','szt.',30,'workshop','Blaty'),
+    realization('joint_workshop','Wykonanie wcinki w warsztacie','szt.',60,'workshop','Blaty'),
+    realization('bolt_workshop','Gniazdo pod śrubę łączącą w warsztacie','szt.',15,'workshop','Blaty'),
+    realization('joint_prep_site','Przygotowanie wcinki u klienta','szt.',30,'assembly','Blaty'),
+    realization('joint_site','Wykonanie wcinki u klienta','szt.',60,'assembly','Blaty'),
+    realization('bolt_site','Gniazdo pod śrubę łączącą u klienta','szt.',15,'assembly','Blaty'),
+    realization('template','Wykonanie szablonu','szt.',30,'assembly','Dopasowanie na montażu'),
+    realization('countertop_fit_prep','Przygotowanie blatu do obróbki z szablonu','odcinek',15,'assembly','Blaty'),
+    realization('countertop_fit','Obróbka blatu według szablonu','szt.',30,'assembly','Blaty'),
+    realization('appliance_cut','Wycięcie pod zlew lub płytę u klienta','szt.',30,'assembly','Blaty'),
+    realization('sink','Osadzenie i uszczelnienie zlewu','szt.',30,'assembly','Blaty'),
+    realization('silicone','Silikonowanie wykończeniowe','mb',30,'assembly','Odbiór montażu'),
+    realization('cleanup','Sprzątanie końcowe','pomieszczenie',30,'assembly','Odbiór montażu'),
+    realization('handover','Odbiór zabudowy z klientem','odbiór',15,'assembly','Odbiór montażu'),
+    realization('panel_glue_prep','Przygotowanie panelu do wklejenia','szt.',15,'assembly','Panele'),
+    realization('panel_glue','Wklejenie panelu','szt.',30,'assembly','Panele'),
+    realization('panel_screw','Przykręcenie panelu','mb',15,'assembly','Panele'),
+    realization('socket','Wycięcie otworu pod gniazdko','szt.',60,'assembly','Panele'),
+    realization('panel_size_prep','Przygotowanie panelu do docinki','szt.',15,'assembly','Panele'),
+    realization('panel_size','Docięcie wymiaru panelu','wymiar',15,'assembly','Panele'),
+    realization('panel_fit','Dopasowanie nieregularnej krawędzi panelu','mb',15,'assembly','Panele'),
+    realization('led_prep_panel','Przygotowanie frezu w panelu LED','szt.',5,'workshop','LED'),
+    realization('led_prep_cabinet','Analiza i przygotowanie elementu LED w szafce','szt.',5,'workshop','LED'),
+    realization('led_route','Frezowanie pod LED','mb',15,'workshop','LED'),
+    realization('led_profile','Docięcie, nawiercenie i zamocowanie profilu LED','szt.',30,'workshop','LED'),
+    realization('led_panel','Podłączenie panelu LED','szt.',30,'assembly','LED'),
+    realization('led_cabinet','Podłączenie LED w szafce','szt.',30,'assembly','LED'),
+    realization('led_cabinet_strip','Doprowadzenie przewodu do odcinka LED w szafce','szt.',5,'assembly','LED'),
+    realization('led_supply','Podłączenie zasilacza','szt.',15,'assembly','LED'),
+    realization('led_switch','Podłączenie włącznika LED','szt.',30,'assembly','LED'),
+  ];
   const PDF_QUANTITY_SOURCES = [...new Map(DEFAULT_LABOR_DEFINITIONS.filter(row=>String(row.quantitySource || '').startsWith('labor.')).map(row=>[row.quantitySource,{code:row.quantitySource,label:row.name+' — ilość techniczna',unit:'szt.',group:'Normy robocizny',status:'system',calculation:'Odczyt wymagań technicznych szafki; bez zapisywania drugiego licznika.'}])).values()];
 
   window.FC.laborCatalogDefinitions = {
@@ -244,5 +311,6 @@
     PRICING_MODES,
     DEFAULT_HOURLY_RATES,
     DEFAULT_LABOR_DEFINITIONS,
+    realizationSources,
   };
 })();

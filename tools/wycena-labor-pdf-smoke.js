@@ -207,13 +207,22 @@ function main(){
     r.s.Date=class extends Date{constructor(...args){super(...(args.length?args:['2026-11-05T00:00:00.000Z']));}};
     const before=JSON.stringify(original),updated=r.FC.laborCatalog.ensureDefaultDefinitions(original);
     assert.equal(JSON.stringify(original),before);
-    assert.equal(updated.length,145);
+    assert.equal(updated.length,198);
     for(const row of original){
       const expected=JSON.parse(JSON.stringify(row));
       if(['labor_hole_fi60','labor_pipe_cutout','labor_pipe_boxing','labor_vertical_partition_long'].includes(row.id))expected.priceUserEditedAt='2026-11-05T00:00:00.000Z';
       assert.equal(JSON.stringify(updated.find(next=>next.id===row.id)),JSON.stringify(expected),'Only the existing four legacy edited-at markers may change; all prices, norms and other fields stay exact');
     }
     assert.equal(JSON.stringify(r.FC.laborCatalog.ensureDefaultDefinitions(updated)),JSON.stringify(updated));
+    // Positive factory fees are shipped prices. Startup never stamps them as user edits.
+    const fees=r.FC.laborCatalog.DEFAULT_LABOR_DEFINITIONS.filter(row=>['realization_supplier_cut','realization_supplier_hdf'].includes(row.id));
+    assert.deepEqual(Array.from(fees,row=>row.price),[50,30]);
+    for(const fee of fees){
+      const merged=r.FC.laborCatalog.ensureDefaultDefinitions([fee]).find(row=>row.id===fee.id);
+      assert.equal(merged.price,fee.price);assert.equal(merged.starterPrice,true);assert.equal(merged.priceUserEditedAt,'');
+      const edited=r.FC.laborCatalog.ensureDefaultDefinitions([{...fee,price:fee.price+5}]).find(row=>row.id===fee.id);
+      assert.equal(edited.price,fee.price+5);assert.equal(edited.starterPrice,false);assert.ok(edited.priceUserEditedAt);
+    }
     console.log('PASS existing catalog save normalizer appends PDF definitions idempotently and preserves original prices/norms/IDs and the four existing legacy timestamp rules');
   }
   });

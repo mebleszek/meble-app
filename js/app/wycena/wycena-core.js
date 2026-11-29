@@ -96,10 +96,14 @@
     const calculationOptions=options && options.pcvMode==='project' ? {pcvMode:'project',projectId:options.projectId} : {};
     let roomRevision=null,roomSelection=null;
     const initialDraft=calculationOptions.pcvMode==='project' ? FC.projectPcvResolver.draftSelection() : null;
+    const realization=FC.realizationSettings?.capture();
+    if(realization)calculationOptions.realization=realization.initial;
     const assertCurrent=()=>{
       if(nav && context)nav.assertCalculationCurrent(context);
       if(roomRevision!==null)FC.roomQuoteSources.assertRevision(roomSelection,roomRevision);
       if(options && options.assertCurrent)options.assertCurrent();
+      if(realization && JSON.stringify(FC.realizationSettings.capture())!==JSON.stringify(realization))
+        throw createQuoteValidationError('realization_changed','Dane realizacji zmieniły się','Ponów obliczenie na aktualnych danych.');
       if(calculationOptions.pcvMode==='project' && FC.projectPcvResolver.draftSelection()!==initialDraft){
         throw createQuoteValidationError('calculation_scope_changed','Zakres wyceny zmienił się','Ponów obliczenie dla aktualnego zakresu.');
       }
@@ -141,7 +145,8 @@
     const collectRemaining = ()=>{
     sectionStart = perfNow();
     const elementLines = deps.lines.collectElementLines(normalizedSelection);
-    const accessoryLines = deps.lines.collectAccessories(selectedRooms);
+    let accessoryCatalog;
+    const accessoryLines = deps.lines.collectAccessories(selectedRooms,rows=>{accessoryCatalog=rows;});
     const agdLines = deps.lines.collectBuiltInAppliances(selectedRooms);
     const quoteRateLines = deps.offer.collectQuoteRateLines();
     perf.timingsMs.accessories = roundMs(perfNow() - sectionStart);
@@ -155,9 +160,14 @@
     const carryingLines = deps.labor && typeof deps.labor.collectCarryingLines === 'function' ? deps.labor.collectCarryingLines(selectedRooms) : [];
     perf.timingsMs.labor = roundMs(perfNow() - sectionStart);
 
+    const catalog=FC.catalogSelectors?.getQuoteRates?.()||[];
+    const transport=FC.investorTransport?.getCurrentTransportContext?.();
+    const extra=FC.realizationQuote?.collect({selectedRooms,project:deps.source.project?.(),materialScope:normalizedSelection.materialScope,
+      materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial,services:draft.services,transport,stock:catalog,toolsDaily:draft.commercial?.toolsDaily===true});
+    if(extra){quoteRateLines.push(...extra.work);accessoryLines.push(...extra.bought);}
     const workPlan = deps.workPlan.build({selectedRooms,
       collections:{labor:laborLines,project:projectLines,carrying:carryingLines,agdServices:agdLines,quoteRates:quoteRateLines},
-      catalog:FC.catalogSelectors?.getQuoteRates?.() || [],transport:FC.investorTransport?.getCurrentTransportContext?.(),helperHours:draft.helperHours,services:draft.services,billBreaks:draft.commercial?.billBreaks!==false,materialScope:normalizedSelection.materialScope});
+      catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours:draft.helperHours,services:draft.services,billBreaks:draft.commercial?.billBreaks!==false,materialScope:normalizedSelection.materialScope});
     return {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan};
     };
     const collectCatalogRemaining = ()=> FC.catalogSelectors?.withReadSnapshot
@@ -168,6 +178,8 @@
     const incomplete=[laborLines,projectLines,carryingLines,agdLines,quoteRateLines].flat().flatMap(row=>Array.isArray(row.details)?row.details:[row]).filter(row=>row.sourceKind==='automatic-blocked');
     if(incomplete.length)throw createQuoteValidationError('labor_automation_incomplete','Niekompletna automatyka','Nie zapisano nowej wyceny. Uzupełnij dane lub rozstrzygnij konflikt: '+incomplete.map(row=>row.name).join(', '));
     const commercial = deps.offer.collectCommercialDraft(draft);
+    const paid=realization && FC.realizationSettings.paid(realization.initial);
+    if(paid>0)commercial.paidMeasurement=paid;
     const calculationRegister = FC.quoteCalculationRegister && typeof FC.quoteCalculationRegister.buildRegister === 'function'
       ? FC.quoteCalculationRegister.buildRegister({
           materials: materialLines,

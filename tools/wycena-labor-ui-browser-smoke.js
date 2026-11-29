@@ -5,7 +5,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'..');
 const http=require('node:http');
 const css=fs.readdirSync(path.join(root,'css')).filter(name=>name.endsWith('.css')).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
-const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics',
+ 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
 function check(){
   const assert=(yes,message)=>{if(!yes)throw Error(message);};
   const FC=window.FC,draft={id:'synthetic',type:'stojąca',subType:'standardowa',details:{shelves:4}};
@@ -27,6 +28,68 @@ function check(){
   assert(help&&help.getAttribute('aria-label'),'Accessible norm help');help.click();assert(window.helpPayload.message.includes('5 min'),'Help contains approved preparation');
   assert(!document.querySelector('#priceListItems input'),'No arbitrary new duration input');
   document.getElementById('result').textContent='PASS';
+}
+async function checkRealizationControls(){
+  const FC=window.FC,host=document.getElementById('component'),key='lf_realization_fixture';
+  const assert=(value,label)=>{if(!value)throw Error(label);};
+  let current='synthetic-flat';
+  FC.investorPersistence={
+    getCurrentInvestorId:()=>current,
+    getInvestorById:id=>({id,realization:JSON.parse(localStorage.getItem(key)||'{}')[id]}),
+    saveInvestorPatch(id,patch){
+      const all=JSON.parse(localStorage.getItem(key)||'{}');
+      all[id]=patch.realization;
+      localStorage.setItem(key,JSON.stringify(all));
+      return {id,...patch};
+    },
+  };
+  FC.investorTransport={getCurrentTransportContext:()=>({durationKnown:true,rawDurationMin:20.5,oneWayKm:18.5,transport:{distanceKm:'18.5'}})};
+  FC.utils={h:(tag,attrs={})=>{
+    const element=document.createElement(tag);
+    for(const [key,value] of Object.entries(attrs))if(key==='text')element.textContent=value;
+    else element.setAttribute(key,String(value));
+    return element;
+  }};
+  window.h=FC.utils.h;
+  const wait=async check=>{for(let i=0;i<100;i++){if(check())return;await new Promise(resolve=>setTimeout(resolve,15));}throw Error('Realization form timed out');};
+  const clickLabel=(scope,label)=>[...scope.querySelectorAll('button')].find(button=>button.textContent===label).click();
+  const change=(control,value)=>{control.value=String(value);control.dispatchEvent(new Event('change',{bubbles:true}));};
+  host.replaceChildren();FC.realizationVisitView.render(host,FC.utils.h);
+  clickLabel(host,'Dodaj wizytę');
+  let form=document.querySelector('.panel-box form');
+  const values=form.querySelectorAll('input[type=time]');
+  values[0].value='09:00';values[1].value='10:12';
+  assert(form.querySelector('input[type=number]').value==='41','Round-trip duration remains editable');
+  clickLabel(form,'Zapisz');
+  await wait(()=>!document.querySelector('.panel-box form'));
+  assert(FC.realizationSettings.surveyFacts(FC.realizationSettings.read()).survey===75,'Round the visit separately');
+  clickLabel(host,'Dodaj wpłatę');form=document.querySelector('.panel-box form');form.querySelector('input').value='500';
+  clickLabel(form,'Zapisz');await wait(()=>!document.querySelector('.panel-box form'));
+  assert(FC.realizationSettings.paid(FC.realizationSettings.read())===500,'Persist payment without creating quotation');
+  host.querySelectorAll('input[type=checkbox]')[1].click();
+  await wait(()=>FC.realizationSettings.paid(FC.realizationSettings.read())===0);
+  current='second-flat';assert(!FC.realizationSettings.read().visits.length,'New address has no visits');
+  current='synthetic-flat';assert(FC.realizationSettings.read().payments[0].settled,'Read confirmed settlement on reopen');
+  FC.wycenaCoreCatalog={materialPriceLookup:()=>({id:'plyta',materialType:'laminat'})};
+  const accordion=FC.rozrysAccordion.createMaterialAccordionSection('Płyta biała',{open:true},{});
+  host.append(accordion.wrap);
+  const radio=host.querySelector('input[value="own"]');radio.click();
+  await wait(()=>FC.realizationSettings.read().cutting.plyta==='own');
+  assert(!host.querySelector('input[value="supplier"]').checked,'Material settings are mutually exclusive');
+  FC.cabinetCutlist={getCabinetCutList:()=>[{name:'Bok',partRoleIds:['body.side.left','body.side.right'],a:80,b:60}]};
+  const draft={details:{}};
+  FC.realizationDrawingView.cabinetForm(host,draft,'fixture-room');
+  const led=host.querySelector('details:last-child');led.open=true;
+  led.querySelector('input[name="left"]').click();change(led.querySelector('select[name="switch"]'),'integrated');
+  assert(draft.details.cabinetLed.left && draft.details.cabinetLed.switch==='integrated','Save cabinet LED from controls');
+  const fields=document.createElement('form');
+  FC.realizationDrawingView.surfaceForm(fields,{kind:'wall',sections:[{length:1800,height:600}]});
+  host.append(fields);fields.querySelector('[name=workLed]').click();fields.querySelector('[name=workSockets]').value='2';
+  const panel=FC.realizationDrawingView.readSurface({kind:'wall'},new FormData(fields));
+  assert(panel.glued && panel.lighting.enabled && panel.sockets===2,'Glued wall panel can carry LED and socket cutouts');
+  const finish=FC.realizationDrawingView.finishForm({fillerFit:2.4,plinth:3,silicone:1.2});
+  assert(FC.realizationDrawingView.readFinish(new FormData(finish)).fillerFit===2.4,'Keep decimal metres for assembly');
+  localStorage.removeItem(key);
 }
 function checkQuotaAndEquations(infoBoxSource,diagnosticsOnly){
   const assert=(yes,message)=>{if(!yes)throw Error(message);};
@@ -84,7 +147,7 @@ try{
   const {openBrowserDevice}=await import('./helpers/local-first-browser.mjs');
   const infoBoxSource=fs.readFileSync(path.join(root,'js/app/ui/info-box.js'),'utf8');
   const diagnosticsOnly=process.argv.includes('--diagnostics-only');
-  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><div id="component"></div><div id="priceListItems"></div><pre id="result"></pre><script>window.FC={infoBox:{open:value=>window.helpPayload=value},priceModalContext:{byId:id=>document.getElementById(id),currentListKind:()=>"quoteRates",filteredPriceList:()=>[{id:"synthetic-help",name:"Synthetic norm",price:0,note:"5 min przygotowania"}],openPriceItemModal:()=>{}}};\n'+js+'\nwindow.lfReady=true;window.runLaborFixture=()=>{try{'+(diagnosticsOnly?'':'('+check.toString()+')();')+'('+checkQuotaAndEquations.toString()+')('+JSON.stringify(infoBoxSource)+','+diagnosticsOnly+');document.getElementById("result").textContent="PASS";}catch(error){document.getElementById("result").textContent="FAIL: "+error.stack;}};</script>';
+  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><div id="component"></div><div id="priceListItems"></div><pre id="result"></pre><script>window.FC={infoBox:{open:value=>window.helpPayload=value},priceModalContext:{byId:id=>document.getElementById(id),currentListKind:()=>"quoteRates",filteredPriceList:()=>[{id:"synthetic-help",name:"Synthetic norm",price:0,note:"5 min przygotowania"}],openPriceItemModal:()=>{}}};\n'+js+'\nwindow.lfReady=true;window.runLaborFixture=async()=>{try{'+(diagnosticsOnly?'':'('+check.toString()+')();await ('+checkRealizationControls.toString()+')();')+'('+checkQuotaAndEquations.toString()+')('+JSON.stringify(infoBoxSource)+','+diagnosticsOnly+');document.getElementById("result").textContent="PASS";}catch(error){document.getElementById("result").textContent="FAIL: "+error.stack;}};</script>';
   // HTTP is a genuine origin for native storage and works in managed browsers
   // which deliberately disallow file://. No policy or browser security changes.
   server=http.createServer((req,res)=>{if(req.url!=='/fixture.html'){res.writeHead(404);res.end();return;}res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(html);});
@@ -97,7 +160,7 @@ try{
     try{
       await browser.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<400});
       await browser.send('Emulation.setUserAgentOverride',{userAgent:ua});
-      const result=await browser.evaluate('runLaborFixture();document.getElementById("result").textContent');
+      const result=await browser.evaluate('runLaborFixture().then(()=>document.getElementById("result").textContent)');
       assert.equal(result,'PASS',profile+': '+result);console.log('PASS real Chromium components: '+profile);
     }finally{await browser.close();}
   }

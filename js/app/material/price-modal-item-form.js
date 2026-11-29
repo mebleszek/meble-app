@@ -310,7 +310,8 @@
       addPreviewRow(rows, 'Czas', `${formatLaborTime(readNumber('laborTimeBlockHours'))} bazowo · mnożnik x${readNumber('laborDefaultMultiplier') === '' ? 1 : Math.max(0,Number(readNumber('laborDefaultMultiplier')) || 0)}`);
       addPreviewRow(rows, 'Stawka', laborRateLabel(readString('laborRateType')));
     }
-    addPreviewRow(rows, 'Warunki', conditionsHumanText());
+    const cutMode={realization_read_cut:'Tniemy u nas',realization_own_cut:'Tniemy u nas',realization_supplier_cut:'Tniemy w hurtowni · płyta od 10 mm',realization_supplier_hdf:'Tniemy w hurtowni · HDF'};
+    addPreviewRow(rows, 'Warunki', cutMode[currentEditedItem()?.id]||conditionsHumanText());
     addPreviewRow(rows, 'Zapis', 'WYCENA czyta te wartości z aktualnej szafki przez workQuantityFacts; nie tworzy drugiej kopii danych szafki.');
     preview.appendChild(title);
     preview.appendChild(rows);
@@ -488,6 +489,7 @@
     if(!material)return;
     const sheet=['laminat','hdf'].includes(readString('formMaterialType').toLowerCase());
     setBlockVisible('formMaterialSheetWrap',sheet);
+    setWrapperVisible('formMaterialOwnCutMarkup',sheet);
     const markup=readString('formMaterialPricingMode')==='markup',price=ctx.byId('formPrice');
     const purchase=Math.max(0,Number(readNumber('formMaterialPurchasePrice'))||0),percent=Math.max(0,Number(readNumber('formMaterialMarkup'))||0);
     setWrapperVisible('formMaterialMarkup',markup);
@@ -507,7 +509,7 @@
       price:normalizePriceValue(ctx.byId('formPrice') && ctx.byId('formPrice').value),
       priceUnit,
       ...(readString('formMaterialPurchasePrice')===''?{}:{purchasePrice:Math.max(0,Number(readNumber('formMaterialPurchasePrice'))||0)}),pricingMode:readString('formMaterialPricingMode')==='markup'?'markup':'manual',markupPercent:Math.max(0,Number(readNumber('formMaterialMarkup'))||0),
-      ...(['laminat','hdf'].includes(materialType.toLowerCase())?{billingIncrement:readString('formMaterialBillingIncrement')||(materialType==='hdf'?'m2':'sheet'),sheetWidthMm:Number(readNumber('formMaterialSheetWidth')),sheetHeightMm:Number(readNumber('formMaterialSheetHeight')),thicknessMm:Number(readNumber('formMaterialThickness'))}:{}),
+      ...(['laminat','hdf'].includes(materialType.toLowerCase())?{billingIncrement:readString('formMaterialBillingIncrement')||(materialType==='hdf'?'m2':'sheet'),sheetWidthMm:Number(readNumber('formMaterialSheetWidth')),sheetHeightMm:Number(readNumber('formMaterialSheetHeight')),thicknessMm:Number(readNumber('formMaterialThickness')),...(ctx.byId('formMaterialOwnCutMarkup')&&readString('formMaterialOwnCutMarkup')!==''?{ownCutMarkupPercent:Math.max(0,Number(readNumber('formMaterialOwnCutMarkup'))||0)}:{})}:{}),
       ...(priceUnit==='mb'?{edgeWastePercent:Math.max(0,Number(readNumber('formEdgeWastePercent'))||0)}:{}),
       hasGrain:!!(ctx.byId('formHasGrain') && ctx.byId('formHasGrain').checked)
     };
@@ -620,7 +622,7 @@
 
   function wireItemDirtyEvents(){
     [
-      'formMaterialPurchasePrice','formMaterialPricingMode','formMaterialMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formServicePrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
+      'formMaterialPurchasePrice','formMaterialPricingMode','formMaterialMarkup','formMaterialOwnCutMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formPrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
       'laborAutomationMode','laborPricingMode','laborRateType','laborTimeBlockHours','laborDefaultMultiplier','laborQuantitySource','laborQuantityMode','laborTierText',
       'laborStartPrice','laborIncludedQty','laborStartHours','laborStartQty','laborStepEveryQty','laborStepHours','laborVolumePricePerM3','laborVolumeTimeMode','laborVolumeTimePerM3',
       'laborVolumeTimeTierText','laborActive','laborInternalOnly','laborBillingScope','laborDailyStages','formEdgeWastePercent','laborMinimumLevels','laborLiftLevels','laborDisassemblyWeightKg','laborBreakAfterHours','laborWorkdayHours','laborUnitPriceSource'
@@ -660,7 +662,7 @@
     setValue('formEdgeWastePercent',item?.edgeWastePercent??10);syncEdgeWaste();
     if(ctx.byId('formHasGrain')) ctx.byId('formHasGrain').checked = !!(item && item.hasGrain);
     setValue('formMaterialPurchasePrice',item?.purchasePrice??'');setValue('formMaterialPricingMode',item?.pricingMode==='markup'?'markup':'manual');setValue('formMaterialMarkup',item?.markupPercent??0);
-    setValue('formMaterialBillingIncrement',item?.billingIncrement||(materialType==='hdf'?'m2':'sheet'));
+    setValue('formMaterialBillingIncrement',item?.billingIncrement||(materialType==='hdf'?'m2':'sheet'));setValue('formMaterialOwnCutMarkup',item?.ownCutMarkupPercent??100);
     const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(item?.name||'',2800,2070)||{width:2800,height:2070};
     setValue('formMaterialSheetWidth',item?.sheetWidthMm??format.width);setValue('formMaterialSheetHeight',item?.sheetHeightMm??format.height);setValue('formMaterialThickness',item?.thicknessMm??(materialType==='hdf'?3:18));syncMaterialPricing();
   }

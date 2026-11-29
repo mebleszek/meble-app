@@ -171,6 +171,10 @@
       ['Suma przed rabatem', totals.subtotal, 'total'],
       ['Rabat', totals.discount, 'discount'],
       ['Razem', totals.grand, 'total'],
+      ...(totals.paidMeasurement>0?[
+        ['Wpłacono za pomiar',totals.paidMeasurement,'total'],
+        ['Pozostało do zapłaty',totals.amountDue,'total'],
+      ]:[]),
     ].forEach(([label, value, detailSection], index, arr)=>{
       const row = h('div', { class:`quote-totals__row${index === arr.length - 1 ? ' quote-totals__row--grand' : ''}`, 'data-quote-detail-section':detailSection, role:'button', tabindex:'0' });
       row.appendChild(h('span', { text:label }));

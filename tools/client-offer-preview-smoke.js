@@ -12,11 +12,11 @@ function fail(message, details){
 }
 function assert(cond, msg, details){ if(!cond) fail(msg, details); }
 
-const version = '20260628_drawer_systems_materials_v1';
+const {versions}=require('./script-versions');
 const index = read('index.html');
-assert(index.includes(version), 'index.html nie ma cache-bustingu podglądu oferty klienta');
-assert(index.includes('js/app/quote/quote-client-offer-model.js?v=' + version), 'index.html nie ładuje modułu quote-client-offer-model');
-assert(index.includes('js/app/quote/quote-client-preview.js?v=' + version), 'index.html nie ładuje modułu quote-client-preview');
+for(const file of ['js/app/quote/quote-client-offer-model.js','js/app/quote/quote-client-preview.js']){
+  assert(versions[file]&&index.includes(file+'?v='+versions[file]),'index.html musi wskazywać aktualną wersję '+file);
+}
 assert(index.indexOf('quote-client-offer-model.js') < index.indexOf('quote-snapshot.js'), 'Model oferty klienta musi ładować się przed quote-snapshot');
 const shell = read('js/app/wycena/wycena-tab-shell.js');
 assert(shell.includes('Podgląd oferty'), 'Topbar WYCENY nie ma przycisku Podgląd oferty');
@@ -99,7 +99,7 @@ const frozenSnapshot = sandbox.FC.quoteSnapshot.buildSnapshot({
   projectRecord:{ id:'p2', title:'Projekt zamrożony', investorId:'inv2' },
   selectedRooms:['kuchnia'],
   roomLabels:['Kuchnia'],
-  commercial:{ versionName:'Oferta zamrożona', offerValidity:'10 dni', leadTime:'5 tygodni', deliveryTerms:'Transport według wyceny', customerNote:'Kolor do potwierdzenia' },
+  commercial:{ versionName:'Oferta zamrożona', offerValidity:'10 dni', leadTime:'5 tygodni', deliveryTerms:'Transport według wyceny', customerNote:'Kolor do potwierdzenia', paidMeasurement:500 },
   totals:{ grand:9999 },
   materialLines:[{ name:'Egger W1100', subsection:'Płyta', qty:2, unit:'ark.' }],
   accessoryLines:[{ name:'Blum TANDEM 500', qty:1, unit:'kpl.', subsection:'Prowadnice' }],
@@ -111,6 +111,7 @@ assert(frozenSnapshot.clientOffer && frozenSnapshot.clientOffer.client && frozen
 sandbox.projectData.kuchnia.cabinets.push({ id:'late', number:99, type:'wisząca', bodyColor:'Zmienione po ofercie' });
 sandbox.FC.companyProfile.read = ()=> ({ company:{ displayName:'Inna firma po zmianie', phone:'000' } });
 const frozenSummary = sandbox.FC.quoteClientPreview.buildSummaryData(frozenSnapshot);
+assert(frozenSummary.paidMeasurement === 500 && frozenSummary.amountDue === 9499, 'Podgląd pokazuje wpłatę i pozostałą kwotę z zapisanej wyceny');
 assert(frozenSummary.company.displayName === 'Stolarnia Format', 'Podgląd nie może brać zmienionej firmy po zapisaniu snapshotu');
 assert(frozenSummary.clientAddress.includes('Stary adres'), 'Podgląd nie może brać zmienionego adresu po zapisaniu snapshotu');
 assert(frozenSummary.zones.find((z)=> z.key === 'upper').count === 1, 'Podgląd ma pokazać zamrożoną liczbę szafek, nie aktualny projekt po zmianach');

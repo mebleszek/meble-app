@@ -171,7 +171,7 @@ test('Synchronous catalog view normalizes each list once, rejects changes and ca
 test('Independent room labor shares verified sources and preserves complete ordinary quantities and prices',async()=>{
  const r=runtime(),fc=r.FC,s=r.s,vm=require('node:vm'),fs=require('node:fs');
  s.TextEncoder=TextEncoder;s.TextDecoder=TextDecoder;s.crypto=require('node:crypto').webcrypto;
- for(const file of ['project/project-local-room-contract','project/project-export-contract','cloud/cloud-pilot-contract','project/room-project-model','project/room-project-store','project/room-quote-sources'])vm.runInContext(fs.readFileSync('js/app/'+file+'.js','utf8'),s,{filename:file});
+ for(const file of ['project/project-local-room-contract','project/project-export-contract','cloud/cloud-pilot-contract','project/room-project-model','project/room-project-store','project/room-quote-sources','material/material-part-options'])vm.runInContext(fs.readFileSync('js/app/'+file+'.js','utf8'),s,{filename:file});
  const prior=fc.projectStore.getById('A');
  const records=prior.projectData.meta.roomOrder.map((id,index)=>{
   const room=clone(prior.projectData[id]);
@@ -208,6 +208,14 @@ test('Independent room labor shares verified sources and preserves complete ordi
  assert.equal(s.localStorage.getItem('fc_projects_v1'),before,'Derived calculations must not rewrite a room project');
  assert.equal(JSON.stringify(s.projectData),beforeRam,'Quoting detached independent rooms must not warm or replace the active RAM project');
  assert.equal(result.selectedRooms.length,2);
+ let activitySources=0;
+ const observedSource=fc.roomProjectModel.quoteSource;
+ fc.roomProjectModel.quoteSource=function(...args){activitySources++;return observedSource.apply(this,args);};
+ try{
+  const plan=fc.workQuantityPrepared.withCalculationRead(()=>fc.projectPcvOverrides.withCalculationRead(()=>fc.laborWorkPlan.collect([rooms[0]])));
+  assert.ok(plan.collections.quoteRates.some(row=>row.id==='realization_order_parts'&&row.qty>0),'Activities count actual cut parts without generating the paid layout');
+  assert.ok(activitySources>0&&activitySources<=2,'Activities share the all-room and current-room source reads: '+activitySources);
+ }finally{fc.roomProjectModel.quoteSource=observedSource;}
  const collectAccessories=fc.wycenaCoreLines.collectAccessories,thickness=fc.materialCommon.FC_BOARD_THICKNESS_CM;
  fc.wycenaCoreLines.collectAccessories=function(...args){const value=collectAccessories.apply(this,args);fc.materialCommon.FC_BOARD_THICKNESS_CM=2;return value;};
  try{

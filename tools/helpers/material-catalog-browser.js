@@ -19,7 +19,11 @@ module.exports=async({browser,tap,until,fill,abortNextProjectWrite,reopenOffline
  await tap('#priceItemSaveBtn');await until('!!document.querySelector(".confirm-box")');await tap('.confirm-box .is-success');await until('document.getElementById("priceItemModal").style.display!=="flex"&&!window.FC.applicationStartup.inspect().transactionPending');
  const row=await evaluate('window.FC.catalogSelectors.findSheetMaterial("HDF 3mm biała")');assert.equal(row.id,'m4');assert.equal(row.name,'HDF test');assert.equal(row.price,15);assert.equal(row.sheetWidthMm,2500);assert.equal(row.billingIncrement,'m2');
  await tap('#priceModal [data-action="close-price"]');await until('document.getElementById("priceModal").style.display!=="flex"');
- const quote=await evaluate(`window.FC.wycenaCore.collectQuoteData({selection:{selectedRooms:[window.FC.investors.readAll()[0].rooms[0].id]}}).then(q=>q.materialLines.find(row=>row.materialId==='m4'))`);assert.ok(quote);assert.equal(quote.unitPrice,15);assert.equal(quote.qty,Math.ceil(quote.billedAreaM2));assert.ok(quote.total>0);
+ const quote=await evaluate(`window.FC.wycenaCore.collectQuoteData({selection:{selectedRooms:[window.FC.investors.readAll()[0].rooms[0].id]}}).then(q=>q.materialLines.find(row=>row.materialId==='m4'))`);
+ assert.ok(quote);assert.equal(quote.realization.mode,'supplier');assert.equal(quote.unit,'ark.');
+ const areaPerSheet=2.5*1.25;
+ assert.equal(quote.unitPrice,15*areaPerSheet,'Use the same saved customer price per m² for the full supplier sheet');
+ assert.equal(quote.qty,Math.ceil(quote.equivalentSheets));assert.equal(quote.billedAreaM2,quote.qty*areaPerSheet);assert.ok(quote.total>0);
  const after=await evaluate('localProof()');assert.deepEqual(after.raw,before.raw);assert.equal(app(after).fc_quote_snapshots_v1,app(before).fc_quote_snapshots_v1);for(const name of ['replicas','protected','outbox'])assert.deepEqual(after.tables[name],before.tables[name]);
  browser=await reopenOffline();assert.equal(await evaluate('window.FC.catalogSelectors.findSheetMaterial("HDF 3mm biała").price'),15);assert.deepEqual(await evaluate('window.FC.rozrysStock.getLargestSheetFormatForMaterial("HDF 3mm biała",2800,2070)'),{width:2500,height:1250,qty:0,materialId:'m4',thickness:3});
  assert.equal(await evaluate('JSON.stringify(window.FC.quoteSnapshotStore.readAll())'),app(after).fc_quote_snapshots_v1);

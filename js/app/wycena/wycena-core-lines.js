@@ -598,16 +598,18 @@
     });
   }
 
-  function collectAccessories(selectedRooms){
+  function collectAccessories(selectedRooms,onCatalogRead){
     const parent=technicalRead,definitions=getHardwareTechnicalDefinitions();
     technicalRead=FC.hardwareTechnicalParams?.createReadSnapshot?.(definitions)||null;
-    try{ return collectAccessoriesCurrent(selectedRooms); }
+    try{ return collectAccessoriesCurrent(selectedRooms,onCatalogRead); }
     finally{ technicalRead=parent; }
   }
-  function collectAccessoriesCurrent(selectedRooms){
+  function collectAccessoriesCurrent(selectedRooms,onCatalogRead){
     const rows = new Map();
     const definitions=getHardwareTechnicalDefinitions(),context={hardwareTechnicalParams:definitions,hardwareSuppliers:[],describeTechnical:FC.hardwareTechnicalParams?.createLegacyDescriber?.(definitions)}; // One synchronous snapshot, never retained across edits/await.
-    const catalogRows = getAccessoryCatalogRows().map(row=>normalizeCandidateItem(row,context));
+    const sourceCatalog = getAccessoryCatalogRows();
+    onCatalogRead?.(sourceCatalog);
+    const catalogRows = sourceCatalog.map(row=>normalizeCandidateItem(row,context));
     const cabs = source.selectedCabinets(selectedRooms);
     cabs.forEach(({ roomId, roomLabel:rl, cabinet })=>{
       const parts = collectAccessoryPartsForCabinet(roomId, cabinet);

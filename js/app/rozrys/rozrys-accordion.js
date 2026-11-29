@@ -78,6 +78,30 @@
     grainRow.appendChild(exceptionsBtn);
 
     const body = h('div', { class:'rozrys-material-accordion__body' });
+    const priceItem=FC.wycenaCoreCatalog?.materialPriceLookup?.(material);
+    if(FC.realizationSettings && FC.investorPersistence?.getCurrentInvestorId() && ['laminat','hdf'].includes(priceItem?.materialType)){
+      const row=h('div',{class:'rozrys-material-accordion__grain-row'});
+      const toggle=h('label',{class:'rozrys-material-accordion__grain-toggle'});
+      const own=h('input',{type:'radio',name:'realization-cut-'+priceItem.id,value:'own'});
+      const supplier=h('input',{type:'radio',name:own.name,value:'supplier'});
+      const supplierLabel=h('label',{class:'rozrys-material-accordion__grain-toggle'});
+      toggle.append(own,h('span',{text:'Tniemy u nas'}));
+      supplierLabel.append(supplier,h('span',{text:'Tniemy w hurtowni'}));
+      row.append(toggle,supplierLabel);
+      body.appendChild(row);
+      const show=mode=>{own.checked=mode==='own';supplier.checked=!own.checked;};
+      show(FC.realizationSettings.read().cutting[priceItem.id]);
+      for(const choice of [own,supplier])choice.addEventListener('change',async ()=>{
+        const witness=FC.realizationSettings.capture();
+        own.disabled=supplier.disabled=true;
+        try{
+          if(!await FC.realizationSettings.save(witness,data=>({...data,cutting:{...data.cutting,[priceItem.id]:choice.value}})))throw Error('SAVE_UNCONFIRMED');
+        }catch(error){
+          show(witness.initial.cutting[priceItem.id]);
+          FC.infoBox?.open({title:'Nie zapisano miejsca cięcia',okOnly:true});
+        }finally{own.disabled=supplier.disabled=false;}
+      });
+    }
     function setOpenState(open, notify){
       const isOpen = !!open;
       wrap.classList.toggle('is-open', isOpen);

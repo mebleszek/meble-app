@@ -115,6 +115,7 @@
       versionName,
       preliminary,
       billBreaks:value.billBreaks!==false,
+      ...(value.toolsDaily===true?{toolsDaily:true}:{}),
       discountPercent,
       discountAmount,
       offerValidity: String(value.offerValidity || '').trim(),

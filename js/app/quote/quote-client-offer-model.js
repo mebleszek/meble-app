@@ -261,7 +261,7 @@
         materialScopeMode:text(snap.scope && snap.scope.materialScopeMode) || 'both',
       },
       commercial,
-      totals:{ grand:Math.max(0, num(snap.totals && snap.totals.grand, 0)) },
+      totals:snap.totals,
       zones:collectZoneData(snap, opts),
       materials:materialRowsForClient(snap),
       accessories:aggregateLines(snap.lines && snap.lines.accessories, 'szt.'),
@@ -342,7 +342,12 @@
         materialScopeMode:text(scope.materialScopeMode) || 'both',
       },
       commercial,
-      totals:{ grand:Math.max(0, num(src.totals && src.totals.grand, src.grand || 0)) },
+      totals:{
+        grand:Math.max(0,num(src.totals?.grand,src.grand||0)),
+        ...(num(src.totals?.paidMeasurement,0)>0?{
+          paidMeasurement:num(src.totals.paidMeasurement,0),amountDue:Math.max(0,num(src.totals.amountDue,0)),
+        }:{})
+      },
       zones:ZONES.map((meta)=> zoneMap.get(meta.key) || makeZoneBucket(meta)),
       materials:normalizeMaterials(src.materials),
       accessories:safeArray(src.accessories).map(normalizeLine).filter((row)=> row.name),

@@ -248,7 +248,7 @@
       manufacturer: normalizeText(src.manufacturer),
       symbol: normalizeText(src.symbol),
       name: normalizeText(src.name),
-      price,...(src.purchasePrice==null?{}:{purchasePrice}),...(src.pricingMode==null?{}:{pricingMode}),...(src.markupPercent==null?{}:{markupPercent}),
+      price,...(src.purchasePrice==null?{}:{purchasePrice}),...(src.pricingMode==null?{}:{pricingMode}),...(src.markupPercent==null?{}:{markupPercent}),...(src.ownCutMarkupPercent==null?{}:{ownCutMarkupPercent:Math.max(0,Number(src.ownCutMarkupPercent)||0)}),
       priceUnit:unit,
       ...(src.aliases==null?{}:{aliases:Array.from(new Set((Array.isArray(src.aliases)?src.aliases:[]).map(normalizeText).filter(Boolean)))}),
       ...(sheet?{

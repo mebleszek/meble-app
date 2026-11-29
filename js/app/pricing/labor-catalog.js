@@ -72,7 +72,10 @@
       const scoreB = explicitEditRank(b) + (text(b && b.id) === text(def && def.id) ? 0.5 : 0);
       return scoreB - scoreA;
     })[0] || canonical || def || {};
-    const userEdited = rows.some((row)=> hasExplicitPriceEdit(row) || Number(row && row.price) > 0 || row && row.active === false);
+    const userEdited = rows.some(row=>{
+      const unchangedFactoryPrice=row===canonical&&row.starterPrice===true&&Number(row.price)===Number(def.price);
+      return hasExplicitPriceEdit(row)||row.active===false||Number(row.price)>0&&!unchangedFactoryPrice;
+    });
     const editedAt = rows.map((row)=> text(row && (row.priceUserEditedAt || row.userEditedAt))).filter(Boolean).sort().pop() || text(preferred && preferred.priceUserEditedAt || preferred && preferred.userEditedAt);
     const merged = Object.assign({}, def || {}, canonical || {}, preferred || {}, {
       id:text(def && def.id) || text(preferred && preferred.id),

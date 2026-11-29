@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Wycena od pomiaru do odbioru — 29.11.2026
+
+- W WYCENIE zapis wizyt i wpłat jest osobny dla każdego adresu inwestora. Rozliczenie pozycji zostawia wpis w historii oraz wyłącza go z kolejnej wyceny. Wpłata pomniejsza kwotę do zapłaty po rabatach. Wizyta bez dojazdu korzysta ze stawki specjalistycznej, a pomiar u klienta i czas jazdy ze stawki warsztatowej. Czas wizyty i jazdy zaokrągla się osobno do 5 minut w górę.
+- ROZRYS pozwala wybrać miejsce cięcia dla danej płyty. Cięcie w warsztacie bierze powierzchnię formatek do 0,1 m² w górę i czas pracy od liczby formatek. Hurtownia nalicza opłatę od arkusza z rozkroju, również gdy wykorzystano pół arkusza. Pozycje zamówień wynikają z liczby formatek, wariantów płyt oraz różnych akcesoriów. Posiadane zapasy nie zmniejszają liczby tych czynności.
+- RYSUNEK dostarcza zakres prac przy blatach, panelach i pracach wykończeniowych. Opcje LED w szafce korzystają z wymiarów jej boków, wieńców, trawersów i dostępnych przegród konstrukcyjnych. Koszty montażowe korzystają ze wspólnego harmonogramu i obejmują również ochronę podłogi, narzędzia, sprzątanie oraz odbiór. Zapisane oferty zachowują wcześniejsze ceny i zakres.
+
 ## Odbiór ofert po chwilowej odmowie odczytu — 28.11.2026
 
 - **USTALONE** — na opublikowanym PR #181 Edge potwierdził wariant D w generacji 4, a replika Chrome pozostała w generacji 3. Po jednej odmowie startu `LF_REMOTE_UNCONFIRMED` kolejne zwykłe logowanie w tej samej karcie pokazało D i zachowało podgląd C. Ręczna synchronizacja po wejściu zakończyła się sukcesem. Raport z aplikacji zachował kod ogólny, więc pierwotny wyjątek LIVE pozostaje nieustalony.
