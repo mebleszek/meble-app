@@ -145,7 +145,7 @@ const versions = Object.freeze({
   "js/app/ui/session-diagnostics.js": "20261102_global_diagnostics_v1",
   "js/app/ui/session-diagnostics-readonly.js": "20261128_receive_diagnostics_v1",
   "js/app/pricing/labor-catalog-definitions.js": "20261129_realization_pricing_v1",
-  "js/app/pricing/labor-catalog.js":"20261123_drawer_opening_pricing_v1",
+  "js/app/pricing/labor-catalog.js":"20261129_realization_pricing_v2",
   "js/app/pricing/work-quantity-sources.js": "20261129_realization_pricing_v1",
   "js/app/material/price-modal-field-help.js":"20261108_material_catalog_authority_v1",
   "js/app/material/price-modal-item-form.js":"20261129_realization_pricing_v1",
