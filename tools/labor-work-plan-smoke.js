@@ -215,5 +215,19 @@ test('right-angle countertop seams independently govern blank sizes and bearing 
  minutes('joint_prep_workshop',30);minutes('joint_workshop',60);minutes('bolt_workshop',60);
  minutes('joint_prep_site',30);minutes('joint_site',60);minutes('bolt_site',45);minutes('countertop_join',60);
 });
+test('full-length stock compares both shelf directions without rotating locked cuts',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine'])r.load('js/app/'+file+'.js');
+ const dimensions=[[2400,300],[1300,300],[600,600],[2400,200],[1400,600]];
+ const rows=dimensions.map(([w,h],index)=>({name:String(index),w,h,qty:1,drawingSource:{},sourceSig:'qa-'+index,lockRotation:true}));
+ const plan=f.rozrysEngine.computePlan({fullProduct:true,boardW:4100,boardH:640,unit:'mm',kerf:4},rows);
+ assert.equal(plan.sheets.length,2);
+ assert.equal(plan.sheets.flatMap(sheet=>sheet.placements).length,rows.length);
+ for(const sheet of plan.sheets)for(const part of sheet.placements){
+   const expected=dimensions[Number(part.name)];
+   assert.equal(part.w,expected[0]);assert.equal(part.h,expected[1]);assert.equal(part.rotated,false);
+   assert.ok(part.x+part.w<=4100&&part.y+part.h<=640);
+ }
+});
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

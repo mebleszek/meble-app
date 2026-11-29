@@ -99,9 +99,16 @@
 
     let sheets = [];
     if(state?.fullProduct){
-      const score=plan=>plan.some(sheet=>(sheet.placements||[]).some(row=>row.unplaced))?Infinity:plan.length;
-      const along=opt.packShelf(items,W,H,K,'wzdłuż'),across=opt.packShelf(items,W,H,K,'wpoprz');
-      sheets=score(along)<=score(across)?along:across;
+      const placed=plan=>plan.reduce((sum,sheet)=>sum+sheet.placements.length,0);
+      const across=opt.packShelf(items,W,H,K,'across');
+      // Shelf packing swaps the board axes in "along" mode. Keep locked parts
+      // aligned with the actual length of the board in both arrangements.
+      const transposed=items.map(({w,h,edgeW1,edgeW2,edgeH1,edgeH2,...item})=>({
+        ...item,w:h,h:w,edgeW1:edgeH1,edgeW2:edgeH2,edgeH1:edgeW1,edgeH2:edgeW2,
+      }));
+      const along=opt.packShelf(transposed,W,H,K,'along');
+      const acrossCount=placed(across),alongCount=placed(along);
+      sheets=alongCount>acrossCount||(alongCount===acrossCount&&along.length<across.length)?along:across;
     }else if(state && state.heur === 'super'){
       if(typeof opt.packSuper !== 'function') return { sheets: [], note: 'Brak modułu SUPER (packSuper).' };
       sheets = opt.packSuper(items, W, H, K, { timeMs:2600, beamWidth:140 });
