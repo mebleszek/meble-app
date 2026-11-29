@@ -258,6 +258,19 @@
       refreshers.push(field.refresh);
       generalGrid.appendChild(field.wrap);
     });
+    for(const [kind,label] of [['countertop','Domyślny blat'],['wall','Domyślny panel ścienny']]){
+      const materials=ns.drawingMaterials;
+      if(!materials)break;
+      const empty='— wybierz materiał —';
+      const field=makeChoiceField({
+        label,title:'Wybierz: '+label.toLowerCase(),emptyLabel:empty,
+        get:d=>d.surfaceMaterials?.[kind]||'',
+        set:(d,value)=>{(d.surfaceMaterials||={})[kind]=text(value);},
+        choices:()=>materials.options(kind,empty,draft.surfaceMaterials?.[kind]),
+        format:id=>materials.options(kind,empty,id).find(row=>row.value===id)?.label||empty,
+      },draft);
+      generalGrid.appendChild(field.wrap);
+    }
     general.appendChild(generalGrid);
     form.appendChild(general);
 

@@ -185,6 +185,7 @@
 
 
   async function applySheetStockLimit(material, st, parts, plan, opts, deps){
+    if(st?.fullProduct)return plan;
     const cfg = Object.assign({ onStatus:null }, opts || {});
     const api = Object.assign({ computePlanWithCurrentEngine:null, partSignature:null, isPartRotationAllowed:null }, deps || {});
     const basePlan = plan && typeof plan === 'object' ? plan : { sheets:[] };

@@ -65,7 +65,7 @@
       stage = node('div',{class:'drawing2d-stage'});
       paintOptions = {walls,wall:visibleWall,items,obstacles,selected:state.selected,selectedObstacle:state.obstacle?.id,
         warnings,mode:state.mode,zoom:state.zoom,preview:wallPreview(),selectedSurface:state.surface?.id,
-        surfaces:[...(drawing.surfaces||[]),...(state.panel==='properties' && !state.surface?.id && state.surface?.sections.length
+        surfaces:[...(drawing.surfaces||[]).map(row=>state.panel==='counter-joint'&&state.joint?.surface.id===row.id?state.joint.surface:row),...(state.panel==='properties' && !state.surface?.id && state.surface?.sections.length
           ? [{...state.surface,preview:true}] : [])]};
       canvas = renderer.paint(stage,paintOptions);
       const frame = canvas?.getAttribute('viewBox').split(' ').map(Number);
@@ -192,7 +192,8 @@
       if(state.panel==='cabinet-list') content.append(cabinetList());
       else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall));
       else if(state.panel==='realization-finish') content.append(FC.realizationDrawingView.finishForm(state.finishDraft||drawing.finish));
-      else if(state.surface) content.append(surfaceUI.form(state.surface,{items,walls}));
+      else if(state.panel==='counter-joint'&&state.joint)content.append(surfaceUI.jointForm(state.joint.surface,state.joint.joint,state.joint.resolved));
+      else if(state.surface) content.append(surfaceUI.form(state.surface,{items,walls,room}));
       else if(state.obstacle) content.append(obstacleForm());
       else if(state.wallForm) content.append(wallForm());
       else {
@@ -248,6 +249,8 @@
       state.wallForm = null;
       state.obstacle = null;
       state.surface = null;
+      state.joint = null;
+      if(state.panel==='counter-joint')state.panel='surface-list';
       if(!root.projectData[roomId].drawing2d?.placements.some(p=>p.cabinetId===state.selected)) state.selected = null;
       state.camera = null;
     }
@@ -332,6 +335,9 @@
       'surface-list'(){state.panel='surface-list';state.mobilePanel=true;},
       'realization-finish'(){state.panel='realization-finish';state.mobilePanel=true;},
       'add-surface'(kind){openSurface(surfaceUI.create(room,wall.id,kind,state.selected));},
+      'add-counter-section'(id){surfaceUI.editSections(state.surface,room,walls,shell.querySelector('[data-drawing-form=surface]'),Number(id),false);},
+      'remove-counter-section'(id){surfaceUI.editSections(state.surface,room,walls,shell.querySelector('[data-drawing-form=surface]'),Number(id),true);},
+      'cancel-counter-joint'(){state.joint=null;state.panel='surface-list';},
       'edit-surface'(id){
         const surface = drawing.surfaces?.find(row=>row.id===id);
         if(surface) openSurface(surfaceUI.edit(surface));
@@ -381,6 +387,19 @@
       state.panel='properties';
       state.mobilePanel=true;
     }
+    function openJoint(value){
+      state.joint=surfaceUI.findJoint(drawing,value);
+      if(!state.joint)return;
+      state.surface=null;state.wallForm=null;state.obstacle=null;state.selected=null;
+      state.panel='counter-joint';state.mobilePanel=true;
+    }
+    function nextJoint(data){
+      const {surface,joint,resolved}=state.joint;
+      const next=surfaceUI.readJoint(surface,joint,resolved,data);
+      const context=surfaceUI.jointContext(next,joint.id,walls);
+      if(!context?.resolved.valid)throw Error('Brakuje miejsca na połączenie przy podanych wymiarach blatu.');
+      return context;
+    }
     function selectObstacle({id,kind,wallId}){
       state.selected = null;
       state.surface = null;
@@ -414,8 +433,16 @@
       if(event.target.name==='length') updatePreview();
     });
     shell.addEventListener('change',event=>{
+      const jointForm=event.target.closest('[data-drawing-form="counter-joint"]');
+      if(jointForm&&!busy){
+        try{state.joint=nextJoint(new FormData(jointForm));draw();}
+        catch(error){FC.infoBox?.open({title:'Sprawdź połączenie',message:error.message,okOnly:true});}
+        return;
+      }
       const form = event.target.closest('[data-drawing-form="surface"]');
+      if(form&&event.target.name==='surfaceMaterial')surfaceUI.syncMaterial(form,state.surface,room);
       if(!form || !['support','source','wallId','plane'].includes(event.target.name) || busy) return;
+      state.surface.materialId=form.elements.surfaceMaterial?.value||'';
       surfaceUI.setSupports(state.surface,room,new FormData(form));
       draw();
     });
@@ -444,6 +471,11 @@
         const records = drawing.obstacles||[];
         const obstacles = current.id ? records.map(o=>o.id===id?next:o) : [...records,next];
         void commit({...drawing,obstacles},()=>selectObstacle(next));
+      }else if(form.dataset.drawingForm==='counter-joint'){
+        try{
+          const context=nextJoint(data);
+          void commit({...drawing,surfaces:drawing.surfaces.map(row=>row.id===context.surface.id?context.surface:row)},()=>{state.joint=context;});
+        }catch(error){FC.infoBox?.open({title:'Sprawdź połączenie',message:error.message,okOnly:true});}
       }else if(form.dataset.drawingForm==='finish'){
         state.finishDraft=FC.realizationDrawingView.readFinish(data);
         void commit({...drawing,finish:state.finishDraft},()=>{
@@ -513,7 +545,8 @@
       const discardCapturedDrag = event=>{if(drag?.id===event.pointerId) cancelDrag();};
       if(media.matches) mobile.wirePointers(surface,state,camera,{busy:()=>busy,begin:beginDrag,move:moveDrag,
         finish:finishDrag,cancel:()=>{if(drag) cancelDrag(false);},select(target){
-          if(target.dataset.cabinet) select(items.find(item=>item.p.cabinetId===target.dataset.cabinet),true);
+          if(target.dataset.counterJoint)openJoint(target.dataset.counterJoint);
+          else if(target.dataset.cabinet) select(items.find(item=>item.p.cabinetId===target.dataset.cabinet),true);
           else if(target.dataset.surface) actions['edit-surface'](target.dataset.surface);
           else actions['edit-obstacle'](target.dataset.obstacle);
           draw();
@@ -538,6 +571,8 @@
         surface.addEventListener('pointercancel',discardCapturedDrag);
         surface.addEventListener('lostpointercapture',discardCapturedDrag);
         surface.addEventListener('click',event=>{
+          const joint=event.target.closest('[data-counter-joint]')?.dataset.counterJoint;
+          if(!busy&&joint){openJoint(joint);draw();return;}
           const profile = event.target.closest('[data-surface]')?.dataset.surface;
           if(!busy && profile){actions['edit-surface'](profile);draw();return;}
           const id = event.target.closest('[data-obstacle]')?.dataset.obstacle;
@@ -546,6 +581,8 @@
       }
       surface.addEventListener('keydown',event=>{
         if(busy || !['Enter',' '].includes(event.key)) return;
+        const joint=event.target.closest('[data-counter-joint]')?.dataset.counterJoint;
+        if(joint){event.preventDefault();openJoint(joint);draw();return;}
         const profile = event.target.closest('[data-surface]')?.dataset.surface;
         if(profile){event.preventDefault();actions['edit-surface'](profile);draw();return;}
         const obstacle = event.target.closest('[data-obstacle]')?.dataset.obstacle;

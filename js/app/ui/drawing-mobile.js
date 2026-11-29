@@ -178,7 +178,7 @@
         handlers.cancel();
         startPinch();
       }else if(pointers.size===1){
-        const target = state.wallForm ? null : event.target.closest('[data-cabinet], [data-obstacle], [data-surface]');
+        const target = state.wallForm ? null : event.target.closest('[data-cabinet], [data-obstacle], [data-surface], [data-counter-joint]');
         const movingCabinet = !!target?.dataset.cabinet && target.dataset.cabinet===state.selected;
         gesture = {point,target,movingCabinet,anchor:view.project(point)};
         if(movingCabinet) handlers.begin(event,target);

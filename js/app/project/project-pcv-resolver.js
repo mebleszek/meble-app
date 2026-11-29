@@ -107,10 +107,15 @@
     return (parts||[]).flatMap(p=>p.effectivePcv?p.effectivePcv.contributions:[]).map(c=>JSON.stringify(c)).sort();
   }
   function planKey(part){
+    if(FC.drawingCutParts?.isDrawing(part))return FC.drawingCutParts.signature(part);
     return part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+'||pcv:'+part.effectivePcv.projectId+':'+part.effectivePcv.key;
   }
   function withQuantity(part, offset){
     const row=clone(part),pcv=row.effectivePcv;
+    if(FC.drawingCutParts?.isDrawing(row)){
+      if(row.qty!==1||offset?.skip)fail('QUANTITY_MISMATCH');
+      return row;
+    }
     if(!pcv || !Array.isArray(pcv.contributions))fail('PLAN_CONTEXT_MISMATCH');
     const total=pcv.contributions.reduce((n,c)=>n+c.qty,0);
     let skip=offset && typeof offset === 'object' ? offset.skip : total-row.qty;
@@ -134,10 +139,17 @@
     return FC.projectPcvOverrides.withCalculationRead(()=>validateCurrentParts(parts,options));
   }
   function validateCurrentParts(parts,options){
+    if(!Array.isArray(parts)||!parts.length)fail('PART_SCOPE_REQUIRED');
+    const isDrawing=part=>FC.drawingCutParts?.isDrawing(part);
+    const drawings=parts.filter(isDrawing);
+    if(drawings.length){
+      FC.drawingCutParts.current(drawings);
+      parts=parts.filter(part=>!isDrawing(part));
+      if(!parts.length)return true;
+    }
     const memo=new Map(),used=new Map();
     const multi=FC.roomQuoteSources?.enabled(),rooms=multi?Array.from(new Set((parts||[]).flatMap(p=>p.effectivePcv?.contributions||[]).map(c=>c.address.roomId))):null;
     const ram=window.projectData,revision=multi?FC.roomQuoteSources.revision(rooms):JSON.stringify(FC.projectStore.getById(options.projectId));
-    if(!Array.isArray(parts)||!parts.length)fail('PART_SCOPE_REQUIRED');
     for(const part of parts){
       const pcv=part.effectivePcv;
       if(!pcv||(multi?!rooms.includes(pcv.projectId):pcv.projectId!==options.projectId)||!Array.isArray(pcv.contributions)||!pcv.contributions.length)fail('PLAN_CONTEXT_MISMATCH');
@@ -179,6 +191,8 @@
       selected.push(...FC.rozrysScope.getGroupPartsForScope(aggregate.groups[material],current.materialScope));
     }
     if(selected.length)validatePlanParts(selected,options);
+    const drawings=selected.filter(part=>FC.drawingCutParts?.isDrawing(part));
+    if(FC.drawingCutParts)FC.drawingCutParts.validate(drawings,current.project,aggregate.selectedRooms,current.materialScope);
     if(JSON.stringify(ledger(selected))!==JSON.stringify(expected))fail('AGGREGATE_QUANTITY_MISMATCH');
     return current;
   }
@@ -200,6 +214,11 @@
       // Repacking after stock starts item numbering again; identifiers must be unique in the combined plan.
       placement.id=placement.key+'#'+(index+1);
       const piece=withQuantity(Object.assign({},row,{qty:1}),{skip:index});
+      if(FC.drawingCutParts?.isDrawing(row)){
+        if(['W1','W2','H1','H2'].some(key=>placement['edge'+key]))fail('PLACEMENT_EDGES_MISMATCH');
+        placement.drawingSource=clone(row.drawingSource);
+        continue;
+      }
       const original=row.effectivePcv.edges;
       const swap=edges=>({w1:edges.h1,w2:edges.h2,h1:edges.w1,h2:edges.w2});
       const displayed=row.grainMode==='vertical' ? swap(original) : original;

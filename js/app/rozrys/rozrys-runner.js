@@ -110,6 +110,7 @@
         st.stockFullBoardH = Math.round(Number(fullStock.height) || 0);
         st.stockPolicy = 'stock_limit_v4';
         st.stockSignature = cfg.buildStockSignatureForMaterial(material);
+        if(parts.some(part=>part.drawingSource))FC.drawingCutParts?.useFullFormat(st,material);
         const cacheKey = projectMode ? null : cfg.makePlanCacheKey(st, parts);
         if(!force && cache[cacheKey] && cache[cacheKey].plan){
           const cached = cache[cacheKey].plan;

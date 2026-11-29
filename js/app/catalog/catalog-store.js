@@ -237,6 +237,7 @@
     const materialType = normalizeText(src.materialType) || 'laminat';
     const unit=normalizeMaterialPriceUnit(src.priceUnit || src.unitPriceMode || src.unit,materialType);
     const sheet=['laminat','hdf'].includes(materialType.toLowerCase());
+    const hasFormat=sheet||['blat','splashback'].includes(materialType.toLowerCase());
     const pricingMode=materialType.toLowerCase()!=='akcesoria'&&src.pricingMode==='markup'?'markup':'manual';
     if(pricingMode==='markup'&&(src.purchasePrice==null||src.purchasePrice===''||!Number.isFinite(Number(src.purchasePrice))||Number(src.purchasePrice)<0))throw Object.assign(Error('MATERIAL_PURCHASE_PRICE_REQUIRED'),{code:'MATERIAL_PURCHASE_PRICE_REQUIRED'});
     const purchasePrice=Math.max(0,Number(src.purchasePrice)||0),markupPercent=Math.max(0,Number(src.markupPercent)||0);
@@ -251,8 +252,8 @@
       price,...(src.purchasePrice==null?{}:{purchasePrice}),...(src.pricingMode==null?{}:{pricingMode}),...(src.markupPercent==null?{}:{markupPercent}),...(src.ownCutMarkupPercent==null?{}:{ownCutMarkupPercent:Math.max(0,Number(src.ownCutMarkupPercent)||0)}),
       priceUnit:unit,
       ...(src.aliases==null?{}:{aliases:Array.from(new Set((Array.isArray(src.aliases)?src.aliases:[]).map(normalizeText).filter(Boolean)))}),
-      ...(sheet?{
-        billingIncrement:['m2','half-sheet','sheet'].includes(src.billingIncrement)?src.billingIncrement:(materialType.toLowerCase()==='hdf'?'m2':'sheet'),
+      ...(sheet?{billingIncrement:['m2','half-sheet','sheet'].includes(src.billingIncrement)?src.billingIncrement:(materialType.toLowerCase()==='hdf'?'m2':'sheet')}:{}),
+      ...(hasFormat?{
         ...(src.sheetWidthMm!=null?{sheetWidthMm:Math.max(1,Math.round(Number(src.sheetWidthMm)||1))}:{}),...(src.sheetHeightMm!=null?{sheetHeightMm:Math.max(1,Math.round(Number(src.sheetHeightMm)||1))}:{}),
         ...(src.thicknessMm!=null?{thicknessMm:Math.max(0.1,Number(src.thicknessMm)||0.1)}:{}),
       }:{}),

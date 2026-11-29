@@ -125,20 +125,20 @@
 
   function surfaceBoxes({walls,wall,surfaces=[]}){
     const G = FC.drawingGeometry, byWall = new Map(walls.map(row=>[row.id,row]));
-    return surfaces.flatMap(surface=>surface.sections.flatMap(section=>{
+    return surfaces.flatMap(surface=>(FC.drawingCountertopJoints?.resolve(surface,walls).pieces||surface.sections).flatMap(section=>{
       const support = byWall.get(section.wallId);
       if(!support || (wall && wall.id!==section.wallId)) return [];
       const box = wall ? {left:section.along,right:section.along+section.length,
         top:wall.height-section.elevation-section.height,bottom:wall.height-section.elevation}
         : G.planBox(support,section,{span:section.length,depth:section.depth});
-      return [{surface,section,box}];
+      return [{surface,section,box,support}];
     }));
   }
 
   function paintSurfaces(canvas,options){
     const M = FC.drawingSurfaces;
     const rows = surfaceBoxes(options);
-    for(const {surface,section,box} of rows){
+    for(const {surface,section,box,support} of rows){
       const {left,right,top,bottom} = box;
       const name = M.names[surface.kind], width = right-left, height = bottom-top;
       const nameAndWall = name+' · '+FC.drawingGeometry.wallName(section.wallId);
@@ -147,20 +147,25 @@
       else Object.assign(attributes,{'data-surface':surface.id,role:'button',tabindex:0,
         'aria-label':nameAndWall,'aria-pressed':surface.id===options.selectedSurface});
       const group = svg('g',attributes,canvas);
-      svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
+      if(!options.wall&&(section.frontStart||section.frontEnd)){
+        const points=FC.drawingCountertopJoints.contour(section,support).map(p=>p.x+','+p.y).join(' ');
+        svg('polygon',{points,class:'drawing2d-surface-face'},group);
+      }else svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
       if(options.wall && width>=350 && height>=150) label(group,(left+right)/2,(top+bottom)/2,name);
       svg('title',{},group,`${nameAndWall} · ${section.length} × ${M.horizontal(surface)?section.depth:section.height} mm`);
     }
     if(options.wall) return;
-    for(const [index,a] of rows.entries()){
-      if(a.surface.kind!=='countertop') continue;
-      for(const b of rows.slice(index+1)){
-        if(a.surface!==b.surface || a.section.elevation!==b.section.elevation) continue;
-        const p=a.box,q=b.box;
-        const left=Math.max(p.left,q.left), right=Math.min(p.right,q.right);
-        const top=Math.max(p.top,q.top), bottom=Math.min(p.bottom,q.bottom);
-        if(left===right && bottom>top) line(canvas,left,top,right,bottom,'drawing2d-surface-seam');
-        if(top===bottom && right>left) line(canvas,left,top,right,bottom,'drawing2d-surface-seam');
+    for(const surface of options.surfaces||[]){
+      if(surface.kind!=='countertop')continue;
+      for(const joint of FC.drawingCountertopJoints?.resolve(surface,options.walls).joints||[]){
+        const {outer,inner}=joint;
+        const title=FC.drawingCountertopJoints.modes[joint.mode]+' • '+Math.round(joint.length)+' mm';
+        const target=surface.preview?canvas:svg('g',{'data-counter-joint':surface.id+'|'+joint.id,role:'button',tabindex:0,'aria-label':title},canvas);
+        line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-surface-seam');
+        if(!surface.preview){
+          line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-joint-hit');
+          svg('title',{},target,title);
+        }
       }
     }
   }

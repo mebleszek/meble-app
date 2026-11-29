@@ -3,7 +3,7 @@
   window.FC = window.FC || {};
   const FC = window.FC;
 
-  const SHEET_MATERIAL_TYPES = ['laminat','akryl','lakier','hdf','obrzeże','blat'];
+  const SHEET_MATERIAL_TYPES = ['laminat','akryl','lakier','hdf','obrzeże','blat','splashback'];
   const QUOTE_RATE_CATEGORIES = ['Korpusy','Elementy szafki','Usługi przy szafce','Montaż','Montaż AGD','Pomiar','Transport','Projekt','Inne'];
   const WORKSHOP_SERVICE_CATEGORIES = ['Cięcie','Oklejanie','Montaż','Naprawa','Transport','Inne'];
 

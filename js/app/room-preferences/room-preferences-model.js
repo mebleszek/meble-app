@@ -301,9 +301,11 @@
   function normalizeRoomPreferences(raw){
     const src = isPlainObject(raw) ? raw : {};
     const rawZones = isPlainObject(src.zones) ? src.zones : {};
+    const surfaceMaterials=ns.drawingMaterials?.normalize(src.surfaceMaterials)||{};
     const out = {
       finishStandard: text(src.finishStandard),
       blendStandard: text(src.blendStandard),
+      ...(Object.keys(surfaceMaterials).length?{surfaceMaterials}:{}),
       zones: {},
       hardwareProducers: normalizeHardwareProducerPreferences(src.hardwareProducers || src.hardware, src),
       hardwareDrawerSystems: normalizeHardwareDrawerSystemPreferences(src.hardwareDrawerSystems || src.drawerSystems || src.hardwareDrawerSystem, src),
@@ -643,7 +645,7 @@
 
   function hasMeaningfulPreferences(preferences){
     const prefs = normalizeRoomPreferences(preferences);
-    if(text(prefs.finishStandard) || text(prefs.blendStandard) || text(prefs.hardwareManufacturer) || hasMeaningfulHardwareProducers(prefs) || prefs.drawerPreference || text(prefs.hardwareDrawerSystems && prefs.hardwareDrawerSystems.drawers)) return true;
+    if(text(prefs.finishStandard) || text(prefs.blendStandard) || text(prefs.hardwareManufacturer) || prefs.surfaceMaterials || hasMeaningfulHardwareProducers(prefs) || prefs.drawerPreference || text(prefs.hardwareDrawerSystems && prefs.hardwareDrawerSystems.drawers)) return true;
     return ZONE_KEYS.some((zoneKey)=> hasMeaningfulZone(prefs.zones && prefs.zones[zoneKey]));
   }
 

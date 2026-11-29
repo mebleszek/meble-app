@@ -51,14 +51,15 @@
     else if((parts||[]).some(p=>p.effectivePcv))throw FC.projectPcvResolver.error('PLAN_MODE_MISMATCH');
     const edgeStore = !projectMode && typeof cfg.loadEdgeStore === 'function' ? cfg.loadEdgeStore() : {};
     return (parts || []).map((p)=>{
+      const drawing=FC.drawingCutParts?.isDrawing(p);
       const sig = typeof cfg.partSignature === 'function' ? cfg.partSignature(p) : String(p && p.key || '');
-      const allow = typeof cfg.isPartRotationAllowed === 'function' ? cfg.isPartRotationAllowed(p, grainOn, overrides) : true;
-      if(projectMode && (!p.effectivePcv || (FC.roomQuoteSources?.enabled()?!FC.roomQuoteSources.matchesPart(p):p.effectivePcv.projectId!==cfg.projectId) || p.effectivePcv.contributions.reduce((n,c)=>n+c.qty,0)!==p.qty))throw FC.projectPcvResolver.error('PLAN_CONTEXT_MISMATCH');
-      const originalEdges=projectMode ? p.effectivePcv.edges : edgeStore[sig] || {};
+      const allow = !p.lockRotation&&(typeof cfg.isPartRotationAllowed === 'function' ? cfg.isPartRotationAllowed(p, grainOn, overrides) : true);
+      if(projectMode && !drawing && (!p.effectivePcv || (FC.roomQuoteSources?.enabled()?!FC.roomQuoteSources.matchesPart(p):p.effectivePcv.projectId!==cfg.projectId) || p.effectivePcv.contributions.reduce((n,c)=>n+c.qty,0)!==p.qty))throw FC.projectPcvResolver.error('PLAN_CONTEXT_MISMATCH');
+      const originalEdges=drawing?{}:projectMode ? p.effectivePcv.edges : edgeStore[sig] || {};
       // Grain's existing vertical transform swaps display axes, never technological labels.
       const e=projectMode && p.grainMode==='vertical' ? {w1:originalEdges.h1,w2:originalEdges.h2,h1:originalEdges.w1,h2:originalEdges.w2} : originalEdges;
       return {
-        key: projectMode ? FC.projectPcvResolver.planKey(p) : sig,
+        key: drawing?FC.drawingCutParts.signature(p):projectMode ? FC.projectPcvResolver.planKey(p) : sig,
         name: p.name,
         w: p.w,
         h: p.h,
@@ -77,7 +78,7 @@
     const unit = (state && state.unit === 'mm') ? 'mm' : 'cm';
     const W0 = toMmByStateUnit(state, state && state.boardW) || 2800;
     const H0 = toMmByStateUnit(state, state && state.boardH) || 2070;
-    const trim = toMmByStateUnit(state, state && state.edgeTrim) || 10;
+    const trim = state?.fullProduct?0:toMmByStateUnit(state, state && state.edgeTrim) || 10;
     return { trim, boardW: W0, boardH: H0, unit };
   }
 
@@ -92,12 +93,23 @@
     const W0 = toMmByStateUnit(state, state && state.boardW) || 2800;
     const H0 = toMmByStateUnit(state, state && state.boardH) || 2070;
     const K = toMmByStateUnit(state, state && state.kerf) || 4;
-    const trim = toMmByStateUnit(state, state && state.edgeTrim) || 10;
+    const trim = state?.fullProduct?0:toMmByStateUnit(state, state && state.edgeTrim) || 10;
     const W = Math.max(10, W0 - 2 * trim);
     const H = Math.max(10, H0 - 2 * trim);
 
     let sheets = [];
-    if(state && state.heur === 'super'){
+    if(state?.fullProduct){
+      const placed=plan=>plan.reduce((sum,sheet)=>sum+sheet.placements.length,0);
+      const across=opt.packShelf(items,W,H,K,'across');
+      // Shelf packing swaps the board axes in "along" mode. Keep locked parts
+      // aligned with the actual length of the board in both arrangements.
+      const transposed=items.map(({w,h,edgeW1,edgeW2,edgeH1,edgeH2,...item})=>({
+        ...item,w:h,h:w,edgeW1:edgeH1,edgeW2:edgeH2,edgeH1:edgeW1,edgeH2:edgeW2,
+      }));
+      const along=opt.packShelf(transposed,W,H,K,'along');
+      const acrossCount=placed(across),alongCount=placed(along);
+      sheets=alongCount>acrossCount||(alongCount===acrossCount&&along.length<across.length)?along:across;
+    }else if(state && state.heur === 'super'){
       if(typeof opt.packSuper !== 'function') return { sheets: [], note: 'Brak modułu SUPER (packSuper).' };
       sheets = opt.packSuper(items, W, H, K, { timeMs:2600, beamWidth:140 });
     }else if(state && state.heur === 'panel30'){
