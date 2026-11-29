@@ -79,7 +79,8 @@
     const format=FC.catalogSelectors.materialFormat(material);
     if(!format)fail('DRAWING_MATERIAL_FORMAT_REQUIRED','Uzupełnij format zakupu w cenniku.');
     const scale=state.unit==='mm'?1:10;
-    Object.assign(state,{fullProduct:true,boardW:format.width/scale,boardH:format.height/scale,edgeTrim:0,heur:'max',
+    Object.assign(state,{fullProduct:true,boardW:Math.max(format.width,format.height)/scale,
+      boardH:Math.min(format.width,format.height)/scale,edgeTrim:0,heur:'max',
       realHalfQty:0,realHalfBoardW:0,realHalfBoardH:0,stockExactQty:0});
   }
   FC.drawingCutParts={parts,append,signature,validate,current,isDrawing,isFullProduct,useFullFormat};

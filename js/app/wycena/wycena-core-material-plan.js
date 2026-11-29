@@ -269,7 +269,7 @@
   function materialCalculationText(unit, planSource){
     if(unit === 'sheet') return 'Cena = liczba arkuszy z ROZRYSU × cena za arkusz z cennika materiałów. Korpusy i fronty o tym samym realnym materiale są liczone we wspólnej grupie rozkroju.';
     if(unit === 'm2') return 'Cena = suma powierzchni elementów × cena za m² z cennika materiałów. Dla lakieru/akrylu m² oznacza gotowy front; odwierty pod zawiasy i regulacja są osobnymi czynnościami robocizny.';
-    if(unit === 'piece') return 'Cena = liczba całych sztuk × cena za sztukę z cennika. Dla blatów przyjęto zakup całej sztuki 4,1 m.';
+    if(unit === 'piece') return 'Cena = liczba całych sztuk × cena za sztukę z cennika.';
     return 'Cena = ilość × cena jednostkowa z cennika materiałów.';
   }
 
@@ -298,22 +298,23 @@
       sheetCount=sheets.length;
       const placed=sheets.reduce((sum,sheet)=>sum+sheet.placements.length,0);
       if(!planInfo?.plan||planInfo.plan.workerFailed||planInfo.plan.unsorted?.length||planInfo.plan.unplaced?.length||sheets.some(sheet=>sheet.placements.some(row=>row.unplaced))||placed!==partCount(selectedParts))throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie potwierdzono kompletnego rozkroju materiału: '+material);
-      // Fractions are assigned only by the real layout/half-format solver.
-      const physicalFormat=FC.rozrysStock?.getLargestSheetFormatForMaterial(material,2800,2070)||FC.catalogSelectors?.materialFormat(material)||{width:2800,height:2070};
-      equivalentSheets=sheets.reduce((sum,sheet)=>sum+(FC.rozrysSheetModel?.billableSheetFraction(sheet,physicalFormat,planInfo?.plan?.meta?.trim)|| (sheet.virtualFraction===0.5?0.5:1)),0);
-      const billedSheets=billingIncrement==='half-sheet'?Math.ceil(equivalentSheets*2)/2:Math.ceil(equivalentSheets);
-      const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(material,2800,2070)||FC.catalogSelectors?.materialFormat(material)||{width:2800,height:2070};
-      billedAreaM2=billedSheets*format.width*format.height/1000000;
-      qty=priceUnit==='m2'?billedAreaM2:billedSheets;
-      if(mode==='supplier' && originalUnit==='m2')unitPrice*=format.width*format.height/1000000;
-      note=sourceLabel(planInfo?.source)+' • '+billedSheets+' ark. • '+({sheet:'pełny arkusz','half-sheet':'pół arkusza',m2:'pełne m² w górę'}[billingIncrement]||'pełny arkusz');
       if(whole){
+        const format={width:Number(priceItem.sheetWidthMm),height:Number(priceItem.sheetHeightMm)};
         equivalentSheets=sheetCount;
-        const unitQuantity=unit=>unit==='m2'?format.width*format.height/1000000:unit==='mb'?format.width/1000:1;
+        const unitQuantity=unit=>unit==='m2'?format.width*format.height/1000000:unit==='mb'?Math.max(format.width,format.height)/1000:1;
         qty=sheetCount*unitQuantity(priceUnit);
         billedAreaM2=sheetCount*unitQuantity('m2');
         unitPrice*=unitQuantity(originalUnit)/unitQuantity(priceUnit);
         note=sheetCount+' pełne formaty z ROZRYSU • '+format.width+' × '+format.height+' mm';
+      }else{
+        // Fractions are assigned only by the real layout/half-format solver.
+        const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(material,2800,2070)||FC.catalogSelectors?.materialFormat(material)||{width:2800,height:2070};
+        equivalentSheets=sheets.reduce((sum,sheet)=>sum+(FC.rozrysSheetModel?.billableSheetFraction(sheet,format,planInfo?.plan?.meta?.trim)|| (sheet.virtualFraction===0.5?0.5:1)),0);
+        const billedSheets=billingIncrement==='half-sheet'?Math.ceil(equivalentSheets*2)/2:Math.ceil(equivalentSheets);
+        billedAreaM2=billedSheets*format.width*format.height/1000000;
+        qty=priceUnit==='m2'?billedAreaM2:billedSheets;
+        if(mode==='supplier' && originalUnit==='m2')unitPrice*=format.width*format.height/1000000;
+        note=sourceLabel(planInfo?.source)+' • '+billedSheets+' ark. • '+({sheet:'pełny arkusz','half-sheet':'pół arkusza',m2:'pełne m² w górę'}[billingIncrement]||'pełny arkusz');
       }
     }else if(priceUnit==='m2'||sheetMaterial){
       const area=partAreaM2(selectedParts);

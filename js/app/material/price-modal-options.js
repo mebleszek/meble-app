@@ -106,7 +106,7 @@
     const manufacturers = registry.MANUFACTURERS || {};
     const normalizedType = String(currentType || '').trim();
     if(normalizedType){
-      source.push(...((manufacturers[normalizedType] || []).slice()));
+      source.push(...(manufacturers[normalizedType]||manufacturers[normalizedType==='splashback'?'blat':'']||[]));
       list.forEach((item)=>{ if(String(item && item.materialType || '') === normalizedType) source.push(item && item.manufacturer); });
     }else{
       Object.keys(manufacturers).forEach((key)=> source.push(...(manufacturers[key] || [])));

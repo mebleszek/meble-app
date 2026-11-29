@@ -11,7 +11,7 @@
     if(!String(data && data.materialType || '').trim()){ ctx.info('Brak typu', 'Wybierz typ materiału.'); return false; }
     if(!String(data && data.manufacturer || '').trim()){ ctx.info('Brak producenta', 'Wybierz producenta dla materiału.'); return false; }
     if(data.pricingMode==='markup'&&data.purchasePrice==null){ctx.info('Brak ceny zakupu','Wpisz cenę zakupu dla trybu zakup + narzut. Świadome 0 jest dozwolone.');return false;}
-    if(['laminat','hdf'].includes(data.materialType)&&!['sheetWidthMm','sheetHeightMm','thicknessMm'].every(key=>Number.isFinite(data[key])&&data[key]>0)){ctx.info('Brak formatu','Wpisz dodatni format arkusza i grubość materiału.');return false;}
+    if(['laminat','hdf','blat','splashback'].includes(data.materialType)&&!['sheetWidthMm','sheetHeightMm','thicknessMm'].every(key=>Number.isFinite(data[key])&&data[key]>0)){ctx.info('Brak formatu','Wpisz szerokość, długość i grubość materiału.');return false;}
     return true;
   }
   function validateAccessoryForm(data){

@@ -217,10 +217,16 @@ test('right-angle countertop seams independently govern blank sizes and bearing 
 });
 test('full-length stock compares both shelf directions without rotating locked cuts',()=>{
  const r=setup(),f=r.FC;
- for(const file of ['project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine'])r.load('js/app/'+file+'.js');
+ for(const file of ['ui/drawing-materials','project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine','wycena/wycena-core-material-plan'])r.load('js/app/'+file+'.js');
+ const item={id:'stock-qa',name:'Decor',materialType:'blat',sheetWidthMm:640,sheetHeightMm:4100,price:100,priceUnit:'mb'};
+ f.catalogSelectors.materialFormat=()=>({width:640,height:4100});
+ f.rozrysStock={getLargestSheetFormatForMaterial:()=>({width:1600,height:800})};
+ const state={unit:'mm',kerf:4};
+ f.drawingCutParts.useFullFormat(state,item);
+ assert.equal(state.boardW,4100);assert.equal(state.boardH,640);
  const dimensions=[[2400,300],[1300,300],[600,600],[2400,200],[1400,600]];
  const rows=dimensions.map(([w,h],index)=>({name:String(index),w,h,qty:1,drawingSource:{},sourceSig:'qa-'+index,lockRotation:true}));
- const plan=f.rozrysEngine.computePlan({fullProduct:true,boardW:4100,boardH:640,unit:'mm',kerf:4},rows);
+ const plan=f.rozrysEngine.computePlan(state,rows);
  assert.equal(plan.sheets.length,2);
  assert.equal(plan.sheets.flatMap(sheet=>sheet.placements).length,rows.length);
  for(const sheet of plan.sheets)for(const part of sheet.placements){
@@ -228,6 +234,8 @@ test('full-length stock compares both shelf directions without rotating locked c
    assert.equal(part.w,expected[0]);assert.equal(part.h,expected[1]);assert.equal(part.rotated,false);
    assert.ok(part.x+part.w<=4100&&part.y+part.h<=640);
  }
+ const line=f.wycenaCoreMaterialPlan.buildMaterialLine(item.name,rows,item,{plan});
+ assert.equal(line.qty,2);assert.equal(line.unit,'szt.');assert.equal(line.total,820);
 });
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

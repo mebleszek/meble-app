@@ -483,13 +483,32 @@
   function syncEdgeWaste(){
     setBlockVisible('formEdgeWasteWrap',ctx.currentConfig().formKind==='material'&&String(ctx.byId('formMaterialPriceUnit')?.value)==='mb');
   }
+  const stripMaterial=type=>['blat','splashback'].includes(String(type).toLowerCase());
+  function fillMaterialFormat(type,item){
+    const strip=stripMaterial(type);
+    const format=!strip&&(FC.rozrysStock?.getLargestSheetFormatForMaterial(item?.name||'',2800,2070)||{width:2800,height:2070});
+    setValue('formMaterialSheetWidth',item?.sheetWidthMm??(strip?'':format.width));
+    setValue('formMaterialSheetHeight',item?.sheetHeightMm??(type==='blat'?4100:strip?'':format.height));
+    setValue('formMaterialThickness',item?.thicknessMm??(type==='blat'?38:strip?'':type==='hdf'?3:18));
+  }
+  function switchMaterialFormat(control){
+    const type=control.value,previous=control.dataset.materialType;
+    if(type!==previous&&(stripMaterial(type)||stripMaterial(previous))){
+      fillMaterialFormat(type);
+      const manufacturer=readString('formManufacturer');
+      ctx.setSelectOptions(ctx.byId('formManufacturer'),ctx.buildManufacturerOptions('materials',type,manufacturer),manufacturer,manufacturer);
+      if(readString('formMaterialPriceUnit')===defaultMaterialPriceUnit(previous))setValue('formMaterialPriceUnit',defaultMaterialPriceUnit(type));
+      ctx.mountFormChoiceLaunchers?.(()=>updateItemActionState());
+    }
+    control.dataset.materialType=type;
+  }
   function syncMaterialPricing(){
     const material=ctx.currentConfig().formKind==='material';
     setBlockVisible('formMaterialPricingWrap',material);
     if(!material)return;
     const type=readString('formMaterialType').toLowerCase();
     const sheet=['laminat','hdf'].includes(type);
-    setBlockVisible('formMaterialSheetWrap',sheet||['blat','splashback'].includes(type));
+    setBlockVisible('formMaterialSheetWrap',sheet||stripMaterial(type));
     setWrapperVisible('formMaterialBillingIncrement',sheet);
     setWrapperVisible('formMaterialOwnCutMarkup',sheet);
     const markup=readString('formMaterialPricingMode')==='markup',price=ctx.byId('formPrice');
@@ -652,6 +671,7 @@
         if(id==='laborBillingScope') syncLaborPricingModeUi();
         if(id==='laborUnitPriceSource')syncRulePrice();
         if(id==='formMaterialPriceUnit')syncEdgeWaste();
+        if(id==='formMaterialType')switchMaterialFormat(el);
         if(ctx.currentConfig().formKind==='material')syncMaterialPricing();
         updateItemActionState();
       };
@@ -671,11 +691,8 @@
     if(ctx.byId('formHasGrain')) ctx.byId('formHasGrain').checked = !!(item && item.hasGrain);
     setValue('formMaterialPurchasePrice',item?.purchasePrice??'');setValue('formMaterialPricingMode',item?.pricingMode==='markup'?'markup':'manual');setValue('formMaterialMarkup',item?.markupPercent??0);
     setValue('formMaterialBillingIncrement',item?.billingIncrement||(materialType==='hdf'?'m2':'sheet'));setValue('formMaterialOwnCutMarkup',item?.ownCutMarkupPercent??100);
-    const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(item?.name||'',2800,2070)||{width:2800,height:2070};
-    const strip=['blat','splashback'].includes(materialType.toLowerCase());
-    setValue('formMaterialSheetWidth',item?.sheetWidthMm??(materialType==='blat'?4100:strip?'':format.width));
-    setValue('formMaterialSheetHeight',item?.sheetHeightMm??(strip?'':format.height));
-    setValue('formMaterialThickness',item?.thicknessMm??(materialType==='blat'?38:strip?'':materialType==='hdf'?3:18));
+    fillMaterialFormat(materialType,item);
+    if(ctx.byId('formMaterialType'))ctx.byId('formMaterialType').dataset.materialType=materialType;
     syncMaterialPricing();
   }
   function applyAccessoryFormState(item){
