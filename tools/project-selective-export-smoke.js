@@ -285,6 +285,11 @@ test('Allowed nested preferences/layout and source metadata do not collapse busi
  ];
  for(const obstacles of invalid)assert.throws(()=>r.FC.projectExportContract.validateDrawing(
   {...drawing,obstacles},source.projectData.kuchnia.cabinets),e=>e.exportFailure===true);
+ const finishOnly={version:1,walls:[],placements:[],obstacles:[],finish:{fillerFit:1.5,fillerLength:2,silicone:2}};
+ const cabinets=source.projectData.kuchnia.cabinets;
+ assert.doesNotThrow(()=>r.FC.projectExportContract.validateDrawing(finishOnly,cabinets));
+ assert.throws(()=>r.FC.projectExportContract.validateDrawing({...finishOnly,placements:drawing.placements},cabinets),
+  e=>e.code==='EXPORT_INVALID_REFERENCE');
  const [surface]=drawing.surfaces,[section]=surface.sections;
  for(const bad of [{...section,cabinetIds:['missing']},{...section,cabinetIds:['one','one']},
   {...section,wallId:999},{...section,depth:0},{...section,cabinetIds:[]},{...section,offsets:undefined}]){

@@ -12,3 +12,4 @@ tools/firebase-pilot/p0b-pin.mjs text eol=lf
 tools/firebase-pilot/p0b-deletion-group.mjs text eol=lf
 tools/firebase-pilot/p0b-deletion-journal.mjs text eol=lf
 tools/firebase-pilot/p0b-project-recovery.mjs text eol=lf
+tools/firebase-pilot/p0b-quote-reservations.mjs text eol=lf

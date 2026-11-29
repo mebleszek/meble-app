@@ -351,6 +351,7 @@
   }
   function checkDrawingReferences(value,cabinets,p){
     const walls=new Set(value.walls.map(wall=>wall.id));
+    if(!walls.size&&value.finish&&!value.placements.length&&!value.obstacles?.length&&!value.surfaces?.length)return;
     if(!walls.has(1)||walls.size!==value.walls.length)fail('EXPORT_INVALID_REFERENCE',p);
     if(!Number.isSafeInteger(value.walls.reduce((length,wall)=>length+wall.length,0)))bad(p);
     unique(value.placements.map(placement=>placement.cabinetId),p);

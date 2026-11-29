@@ -191,7 +191,7 @@
       const content = node('div',{class:'drawing2d-panel-content'});
       if(state.panel==='cabinet-list') content.append(cabinetList());
       else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall));
-      else if(state.panel==='realization-finish') content.append(FC.realizationDrawingView.finishForm(drawing.finish));
+      else if(state.panel==='realization-finish') content.append(FC.realizationDrawingView.finishForm(state.finishDraft||drawing.finish));
       else if(state.surface) content.append(surfaceUI.form(state.surface,{items,walls}));
       else if(state.obstacle) content.append(obstacleForm());
       else if(state.wallForm) content.append(wallForm());
@@ -445,7 +445,11 @@
         const obstacles = current.id ? records.map(o=>o.id===id?next:o) : [...records,next];
         void commit({...drawing,obstacles},()=>selectObstacle(next));
       }else if(form.dataset.drawingForm==='finish'){
-        void commit({...drawing,finish:FC.realizationDrawingView.readFinish(data)},()=>{state.panel='surface-list';});
+        state.finishDraft=FC.realizationDrawingView.readFinish(data);
+        void commit({...drawing,finish:state.finishDraft},()=>{
+          state.finishDraft=null;
+          state.panel='surface-list';
+        });
       }else if(form.dataset.drawingForm==='surface'){
         try{
           const next = surfaceUI.read(state.surface,room,data), rows = drawing.surfaces||[];
