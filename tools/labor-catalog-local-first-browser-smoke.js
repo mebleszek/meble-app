@@ -7,7 +7,7 @@ const fixtureModules=require('./helpers/fixture-module-assets').moduleAssets();
 const {buildCodeCatalogs}=require('./helpers/code-global-catalogs');
 async function main(){
  const {model,context}=buildCodeCatalogs(),ids=context.FC.laborCatalogDefinitions.PDF_OPERATION_IDS;
- const old=structuredClone(model);old.labor=old.labor.filter(row=>!ids.includes(row.id)&&row.id!=='labor_daily_break'&&row.id!=='labor_delivery_loading');
+ const old=structuredClone(model);old.labor=old.labor.filter(row=>!ids.includes(row.id)&&!row.id.startsWith('realization_')&&row.id!=='labor_daily_break'&&row.id!=='labor_delivery_loading');
  const legacy={};legacy.window=legacy;require('node:vm').createContext(legacy);
  require('node:vm').runInContext(require('node:child_process').execFileSync('git',['show','f29e8d3797108068130cfb73c3393a066e050c43:js/app/pricing/labor-catalog-definitions.js'],{encoding:'utf8'}),legacy);
  const correctedIds=['labor_carrying_cabinet','labor_carrying_disassembly','transport_distance_km'];
@@ -192,23 +192,23 @@ async function main(){
   privateRows.push({...model.labor.find(row=>row.id==='pdf_door_adjust'),active:false});
   privateRows.push({...privateRows.find(row=>row.id==='labor_body_h090'),id:'synthetic-custom-norm',name:'Synthetic custom norm',timeBlockHours:0.75});
   sourceRows.fc_quote_rates_v1=JSON.stringify(privateRows);
-  await open(true);let personal=await proof();assert.equal(personal.catalog.length,146);
+  await open(true);let personal=await proof();assert.equal(personal.catalog.length,199);
   for(const row of privateRows)assert.deepEqual(personal.catalog.find(r=>r.id===row.id),row);
   const stored=personal.rows.fc_quote_rates_v1;await browser.gracefulClose();await open(false);
-  personal=await proof();assert.equal(personal.rows.fc_quote_rates_v1,stored);assert.equal(new Set(personal.catalog.map(r=>r.id)).size,146);await browser.close();
+  personal=await proof();assert.equal(personal.rows.fc_quote_rates_v1,stored);assert.equal(new Set(personal.catalog.map(r=>r.id)).size,199);await browser.close();
   console.log('PASS private fractional rate, inactive defaults, private norm and 45-minute history remain exact and idempotent');
   }
-  // A deployed 144-row catalog gains only the new combined loading/unloading rule.
+  // A fully populated catalog missing the loading rule gains only that rule.
   profile='existing-loading-catalog';sourceRows={...raw,fc_quote_rates_v1:JSON.stringify(model.labor.filter(row=>row.id!=='labor_delivery_loading')),fc_services_v1:null};
   await open(true);const loadingUpgrade=await proof(),loadingBaseline=await browser.evaluate('startupBaseline');
   const oldLoadingRows=JSON.parse(loadingBaseline.native.fc_quote_rates_v1),newLoadingRows=JSON.parse(loadingUpgrade.rows.fc_quote_rates_v1);
   assert.equal(oldLoadingRows.length,197);assert.equal(newLoadingRows.length,198);
-  assert.deepEqual(newLoadingRows.slice(0,144),oldLoadingRows);
-  assert.deepEqual(newLoadingRows[144],model.labor.find(row=>row.id==='labor_delivery_loading'));
+  assert.deepEqual(newLoadingRows.slice(0,oldLoadingRows.length),oldLoadingRows);
+  assert.deepEqual(newLoadingRows.at(-1),model.labor.find(row=>row.id==='labor_delivery_loading'));
   for(const table of ['outbox','replicas','protected'])assert.deepEqual(loadingUpgrade.tables[table],loadingBaseline.tables[table]);
   assert.deepEqual(loadingUpgrade.native,loadingBaseline.native);assert.deepEqual(loadingUpgrade.ram,{unsaved:'KEEP_RAM',form:{width:62}});
   const upgradedRaw=loadingUpgrade.rows.fc_quote_rates_v1;await browser.gracefulClose();await open(false);assert.equal((await proof()).rows.fc_quote_rates_v1,upgradedRaw);await browser.close();
-  console.log('PASS existing 144-row catalog appends exactly one approved loading rule before use; prices, norms, native RAW/RAM and pending stores exact across cold restart');
+  console.log('PASS existing catalog appends exactly one approved loading rule before use; prices, norms, native RAW/RAM and pending stores exact across cold restart');
   // New scope metadata follows the actual form -> catalog -> native IDB transaction.
   profile='scope-metadata';sourceRows=structuredClone(raw);await open(true);
   assert.equal(await browser.evaluate(`(()=>{for(const [id,value]of [['laborBillingScope','room'],['laborDailyStages','assembly']]){const select=document.createElement('select');select.id=id;const option=document.createElement('option');option.value=value;select.append(option);select.value=value;document.body.append(select);}const draft=actualFormDraft();return draft.billingScope==='room'&&draft.dailyStages==='assembly';})()`),true);

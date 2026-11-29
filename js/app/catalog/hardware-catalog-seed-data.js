@@ -363,7 +363,7 @@
   ])ACCESSORY_SEEDS.push(seed({
     id:'hw_realization_'+id,name,symbol:'REALIZATION-'+id.toUpperCase(),
     hardwareCategory:id==='glue'?'Drobnica':'LED / elektryka',hardwareUnit:unit,
-    supplierId:'local',quoteBase:'manualGross',manualBaseGross:base,
+    supplierId:'local',quoteBase:'purchaseGross',
     catalogPriceGross:base,purchasePriceGross:base,priceUpdatedAt:'2026-11-29',
   }));
   window.FC.hardwareCatalogSeedData = {

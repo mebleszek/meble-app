@@ -169,10 +169,10 @@
     });
     return out;
   }
-  function buildOtherActionRows(roomId){
+  function buildOtherActionRows(roomId,readPlan){
     let rows = [];
     try{
-      if(FC.laborWorkPlan) rows=FC.laborWorkPlan.collect(selectedProjectRooms(roomId),getOfferDraft().helperHours,getOfferDraft().services).collections.quoteRates;
+      if(readPlan) rows=readPlan().collections.quoteRates;
       else if(FC.wycenaCoreOffer && typeof FC.wycenaCoreOffer.collectQuoteRateLines === 'function') rows = FC.wycenaCoreOffer.collectQuoteRateLines() || [];
       else if(FC.wycenaCore && typeof FC.wycenaCore.collectQuoteRateLines === 'function') rows = FC.wycenaCore.collectQuoteRateLines() || [];
     }catch(_){ rows = []; }
@@ -195,8 +195,8 @@
     }
     return renderDetailBreakdown(row || {});
   }
-  function renderOtherActions(container, roomId){
-    const rows = buildOtherActionRows(roomId);
+  function renderOtherActions(container, roomId, readPlan){
+    const rows = buildOtherActionRows(roomId,readPlan);
     const details = h('details', { class:'quote-labor-cabinet czynnosci-other-accordion wywiad-room-accordion' });
     const summary = h('summary', { class:'quote-labor-cabinet__summary wywiad-room-accordion__summary' });
     const title = h('div', { class:'quote-labor-cabinet__title' });
@@ -510,7 +510,9 @@
 
   function render(ctx){
     const read=FC.projectPcvOverrides?.withCalculationRead;
-    return read?read(()=>renderContents(ctx)):renderContents(ctx);
+    const draw=()=>read?read(()=>renderContents(ctx)):renderContents(ctx);
+    return FC.roomQuoteSources?.enabled()&&FC.workQuantityPrepared?.withCalculationRead
+      ? FC.workQuantityPrepared.withCalculationRead(draw):draw();
   }
   function renderContents(ctx){
     const list = ctx && ctx.listEl;
@@ -524,8 +526,13 @@
     list.appendChild(intro);
 
     renderManualLabor(list, ctx || {});
-    FC.wycenaWorkPlanView?.activities(list, roomId);
-    renderOtherActions(list, roomId);
+    let plan;
+    const readPlan=FC.laborWorkPlan?()=>{
+      const draft=getOfferDraft();
+      return plan ||= FC.laborWorkPlan.collect(selectedProjectRooms(roomId),draft.helperHours,draft.services);
+    }:undefined;
+    FC.wycenaWorkPlanView?.activities(list, roomId,readPlan);
+    renderOtherActions(list, roomId,readPlan);
     if(roomId) renderCabinetLabor(list, roomId);
     else list.appendChild(h('div', { class:'card quote-section', style:'margin-top:12px;padding:14px;', text:'Wybierz pomieszczenie, żeby zobaczyć czynności szafek.' }));
   }

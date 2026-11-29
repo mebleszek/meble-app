@@ -145,7 +145,8 @@
     const collectRemaining = ()=>{
     sectionStart = perfNow();
     const elementLines = deps.lines.collectElementLines(normalizedSelection);
-    const accessoryLines = deps.lines.collectAccessories(selectedRooms);
+    let accessoryCatalog;
+    const accessoryLines = deps.lines.collectAccessories(selectedRooms,rows=>{accessoryCatalog=rows;});
     const agdLines = deps.lines.collectBuiltInAppliances(selectedRooms);
     const quoteRateLines = deps.offer.collectQuoteRateLines();
     perf.timingsMs.accessories = roundMs(perfNow() - sectionStart);
@@ -162,7 +163,7 @@
     const catalog=FC.catalogSelectors?.getQuoteRates?.()||[];
     const transport=FC.investorTransport?.getCurrentTransportContext?.();
     const extra=FC.realizationQuote?.collect({selectedRooms,project:deps.source.project?.(),materialScope:normalizedSelection.materialScope,
-      materialLines,accessoryLines,settings:realization?.initial,services:draft.services,transport,stock:catalog,toolsDaily:draft.commercial?.toolsDaily===true});
+      materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial,services:draft.services,transport,stock:catalog,toolsDaily:draft.commercial?.toolsDaily===true});
     if(extra){quoteRateLines.push(...extra.work);accessoryLines.push(...extra.bought);}
     const workPlan = deps.workPlan.build({selectedRooms,
       collections:{labor:laborLines,project:projectLines,carrying:carryingLines,agdServices:agdLines,quoteRates:quoteRateLines},

@@ -81,8 +81,13 @@
     }
   }
 
-  function ledParts(roomId,cabinet){
-    const rows=FC.cabinetCutlist?.getCabinetCutList?.(cabinet,roomId)||[];
+  function cabinetParts(roomId,cabinet,room){
+    const detached=room&&FC.roomQuoteSources?.enabled();
+    return FC.cabinetCutlist?.getCabinetCutList?.(cabinet,detached?room:roomId,detached?{projectId:roomId,roomId}:undefined)||[];
+  }
+
+  function ledParts(roomId,cabinet,room){
+    const rows=cabinetParts(roomId,cabinet,room);
     const options=[];
     for(const row of rows){
       const roles=row.partRoleIds||[];
@@ -106,10 +111,10 @@
     return options;
   }
 
-  function cabinetLedFacts(total,accessories,roomId,cabinet){
+  function cabinetLedFacts(total,accessories,roomId,cabinet,room){
     const lighting=cabinet.details?.cabinetLed;
     if(!lighting)return;
-    const options=ledParts(roomId,cabinet);
+    const options=ledParts(roomId,cabinet,room);
     let traverses=n(lighting.traverse);
     const selected=options.filter(row=>row.key==='traverse'?traverses-->0:
       ['left','right','top','bottom'].includes(row.key)?lighting[row.key]:lighting.partitions?.includes(row.key));
@@ -146,22 +151,23 @@
     addFacts(total,'order_boards',plates.size);
   }
 
-  function accessoryRows(counts){
-    const catalog=FC.catalogSelectors?.getAccessories?.()||FC.catalogStore?.getAccessories?.()||[];
-    const markup=n(FC.catalogStore?.getHardwareSettings?.()?.defaultMarkupPercent);
+  function accessoryRows(counts,sourceCatalog){
     const aligned={...counts,glue:Math.ceil(n(counts.glueArea))};
     delete aligned.glueArea;
-    return Object.entries(aligned).flatMap(([id,qty])=>{
-      if(!(qty>0))return [];
+    const required=Object.entries(aligned).filter(([,qty])=>qty>0);
+    if(!required.length)return [];
+    const catalog=sourceCatalog||FC.catalogSelectors?.getAccessories?.()||FC.catalogStore?.getAccessories?.()||[];
+    const markup=n(FC.catalogStore?.getHardwareSettings?.()?.defaultMarkupPercent);
+    return required.map(([id,qty])=>{
       const item=catalog.find(row=>row.id==='hw_realization_'+id);
       if(!item || item.active===false || item.status==='inactive')throw Error('LF_REALIZATION_ACCESSORY_REQUIRED');
-      const unitPrice=round(n(item.manualBaseGross)*(1+markup/100));
-      return [{key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,unitPrice,total:round(qty*unitPrice),
-        note:'Katalog akcesoriów • narzut '+markup+'%'}];
+      const unitPrice=round(n(item.purchasePriceGross)*(1+markup/100));
+      return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,unitPrice,total:round(qty*unitPrice),
+        note:'Katalog akcesoriów • narzut '+markup+'%'};
     });
   }
 
-  function collect({selectedRooms,project,materialScope,materialLines=[],accessoryLines=[],settings,services,transport,stock,toolsDaily}){
+  function collect({selectedRooms,project,materialScope,materialLines=[],accessoryLines=[],accessoryCatalog,settings,services,transport,stock,toolsDaily}){
     const totals={},accessories={};
     if(settings)Object.assign(totals,FC.realizationSettings.surveyFacts(settings));
     let rooms=0,hasSiteWork=false;
@@ -170,12 +176,12 @@
       if(!room)continue;
       const cabinets=room.cabinets||[];
       const surfaces=room.drawing2d?.surfaces||[];
-      if(cabinets.length || surfaces.length){
+      const finish=materialScope?.kind!=='material'?room.drawing2d?.finish:null;
+      if(cabinets.length || surfaces.length || Object.values(finish||{}).some(value=>n(value)>0)){
         if(services?.assembly!==false)rooms++;
         hasSiteWork=true;
       }
-      const finish=room.drawing2d?.finish;
-      if(finish && materialScope?.kind!=='material'){
+      if(finish){
         addFacts(totals,'filler_fit',n(finish.fillerFit));
         addFacts(totals,'filler_length',n(finish.fillerLength));
         addFacts(totals,'plinth',n(finish.plinth));
@@ -185,7 +191,7 @@
       for(const surface of surfaces)surfaceFacts(totals,accessories,surface,materialScope);
       if(materialScope?.includeCorpus!==false && materialScope?.kind!=='material'){
         addFacts(totals,'wrap',cabinets.length);
-        for(const cabinet of cabinets)cabinetLedFacts(totals,accessories,roomId,cabinet);
+        for(const cabinet of cabinets)cabinetLedFacts(totals,accessories,roomId,cabinet,room);
       }
     }
     if(hasSiteWork && services?.assembly!==false){
@@ -197,7 +203,7 @@
       addFacts(totals,'tools_in',1+floor);
       addFacts(totals,'tools_out',1+floor);
     }
-    const bought=accessoryRows(accessories);
+    const bought=accessoryRows(accessories,accessoryCatalog);
     countOrders(totals,materialLines,[...accessoryLines,...bought]);
     const defs=new Map((stock||[]).map(def=>[def.id,FC.laborCatalog.normalizeDefinition(def)]));
     const rates=FC.laborCatalog.buildHourlyRates([...defs.values()]);
@@ -215,8 +221,15 @@
     if(!selectedRooms.length || !FC.wycenaCoreSource?.project)return null;
     const source=FC.wycenaCoreSource;
     const settings=FC.realizationSettings.read();
+    const project=source.project();
     const selection={selectedRooms,materialScope};
-    const aggregate=source.getSelectedAggregate(selection,{persist:false});
+    // This view needs the count and plate identity. The quote separately checks
+    // effective PCV and the supplier sheet layout before it prices the material.
+    const aggregate=FC.rozrysScope.aggregatePartsForProject(selectedRooms,{
+      safeGetProject:()=>project,
+      getCabinetCutList:(cabinet,roomId)=>cabinetParts(roomId,cabinet,project?.[roomId]),
+      resolveRozrysPartFromSource:part=>FC.materialPartOptions?.resolvePartForRozrys?.(part),
+    });
     const materialLines=[];
     for(const material of source.getScopedMaterials(aggregate,selection)){
       const item=FC.wycenaCoreCatalog?.materialPriceLookup?.(material);
@@ -225,9 +238,11 @@
       const quantity=parts.reduce((sum,part)=>sum+n(part.qty??1),0);
       materialLines.push({materialId:item.id,realization:{parts:quantity,mode:settings.cutting[item.id]||'supplier'}});
     }
-    return collect({selectedRooms,project:source.project(),materialScope,materialLines,settings,services,transport,stock:catalog,
+    let accessoryCatalog;
+    const accessoryLines=FC.wycenaCoreLines?.collectAccessories?.(selectedRooms,rows=>{accessoryCatalog=rows;})||[];
+    return collect({selectedRooms,project,materialScope,materialLines,settings,services,transport,stock:catalog,
       toolsDaily:FC.quoteOfferStore?.getCurrentDraft?.()?.commercial?.toolsDaily===true,
-      accessoryLines:FC.wycenaCoreLines?.collectAccessories?.(selectedRooms)||[]});
+      accessoryLines,accessoryCatalog});
   }
 
   FC.realizationQuote={collect,collectForActivities,ledParts};
