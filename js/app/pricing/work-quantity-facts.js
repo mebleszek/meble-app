@@ -548,7 +548,7 @@
   function getSourceList(){
     try{
       const api = FC.workQuantitySources;
-      return api && typeof api.list === 'function' ? api.list() : [];
+      return api && typeof api.list === 'function' ? api.list().filter(row=>!row.code.startsWith('realization.')) : [];
     }catch(_){ return []; }
   }
   function calculateFact(source,roomId,cabinet,cache){

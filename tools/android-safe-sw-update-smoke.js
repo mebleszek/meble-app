@@ -52,8 +52,8 @@ function expectedPricingUpgrade(before,candidate){
  if(Object.hasOwn(image,'fc_accessories_v1')){
   const old=JSON.parse(image.fc_accessories_v1),seen=new Set(old.map(row=>row.id));
   const missing=candidate.hardware.filter(row=>!seen.has(row.id));
-  assert.equal(missing.length,473,'The historical16 hardware records receive392 earlier +81 approved hardware entries');
-  for(const [pattern,count]of [[/^hw_bivert_axilo_/,7],[/^hw_bivert_camar806_/,4],[/^hw_schach_camar816_/,3],[/^hw_bivert_blum_/,7],[/^hw_bivert_lift_/,56],[/^hw_(?:gral|stolmet)_lift_duo_/,2],[/^hw_bivert_cargo_/,2]])assert.equal(missing.filter(row=>pattern.test(row.id)).length,count,'Exact approved hardware family '+pattern);
+  assert.equal(missing.length,480,'The historical16 hardware records receive473 earlier +7 realization hardware entries');
+  for(const [pattern,count]of [[/^hw_bivert_axilo_/,7],[/^hw_bivert_camar806_/,4],[/^hw_schach_camar816_/,3],[/^hw_bivert_blum_/,7],[/^hw_bivert_lift_/,56],[/^hw_(?:gral|stolmet)_lift_duo_/,2],[/^hw_bivert_cargo_/,2],[/^hw_realization_/,7]])assert.equal(missing.filter(row=>pattern.test(row.id)).length,count,'Exact approved hardware family '+pattern);
   expected.fc_accessories_v1=JSON.stringify(old.concat(missing));
  }
  const required=new Set(candidate.hardware.flatMap(row=>Object.keys(row.technicalParams||{}).map(key=>row.hardwareCategory+'\0'+key)));

@@ -143,6 +143,7 @@
       addedDate: toDateInput(src.addedDate || src.createdDate, createdAt),
       transport: normalizeTransport(src.transport),
       carrying: normalizeCarrying(src.carrying),
+      ...(Object.hasOwn(src,'realization') ? {realization:JSON.parse(JSON.stringify(src.realization))} : {}),
       createdAt,
       updatedAt,
       meta: normalizeMeta(src.meta),

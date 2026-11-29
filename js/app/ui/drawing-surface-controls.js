@@ -31,6 +31,7 @@
       action.append(node('small',{},count===1 ? FC.drawingGeometry.wallName(surface.sections[0].wallId) : count+' odcinki'));
       list.append(action);
     }
+    if(FC.realizationDrawingView)list.append(button('Prace wykończeniowe','realization-finish'));
     return list;
   }
 
@@ -79,6 +80,7 @@
       field(group,horizontal?'Grubość':'Wysokość','height'+index,section.height,1);
       fields.append(group);
     }
+    FC.realizationDrawingView?.surfaceForm(fields,draft);
     if(draft.id) fields.append(button('Usuń z rysunku','remove-surface',draft.id));
     const footer = submitBar(draft.id?'Zastosuj':'Dodaj do rysunku');
     footer.querySelector('button').disabled = !draft.sections.length;
@@ -88,6 +90,7 @@
 
   function setSupports(draft,room,data){
     const M = FC.drawingSurfaces;
+    if(FC.realizationDrawingView)draft.work=FC.realizationDrawingView.readSurface(draft,data);
     draft.source = data.get('source');
     const plane = data.get('plane') || undefined, keepPlane = draft.plane===plane;
     draft.plane = plane;
@@ -109,7 +112,9 @@
       const fields = Object.fromEntries(M.keys.map(key=>[key,Number(data.get(key+index))]));
       return {...section,...fields};
     });
+    const work=FC.realizationDrawingView?.readSurface(draft,data);
     return {id:draft.id || 'surface_'+FC.utils.uid(),kind:draft.kind,...(draft.plane?{plane:draft.plane}:{}),
+      ...(work?{work}:{}),
       sections:M.withOffsets(draft.kind,room,sections,draft.plane,draft.sections)};
   }
 

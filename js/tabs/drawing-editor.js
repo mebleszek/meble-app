@@ -191,6 +191,7 @@
       const content = node('div',{class:'drawing2d-panel-content'});
       if(state.panel==='cabinet-list') content.append(cabinetList());
       else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall));
+      else if(state.panel==='realization-finish') content.append(FC.realizationDrawingView.finishForm(drawing.finish));
       else if(state.surface) content.append(surfaceUI.form(state.surface,{items,walls}));
       else if(state.obstacle) content.append(obstacleForm());
       else if(state.wallForm) content.append(wallForm());
@@ -329,6 +330,7 @@
       },
       'add-obstacle'(kind){selectObstacle({kind});},
       'surface-list'(){state.panel='surface-list';state.mobilePanel=true;},
+      'realization-finish'(){state.panel='realization-finish';state.mobilePanel=true;},
       'add-surface'(kind){openSurface(surfaceUI.create(room,wall.id,kind,state.selected));},
       'edit-surface'(id){
         const surface = drawing.surfaces?.find(row=>row.id===id);
@@ -442,10 +444,14 @@
         const records = drawing.obstacles||[];
         const obstacles = current.id ? records.map(o=>o.id===id?next:o) : [...records,next];
         void commit({...drawing,obstacles},()=>selectObstacle(next));
+      }else if(form.dataset.drawingForm==='finish'){
+        void commit({...drawing,finish:FC.realizationDrawingView.readFinish(data)},()=>{state.panel='surface-list';});
       }else if(form.dataset.drawingForm==='surface'){
-        const next = surfaceUI.read(state.surface,room,data), rows = drawing.surfaces||[];
-        const updated = rows.some(row=>row.id===next.id) ? rows.map(row=>row.id===next.id?next:row) : [...rows,next];
-        void commit({...drawing,surfaces:updated},()=>openSurface(surfaceUI.edit(next)));
+        try{
+          const next = surfaceUI.read(state.surface,room,data), rows = drawing.surfaces||[];
+          const updated = rows.some(row=>row.id===next.id) ? rows.map(row=>row.id===next.id?next:row) : [...rows,next];
+          void commit({...drawing,surfaces:updated},()=>openSurface(surfaceUI.edit(next)));
+        }catch(error){FC.infoBox?.open({title:'Sprawdź właściwości panelu',message:error.message,okOnly:true});}
       }else{
         const p = items.find(row=>row.p.cabinetId===state.selected)?.p;
         if(!p) return;

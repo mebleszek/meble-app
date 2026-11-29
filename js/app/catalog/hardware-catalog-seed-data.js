@@ -352,6 +352,20 @@
     technicalParams:{rola_kompletu:{value:'prowadnik'},system_kompatybilnosci:{value:'CLIP top'},typ_prowadnika:{value:'standardowy'},forma_prowadnika:{value:'krzyżowy'}},
     note:'Jedna sztuka prowadnika; nie dodawać do zawiasu sprzedawanego jako komplet z prowadnikiem. Źródło: https://bivert.pl/blum-clip-prowadnik-krzyzakowy-0-mm-stal-wkret,3,2432,12693'}));
   ACCESSORY_SEEDS.push(...window.FC.hardwareSupportCatalog.seeds.concat(window.FC.hardwareLiftCatalog.seeds,window.FC.hardwareCargoCatalog.seeds).map(seed));
+  for(const [id,name,unit,base] of [
+    ['glue','Klej montażowy do paneli','szt.',35],
+    ['supply','Zasilacz LED','szt.',60],
+    ['switch','Włącznik LED na korpus','szt.',30],
+    ['front_switch','Włącznik LED na front','szt.',30],
+    ['integrated_switch','Zintegrowany włącznik LED na fronty','szt.',30],
+    ['strip','Taśma LED','mb',30],
+    ['profile','Profil aluminiowy LED','mb',30],
+  ])ACCESSORY_SEEDS.push(seed({
+    id:'hw_realization_'+id,name,symbol:'REALIZATION-'+id.toUpperCase(),
+    hardwareCategory:id==='glue'?'Drobnica':'LED / elektryka',hardwareUnit:unit,
+    supplierId:'local',quoteBase:'manualGross',manualBaseGross:base,
+    catalogPriceGross:base,purchasePriceGross:base,priceUpdatedAt:'2026-11-29',
+  }));
   window.FC.hardwareCatalogSeedData = {
     VERSION:'hardware_catalog_seed_v1',
     PRICE_DATE,

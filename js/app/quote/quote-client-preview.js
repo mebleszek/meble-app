@@ -191,6 +191,8 @@
       scopeLabel:text(scope.scopeLabel) || scopeModeLabel(snap),
       generatedAt:Number(model.generatedAt) > 0 ? Number(model.generatedAt) : (snap && snap.generatedAt),
       grand:Number(totals.grand) || 0,
+      paidMeasurement:Number(totals.paidMeasurement)||0,
+      amountDue:Number(totals.amountDue)||0,
       zones:Array.isArray(model.zones) ? model.zones : collectZoneData(snap),
       materials:Array.isArray(model.materials) ? model.materials : materialRowsForClient(snap),
       accessories:Array.isArray(model.accessories) ? model.accessories : aggregateLines(snap && snap.lines && snap.lines.accessories, 'szt.'),
@@ -333,6 +335,10 @@
     const final = h('section', { class:'client-offer-section client-offer-final' });
     final.appendChild(h('div', { class:'client-offer-final__label', text:'Razem do przedstawienia klientowi' }));
     final.appendChild(h('div', { class:'client-offer-final__value', text:money(data.grand) }));
+    if(data.paidMeasurement>0){
+      final.appendChild(h('p',{text:'Wpłacono za pomiar: '+money(data.paidMeasurement)}));
+      final.appendChild(h('p',{text:'Pozostało do zapłaty: '+money(data.amountDue)}));
+    }
     const hidden = Array.isArray(data.sections && data.sections.hiddenDetails) ? data.sections.hiddenDetails : [];
     final.appendChild(h('p', { text:hidden.length ? `Bez pokazywania klientowi: ${hidden.join(', ')}.` : 'Bez rozbijania szczegółowego kosztorysu operacyjnego.' }));
     body.appendChild(final);

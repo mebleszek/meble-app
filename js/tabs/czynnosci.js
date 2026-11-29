@@ -119,6 +119,7 @@
   function isOtherActionLine(row){
     const src = row || {};
     if(isTransportDistanceLine(src)) return false;
+    if(src.sourceType === 'realization') return true;
     if(String(src.sourceRole || '').trim() === 'transport-travel-time') return true;
     if(Number(src.hours) > 0) return true;
     const label = [src.category, src.name, src.sourceRole, src.sourceType].map((x)=> String(x || '').toLowerCase()).join(' ');

@@ -6,7 +6,7 @@ const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_han
  'pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms',
  'pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust',
  'pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
-const hardware=id=>/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
+const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrated_switch|strip|profile)$/.test(id)||/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
  ||/^hw_rik_pb_axispro_(?:p2o_)?kpl\d+[abcd][12]?$/.test(id)
  ||/^hw_rik_pb_0fpo18_\d+$/.test(id)
  ||/^hw_(?:bimeb|mf)_rejs_th03_\d{4}_(?:01|05)_\d{3}$/.test(id)
@@ -33,7 +33,7 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
  }
  const approvedHardware=candidate.hardware.filter(row=>hardware(row.id)||support(row.id)||hinge(row.id)||lift.has(row.id));
  append('materials',candidate.materials.filter(row=>material(row.id)));
- const approvedLabor=candidate.labor.filter(row=>labor.has(row.id));
+ const approvedLabor=candidate.labor.filter(row=>labor.has(row.id)||row.id.startsWith('realization_'));
  const hourly=row=>row.isHourlyRate||row.systemRate||row.category==='Stawki godzinowe';
  const rateCode=row=>row.rateKey||row.rateCode||row.rateType;
  const existingRates=new Set(model.labor.filter(hourly).map(rateCode));

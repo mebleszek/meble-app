@@ -225,6 +225,7 @@
       <div class="section">
         <h2 class="section-title">Podsumowanie handlowe</h2>
         ${row('Cena końcowa oferty', money(grand))}
+        ${totals.paidMeasurement>0?row('Wpłacono za pomiar',money(totals.paidMeasurement))+row('Pozostało do zapłaty',money(totals.amountDue)):''}
         ${row('Pomieszczenia', roomLabels.join(', ') || '—')}
         ${row('Zakres', scopeLabel)}
       </div>

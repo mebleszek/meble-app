@@ -114,7 +114,7 @@ test('shared delivery/carrying/assembly trip is never multiplied by rooms or num
  const amounts=r.FC.laborWorkPlan.hoursByStage([{details:[{hours:1,rateType:'workshop'},{hours:2,rateType:'assembly'},{hours:3,rateType:'helper'},{hours:0.5,rateType:'workshop',workStage:'assembly'}]}]);assert.deepEqual(clone(amounts),{workshop:1,assembly:2.5});
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,145);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,198);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -152,6 +152,48 @@ test('WYCENA orchestration uses one shared plan BEFORE register/totals and expos
  assert.equal(result.quoteRateLines.some(x=>x.laborDefinitionId==='labor_daily_break'),false,'short genuine cabinet workload has no break');near(result.totals.grand,result.calculationRegister.totals.grand);
  for(const row of result.quoteRateLines)assert.equal(result.calculationRegister.lines.filter(x=>x.id===row.key).length,1);
  delete f.laborWorkPlan;await assert.rejects(f.wycenaCore.collectQuoteData({selection}),/FC.laborWorkPlan/);
+});
+test('realization uses one settlement per address, unique orders, mutually exclusive cutting and actual LED marks',()=>{
+ const r=setup(),f=r.FC;
+ r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
+ f.catalogStore={getHardwareSettings:()=>({defaultMarkupPercent:20})};
+ f.catalogSelectors.getAccessories=()=>['strip','profile','supply','switch'].map(id=>({id:'hw_realization_'+id,name:id,manualBaseGross:30,hardwareUnit:'szt.'}));
+ const panel={kind:'led',sections:[{length:2400,height:600}],work:{lighting:{enabled:true,supply:true,switch:'toggle'}}};
+ r.project.kuchnia.drawing2d={surfaces:[panel]};
+ const catalog=r.rates(),settings={visits:[{travel:true,start:'09:00',finish:'10:12',driveMinutes:41,km:40},{travel:true,settled:true}],payments:[{amount:500},{amount:200,settled:true}],cutting:{}};
+ const extra=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:r.project,settings,stock:catalog,
+   materialLines:[{materialId:'white',realization:{mode:'own',parts:31}},{materialId:'hdf',realization:{mode:'supplier',parts:2,sheets:1,hdf:true}}],
+   accessoryLines:[{resolvedHardwareItemId:'hinge',qty:2},{resolvedHardwareItemId:'hinge',qty:10}],
+   transport:{investor:{carrying:{floorNumber:'2',elevatorStatus:'no'}}}});
+ const row=id=>extra.work.find(x=>x.id==='realization_'+id);
+ near(row('survey').hours*60,75);near(row('survey_travel').hours*60,45);assert.equal(f.realizationSettings.paid(settings),500);
+ near(row('order_parts').hours*60,10);near(row('order_boards').hours*60,10);
+ assert.equal(row('order_hardware').qty,5);assert.equal(row('own_cut').qty,31);assert.equal(row('supplier_hdf').total,30);assert.equal(row('supplier_cut'),undefined);
+ near(row('panel_screw').hours*60,36);near(row('led_panel').hours*60,30);near(row('led_route').hours*60,36);
+ near(row('tools_in').hours*60,40);near(row('tools_out').hours*60,40);
+ assert.equal(extra.bought.find(x=>x.key==='hw_realization_strip').qty,2.4);
+ assert.equal(extra.bought.find(x=>x.key==='hw_realization_supply').total,36);
+ const collections=r.collections();collections.quoteRates=extra.work;
+ collections.labor=[{rateType:'assembly',hours:12,total:3000}];
+ const result=r.run(collections,['kuchnia'],{catalog,between:extra.between});
+ assert.equal(result.schedule.assembly.days,3);
+ for(const [id,time] of [['tools_store',30],['tools_open',10]])near(collections.quoteRates.find(x=>x.id==='realization_'+id).hours*60,time);
+ const projected=collections.quoteRates.filter(x=>x.rateType==='assembly').reduce((sum,x)=>sum+x.hours*60,720);
+ const schedule=result.schedule.assembly;
+ near(schedule.totalMinutes,projected+schedule.days*schedule.travelMinutes+(schedule.conditionalOccurrences.labor_daily_break||0)*30);
+});
+test('own cutting bills material to the next 0.1 m²; supplier counts each half-sheet for the cutting fee',()=>{
+ const r=setup(),f=r.FC;
+ f.wycenaCoreSelection={createQuoteValidationError:(code,title,message)=>Object.assign(Error(message),{code,title})};
+ f.wycenaCoreCatalog={};
+ f.catalogSelectors.materialFormat=()=>({width:2000,height:1000});
+ r.load('js/app/wycena/wycena-core-material-plan.js');
+ const plates=[{w:1100,h:1100,qty:1}];
+ const part=f.wycenaCoreMaterialPlan.buildMaterialLine('Biała',plates,{id:'m1',materialType:'laminat',priceUnit:'sheet',price:220,purchasePrice:200},{},'own');
+ assert.equal(part.qty,1.3);assert.equal(part.unit,'m²');assert.equal(part.total,260);assert.equal(part.realization.parts,1);
+ const sheet={virtualFraction:0.5,placements:[{}]};
+ const hdf=f.wycenaCoreMaterialPlan.buildMaterialLine('HDF',plates,{id:'m2',materialType:'hdf',priceUnit:'m2',price:18,billingIncrement:'half-sheet'},{plan:{sheets:[sheet]}},'supplier');
+ assert.equal(hdf.qty,0.5);assert.equal(hdf.realization.sheets,1);assert.equal(hdf.total,18);
 });
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

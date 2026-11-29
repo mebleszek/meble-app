@@ -586,6 +586,7 @@
         subtotal: roundFingerprintNumber(totals.subtotal),
         discount: roundFingerprintNumber(totals.discount),
         grand: roundFingerprintNumber(totals.grand),
+        ...(totals.paidMeasurement>0?{paidMeasurement:roundFingerprintNumber(totals.paidMeasurement)}:{}),
       },
       lines: {
         materials: linesFingerprint(lines.materials),

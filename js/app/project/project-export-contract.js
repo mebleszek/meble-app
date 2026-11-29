@@ -47,7 +47,12 @@
     createdAt:stamp,updatedAt:stamp,addedDate:dateInput,rooms:array(mirror),meta:technicalMeta,__test:boolean,__testRunId:text,
     carrying:shape({floorNumber:text,elevatorStatus:oneOf(['','yes','no']),elevator:shape(fields('doorWidthCm doorHeightCm cabinDepthCm cabinHeightCm',text)),note:empty}),
     transport:shape({...fields('distanceKm durationMin source provider status calculatedAt origin destination routeProfile originHash destinationHash addressHash routeDistanceMeters routeDurationSeconds orsMapsUrl',text),note:empty,lastError:empty,
-      originGeocode:emptyGeocode,destinationGeocode:emptyGeocode})
+      originGeocode:emptyGeocode,destinationGeocode:emptyGeocode}),
+    realization:shape({
+      visits:array(shape({id:ident,date:dateInput,start:text,finish:text,description:text,travel:boolean,driveMinutes:number,km:number,settled:boolean})),
+      payments:array(shape({id:ident,amount:positive,settled:boolean})),
+      cutting:dict(oneOf(['own','supplier'])),
+    },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
   const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});
   const drawer=(v,p)=>{
@@ -69,7 +74,9 @@
   const sourceFields={source:oneOf(Object.keys(sourceLabels)),...fields('label material color',text)};
   const setSource=shape(sourceFields,['source','label','material','color']);
   const serializedSource=shape({...sourceFields,part:oneOf(['single','lower','upper'])},['source','label']);
+  const led=shape({enabled:boolean,supply:boolean,switch:oneOf(['none','front','integrated','toggle'])});
   const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption cornerFlip dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
+    cabinetLed:shape({left:boolean,right:boolean,top:boolean,bottom:boolean,traverse:count,partitions:array(ident),supply:boolean,switch:oneOf(['none','front','integrated','toggle'])}),
     drawerBottomColor:oneOf(['','white','grey']),drawerLoadKg:positive,innerDrawerLoadKg:positive,
     backPosition:oneOf(['','internal','external']),
     innerDrawerDistribution:oneOf(['equal','declared']),innerDrawerSpace:oneOf(['cabinet','custom']),innerDrawerSpaceHeightCm:(v,p)=>v===''?'':numeric(v,p),
@@ -114,13 +121,19 @@
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),
     offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry))},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
+  const surfaceWork=shape({
+    glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
+    sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,silicone:numeric,lighting:led,
+    joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
+  });
   const surface=shape({id:ident,kind:oneOf(['countertop','led','wall']),plane:oneOf(['horizontal','vertical']),
-    sections:array(surfaceSection)},['id','kind','sections']);
+    sections:array(surfaceSection),work:surfaceWork},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),
     walls:array(shape(fields('id length height',wallMeasure),['id','length','height'])),
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3])},
       ['cabinetId','wallId','along','inset','elevation','rotation'])),
-    obstacles:array(obstacle),surfaces:array(surface)},['version','walls','placements']);
+    obstacles:array(obstacle),surfaces:array(surface),
+    finish:shape({fillerFit:numeric,fillerLength:count,plinth:numeric,plinthCut:count,silicone:numeric})},['version','walls','placements']);
   const room=shape({cabinets:array(cabinet),fronts:array(front),sets:array(set),settings:shape(fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric)),preferences,production,layout,drawing2d},['cabinets','fronts','sets','settings','preferences']);
   const roomDef=shape({id:ident,...fields('baseType name label projectStatus lastManualProjectStatus',text),legacy:boolean},['id','baseType','name','label']);
   const meta=shape({assignedInvestorId:ident,productionPcvMode:oneOf(['project']),roomOrder:array(ident),roomDefs:dict(roomDef),projectStatus:text},['assignedInvestorId','productionPcvMode','roomOrder','roomDefs']);

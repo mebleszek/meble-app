@@ -192,6 +192,22 @@
       });
       body.appendChild(breakChip);
       body.appendChild(h('p',{class:'muted',text:'Przerwy wynikają z reguły cennika i długości każdego dnia. Wyłączenie kosztu nie skraca harmonogramu.'}));
+      if(FC.realizationSettings){
+        const label=h('label',{class:'rozrys-scope-chip rozrys-scope-chip--room-match'});
+        const input=h('input',{type:'checkbox'});input.checked=commercial.toolsDaily===true;
+        label.classList.toggle('is-checked',input.checked);
+        input.addEventListener('change',async ()=>{
+          const chosen=input.checked;input.disabled=true;
+          try{
+            if(!await saveSettings(draft,{commercial:{toolsDaily:chosen}},patchOfferDraft))throw Error('SAVE_UNCONFIRMED');
+            label.classList.toggle('is-checked',chosen);
+          }catch(error){input.checked=!chosen;reportUnconfirmed();}
+          finally{input.disabled=false;}
+        });
+        label.append(input,h('span',{text:'Codziennie zabieramy narzędzia'}));
+        body.appendChild(label);
+      }
+      FC.realizationVisitView?.render(body,h);
       const grid = h('div', { class:'grid-2 quote-offer-grid', style:'margin-top:14px' });
       const discountPercentInput = h('input', { class:'investor-form-input', type:'number', min:'0', step:'0.01', value:String(num(commercial.discountPercent, 0) || '') });
       const discountAmountInput = h('input', { class:'investor-form-input', type:'number', min:'0', step:'0.01', value:String(num(commercial.discountAmount, 0) || '') });

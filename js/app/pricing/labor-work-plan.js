@@ -113,7 +113,28 @@
     const conditionalMinutes=conditional.reduce((sum,r)=>sum+r.minutes*conditionalOccurrences[r.id],0);
     return {minutes:time,dailyMinutes:daily,travelMinutes:travel,availableMinutes:available,days,totalMinutes:time+days*overhead+conditionalMinutes,dayGroups,conditionalOccurrences};
   }
-  function build({selectedRooms,collections,catalog,transport,helperHours=0,services:serviceSelection,materialScope,billBreaks=true}){
+  function solveAssembly(time,daily,travel,options,between){
+    const single=solve(time,daily,travel,options);
+    if(single.days<=1 || !between.length)return single;
+    const closing=n(between.find(row=>row.id==='realization_tools_store')?.hours)*60;
+    const opening=n(between.find(row=>row.id==='realization_tools_open')?.hours)*60;
+    const capacity=overhead=>solve(1,daily+overhead,travel,options).availableMinutes;
+    const first=capacity(closing),last=capacity(opening),middle=capacity(closing+opening);
+    const fullMiddle=Math.max(0,Math.ceil((time-first-last)/middle-1e-10));
+    const lastWork=time-first-fullMiddle*middle;
+    const batches=[[first,closing,1],[middle,closing+opening,fullMiddle],[lastWork,opening,1]];
+    const result={...single,availableMinutes:middle,days:fullMiddle+2,totalMinutes:0,dayGroups:[],conditionalOccurrences:{},betweenDays:fullMiddle+1};
+    for(const [work,overhead,count] of batches){
+      if(!count)continue;
+      const plan=solve(work,daily+overhead,travel,options);
+      result.dayGroups.push({days:count,workMinutes:work,totalMinutes:plan.totalMinutes});
+      for(const [key,hits] of Object.entries(plan.conditionalOccurrences))
+        result.conditionalOccurrences[key]=(result.conditionalOccurrences[key]||0)+hits*count;
+      result.totalMinutes+=plan.totalMinutes*count;
+    }
+    return result;
+  }
+  function build({selectedRooms,collections,catalog,transport,helperHours=0,services:serviceSelection,materialScope,billBreaks=true,between=[],carryDaily=[]}){
     const services=normalizeServices(serviceSelection);
     filterServices(collections,services,materialScope);
     const rooms=[...new Set(selectedRooms||[])].sort(),defs=new Map((catalog||[]).map(d=>[d.id,FC.laborCatalog.normalizeDefinition(d)]));
@@ -124,7 +145,7 @@
     // No day-dependent source may participate in the daily denominator.
     for(const row of daily)if([row.quantitySource,...(row.conditions||[]).map(c=>c.source)].some(code=>/^(schedule|workday|work_plan|harmonogram)\./.test(code||'')))fail('SCHEDULE_CIRCULAR_SOURCE');
     trim(collections,defs);
-    const base=flatten(collections).map(x=>x.row).concat(once).filter(row=>!String(row.sourceType).startsWith('transport')&&!String(row.sourceRole).startsWith('transport-')&&!String(row.quantitySource).startsWith('transport.')&&row.rateType!=='helper');
+    const base=flatten(collections).map(x=>x.row).concat(once).filter(row=>!row.completedWork&&!String(row.sourceType).startsWith('transport')&&!String(row.sourceRole).startsWith('transport-')&&!String(row.quantitySource).startsWith('transport.')&&row.rateType!=='helper');
     const minutes=kind=>base.filter(r=>stage(r)===kind).reduce((s,r)=>s+n(r.hours)*60,0);
     const applicable=(row,kind)=>row.dailyStages==='both'||row.dailyStages===kind;
     const breakRule=defs.get('labor_daily_break');
@@ -137,7 +158,7 @@
     const travel=transport?.transport,known=travel&&(transport.durationKnown ?? (travel.durationMin!==''&&travel.durationMin!=null))&&!transport.isStale;
     const travelMinutes=known?2*n(transport.durationMin):0;
     if(minutes('assembly')>0&&!known){schedule.status='BLOCKED';schedule.warnings.push('SCHEDULE_ROUTE_REQUIRED');schedule.assembly=null;}
-    else schedule.assembly=solve(minutes('assembly'),perDay('assembly'),travelMinutes,{dayMinutes,conditional:conditional('assembly')});
+    else schedule.assembly=solveAssembly(minutes('assembly'),perDay('assembly')+carryDaily.reduce((sum,row)=>sum+row.hours*60,0),travelMinutes,{dayMinutes,conditional:conditional('assembly')},between);
     const extras=once.slice();
     for(const kind of schedule.order){
       const days=schedule[kind]?.days||0;
@@ -150,6 +171,11 @@
       }
     }
     const trips=schedule.assembly?.days||0;schedule.trips=trips;
+    const transitions=schedule.assembly?.betweenDays||0;
+    if(transitions)for(const row of between)extras.push({...row,qty:transitions,quantity:transitions,
+      quantitySourceValue:transitions,hours:row.hours*transitions,baseHours:row.baseHours*transitions,total:row.total*transitions});
+    if(trips)for(const row of carryDaily)extras.push({...row,occurrences:trips,hours:row.hours*trips,
+      baseHours:row.baseHours*trips,total:row.total*trips,note:row.note+' • dni montażu: '+trips});
     const quoteRates=collections.quoteRates||[];
     for(let i=quoteRates.length-1;i>=0;i--){const r=quoteRates[i];
       if(r.sourceType==='transport'||String(r.quantitySource).startsWith('transport.')){
@@ -172,7 +198,12 @@
   function collect(selectedRooms,helperHours=0,services=FC.quoteOfferStore?.getCurrentDraft?.()?.services){
     const core=FC.wycenaCoreLabor,offer=FC.wycenaCoreOffer;
     const collections={labor:core.collectCabinetLabor(selectedRooms),project:core.collectProjectPreparationLines(selectedRooms),carrying:core.collectCarryingLines(selectedRooms),agdServices:FC.wycenaCoreLines?.collectBuiltInAppliances?.(selectedRooms)||[],quoteRates:offer.collectQuoteRateLines()};
-    return {...build({selectedRooms,collections,catalog:FC.catalogSelectors.getQuoteRates(),transport:FC.investorTransport?.getCurrentTransportContext?.(),helperHours,services,billBreaks:FC.quoteOfferStore?.getCurrentDraft?.()?.commercial?.billBreaks!==false,materialScope:FC.quoteOfferStore?.getCurrentDraft?.()?.selection?.materialScope}),collections};
+    const catalog=FC.catalogSelectors.getQuoteRates();
+    const transport=FC.investorTransport?.getCurrentTransportContext?.();
+    const materialScope=FC.quoteOfferStore?.getCurrentDraft?.()?.selection?.materialScope;
+    const extra=FC.realizationQuote?.collectForActivities({selectedRooms,materialScope,catalog,transport,services});
+    if(extra)collections.quoteRates.push(...extra.work);
+    return {...build({selectedRooms,collections,catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours,services,billBreaks:FC.quoteOfferStore?.getCurrentDraft?.()?.commercial?.billBreaks!==false,materialScope}),collections};
   }
   FC.laborWorkPlan={build,collect,solve,scope,normalizeServices,serviceFor,included,hoursByStage};
 })();

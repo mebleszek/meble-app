@@ -631,6 +631,8 @@ function renderCabinetModal(){
   try{
     const laborApi = getCabinetModalLaborApi();
     if(laborApi && typeof laborApi.renderLaborSection === 'function') laborApi.renderLaborSection(document.getElementById('cmLaborAddons'), draft, renderCabinetModal);
+    const realizationHost=document.getElementById('cmLaborAddons');
+    if(realizationHost)ns.realizationDrawingView?.cabinetForm(realizationHost,draft,uiState.roomType);
   }catch(_){ }
   writeCabinetDimension(document.getElementById('cmWidth'),draft.width);
   writeCabinetDimension(document.getElementById('cmHeight'),draft.height);

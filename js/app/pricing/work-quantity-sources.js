@@ -393,13 +393,13 @@
   }
 
   function list(){
-    return SYSTEM_SOURCES.concat(root.FC.laborCatalogDefinitions?.PDF_QUANTITY_SOURCES || []).map(normalizeSource).filter((row)=> row.code && row.label);
+    return SYSTEM_SOURCES.concat(root.FC.laborCatalogDefinitions?.PDF_QUANTITY_SOURCES || [],root.FC.laborCatalogDefinitions?.realizationSources || []).map(normalizeSource).filter((row)=> row.code && row.label);
   }
 
   function find(code){
     const key = text(code);
     if(!key) return null;
-    const source = SYSTEM_SOURCES.concat(root.FC.laborCatalogDefinitions?.PDF_QUANTITY_SOURCES || [])
+    const source = SYSTEM_SOURCES.concat(root.FC.laborCatalogDefinitions?.PDF_QUANTITY_SOURCES || [],root.FC.laborCatalogDefinitions?.realizationSources || [])
       .find(row=>text(row && row.code)===key && text(row && row.label));
     return source ? normalizeSource(source) : null;
   }
@@ -428,13 +428,13 @@
 
   function canUseAsQuantitySource(source){
     const row = normalizeSource(source);
-    if(!row.code || row.status === 'planned' || row.active === false) return false;
+    if(!row.code || row.code.startsWith('realization.') || row.status === 'planned' || row.active === false) return false;
     return isNumericSource(row);
   }
 
   function canUseAsConditionSource(source){
     const row = normalizeSource(source);
-    if(!row.code || row.status === 'planned' || row.active === false) return false;
+    if(!row.code || row.code.startsWith('realization.') || row.status === 'planned' || row.active === false) return false;
     return isNumericSource(row);
   }
 
