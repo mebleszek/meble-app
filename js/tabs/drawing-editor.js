@@ -523,12 +523,9 @@
         const next = {...p,along:Math.round(p.along+(visibleWall?dx:delta.along)),
           inset:visibleWall?p.inset:Math.round(p.inset+delta.inset),
           elevation:visibleWall?Math.round(p.elevation-dy):p.elevation};
-        const neighbors = items.filter(row=>row!==item && row.p.wallId===p.wallId
-          && row.p.elevation<next.elevation+item.dimensions.height && row.p.elevation+row.dimensions.height>next.elevation)
-          .map(row=>({...row.p,span:row.dimensions.span}));
-        drag.p = G.snap(next,item.wall,item.dimensions,neighbors,state.snap,Math.abs(inverse.a)*12);
-        if(visibleWall) drag.p.inset = p.inset;
-        group.classList.toggle('is-snapped',drag.p.along!==next.along || drag.p.inset!==next.inset);
+        const neighbors = items.filter(row=>row!==item);
+        drag.p = G.snap(next,item.wall,item.dimensions,neighbors,state.snap,Math.abs(inverse.a)*12,!!visibleWall);
+        group.classList.toggle('is-snapped',['along','inset','elevation'].some(key=>drag.p[key]!==next[key]));
         const previous = G.toPlan(item.wall,p.along,p.inset), target = G.toPlan(item.wall,drag.p.along,drag.p.inset);
         group.setAttribute('transform',visibleWall?`translate(${drag.p.along-p.along} ${p.elevation-drag.p.elevation})`
           :`translate(${target.x-previous.x} ${target.y-previous.y})`);

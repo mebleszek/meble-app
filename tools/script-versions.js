@@ -4,7 +4,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
   "js/app/ui/confirm-box.js":"20261128_drawing_surfaces_v1",
-  "js/app/ui/drawing-geometry.js":"20261127_drawing_mobile_v1",
+  "js/app/ui/drawing-geometry.js":"20261130_drawing_snap_v1",
   "js/app/ui/drawing-countertop-joints.js":"20261129_surface_materials_v1",
   "js/app/project/drawing-cut-parts.js":"20261129_surface_materials_v1",
   "js/app/ui/drawing-materials.js":"20261129_surface_materials_v1",
@@ -14,7 +14,7 @@ const versions = Object.freeze({
   "js/app/ui/drawing-mobile.js":"20261129_surface_materials_v1",
   "js/app/ui/drawing-editor-controls.js":"20261128_drawing_surfaces_v1",
   "js/app/ui/drawing-surface-controls.js":"20261129_surface_materials_v1",
-  "js/tabs/drawing-editor.js":"20261129_surface_materials_v1",
+  "js/tabs/drawing-editor.js":"20261130_drawing_snap_v1",
   "js/tabs/rysunek.js":"20261127_drawing_mobile_v1",
   "js/app/catalog/hardware-technical-read-snapshot.js":"20261125_quote_preparation_v1",
   "js/app/cabinet/cabinet-modal-standing.js":"20261125_quote_preparation_v1",

@@ -48,6 +48,30 @@
           H.assert(refused,'Nieprawidłowy rysunek został przyjęty');
         }
       }),
+      H.makeTest('Rysunek','Przyciąganie w rzucie i na ścianie','Wierzchołki szafek oraz podłoga i sufit w widoku ściany.',()=>{
+        const G=FC.drawingGeometry,[a,b]=G.walls(drawing);
+        const d={span:500,depth:350,height:600}, other={span:600,depth:400,height:700};
+        const makeNeighbor=(wall,along,inset,elevation)=>{
+          const p={wallId:wall.id,along,inset,elevation};
+          return {p,dimensions:other,box:G.planBox(wall,p,other)};
+        };
+        const p={wallId:1,along:1007,inset:653,elevation:120};
+        const anchor=makeNeighbor(a,1500,260,100);
+        const plan=G.snap(p,a,d,[anchor],'corner',20);
+        H.assert(plan.along===1000&&plan.inset===660&&plan.elevation===120,'Narożniki na rzucie nie spotkały się');
+        const across=G.snap({...p,along:2208,inset:1091},a,d,[makeNeighbor(b,500,100,100)],'corner',20);
+        H.assert(across.along===2200&&across.inset===1100,'Narożnik szafki na drugiej ścianie nie został przeliczony');
+        const side=G.snap({...p,along:993,elevation:807},a,d,[anchor],'corner',20,true);
+        H.assert(side.along===1000&&side.elevation===800&&side.inset===p.inset,'Narożniki w widoku ściany nie spotkały się');
+        for(const [entered,target] of [[7,0],[1993,2000]]){
+          const near={...p,along:8,elevation:entered};
+          const edge=G.snap(near,a,d,[anchor],'edge',20,true);
+          H.assert(edge.along===0&&edge.elevation===target&&edge.inset===near.inset,'Krawędź ściany lub wysokość nie została dociągnięta');
+          H.assert(G.snap(near,a,d,[anchor],'off',20,true)===near,'Tryb wyłączony zmienia położenie');
+        }
+        const far=G.snap({...p,inset:688},a,d,[anchor],'corner',20);
+        H.assert(far.along===1007&&far.inset===688,'Narożnik przyciągnął tylko po jednej osi');
+      }),
       H.makeTest('Rysunek','Przeszkody w kuchni w L','Rzut i wysokość odróżniają kolizję od styku i wolnego miejsca.',()=>{
         const G = FC.drawingGeometry, [a,b] = G.walls(drawing);
         const entries = [
