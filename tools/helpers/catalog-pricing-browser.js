@@ -6,7 +6,10 @@ module.exports=async function({browser,tap,until,fill,roomId}){
  try{
  const before=await evaluate('localProof()'),rawBefore=before.raw,app=proof=>proof.tables.control.find(row=>row.key==='application').rows;
  const frozen=app(before).fc_quote_snapshots_v1;
- const settled=()=>until('!window.FC.applicationStartup.inspect().transactionPending');
+ const settled=async()=>{
+  await evaluate('window.FC.applicationWrite.whenIdle()');
+  await until('!window.FC.applicationStartup.inspect().transactionPending');
+ };
  async function openRule(name){
   phase='rule '+name;
   await evaluate('window.FC.actions.dispatch("open-quote-rates",{})');await until('document.getElementById("priceModal").style.display==="flex"');
@@ -55,7 +58,7 @@ module.exports=async function({browser,tap,until,fill,roomId}){
  await tap('#laborUnitPriceSourceLaunch button');await until('document.querySelectorAll(".rozrys-choice-option").length===2');await tap('.rozrys-choice-option:first-child');await until('document.getElementById("laborUnitPriceSource").value==="manual"&&!document.getElementById("formServicePrice").readOnly');await fill('#formServicePrice','3.125');await saveItem();await closeCatalog();
  const transport=await evaluate(`window.FC.wycenaCore.collectQuoteData({selection:{selectedRooms:[${JSON.stringify(roomId)}]}}).then(q=>q.quoteRateLines.find(row=>row.sourceRole==='transport-distance'))`);near(transport.unitPrice,3.125);near(transport.total,12.5);
  phase='offer break billing';
- await tap('[data-action="tab"][data-tab="wycena"]');await until('!!document.querySelector(".quote-offer-accordion__trigger")');
+ await tap('[data-action="tab"][data-tab="wycena"]');await until('!!document.querySelector(".quote-offer-accordion__trigger")');await settled();
  await tap('.quote-offer-accordion__trigger');await until('!!document.querySelector("[data-bill-breaks]")');await tap('label:has([data-bill-breaks])');await until('window.FC.quoteOfferStore.getCurrentDraft().commercial.billBreaks===false&&!window.FC.applicationStartup.inspect().transactionPending');
  assert.equal(await evaluate('window.FC.quoteOfferStore.getCurrentDraft().commercial.billBreaks'),false);
  const next=await evaluate(`window.FC.wycenaCore.collectQuoteData({selection:{selectedRooms:[${JSON.stringify(roomId)}]}}).then(q=>({billBreaks:q.commercial.billBreaks,schedule:q.schedule}))`);

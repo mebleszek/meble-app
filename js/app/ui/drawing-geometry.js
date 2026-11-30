@@ -83,19 +83,55 @@
       candidates.find(candidate=>Math.abs(candidate-value)<=tolerance) ?? value);
   }
 
-  function snap(p, wall, dimensions, neighbors, mode, tolerance){
+  function snapRects(neighbors,wall,p,dimensions,wallView,mode){
+    return neighbors.flatMap(({p:neighbor,dimensions:d,box})=>{
+      if(wallView) return neighbor.wallId===wall.id
+        ? [{x:neighbor.along,y:neighbor.elevation,w:d.span,h:d.height}] : [];
+      if((mode==='edge'&&neighbor.wallId!==wall.id) ||
+         !overlaps(p.elevation,p.elevation+dimensions.height,neighbor.elevation,neighbor.elevation+d.height)) return [];
+      const a=fromPlan(wall,{x:box.left,y:box.top}), b=fromPlan(wall,{x:box.right,y:box.bottom});
+      return [{x:Math.min(a.along,b.along),y:Math.min(a.inset,b.inset),w:Math.abs(a.along-b.along),h:Math.abs(a.inset-b.inset)}];
+    });
+  }
+
+  function snapCorner(x,y,w,h,boundsX,boundsY,rects,tolerance){
+    let result={x,y}, distance=tolerance;
+    const consider=(targetX,targetY)=>{
+      const delta=Math.hypot(targetX-x,targetY-y);
+      if(targetX>=0&&targetY>=0&&delta<=distance){
+        result={x:targetX,y:targetY}; distance=delta;
+      }
+    };
+    for(const neighbor of rects){
+      for(const offsetX of [0,w])for(const offsetY of [0,h]){
+        for(const targetX of [neighbor.x,neighbor.x+neighbor.w])for(const targetY of [neighbor.y,neighbor.y+neighbor.h]){
+          const nx=targetX-offsetX,ny=targetY-offsetY;
+          if(!overlaps(nx,nx+w,neighbor.x,neighbor.x+neighbor.w)||!overlaps(ny,ny+h,neighbor.y,neighbor.y+neighbor.h))
+            consider(nx,ny);
+        }
+      }
+    }
+    for(const targetX of boundsX)for(const targetY of boundsY)consider(targetX,targetY);
+    return result;
+  }
+
+  function snap(p, wall, dimensions, neighbors, mode, tolerance, wallView=false){
     if(mode === 'off') return p;
-    const corners = [0,wall.length-dimensions.span].filter(value=>value>=0);
-    if(mode === 'corner'){
-      const target = closest(p.along,corners,tolerance);
-      return Math.abs(p.inset)<=tolerance && corners.some(value=>value===target && Math.abs(p.along-value)<=tolerance)
-        ? {...p,along:target,inset:0} : p;
+    const axis=wallView?'elevation':'inset';
+    const x=p.along,y=p[axis],w=dimensions.span,h=wallView?dimensions.height:dimensions.depth;
+    const boundsX=[0,wall.length-w],boundsY=wallView?[0,wall.height-h]:[0];
+    const rects=snapRects(neighbors,wall,p,dimensions,wallView,mode);
+    if(mode==='corner'){
+      const point=snapCorner(x,y,w,h,boundsX,boundsY,rects,tolerance);
+      return {...p,along:point.x,[axis]:point.y};
     }
-    const edges = [...corners];
-    for(const neighbor of neighbors){
-      edges.push(neighbor.along-dimensions.span,neighbor.along+neighbor.span);
+    const horizontal=[...boundsX],vertical=[...boundsY];
+    for(const neighbor of rects){
+      if(!wallView||overlaps(y,y+h,neighbor.y,neighbor.y+neighbor.h))horizontal.push(neighbor.x-w,neighbor.x+neighbor.w);
+      if(wallView&&overlaps(x,x+w,neighbor.x,neighbor.x+neighbor.w))vertical.push(neighbor.y-h,neighbor.y+neighbor.h);
     }
-    return {...p,along:closest(p.along,edges.filter(value=>value>=0),tolerance),inset:closest(p.inset,[0],tolerance)};
+    return {...p,along:closest(x,horizontal.filter(value=>value>=0),tolerance),
+      [axis]:closest(y,vertical.filter(value=>value>=0),tolerance)};
   }
 
   function obstacles(drawing,walls){

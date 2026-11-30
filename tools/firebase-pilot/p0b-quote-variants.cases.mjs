@@ -39,6 +39,7 @@ export async function variantsCase(c){
  await peer.locator(wycena).click();
  const historyItem=(id)=>peer.locator('[data-quote-history-id="'+id+'"]');
  await historyItem(offer.id).waitFor();
+ await waitForApplicationIdle(peer);
  const workingName='P0-B robocza nazwa odbiorcy';
  const version=peer.locator('.quote-offer-field').filter({has:peer.getByText('Nazwa wersji oferty',{exact:true})}).locator('input');
  if(!await version.isVisible())await peer.locator('.quote-offer-accordion__trigger').click();

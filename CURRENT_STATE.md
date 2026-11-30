@@ -1,5 +1,10 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Przyciąganie w RYSUNKU — 30.11.2026
+
+- Tryb „Do narożnika” łączy wierzchołki szafek w rzucie z góry i w widoku ściany. Tryb „Do krawędzi” w widoku ściany dociąga dolną krawędź do podłogi oraz górną do sufitu.
+- Scenariusze przeglądarkowe ustawień oferty i trybów ceny materiału czekają na zakończenie poprzedniej operacji przed kolejnym kliknięciem.
+
 ## Dekory, rozkrój i łączenia blatów — 29.11.2026
 
 - W WYWIADZIE można wybrać osobno domyślny blat i panel ścienny pomieszczenia. RYSUNEK dziedziczy pozycje cennika i pozwala zamienić materiał pojedynczego elementu. Do rozkroju potrzebny jest rzeczywisty format zakupu zapisany w cenniku.
