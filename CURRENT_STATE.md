@@ -3,6 +3,7 @@
 ## Przyciąganie w RYSUNKU — 30.11.2026
 
 - Tryb „Do narożnika” łączy wierzchołki szafek w rzucie z góry i w widoku ściany. Tryb „Do krawędzi” w widoku ściany dociąga dolną krawędź do podłogi oraz górną do sufitu.
+- Scenariusze przeglądarkowe ustawień oferty i trybów ceny materiału czekają na zakończenie poprzedniej operacji przed kolejnym kliknięciem.
 
 ## Dekory, rozkrój i łączenia blatów — 29.11.2026
 

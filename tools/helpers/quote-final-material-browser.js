@@ -2,7 +2,9 @@
 const assert=require('node:assert/strict');
 module.exports=async({browser,tap,fill,until})=>{
  const evaluate=s=>browser.evaluate(s);
+ const idle=()=>evaluate('window.FC.applicationWrite.whenIdle()');
  if(await evaluate('!!document.querySelector(".info-box button")'))await tap('.info-box button');
+ await idle();
  const before=await evaluate('JSON.stringify(window.FC.catalogStore.getSheetMaterials())');
  await evaluate('window.FC.actions.dispatch("open-sheet-materials",{})');await until('document.getElementById("priceModal").style.display==="flex"');await tap('#clearPriceFiltersBtn');await fill('#priceSearch','HDF');await until('document.querySelectorAll("#priceModal .price-modal-list-row").length===1');await tap('#priceModal .price-modal-list-actions button');await until('document.getElementById("priceItemModal").style.display==="flex"');
  const priceVisible=()=>evaluate('getComputedStyle(document.getElementById("formPrice").parentElement).display!=="none"');
@@ -18,6 +20,7 @@ module.exports=async({browser,tap,fill,until})=>{
  await mode(true);assert.equal(await markupVisible(),true);assert.equal(await evaluate('document.getElementById("formMaterialMarkup").value'),'50');
  assert.equal(await evaluate('JSON.stringify(window.FC.catalogStore.getSheetMaterials())'),before,'Switch/input cannot save catalog');
  await tap('#priceItemCancelBtn');await until('!!document.querySelector(".confirm-box")');await tap('.confirm-box .is-danger');await until('document.getElementById("priceItemModal").style.display!=="flex"');
+ await idle();
  assert.equal(await evaluate('JSON.stringify(window.FC.catalogStore.getSheetMaterials())'),before);
  await tap('#priceModal .price-modal-list-actions button');await until('document.getElementById("priceItemModal").style.display==="flex"');
  await fill('#formMaterialPurchasePrice','299');await mode(true);await fill('#formMaterialMarkup','50');
@@ -25,6 +28,7 @@ module.exports=async({browser,tap,fill,until})=>{
  await tap('#priceItemSaveBtn');await until('!!document.querySelector(".confirm-box")');await tap('.confirm-box .is-success');await until('document.getElementById("priceItemModal").style.display!=="flex"&&!window.FC.applicationStartup.inspect().transactionPending');
  assert.equal(await evaluate('window.FC.catalogSelectors.findSheetMaterial("HDF 3mm biała").price'),448.5,'Only explicit Save commits the derived price');
  await tap('#priceModal [data-action="close-price"]');await until('document.getElementById("priceModal").style.display!=="flex"');
+ await idle();
  const history=await evaluate('JSON.stringify(window.FC.quoteSnapshotStore.readAll())');
  const blocked=await evaluate(`(async()=>{const f=window.FC,read=f.workQuantityFacts.getCabinetFact;f.workQuantityFacts.getCabinetFact=(room,cab,code)=>code==='leg.count'?null:read(room,cab,code);try{const data=await f.wycenaCore.collectQuoteData({selection:{selectedRooms:[f.investors.readAll()[0].rooms[0].id]}});await f.applicationWrite.project(()=>f.quoteSnapshotStore.save(f.quoteSnapshot.buildSnapshot(data)));return {saved:true};}catch(error){return {code:error.code,message:error.message};}finally{f.workQuantityFacts.getCabinetFact=read;}})()`);
  assert.equal(blocked.code,'labor_automation_incomplete');assert.match(blocked.message,/nóż/i);assert.equal(await evaluate('JSON.stringify(window.FC.quoteSnapshotStore.readAll())'),history);
