@@ -53,10 +53,19 @@
     return {along:(x-wall.x)*wall.dx + (y-wall.y)*wall.dy, inset:-(x-wall.x)*wall.dy + (y-wall.y)*wall.dx};
   }
 
-  function size(cabinet, rotation){
+  function floorOffset(cabinet,room){
+    const A = FC.cabinetAppearance;
+    return A && !A.heightIncludesLegs(cabinet) ? A.legsMm(cabinet,room) : 0;
+  }
+
+  const bottom = (p,dimensions)=>p.elevation-(dimensions.floorOffset||0);
+
+  function size(cabinet, rotation, room){
     const width = mm(cabinet.width), depth = mm(cabinet.depth), height = mm(cabinet.height);
     if(![width,depth,height].every(value=>Number.isSafeInteger(value) && value>0)) return null;
-    return rotation % 2 ? {span:depth,depth:width,height} : {span:width,depth,height};
+    const dimensions = rotation % 2 ? {span:depth,depth:width,height} : {span:width,depth,height};
+    if(room)dimensions.floorOffset=floorOffset(cabinet,room);
+    return dimensions;
   }
 
   function planBox(wall, placement, dimensions){
@@ -75,9 +84,7 @@
     const settings = room.settings || {};
     if(cabinet.type === 'wisząca') return mm((Number(settings.bottomHeight)||90)+(Number(settings.gapHeight)||55));
     if(cabinet.type === 'moduł') return mm(Number(settings.bottomHeight)||90);
-    if(cabinet.subType==='lodowkowa'&&cabinet.details?.fridgeOption==='wolnostojaca')return 0;
-    const bodyOnly=['0','false','no','nie','off'].includes(String(cabinet.details?.heightIncludesLegs));
-    return bodyOnly ? mm(cabinet.details?.legHeightCm ?? settings.legHeight ?? 10) : 0;
+    return floorOffset(cabinet,room);
   }
 
   function closest(value,candidates,tolerance){
@@ -88,9 +95,9 @@
   function snapRects(neighbors,wall,p,dimensions,wallView,mode){
     return neighbors.flatMap(({p:neighbor,dimensions:d,box})=>{
       if(wallView) return neighbor.wallId===wall.id
-        ? [{x:neighbor.along,y:neighbor.elevation,w:d.span,h:d.height}] : [];
+        ? [{x:neighbor.along,y:bottom(neighbor,d),w:d.span,h:d.height+(d.floorOffset||0)}] : [];
       if((mode==='edge'&&neighbor.wallId!==wall.id) ||
-         !overlaps(p.elevation,p.elevation+dimensions.height,neighbor.elevation,neighbor.elevation+d.height)) return [];
+         !overlaps(bottom(p,dimensions),p.elevation+dimensions.height,bottom(neighbor,d),neighbor.elevation+d.height)) return [];
       const a=fromPlan(wall,{x:box.left,y:box.top}), b=fromPlan(wall,{x:box.right,y:box.bottom});
       return [{x:Math.min(a.along,b.along),y:Math.min(a.inset,b.inset),w:Math.abs(a.along-b.along),h:Math.abs(a.inset-b.inset)}];
     });
@@ -120,12 +127,13 @@
   function snap(p, wall, dimensions, neighbors, mode, tolerance, wallView=false){
     if(mode === 'off') return p;
     const axis=wallView?'elevation':'inset';
-    const x=p.along,y=p[axis],w=dimensions.span,h=wallView?dimensions.height:dimensions.depth;
+    const offset=wallView?(dimensions.floorOffset||0):0;
+    const x=p.along,y=p[axis]-offset,w=dimensions.span,h=wallView?dimensions.height+offset:dimensions.depth;
     const boundsX=[0,wall.length-w],boundsY=wallView?[0,wall.height-h]:[0];
     const rects=snapRects(neighbors,wall,p,dimensions,wallView,mode);
     if(mode==='corner'){
       const point=snapCorner(x,y,w,h,boundsX,boundsY,rects,tolerance);
-      return {...p,along:point.x,[axis]:point.y};
+      return {...p,along:point.x,[axis]:point.y+offset};
     }
     const horizontal=[...boundsX],vertical=[...boundsY];
     for(const neighbor of rects){
@@ -133,7 +141,7 @@
       if(wallView&&overlaps(x,x+w,neighbor.x,neighbor.x+neighbor.w))vertical.push(neighbor.y-h,neighbor.y+neighbor.h);
     }
     return {...p,along:closest(x,horizontal.filter(value=>value>=0),tolerance),
-      [axis]:closest(y,vertical.filter(value=>value>=0),tolerance)};
+      [axis]:closest(y,vertical.filter(value=>value>=0),tolerance)+offset};
   }
 
   function obstacles(drawing,walls){
@@ -153,7 +161,7 @@
 
   function overlapsObstacle(item,obstacle){
     const {p,dimensions,box} = item, {o,wall} = obstacle;
-    if(!overlaps(p.elevation,p.elevation+dimensions.height,o.elevation,o.elevation+o.height)) return false;
+    if(!overlaps(bottom(p,dimensions),p.elevation+dimensions.height,o.elevation,o.elevation+o.height)) return false;
     if(o.kind==='radiator') return overlapBox(box,obstacle.box);
     const a = fromPlan(wall,{x:box.left,y:box.top}), b = fromPlan(wall,{x:box.right,y:box.bottom});
     if(!overlaps(Math.min(a.along,b.along),Math.max(a.along,b.along),o.along,o.along+o.width)) return false;
@@ -169,11 +177,11 @@
     };
     items.forEach((item,index)=>{
       const {p,wall,dimensions:d,box} = item;
-      const excess = Math.max(-p.along,p.along+d.span-wall.length,-p.elevation,p.elevation+d.height-wall.height);
+      const excess = Math.max(-p.along,p.along+d.span-wall.length,-bottom(p,d),p.elevation+d.height-wall.height);
       if(excess>0) add(p.cabinetId,`Poza obrysem ściany o ${excess} mm.`);
       if(p.inset<0) add(p.cabinetId,`Za ścianą o ${-p.inset} mm.`);
       for(const other of items.slice(index+1)){
-        if(overlapBox(box,other.box) && overlaps(p.elevation,p.elevation+d.height,other.p.elevation,other.p.elevation+other.dimensions.height)){
+        if(overlapBox(box,other.box) && overlaps(bottom(p,d),p.elevation+d.height,bottom(other.p,other.dimensions),other.p.elevation+other.dimensions.height)){
           add(p.cabinetId,`Kolizja z: ${other.label}.`);
           add(other.p.cabinetId,`Kolizja z: ${item.label}.`);
         }
@@ -193,5 +201,5 @@
     return messages;
   }
 
-  FC.drawingGeometry = {walls,wallName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,frontLine,elevation,snap,warnings,obstacles,obstacleNames};
+  FC.drawingGeometry = {walls,wallName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,frontLine,elevation,bottom,snap,warnings,obstacles,obstacleNames};
 })(window);

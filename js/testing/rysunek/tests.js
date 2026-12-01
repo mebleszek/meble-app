@@ -72,6 +72,25 @@
         const far=G.snap({...p,inset:688},a,d,[anchor],'corner',20);
         H.assert(far.along===1007&&far.inset===688,'Narożnik przyciągnął tylko po jednej osi');
       }),
+      H.makeTest('Rysunek','Nóżki na podłodze','Punkt odniesienia uwzględnia sposób podania wysokości i indywidualne nóżki.',()=>{
+        const G=FC.drawingGeometry, [wall]=G.walls(drawing);
+        const room={settings:{legHeight:10}}, cab={type:'stojąca',subType:'standardowa',width:60,height:72,depth:56,frontCount:2};
+        for(const [details,expectedOffset,expectedLeg] of [[{},0,100],[{heightIncludesLegs:'0',legHeightCm:'18'},180,180]]){
+          const cabinet={...cab,details};
+          const dimensions=G.size(cabinet,0,room);
+          const p={cabinetId:'base',wallId:wall.id,along:0,inset:0,rotation:0,elevation:G.elevation(room,cabinet)};
+          H.assert(p.elevation===expectedOffset && G.bottom(p,dimensions)===0,'Dolna krawędź nowej szafki nie pokrywa się z podłogą');
+          const near={...p,elevation:p.elevation+7};
+          for(const mode of ['edge','corner']){
+            const snapped=G.snap(near,wall,dimensions,[],mode,15,true);
+            H.assert(snapped.elevation===expectedOffset,'Przyciąganie ustawiło korpus zamiast końca nóżek');
+          }
+          const preview=FC.cabinetAppearanceSvg.preview(cabinet,{room});
+          const foot=preview.querySelector('[data-cabinet-leg]');
+          H.assert(Number(foot.getAttribute('height'))===expectedLeg,'Inna wysokość nóżek w podglądzie');
+          H.assert(Number(foot.getAttribute('y'))+expectedLeg===dimensions.height+expectedOffset,'Nóżki rysują się na innej wysokości');
+        }
+      }),
       H.makeTest('Rysunek','Przeszkody w kuchni w L','Rzut i wysokość odróżniają kolizję od styku i wolnego miejsca.',()=>{
         const G = FC.drawingGeometry, [a,b] = G.walls(drawing);
         const entries = [
