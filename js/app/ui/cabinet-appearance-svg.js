@@ -124,11 +124,11 @@
       if(w<=0||h<=0)continue;
       if(Object.hasOwn(A.appliances,part.kind)){
         const preferred = preferences[A.applianceKey(part.kind)];
-        const piece = node(mark,'g',{'data-cabinet-piece':part.kind});
+        const piece = node(mark,'g',{'data-cabinet-piece':part.kind,...(part.ghost?{opacity:.34,'data-appliance-ghost':'true'}:{})});
         appliance(piece,part.kind,{x,y,w,h},preferred||'technical');
         continue;
       }
-      const fill = ['blind','open'].includes(part.kind)?'#83909832':choice==='contrast'?'#aabdc750':'none';
+      const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':choice==='contrast'?'#aabdc750':'none';
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
       if(['door','drawer','flap','cargo'].includes(part.kind) && (choice!=='technical'||part.kind==='flap'||part.kind==='cargo') && String(cab.openingSystem).toLowerCase()!=='tip-on'){
         rect(x+w*.34,y+h*(part.kind==='flap' ? .78 : .19),w*.32,Math.min(w*.025,h*.09),hardwareColor);

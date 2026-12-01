@@ -8,6 +8,7 @@
   const alike = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const mm = (value,fallback)=>Math.round(Number(value)*10)||fallback;
   const horizontal = surface=>surface.kind!=='wall' && surface.plane!=='vertical';
+  const frontClearanceMm = 30;
 
   function onWall(kind,wallId,room,plane){
     const bottom = mm(room.settings?.bottomHeight,820);
@@ -22,7 +23,7 @@
     const cabinets = new Map(room.cabinets.filter(cab=>wanted.has(cab.id)).map(cab=>[cab.id,cab]));
     const groups = new Map();
     for(const p of room.drawing2d.placements){
-      const cab = cabinets.get(p.cabinetId), dim = cab && G.size(cab,p.rotation);
+      const cab = cabinets.get(p.cabinetId), dim = cab && G.size(cab,p.rotation,room);
       if(!dim) continue;
       if(!groups.has(p.wallId)) groups.set(p.wallId,[]);
       groups.get(p.wallId).push({p,dim});
@@ -30,13 +31,31 @@
     return room.drawing2d.walls.flatMap(wall=>groups.has(wall.id)?[[wall.id,groups.get(wall.id)]]:[]);
   }
 
-  function fit(kind,room,ids,plane){
-    const sections = supports(room,ids).map(([wallId,rows])=>{
+  function ledRuns(rows){
+    const groups = [], sorted = [...rows].sort((a,b)=>a.p.elevation-b.p.elevation || a.p.along-b.p.along);
+    let end = -Infinity;
+    for(const row of sorted){
+      let run = groups.at(-1);
+      if(!run || run[0].p.elevation!==row.p.elevation || row.p.along>end){
+        run = [];
+        groups.push(run);
+        end = -Infinity;
+      }
+      run.push(row);
+      end = Math.max(end,row.p.along+row.dim.span);
+    }
+    return groups.sort((a,b)=>a[0].p.along-b[0].p.along || a[0].p.elevation-b[0].p.elevation);
+  }
+
+  function fit(kind,room,ids,plane,legacyDepth=false){
+    const groups = supports(room,ids).flatMap(([wallId,rows])=>
+      kind==='led' ? ledRuns(rows).map(run=>[wallId,run]) : [[wallId,rows]]);
+    const sections = groups.map(([wallId,rows])=>{
       const section = onWall(kind,wallId,room,plane);
       const along = Math.min(...rows.map(({p})=>p.along));
       const length = Math.max(...rows.map(({p,dim})=>p.along+dim.span))-along;
       const inset = Math.min(...rows.map(({p})=>p.inset));
-      const depth = Math.max(...rows.map(({p,dim})=>p.inset+dim.depth))-inset;
+      const depth = kind==='countertop' && !legacyDepth ? section.depth : Math.max(...rows.map(({p,dim})=>p.inset+dim.depth))-inset;
       const bottom = Math.min(...rows.map(({p})=>p.elevation));
       const top = Math.max(...rows.map(({p,dim})=>p.elevation+dim.height));
       if(!horizontal({kind,plane})) return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,elevation:kind==='led'?bottom:top};
@@ -55,6 +74,21 @@
       }
     }
     return sections;
+  }
+
+  function ledSections(surface,room){
+    if(surface.kind!=='led' || !room?.drawing2d?.placements)return surface.sections;
+    return surface.sections.flatMap(section=>{
+      if((section.cabinetIds?.length||0)<2)return [section];
+      const fitted = fit('led',room,section.cabinetIds,surface.plane).filter(run=>run.wallId===section.wallId);
+      if(fitted.length<2)return [section];
+      const offsets = section.offsets || {};
+      return fitted.map(run=>{
+        const geometry = Object.fromEntries(keys.map(key=>[key,run[key]+(offsets[key]||0)]));
+        if(geometry.length<=0 || geometry.depth<=0 || geometry.height<=0)return run;
+        return {...run,...geometry,offsets};
+      });
+    });
   }
 
   function anchors(surface){
@@ -84,7 +118,7 @@
     const neutral = fit(kind,room,anchors({sections}),plane);
     const fitted = kind==='countertop' ? keepCorner(room,sections,before || neutral) : sections;
     return fitted.map(section=>{
-      const previous = neutral.find(row=>row.wallId===section.wallId);
+      const previous = neutral.find(row=>row.wallId===section.wallId && row.cabinetIds.some(id=>section.cabinetIds.includes(id)));
       if(!previous || !section.cabinetIds.length) return section;
       const offsets = Object.fromEntries(keys.map(key=>[key,section[key]-previous[key]]));
       return {...section,offsets};
@@ -93,7 +127,7 @@
 
   function refit(surface,room){
     const ids = anchors(surface);
-    const sections = fit(surface.kind,room,ids,surface.plane);
+    const sections = fit(surface.kind,room,ids,surface.plane,surface.kind==='countertop' && surface.frontClearanceMm===undefined);
     if(!sections.length) return null;
     const supported = new Set(sections.flatMap(section=>section.cabinetIds));
     for(const section of sections){
@@ -129,7 +163,7 @@
     return changes(before,{...before,drawing2d:next},ids);
   }
 
-  function differences({before,after}){
+  function differences({before,after},walls){
     const wallName = FC.drawingGeometry.wallName, flat = horizontal(after);
     const labels = {length:'długość',depth:flat?'głębokość':'grubość',height:flat?'grubość':'wysokość',
       along:'początek',inset:'odsunięcie',elevation:'od podłogi'};
@@ -140,16 +174,16 @@
       const changes = original ? Object.keys(labels).filter(key=>section[key]!==original[key])
         .map(key=>`${labels[key]} ${original[key]} → ${section[key]} mm`).join(', ')
         : `nowy odcinek ${section.length} × ${flat?section.depth:section.height} mm`;
-      if(changes) lines.push(`${names[before.kind]} · ${wallName(section.wallId)} — ${changes}`);
+      if(changes) lines.push(`${names[before.kind]} · ${wallName(section.wallId,walls)} — ${changes}`);
     }
-    for(const section of remaining) lines.push(`${names[before.kind]} · ${wallName(section.wallId)} — odcinek znika po dopasowaniu`);
+    for(const section of remaining) lines.push(`${names[before.kind]} · ${wallName(section.wallId,walls)} — odcinek znika po dopasowaniu`);
     return lines;
   }
 
-  function ask(proposals){
+  function ask(proposals,walls){
     if(!proposals.length) return false;
     return FC.confirmBox.ask({title:'Dostosować blaty i panele?',
-      messageLines:proposals.flatMap(differences),
+      messageLines:proposals.flatMap(proposal=>differences(proposal,walls)),
       confirmText:'Tak, dostosuj',cancelText:'Nie, zachowaj',cancelTone:'neutral',dismissOnOverlay:false,dismissOnEsc:false});
   }
 
@@ -171,5 +205,23 @@
     return surfaces.some((surface,i)=>surface!==drawing.surfaces[i]) ? {...drawing,surfaces} : drawing;
   }
 
-  FC.drawingSurfaces = {names,keys,horizontal,anchors,onWall,fit,refit,withOffsets,changes,moved,ask,apply,prune};
+  function alignBodies(surface,room){
+    const drawing = room.drawing2d, byCabinet = new Map();
+    for(const section of surface.sections){
+      for(const id of section.cabinetIds)byCabinet.set(id,section);
+    }
+    const cabinets = new Map(room.cabinets.map(cab=>[cab.id,cab]));
+    return drawing.placements.map(p=>{
+      const section = byCabinet.get(p.cabinetId);
+      if(!section)return p;
+      const cab = cabinets.get(p.cabinetId), dim = cab && FC.drawingGeometry.size(cab,p.rotation,room);
+      if(!dim || section.wallId!==p.wallId || p.rotation!==0)
+        throw Error('Przód korpusu musi być skierowany w stronę przedniej krawędzi blatu.');
+      const inset = section.inset+section.depth-surface.frontClearanceMm-dim.depth;
+      if(inset<0)throw Error('Korpus nie mieści się pod blatem z takim odsunięciem od przedniej krawędzi.');
+      return {...p,inset};
+    });
+  }
+
+  FC.drawingSurfaces = {names,keys,horizontal,anchors,onWall,fit,refit,ledSections,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies};
 })(window);

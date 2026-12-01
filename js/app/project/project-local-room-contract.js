@@ -25,6 +25,9 @@
    if(!oven && cab.details.ovenModule!==undefined)fail('EXPORT_INVALID_FIELD');
    if(cab.details.hoodVariant!==undefined && (cab.type!=='wisząca'||cab.subType!=='okap'||
      !['w_zabudowie','z_szufladka','podszafkowa'].includes(cab.details.hoodVariant)))fail('EXPORT_INVALID_FIELD');
+   const hoodDrawer=cab.details.hoodDrawerHeightCm;
+   if(hoodDrawer!==undefined && (cab.type!=='wisząca'||cab.subType!=='okap'||cab.details.hoodVariant!=='z_szufladka'||
+     hoodDrawer!==Math.round(hoodDrawer*10)/10||hoodDrawer<=0||hoodDrawer>=Number(cab.height)))fail('EXPORT_INVALID_GEOMETRY');
    if(cab.frontCount!=null&&(!Number.isSafeInteger(Number(cab.frontCount))||Number(cab.frontCount)<0))fail('EXPORT_INVALID_GEOMETRY');
    const copy=clone(cab);
    if(!cab.setId){

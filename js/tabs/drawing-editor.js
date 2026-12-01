@@ -14,7 +14,7 @@
 
   function render(host,roomId){
     unmount();
-    const {node,button,field,submitBar,wallField,toolbar} = FC.drawingEditorControls;
+    const {node,button,field,submitBar,wallField,toolbar,wallForm,submitWall,setLayer} = FC.drawingEditorControls;
     const surfaceUI = FC.drawingSurfaceControls, surfaces = FC.drawingSurfaces;
     const storage = FC.drawingStorage, G = FC.drawingGeometry, owner = storage.scope(roomId);
     const renderer = FC.drawingCanvas, mobile = FC.drawingMobile, media = root.matchMedia('(max-width: 760px)');
@@ -24,6 +24,7 @@
       state = {fingerprint,view:0,wall:1,snap:'edge',mode:'outline',zoom:100,mobileZoom:100,panel:'cabinet-list',panelRatio:.36,history:[]};
       screens.set(host,state);
     }
+    state.hiddenLayers ??= new Set();
     const shell = node('section',{class:'drawing2d','aria-label':'Rysunek 2D'});
     host.replaceChildren(shell);
     let room, drawing, walls, wall, visibleWall, items, obstacles, warnings, stage, canvas, drag, paintOptions;
@@ -68,6 +69,7 @@
         surfaces:[...(drawing.surfaces||[]).map(row=>state.panel==='counter-joint'&&state.joint?.surface.id===row.id?state.joint.surface:row),...(state.panel==='properties' && !state.surface?.id && state.surface?.sections.length
           ? [{...state.surface,preview:true}] : [])]};
       canvas = renderer.paint(stage,paintOptions);
+      for(const layer of state.hiddenLayers)setLayer(canvas,layer,false);
       const frame = canvas?.getAttribute('viewBox').split(' ').map(Number);
       camera = canvas && media.matches ? mobile.camera(stage,canvas,frame,state,label=>{
         const value = shell.querySelector('.drawing2d-zoom');
@@ -103,26 +105,8 @@
     function views(){
       const nav = node('nav',{class:'drawing2d-views','aria-label':'Widoki rysunku'});
       nav.append(button('Rzut z góry','view',0,!state.view));
-      for(const row of walls) nav.append(button(G.wallName(row.id),'view',row.id,state.view===row.id));
+      for(const row of walls) nav.append(button(G.wallName(row),'view',row.id,state.view===row.id));
       return nav;
-    }
-
-    function wallForm(){
-      const form = node('form',{'data-drawing-form':'wall'});
-      const fields = node('div',{class:'drawing2d-form-fields'});
-      const side = state.wallForm;
-      const edit = side==='edit';
-      const name = G.wallName(edit?wall.id:G.nextWallId(walls));
-      const heading = edit ? name+' — wymiary' : 'Dodaj ścianę '+name.slice(7);
-      fields.append(node('h3',{},heading));
-      if(side==='left' || side==='right'){
-        const end = side==='left' ? 'początku' : 'końca';
-        fields.append(node('p',{class:'drawing2d-form-note'},`Od ${end} ściany ${G.wallName(wall.id).slice(7)} · ${side==='left'?'z lewej strony':'z prawej strony'}`));
-      }
-      field(fields,'Długość','length',state.wallDraft?.length ?? (edit?wall.length:undefined),1);
-      field(fields,'Wysokość','height',state.wallDraft?.height ?? wall?.height ?? Math.round((Number(room.settings?.roomHeight)||260)*10),1);
-      form.append(fields,submitBar(edit?'Zastosuj':'Dodaj ścianę'));
-      return form;
     }
 
     function positionForm(item){
@@ -168,7 +152,7 @@
         const item = items.find(entry=>entry.p.cabinetId===cab.id);
         const el = button(title(cab),'cabinet',cab.id,state.selected===cab.id);
         const valid = G.size(cab,0);
-        el.append(node('small',{},item?G.wallName(item.p.wallId):valid?'Na rysunek':'Brak wymiarów'));
+        el.append(node('small',{},item?G.wallName(item.wall):valid?'Na rysunek':'Brak wymiarów'));
         if(!item && (!wall || !valid)) el.disabled = true;
         list.append(el);
       }
@@ -190,33 +174,33 @@
       aside.append(tabs);
       const content = node('div',{class:'drawing2d-panel-content'});
       if(state.panel==='cabinet-list') content.append(cabinetList());
-      else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall));
+      else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall,room));
       else if(state.panel==='realization-finish') content.append(FC.realizationDrawingView.finishForm(state.finishDraft||drawing.finish));
-      else if(state.panel==='counter-joint'&&state.joint)content.append(surfaceUI.jointForm(state.joint.surface,state.joint.joint,state.joint.resolved));
+      else if(state.panel==='counter-joint'&&state.joint)content.append(surfaceUI.jointForm(state.joint.surface,state.joint.joint,state.joint.resolved,walls));
       else if(state.surface) content.append(surfaceUI.form(state.surface,{items,walls,room}));
       else if(state.obstacle) content.append(obstacleForm());
-      else if(state.wallForm) content.append(wallForm());
+      else if(state.wallForm) content.append(wallForm(state,wall,walls,room));
       else {
         const selected = items.find(item=>item.p.cabinetId===state.selected);
         if(selected) content.append(positionForm(selected));
-        else if(wall) content.append(button(G.wallName(wall.id)+' — wymiary','wall-form','edit'));
+        else if(wall) content.append(button(G.wallName(wall)+' — wymiary i nazwa','wall-form','edit'));
         else content.append(button('Dodaj pierwszą ścianę','wall-form','first'));
       }
       aside.append(content);
       return aside;
     }
 
-    async function commit(next,complete){
+    async function commit(next,complete,alignedSurface){
       const after = JSON.stringify(next);
       if(busy || JSON.stringify(room.drawing2d)===after) return;
       const before = structuredClone(room.drawing2d);
       busy = true;
       shell.setAttribute('aria-busy','true');
       try{
-        const proposals = complete===finishUndo ? [] : surfaces.moved(room,next);
+        const proposals = complete===finishUndo ? [] : surfaces.moved(room,next).filter(({before})=>before.id!==alignedSurface);
         if(proposals.length){
           const beforeRoom = JSON.stringify(room);
-          const adapt = await surfaces.ask(proposals);
+          const adapt = await surfaces.ask(proposals,walls);
           if(!host.contains(shell) || !storage.current(owner) || JSON.stringify(root.projectData[roomId])!==beforeRoom){
             throw Object.assign(Error('Zmienił się kontekst rysunku.'),{code:'LF_DRAWING_CONTEXT_CHANGED'});
           }
@@ -343,7 +327,7 @@
       'cancel-counter-joint'(){state.joint=null;state.panel='surface-list';},
       'edit-surface'(id){
         const surface = drawing.surfaces?.find(row=>row.id===id);
-        if(surface) openSurface(surfaceUI.edit(surface));
+        if(surface) openSurface(surfaceUI.edit(surface,room));
       },
       'fit-surface'(){
         const next = surfaces.refit(state.surface,room);
@@ -419,6 +403,13 @@
     shell.addEventListener('click',event=>{
       const el = event.target.closest('[data-drawing-action]');
       if(!el || busy) return;
+      if(el.dataset.drawingAction==='layer'){
+        const layer=el.dataset.value, visible=state.hiddenLayers.delete(layer);
+        if(!visible)state.hiddenLayers.add(layer);
+        el.setAttribute('aria-pressed',String(visible));
+        setLayer(canvas,layer,visible);
+        return;
+      }
       el.closest('details')?.removeAttribute('open');
       if(actions[el.dataset.drawingAction](el.dataset.value)!==false) draw();
     });
@@ -455,14 +446,9 @@
       const form = event.target, data = new FormData(form);
       const read = name=>Number(data.get(name));
       if(form.dataset.drawingForm==='wall'){
-        const side = state.wallForm, id = side==='edit'?wall.id:G.nextWallId(walls);
-        const next = {id,length:read('length'),height:read('height')};
-        void commit({...drawing,walls:G.wallRows(drawing.walls,side,next)},()=>{
-          state.wall=id;
-          state.wallForm=null;
-          state.wallDraft=null;
-          if(side!=='edit') state.mobilePanel=false;
-        });
+        const before = JSON.stringify(room);
+        void submitWall({data,state,wall,drawing,commit,canSave:()=>host.contains(form) && storage.current(owner)
+          && JSON.stringify(root.projectData[roomId])===before});
       }else if(form.dataset.drawingForm==='obstacle'){
         const current = state.obstacle;
         const {kind} = current;
@@ -487,9 +473,8 @@
         });
       }else if(form.dataset.drawingForm==='surface'){
         try{
-          const next = surfaceUI.read(state.surface,room,data), rows = drawing.surfaces||[];
-          const updated = rows.some(row=>row.id===next.id) ? rows.map(row=>row.id===next.id?next:row) : [...rows,next];
-          void commit({...drawing,surfaces:updated},()=>openSurface(surfaceUI.edit(next)));
+          const align=event.submitter?.name==='align', {next,placements,updated}=surfaceUI.saveDraft(state.surface,room,data,align);
+          void commit({...drawing,placements,surfaces:updated},()=>openSurface(surfaceUI.edit(next,root.projectData[roomId])),align?next.id:undefined);
         }catch(error){FC.infoBox?.open({title:'Sprawdź właściwości panelu',message:error.message,okOnly:true});}
       }else{
         const item = items.find(row=>row.p.cabinetId===state.selected);

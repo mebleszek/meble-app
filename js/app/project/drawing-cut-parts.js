@@ -25,7 +25,7 @@
           const dimensions=[section.length,countertop?section.depth:section.height];
           const source={roomId,surfaceId:surface.id,wallId:section.wallId,index,materialId:id};
           const sourceSig='rysunek|'+JSON.stringify(source);
-          result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:(countertop?'Blat':'Panel ścienny')+' • '+FC.drawingGeometry.wallName(section.wallId),
+          result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:(countertop?'Blat':'Panel ścienny')+' • '+FC.drawingGeometry.wallName(section.wallId,drawing.walls),
             w:dimensions[0],h:dimensions[1],qty:1,sourceSig,grainMode:'default',
             drawingSource:source,lockRotation:product(item)&&(countertop||item.hasGrain===true)});
         }

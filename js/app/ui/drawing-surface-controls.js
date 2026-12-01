@@ -11,12 +11,13 @@
       sections:byCabinet?M.fit(kind,room,ids,plane):[M.onWall(kind,wallId,room,plane)]};
   }
 
-  function edit(surface){
+  function edit(surface,room){
+    if(room)surface={...surface,sections:FC.drawingSurfaces.ledSections(surface,room)};
     const ids = FC.drawingSurfaces.anchors(surface);
     return {...structuredClone(surface),ids,wallId:surface.sections[0].wallId,source:ids.length?'cabinet':'wall'};
   }
 
-  function list(drawing,hasWall){
+  function list(drawing,hasWall,room){
     const {node,button} = FC.drawingEditorControls, M = FC.drawingSurfaces;
     const list = node('div',{class:'drawing2d-cabinet-list'});
     list.append(node('h3',{},'Blaty i panele'));
@@ -26,9 +27,9 @@
       list.append(action);
     }
     for(const surface of drawing.surfaces||[]){
-      const count = surface.sections.length;
+      const count = M.ledSections(surface,room).length;
       const action = button(M.names[surface.kind],'edit-surface',surface.id);
-      action.append(node('small',{},count===1 ? FC.drawingGeometry.wallName(surface.sections[0].wallId) : count+' odcinki'));
+      action.append(node('small',{},count===1 ? FC.drawingGeometry.wallName(surface.sections[0].wallId,drawing.walls) : count+' odcinki'));
       list.append(action);
     }
     if(FC.realizationDrawingView)list.append(button('Prace wykończeniowe','realization-finish'));
@@ -57,16 +58,30 @@
       const supports = node('fieldset',{class:'drawing2d-surface-cabinets'});
       supports.append(node('legend',{},'Wybierz szafki na rysunku'));
       if(!items.length) supports.append(node('p',{},'Najpierw umieść szafkę na rysunku albo wybierz mocowanie do ściany.'));
-      for(const item of items){
-        const option = node('label',{},`${G.wallName(item.p.wallId)} · ${item.label}`);
-        const checkbox = node('input',{name:'support',type:'checkbox',value:item.p.cabinetId});
-        checkbox.checked = draft.ids.includes(item.p.cabinetId);
-        option.prepend(checkbox);
-        supports.append(option);
+      for(const wall of walls){
+        const placed = items.filter(item=>item.p.wallId===wall.id)
+          .sort((a,b)=>a.p.along-b.p.along || a.p.elevation-b.p.elevation);
+        if(!placed.length)continue;
+        supports.append(node('strong',{},G.wallName(wall)));
+        for(const item of placed){
+          const option = node('label',{},`${item.p.along} mm · #${room.cabinets.indexOf(item.cabinet)+1} · ${item.label}`);
+          const checkbox = node('input',{name:'support',type:'checkbox',value:item.p.cabinetId});
+          checkbox.checked = draft.ids.includes(item.p.cabinetId);
+          option.prepend(checkbox);
+          supports.append(option);
+        }
       }
       fields.append(supports);
       if(draft.id && draft.ids.length) fields.append(button('Dopasuj do szafek','fit-surface'));
     }else if(draft.sections.length===1)wallField(fields,draft.wallId,walls);
+
+    if(draft.kind==='countertop' && draft.source==='cabinet'){
+      const label = node('label',{},'Krawędź korpusu od przodu blatu (cm)');
+      const input = node('input',{name:'frontClearance',type:'number',inputmode:'decimal',min:0,step:.1,required:''});
+      input.value = (draft.frontClearanceMm ?? M.frontClearanceMm)/10;
+      label.append(input);
+      fields.append(label);
+    }
 
     if(FC.drawingMaterials && ['countertop','wall'].includes(draft.kind)){
       const input=node('select',{name:'surfaceMaterial'});
@@ -83,7 +98,7 @@
     for(const [index,section] of draft.sections.entries()){
       const horizontal = M.horizontal(draft);
       const group = node('fieldset',{class:'drawing2d-surface-size'});
-      group.append(node('legend',{},G.wallName(section.wallId)));
+      group.append(node('legend',{},G.wallName(section.wallId,walls)+(draft.kind==='led'?` · ${section.along} mm`:'')));
       field(group,'Od początku ściany','along'+index,section.along);
       field(group,'Długość','length'+index,section.length,1);
       field(group,'Odsunięcie od ściany','inset'+index,section.inset);
@@ -98,13 +113,15 @@
       const present=new Set(draft.sections.map(row=>row.wallId));
       for(const [index,wall] of walls.entries()){
         if(!present.has(wall.id)&&[walls[index-1],walls[index+1]].some(adjacent=>present.has(adjacent?.id)))
-          fields.append(button('Dodaj odcinek • '+G.wallName(wall.id),'add-counter-section',wall.id));
+          fields.append(button('Dodaj odcinek • '+G.wallName(wall),'add-counter-section',wall.id));
       }
     }
     FC.realizationDrawingView?.surfaceForm(fields,draft);
     if(draft.id) fields.append(button('Usuń z rysunku','remove-surface',draft.id));
     const footer = submitBar(draft.id?'Zastosuj':'Dodaj do rysunku');
     footer.querySelector('button').disabled = !draft.sections.length;
+    if(draft.kind==='countertop' && draft.source==='cabinet' && draft.ids.length)
+      footer.prepend(node('button',{type:'submit',name:'align'},'Wyrównaj korpusy do blatu'));
     form.append(fields,footer);
     syncMaterial(form,draft,room);
     return form;
@@ -129,6 +146,7 @@
     if(FC.realizationDrawingView)draft.work=FC.realizationDrawingView.readSurface(draft,data);
     draft.source = data.get('source');
     const plane = data.get('plane') || undefined, keepPlane = draft.plane===plane;
+    if(data.has('frontClearance'))draft.frontClearanceMm=Math.round(Number(data.get('frontClearance'))*10);
     draft.plane = plane;
     if(draft.source==='cabinet'){
       draft.ids = data.getAll('support');
@@ -150,7 +168,9 @@
       return {...section,...fields};
     });
     const work=FC.realizationDrawingView?.readSurface(draft,data),materialId=data.get('surfaceMaterial')||'';
+    const clearance=data.has('frontClearance')?Math.round(Number(data.get('frontClearance'))*10):draft.frontClearanceMm;
     const next={id:draft.id || 'surface_'+FC.utils.uid(),kind:draft.kind,...(draft.plane?{plane:draft.plane}:{}),
+      ...(clearance!==undefined?{frontClearanceMm:clearance}:{}),
       ...(materialId?{materialId}:{}),...(draft.connections?{connections:draft.connections}:{}),
       ...(work?{work}:{}),
       sections:M.withOffsets(draft.kind,room,sections,draft.plane,draft.sections)};
@@ -162,12 +182,12 @@
     return next;
   }
 
-  function jointForm(surface,joint,resolved){
+  function jointForm(surface,joint,resolved,walls){
     const {node,submitBar}=FC.drawingEditorControls;
     const form=node('form',{'data-drawing-form':'counter-joint'});
     const fields=node('div',{class:'drawing2d-form-fields'});
-    const G=FC.drawingGeometry;
-    fields.append(node('h3',{},G.wallName(joint.first)+' / '+G.wallName(joint.second)));
+    const wallName=id=>FC.drawingGeometry.wallName(id,walls);
+    fields.append(node('h3',{},wallName(joint.first)+' / '+wallName(joint.second)));
     function picker(name,title,choices,value){
       const select=node('select',{name});
       for(const [key,label] of choices)select.append(node('option',{value:key},label));
@@ -180,7 +200,7 @@
     const hasMapping=legacy.length===resolved.joints.length;
     const modes=Object.entries(FC.drawingCountertopJoints.modes).map(([key,label])=>{
       const through=key==='left'?joint.first:key==='right'?joint.second:0;
-      return [key,label+(through?' • pełny odcinek: '+G.wallName(through):'')];
+      return [key,label+(through?' • pełny odcinek: '+wallName(through):'')];
     });
     picker('mode','Przebieg styku',modes,joint.mode);
     const other=resolved.joints.filter(row=>row.id!==joint.id);
@@ -188,7 +208,7 @@
     if(all.length>1)fields.append(node('p',{class:'drawing2d-form-note'},'Przypisz wykonanie do styków poniżej. Poprzednie wpisy miały tylko głębokość połączenia.'));
     for(const row of all){
       const index=resolved.joints.indexOf(row);
-      picker('work-'+row.id,'Wykonanie • '+G.wallName(row.first)+' / '+G.wallName(row.second),choices,
+      picker('work-'+row.id,'Wykonanie • '+wallName(row.first)+' / '+wallName(row.second),choices,
         row.work||(hasMapping?legacy[index]?.work:null)||(row===joint?'workshop':'none'));
     }
     fields.append(node('p',{'data-joint-length':''},'Długość styku '+Math.round(joint.length)+' mm'));
@@ -196,6 +216,14 @@
     footer.prepend(FC.drawingEditorControls.button('Anuluj','cancel-counter-joint'));
     form.append(fields,footer);
     return form;
+  }
+
+  function saveDraft(draft,room,data,align){
+    const next = read(draft,room,data), drawing = room.drawing2d, rows = drawing.surfaces||[];
+    const placements = align ? FC.drawingSurfaces.alignBodies(next,room) : drawing.placements;
+    if(align)next.sections=FC.drawingSurfaces.withOffsets(next.kind,{...room,drawing2d:{...drawing,placements}},next.sections,next.plane,next.sections);
+    const updated = rows.some(row=>row.id===next.id) ? rows.map(row=>row.id===next.id?next:row) : [...rows,next];
+    return {next,placements,updated};
   }
 
   function readJoint(surface,joint,resolved,data){
@@ -239,5 +267,5 @@
     draft.wallId=draft.sections[0].wallId;
   }
 
-  FC.drawingSurfaceControls = {create,edit,list,form,syncMaterial,setSupports,read,jointForm,readJoint,findJoint,jointContext,editSections};
+  FC.drawingSurfaceControls = {create,edit,list,form,syncMaterial,setSupports,read,saveDraft,jointForm,readJoint,findJoint,jointContext,editSections};
 })(window);

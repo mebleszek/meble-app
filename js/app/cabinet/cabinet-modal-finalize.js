@@ -152,6 +152,15 @@
       ensureFrontCountRulesSafe(draft);
       cleanDrawerTrashSafe(draft);
 
+      if(draft.type==='wisząca' && draft.subType==='okap' && draft.details?.hoodVariant==='z_szufladka'){
+        const height = Number(draft.details.hoodDrawerHeightCm ?? ns.cabinetAppearance.hoodDrawerDefault);
+        if(height!==Math.round(height*10)/10 || height<=0 || height>=Number(draft.height)){
+          showInfo?.('Sprawdź wysokość szufladki','Wysokość szufladki musi być dodatnia i mniejsza od wysokości szafki.');
+          return false;
+        }
+        draft.details.hoodDrawerHeightCm=height;
+      }
+
       if(ns.ovenModule?.isModule(draft) && !ns.ovenModule.layout(draft)){
         showInfo?.('Nieprawidłowy moduł piekarnikowy','Wybierz urządzenie i sprawdź, czy podane wysokości mieszczą się w module.');
         return false;
@@ -255,7 +264,7 @@
           if(!validateBottomColor(uiState.roomType,ctx.draft,ctx.showCabinetInfo))return false;
           preview = cabinetSurfaceChange(ctx.draft);
           if(preview){
-            const adapt = await ns.drawingSurfaces.ask(preview.changes);
+            const adapt = await ns.drawingSurfaces.ask(preview.changes,preview.drawing.walls);
             if(document.getElementById('cabinetModal')?.style.display==='flex'){
               document.documentElement.classList.add('modal-lock');
               document.body.classList.add('modal-lock');

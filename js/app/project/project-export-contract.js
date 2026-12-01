@@ -77,7 +77,7 @@
   const serializedSource=shape({...sourceFields,part:oneOf(['single','lower','upper'])},['source','label']);
   const led=shape({enabled:boolean,supply:boolean,switch:oneOf(['none','front','integrated','toggle'])});
   const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption cornerFlip dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
-    hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),
+    hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),hoodDrawerHeightCm:positive,
     ovenModule:shape({cover:oneOf(['door','flap']),appliances:array(shape({kind:oneOf(['tall','compact','microwave']),heightMm:positive},['kind','heightMm']))},['cover','appliances']),
     cabinetLed:shape({left:boolean,right:boolean,top:boolean,bottom:boolean,traverse:count,partitions:array(ident),supply:boolean,switch:oneOf(['none','front','integrated','toggle'])}),
     drawerBottomColor:oneOf(['','white','grey']),drawerLoadKg:positive,innerDrawerLoadKg:positive,
@@ -130,10 +130,10 @@
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
   });
   const surface=shape({id:ident,kind:oneOf(['countertop','led','wall']),plane:oneOf(['horizontal','vertical']),
-    sections:array(surfaceSection),work:surfaceWork,materialId:ident,
+    sections:array(surfaceSection),work:surfaceWork,materialId:ident,frontClearanceMm:wallOffset,
     connections:dict(shape({mode:oneOf(['left','right','miter']),work:oneOf(['ready','workshop','site','none'])},['mode','work']))},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),
-    walls:array(shape(fields('id length height',wallMeasure),['id','length','height'])),
+    walls:array(shape({...fields('id length height',wallMeasure),name:text},['id','length','height'])),
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3])},
       ['cabinetId','wallId','along','inset','elevation','rotation'])),
     obstacles:array(obstacle),surfaces:array(surface),
@@ -376,6 +376,7 @@
     unique([...surfaceIds,...(value.obstacles||[]).map(obstacle=>obstacle.id)],p);
     for(const surface of value.surfaces||[]){
       if(cabinets.has(surface.id)||!surface.sections.length || (surface.plane && surface.kind!=='led'))fail('EXPORT_INVALID_REFERENCE',p);
+      if(surface.frontClearanceMm!==undefined && surface.kind!=='countertop')bad(p);
       if(surface.connections){
         const sections=new Set(surface.sections.map(section=>section.wallId));
         const pairs=new Set(value.walls.slice(1).filter((wall,index)=>sections.has(wall.id)&&sections.has(value.walls[index].id))

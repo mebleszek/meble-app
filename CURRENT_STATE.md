@@ -1,5 +1,12 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Rysunek, sprzęty i odcinki LED — 02.12.2026
+
+- **USTALONE** — w kreatorze są tylko okap z szufladką i okap podszafkowy. Domyślna szufladka ma 45 mm. Na rysunku sprzęt nie zmienia wymiarów przypisanego frontu. Jeden odcinek LED obejmuje stykające się szafki na jednej ścianie i wysokości. Nowy blat ma domyślnie 600 mm głębokości, a krawędź korpusu jest odsunięta o 30 mm od przodu blatu przy wyrównaniu.
+- **WDROŻONE NA GAŁĘZI** `fix/drawing-equipment-and-layout` od `c071b8dc6c9d33e9dc1ea31e1a90b2a0a4b9590e` — kreator zapisuje wysokość szufladki i wylicza krótszy front w materiale, okuciach i szkicu. Oba okapy i zlew mają półprzezroczyste szkice. Front zmywarki zasłania wyłącznie swój obszar, poniżej pozostaje obudowa. Listy mocowań są grupowane według ścian i ułożone od lewej do prawej. Profil i podłączenie LED liczą się na odcinek, a taśma według sumy długości. Można wyrównać korpusy do blatu, zmienić lub zamienić nazwy ścian i przełączać pięć warstw rysunku.
+- **SPRAWDZONE** — Windows, syntetyczny Chrome 158. Zapis wyrównania, zamiana nazw i anulowanie, Rysunek 9/9. Kreator okapu pokazał dwie opcje, domyślne 45 mm i zapisał próbę z szufladką 62 mm oraz frontami 738 mm. Po restarcie offline odczytano 25 szafek testowych z zachowanymi ID. Testy celowane potwierdziły materiał okapów, liczbę podłączeń na dwóch ścianach i zgodność zapisu projektu. Zmiany w projekcie Martiki w tym zadaniu nie były zapisywane.
+- **BRAKUJE** — pełnego CI i publikacji.
+
 ## Szkice sprzętów — 01.12.2026
 
 - **USTALONE** — wzorce w trybiku mają pokazywać szkice sprzętów odpowiadające wybranej konfiguracji. W projekcie Martiki lodówka wolnostojąca ma 600 mm. Projekt ma objąć LED pod wszystkimi szafkami górnymi.

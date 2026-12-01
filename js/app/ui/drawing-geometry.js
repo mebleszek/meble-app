@@ -4,7 +4,12 @@
   const turns = [[1,0],[0,1],[-1,0],[0,-1]];
   const quarter = value => (value % 4 + 4) % 4;
   const mm = value => Math.round(Number(value) * 10);
-  const wallName = id => 'Ściana '+(id<=26 ? String.fromCharCode(64+id) : id);
+  const defaultWallName = id => String(id<=26 ? String.fromCharCode(64+id) : id);
+  function wallShortName(wall,walls){
+    if(typeof wall==='number')wall=walls?.find(row=>row.id===wall)||{id:wall};
+    return wall.name || defaultWallName(wall.id);
+  }
+  const wallName = (wall,walls) => 'Ściana '+wallShortName(wall,walls);
   const obstacleNames = Object.freeze({window:'Okno',door:'Futryna',radiator:'Kaloryfer'});
   const bounds = points => ({
     left:Math.min(...points.map(p=>p.x)), right:Math.max(...points.map(p=>p.x)),
@@ -194,12 +199,12 @@
       for(const item of items){
         if(!overlapsObstacle(item,obstacle)) continue;
         const blocked = {window:'Zasłonięte okno',door:'Szafka w otworze drzwiowym',radiator:'Kolizja z kaloryferem'}[o.kind];
-        add(item.p.cabinetId,`${blocked} · ${wallName(wall.id)}.`);
+        add(item.p.cabinetId,`${blocked} · ${wallName(wall)}.`);
         add(o.id,`${label} · kolizja z: ${item.label}.`);
       }
     }
     return messages;
   }
 
-  FC.drawingGeometry = {walls,wallName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,frontLine,elevation,bottom,snap,warnings,obstacles,obstacleNames};
+  FC.drawingGeometry = {walls,wallName,wallShortName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,frontLine,elevation,bottom,snap,warnings,obstacles,obstacleNames};
 })(window);

@@ -1,6 +1,8 @@
 (function(root){
   'use strict';
   const FC = root.FC = root.FC || {}, doc = root.document;
+  const layers = {lower:'Dolne szafki',countertop:'Blaty',upper:'Górne szafki',led:'LED-y',module:'Moduły'};
+  const cabinetLayer = cabinet=>cabinet.type==='moduł'?'module':cabinet.type==='wisząca'?'upper':'lower';
   function node(tag,attrs={},text){
     const element = doc.createElement(tag);
     for(const [key,value] of Object.entries(attrs)) element.setAttribute(key,value);
@@ -42,28 +44,73 @@
 
   function wallField(form,wallId,walls){
     const wallLabel = node('label',{},'Ściana'), select = node('select',{name:'wallId'});
-    for(const row of walls) select.append(node('option',{value:row.id},FC.drawingGeometry.wallName(row.id)));
+    for(const row of walls) select.append(node('option',{value:row.id},FC.drawingGeometry.wallName(row)));
     select.value = String(wallId);
     wallLabel.append(select); form.append(wallLabel);
+  }
+
+  function wallForm(state,wall,walls,room){
+    const G = FC.drawingGeometry, side = state.wallForm, edit = side==='edit';
+    const name = G.wallShortName(edit?wall:G.nextWallId(walls));
+    const form = node('form',{'data-drawing-form':'wall'});
+    const fields = node('div',{class:'drawing2d-form-fields'});
+    fields.append(node('h3',{},edit ? G.wallName(wall)+' — wymiary i nazwa' : 'Dodaj ścianę '+name));
+    if(side==='left' || side==='right')fields.append(node('p',{class:'drawing2d-form-note'},
+      `Od ${side==='left'?'początku':'końca'} ściany ${G.wallShortName(wall)}`));
+    const label = node('label',{},'Nazwa ściany'), input = node('input',{type:'text',name:'name',maxlength:40,required:''});
+    input.value = state.wallDraft?.name ?? name;
+    label.append(input);
+    fields.append(label);
+    field(fields,'Długość','length',state.wallDraft?.length ?? (edit?wall.length:undefined),1);
+    field(fields,'Wysokość','height',state.wallDraft?.height ?? wall?.height ?? Math.round((Number(room.settings?.roomHeight)||260)*10),1);
+    form.append(fields,submitBar(edit?'Zastosuj':'Dodaj ścianę'));
+    return form;
+  }
+
+  async function submitWall({data,state,wall,drawing,canSave,commit}){
+    const G = FC.drawingGeometry, side = state.wallForm;
+    const id = side==='edit'?wall.id:G.nextWallId(drawing.walls);
+    const name = data.get('name').trim();
+    if(!name)return;
+    const sameName = drawing.walls.find(row=>row.id!==id && G.wallShortName(row).toLocaleLowerCase('pl')===name.toLocaleLowerCase('pl'));
+    if(sameName && side!=='edit'){
+      FC.infoBox.open({title:'Nazwa jest już używana',message:'Wpisz inną nazwę ściany.',okOnly:true});
+      return;
+    }
+    if(sameName && !await FC.confirmBox.ask({title:'Zamienić nazwy ścian?',
+      message:`${G.wallName(wall)} otrzyma nazwę ${name}, a ${G.wallName(sameName)} nazwę ${G.wallShortName(wall)}.`,
+      confirmText:'Zamień nazwy',cancelText:'Anuluj',cancelTone:'neutral'}))return;
+    if(!canSave())return;
+    const next = {id,length:Number(data.get('length')),height:Number(data.get('height'))};
+    if(name!==G.wallShortName(id))next.name=name;
+    const rows = drawing.walls.map(row=>row===sameName?{...row,name:G.wallShortName(wall)}:row);
+    void commit({...drawing,walls:G.wallRows(rows,side,next)},()=>{
+      state.wall=id;
+      state.wallForm=null;
+      state.wallDraft=null;
+      if(side!=='edit')state.mobilePanel=false;
+    });
   }
 
   function toolbar({walls,wall,obstacles,items,media,state,G}){
     const bar = node('div',{class:'drawing2d-tools','aria-label':'Narzędzia rysunku'});
     const wallActions = walls.length ? [
-      button('Zmień wymiary','wall-form','edit'),
+      button('Zmień wymiary i nazwę','wall-form','edit'),
       ...(media.matches || wall===walls[0] ? [button('Dodaj z lewej','wall-form','left')] : []),
       ...(media.matches || wall===walls.at(-1) ? [button('Dodaj z prawej','wall-form','right')] : [])
     ] : [button('Dodaj pierwszą ścianę','wall-form','first')];
-    bar.append(menu('Widok','◉',[['outline','Bez kolorów'],['color','Kolory'],['texture','Tekstury']]
-      .map(([value,label])=>button(label,'mode',value,state.mode===value))),
-      menu('Ściany','▱',wallActions));
+    const viewMenu = menu('Widok','◉',[...[['outline','Bez kolorów'],['color','Kolory'],['texture','Tekstury']]
+      .map(([value,label])=>button(label,'mode',value,state.mode===value)),node('strong',{},'Warstwy'),
+      ...Object.entries(layers).map(([value,label])=>button(label,'layer',value,!state.hiddenLayers.has(value)))]);
+    viewMenu.classList.add('drawing2d-layer-menu');
+    bar.append(viewMenu,menu('Ściany','▱',wallActions));
     const addObstacles = Object.entries({window:'Dodaj okno',door:'Dodaj futrynę',radiator:'Dodaj kaloryfer'}).map(([kind,label])=>{
       const el = button(label,'add-obstacle',kind);
       el.disabled = !wall;
       return el;
     });
     const obstacleMenu = menu('Przeszkody','▣',[...addObstacles,...obstacles.map(({o,label})=>
-      button(`Edytuj · ${label} · ${G.wallName(o.wallId)} · ${o.along} mm`,'edit-obstacle',o.id))]);
+      button(`Edytuj · ${label} · ${G.wallName(o.wallId,walls)} · ${o.along} mm`,'edit-obstacle',o.id))]);
     obstacleMenu.classList.add('drawing2d-obstacle-menu');
     bar.append(obstacleMenu);
     const hasSelection = items.some(item=>item.p.cabinetId===state.selected);
@@ -95,5 +142,10 @@
     return bar;
   }
 
-  FC.drawingEditorControls = {node,button,field,submitBar,wallField,toolbar};
+  function setLayer(canvas,layer,visible){
+    for(const group of canvas?.querySelectorAll(`[data-drawing-layer="${layer}"]`)||[])
+      group.style.display=visible?'':'none';
+  }
+
+  FC.drawingEditorControls = {node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer};
 })(window);

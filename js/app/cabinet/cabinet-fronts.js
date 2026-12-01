@@ -159,6 +159,8 @@ function applySubTypeRules(room, updated, subTypeVal){
   updated.subType = subTypeVal;
   if(!(updated.type==='moduł' && subTypeVal==='piekarnikowa') && updated.details?.ovenModule)delete updated.details.ovenModule;
   if(!(updated.type==='wisząca' && subTypeVal==='okap') && updated.details?.hoodVariant)delete updated.details.hoodVariant;
+  if(!(updated.type==='wisząca' && subTypeVal==='okap' && updated.details?.hoodVariant==='z_szufladka'))
+    delete updated.details?.hoodDrawerHeightCm;
 
   // piekarnikowa: parametry piekarnika + półka techniczna
   if(updated.type === 'stojąca' && subTypeVal === 'piekarnikowa'){
@@ -678,6 +680,12 @@ function syncDraftFromCabinetModalForm(d){
 }
 
 
+function hoodFrontHeight(cab, height){
+  if(cab.type!=='wisząca' || cab.subType!=='okap' || cab.details?.hoodVariant!=='z_szufladka'
+    || cab.details.hoodDrawerHeightCm===undefined)return height;
+  return Math.round((height-Number(cab.details.hoodDrawerHeightCm))*10)/10;
+}
+
 function generateFrontsForCabinet(room, cab, preview){
   const roomData = preview ? room : projectData[room];
   const emit = preview ? front=>preview.push(front) : front=>addFront(room,front);
@@ -703,7 +711,7 @@ function generateFrontsForCabinet(room, cab, preview){
       const leg = Number(s.legHeight) || 0;
       if(leg > 0) h = Math.max(0, h - leg);
     }
-    return h;
+    return hoodFrontHeight(cab,h);
   }
   if(drawerGeometry){
     const mat = cab.frontMaterial || 'laminat';
@@ -884,7 +892,7 @@ if((cab.type === 'wisząca' || cab.type === 'moduł') && cab.subType === 'uchyln
     validateAventosForDraft,
     applyAventosValidationUI,
     syncDraftFromCabinetModalForm,
-    generateFrontsForCabinet,
+    generateFrontsForCabinet,hoodFrontHeight,
     previewFrontsForCabinet(roomData,cabinet){
       const out=[];generateFrontsForCabinet(roomData,JSON.parse(JSON.stringify(cabinet)),out);return out;
     }

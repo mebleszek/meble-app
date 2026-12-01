@@ -22,7 +22,15 @@
           H.assert(list.querySelector('svg[aria-label="Rzut pomieszczenia z góry"]'),'Brak rzutu');
           list.querySelector('button[data-drawing-action="view"][data-value="2"]').click();
           H.assert(list.querySelector('svg[aria-label="Widok · Ściana B"]'),'Brak widoku ściany');
-          H.assert(list.querySelector('svg [data-cabinet="cab1"]'),'Brak tej samej szafki');
+          const cabinet = list.querySelector('svg [data-cabinet="cab1"]');
+          H.assert(cabinet,'Brak tej samej szafki');
+          const layers = [...list.querySelectorAll('[data-drawing-action="layer"]')];
+          H.assert(layers.length===5&&layers.every(layer=>layer.getAttribute('aria-pressed')==='true'),'Warstwy powinny być domyślnie widoczne');
+          const lower = layers.find(layer=>layer.dataset.value==='lower');
+          lower.click();
+          H.assert(cabinet.style.display==='none'&&lower.getAttribute('aria-pressed')==='false','Warstwa dolnych szafek się nie ukryła');
+          lower.click();
+          H.assert(cabinet.style.display===''&&lower.getAttribute('aria-pressed')==='true','Warstwa nie wróciła');
           H.assert(JSON.stringify(root.projectData)===before,'Render zmienił dane');
         }finally{root.projectData=previous;}
       }),
@@ -47,6 +55,38 @@
           catch(error){refused = error.exportFailure===true;}
           H.assert(refused,'Nieprawidłowy rysunek został przyjęty');
         }
+      }),
+      H.makeTest('Rysunek','Blat i odcinki LED','Dobór szafek według ścian i położenia. Dopasowanie korpusów do przodu blatu.',()=>{
+        const M=FC.drawingSurfaces, G=FC.drawingGeometry;
+        const positions=[['high',1,1800,1500],['side',2,0,1400],['right',1,600,1400],['gap',1,2000,1400],['left',1,0,1400],['base',1,600,0]];
+        const cabinets=positions.map(([id])=>({id,type:id==='base'?'stojąca':'wisząca',width:60,height:82,depth:id==='base'?55:35}));
+        const placements=positions.map(([cabinetId,wallId,along,elevation])=>({cabinetId,wallId,along,elevation,inset:0,rotation:0}));
+        const room={cabinets,settings:{legHeight:10},drawing2d:{version:1,walls,placements}};
+        const ids=cabinets.slice(0,-1).map(cab=>cab.id);
+        const sections=M.fit('led',room,ids,'horizontal');
+        H.assert(JSON.stringify(sections.map(row=>[row.wallId,row.along,row.length]))==='[[1,0,1200],[1,1800,600],[1,2000,600],[2,0,600]]',
+          'Sąsiednie szafki mają się łączyć, a przerwy, poziomy i ściany rozdzielać odcinki');
+        const draft={kind:'led',source:'cabinet',ids,sections,plane:'horizontal'};
+        const items=placements.map((p,index)=>({p,cabinet:cabinets[index],label:p.cabinetId}));
+        const form=FC.drawingSurfaceControls.form(draft,{items,walls,room});
+        H.assert([...form.querySelectorAll('[name=support]')].map(e=>e.value).join()==='left,base,right,high,gap,side','Zła kolejność szafek');
+        const counter={kind:'countertop',frontClearanceMm:30,sections:M.fit('countertop',room,['base'])};
+        const base=M.alignBodies(counter,room).find(row=>row.cabinetId==='base');
+        H.assert(counter.sections[0].depth===600&&base.inset===20&&G.size(cabinets.at(-1),0,room).depth===550,'Korpus nie ma 30 mm do przodu blatu');
+      }),
+      H.makeTest('Rysunek','Fronty sprzętów','Grafika pokazuje rzeczywiste wymiary frontu, a sprzęt pod nim jest widoczny.',()=>{
+        const base={width:60,height:82,depth:55,frontCount:1,type:'stojąca'};
+        const room={settings:{legHeight:10}};
+        const svg=cab=>FC.cabinetAppearanceSvg.preview({...base,...cab},{room});
+        const hood=svg({type:'wisząca',subType:'okap',details:{hoodVariant:'z_szufladka',hoodDrawerHeightCm:4.5}});
+        const under=svg({type:'wisząca',subType:'okap',details:{hoodVariant:'podszafkowa'}});
+        const sink=svg({subType:'zlewowa',details:{sinkFront:'drzwi'}});
+        const washer=svg({subType:'zmywarkowa'});
+        const height=(image,kind)=>Number(image.querySelector(`[data-cabinet-piece="${kind}"]`)?.getAttribute('height'));
+        H.assert(height(hood,'door')===775&&Math.abs(height(hood,'drawer')-45)<.01&&hood.querySelector('[data-appliance-ghost]'),'Błędny front lub szufladka okapu');
+        H.assert(height(under,'door')===820&&under.querySelector('[data-appliance-ghost]'),'Okap podszafkowy zmienił front');
+        H.assert(height(sink,'door')===720&&sink.querySelector('[data-appliance-ghost]'),'Zlew zmienił front');
+        H.assert(height(washer,'appliance-front')===720&&!washer.querySelector('[data-cabinet-leg]'),'Zmywarka ma błędny front albo nóżki');
       }),
       H.makeTest('Rysunek','Przyciąganie w rzucie i na ścianie','Wierzchołki szafek oraz podłoga i sufit w widoku ściany.',()=>{
         const G=FC.drawingGeometry,[a,b]=G.walls(drawing);
