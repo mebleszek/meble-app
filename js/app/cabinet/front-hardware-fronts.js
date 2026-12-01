@@ -262,6 +262,13 @@ function getCabinetFrontPartsForLocalDraft(room, cab, sourceContext){
   }
   const pairRole=(family,count,index)=>count===1?family+'.single':count===2?(index===0?family+'.left':family+'.right'):null;
 
+  if(ns.ovenModule?.isModule(cab)){
+    const layout=ns.ovenModule.layout(cab);
+    if(!layout)throw Object.assign(Error('Piekarnikowa: urządzenia nie mieszczą się w module.'),{code:'EXPORT_INVALID_GEOMETRY'});
+    for(const front of layout.fronts)addFront(front.width,front.height,front.role);
+    return finalize();
+  }
+
   // wysokość frontów: dla stojących odejmujemy wysokość nóżek (ustawienia pomieszczenia)
   function getFrontHeightForCab(){
     let h = Number(cab.height) || 0;

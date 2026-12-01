@@ -77,6 +77,8 @@
   const serializedSource=shape({...sourceFields,part:oneOf(['single','lower','upper'])},['source','label']);
   const led=shape({enabled:boolean,supply:boolean,switch:oneOf(['none','front','integrated','toggle'])});
   const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption cornerFlip dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
+    hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),
+    ovenModule:shape({cover:oneOf(['door','flap']),appliances:array(shape({kind:oneOf(['tall','compact','microwave']),heightMm:positive},['kind','heightMm']))},['cover','appliances']),
     cabinetLed:shape({left:boolean,right:boolean,top:boolean,bottom:boolean,traverse:count,partitions:array(ident),supply:boolean,switch:oneOf(['none','front','integrated','toggle'])}),
     drawerBottomColor:oneOf(['','white','grey']),drawerLoadKg:positive,innerDrawerLoadKg:positive,
     backPosition:oneOf(['','internal','external']),
@@ -353,6 +355,10 @@
     for(const set of value.sets)ident(set.id,p+'.sets[].id');
     validateRoom(value,p,local);return true;
   }
+  function validateBusinessOwnedRoom(value,p){
+    const nativeVariants=Array.isArray(value?.cabinets)&&value.cabinets.some(cab=>!['standardowa','szuflady'].includes(cab?.subType));
+    return validateOwnedRoom(value,p,nativeVariants);
+  }
   function checkDrawingReferences(value,cabinets,p){
     const walls=new Set(value.walls.map(wall=>wall.id));
     if(!walls.size&&value.finish&&!value.placements.length&&!value.obstacles?.length&&!value.surfaces?.length)return;
@@ -388,5 +394,5 @@
     const path='project.projectData.room.drawing2d';
     checkDrawingReferences(drawing2d(value,path),new Set(cabinets.map(cabinet=>cabinet.id)),path);
   }
-  FC.projectExportContract={validate,validateOwnedRoom,validateLocalOwnedRoom:(value,p)=>validateOwnedRoom(value,p,true),validateDrawing,canonical,dependencies,isId:id,MAX_BYTES:819200};
+  FC.projectExportContract={validate,validateOwnedRoom,validateBusinessOwnedRoom,validateLocalOwnedRoom:(value,p)=>validateOwnedRoom(value,p,true),validateDrawing,canonical,dependencies,isId:id,MAX_BYTES:819200};
 })();

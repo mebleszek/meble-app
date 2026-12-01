@@ -63,7 +63,7 @@
       shell.replaceChildren(toolbar({walls,wall,obstacles,items,media,state,G}),views());
       work = node('div',{class:'drawing2d-work'});
       stage = node('div',{class:'drawing2d-stage'});
-      paintOptions = {walls,wall:visibleWall,items,obstacles,selected:state.selected,selectedObstacle:state.obstacle?.id,
+      paintOptions = {walls,wall:visibleWall,items,obstacles,room,appearance:FC.cabinetAppearance?.read(),selected:state.selected,selectedObstacle:state.obstacle?.id,
         warnings,mode:state.mode,zoom:state.zoom,preview:wallPreview(),selectedSurface:state.surface?.id,
         surfaces:[...(drawing.surfaces||[]).map(row=>state.panel==='counter-joint'&&state.joint?.surface.id===row.id?state.joint.surface:row),...(state.panel==='properties' && !state.surface?.id && state.surface?.sections.length
           ? [{...state.surface,preview:true}] : [])]};
@@ -291,11 +291,14 @@
       if(item){select(item,true);draw();return;}
       const cab = room.cabinets.find(row=>row.id===id);
       if(!wall || !cab) return;
-      const elevation = G.elevation(room,cab), dimensions = G.size(cab,0);
+      const dimensions = G.size(cab,0);
       if(!dimensions) return;
-      const along = Math.max(0,...items.filter(row=>row.p.wallId===wall.id && row.p.elevation<elevation+dimensions.height
+      const base = FC.ovenModule?.isModule(cab) ? items.find(row=>row.p.cabinetId===state.selected && row.wall.id===wall.id &&
+        row.cabinet.type==='stojąca' && row.p.rotation===0 && row.dimensions.span===dimensions.span && row.dimensions.depth>=dimensions.depth) : null;
+      const elevation = base ? base.p.elevation+base.dimensions.height : G.elevation(room,cab);
+      const along = base ? base.p.along : Math.max(0,...items.filter(row=>row.p.wallId===wall.id && row.p.elevation<elevation+dimensions.height
         && row.p.elevation+row.dimensions.height>elevation).map(row=>row.p.along+row.dimensions.span));
-      const p = {cabinetId:id,wallId:wall.id,along,inset:0,elevation,rotation:0};
+      const p = {cabinetId:id,wallId:wall.id,along,inset:base?.p.inset || 0,elevation,rotation:0};
       void commit({...drawing,placements:[...drawing.placements,p]},()=>select({p},true));
     }
 

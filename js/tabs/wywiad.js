@@ -111,6 +111,8 @@
     toggle.className = 'cabinet-card-shell__toggle wywiad-room-accordion__chevron';
     toggle.setAttribute('aria-hidden', 'true');
 
+    const preview = window.FC.cabinetAppearanceSvg?.preview(cab);
+    if(preview)copy.prepend(preview);
     header.appendChild(copy);
     header.appendChild(actions);
     header.appendChild(toggle);

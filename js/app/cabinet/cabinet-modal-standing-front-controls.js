@@ -25,7 +25,7 @@
     }
 
     const canPick = ctx.cabinetAllowsFrontCountSafe(draft);
-    const fixedOne = (draft.subType === 'zmywarkowa' || draft.subType === 'piekarnikowa' || (draft.subType === 'rogowa_slepa' && (draft.details?.cornerOption||'polki') === 'magic_corner')) || (draft.subType === 'zlewowa' && (draft.details?.sinkFront||'drzwi') === 'szuflada');
+    const fixedOne = (draft.subType === 'zmywarkowa' || draft.subType === 'piekarnikowa' || (draft.subType === 'rogowa_slepa' && ['magic_corner','nerka'].includes(draft.details?.cornerOption))) || (draft.subType === 'zlewowa' && (draft.details?.sinkFront||'drzwi') === 'szuflada');
     const isFridge = (draft.subType === 'lodowkowa');
     const isCornerL = (draft.subType === 'narozna_l');
 

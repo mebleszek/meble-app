@@ -92,6 +92,18 @@ async function main(){
   console.log('PASS genuine signed startup: updater refuses an uncertain outbox without changing business storage');
   const model=await browser.evaluate('window.FC.globalDataContract.capture(localStorage,Object.keys(window.FC.globalDataContract.schemas)).model');
   const factory=server.candidate;assert.deepEqual(model,factory.model);
+  if(process.argv.includes('--cabinet-variants-only')){
+   phase='global cabinet appearance settings';
+   await tap('#openDataSettingsBtn');
+   await tap('[data-settings-section="cabinetAppearance"]');
+   const pattern='select[aria-label="Szafki stojące · Standardowa · 2 drzwi"]';
+   await fill(pattern,'contrast');
+   assert.equal(await browser.evaluate('document.querySelector(".cabinet-pattern-row:nth-of-type(2) [data-cabinet-appearance]").dataset.cabinetAppearance'),'contrast');
+   await tap('.data-settings-actions .btn-success');
+   await tap('.info-box button');
+   await tap('.panel-box__close');
+   await until('!document.querySelector(".panel-box-backdrop")');
+  }
   phase='offline reload';networkAvailable=false;offline=true;await browser.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
   await browser.send('Network.overrideNetworkState',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});await navigation.navigate(server.base+'/index.html');await until('document.body?.dataset.businessState==="ready"');if(offlineError)throw offlineError;assert.equal(await browser.evaluate('__LOCAL_BOOT_ONLINE__'),false);await browser.send('Network.overrideNetworkState',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});assert.equal(await browser.evaluate('navigator.onLine'),false);
   phase='offline investor/project';await until('window.FC.applicationWrite?.localOnly===true&&!window.FC.applicationStartup.inspect().transactionPending');await tap('#openFurnitureProjectsBtn');await until('uiState.entry==="modeHub"&&!window.FC.applicationStartup.inspect().transactionPending');await tap('#modeHubRoot [data-action="new-investor"]');await until('!!document.getElementById("invName")&&!window.FC.applicationStartup.inspect().transactionPending');
@@ -110,6 +122,10 @@ async function main(){
    await tap('#cabinetTypeChoices .choice-tile:first-child');await fill('#cmWidth',String(width));await fill('#cmHeight','82');await fill('#cmDepth','50');
    await tap('#cabinetModalSave');await until('document.getElementById("cabinetModal").style.display==="none"&&!window.FC.applicationStartup.inspect().transactionPending');
    assert.equal(await browser.evaluate('projectData[uiState.roomType].cabinets.length'),index+1);
+   if(index===0&&process.argv.includes('--cabinet-variants-only')){
+    assert.equal(await browser.evaluate('document.querySelector("#cabinetsList [data-cabinet-pattern]").dataset.cabinetAppearance'),'contrast');
+    assert.equal(await browser.evaluate('document.querySelectorAll("#cabinetsList [data-cabinet-leg]").length'),2);
+   }
    assert.equal(await browser.evaluate('window.FC.session.active&&window.FC.session.durable'),true);
   }
   const cabinetIds=await browser.evaluate('projectData[uiState.roomType].cabinets.map(c=>c.id)');assert.equal(new Set(cabinetIds).size,3);

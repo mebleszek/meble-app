@@ -156,9 +156,10 @@
       if(st === 'rogowa_slepa') addNumber('Część zaślepiona (cm)', 'blindPart', 30);
       addSelect('System narożny', 'cornerOption', [
         {v:'polki', t:'Półki'},
-        opt
+        opt,
+        ...(st==='rogowa_slepa'?[{v:'nerka',t:'Nerka'}]:[])
       ], () => {
-        if(st === 'rogowa_slepa' && (draft.details?.cornerOption || 'polki') === 'magic_corner'){
+        if(st === 'rogowa_slepa' && ['magic_corner','nerka'].includes(draft.details?.cornerOption)){
           draft.frontCount = 1;
         }
       });

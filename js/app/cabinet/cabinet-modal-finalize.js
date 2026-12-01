@@ -152,6 +152,11 @@
       ensureFrontCountRulesSafe(draft);
       cleanDrawerTrashSafe(draft);
 
+      if(ns.ovenModule?.isModule(draft) && !ns.ovenModule.layout(draft)){
+        showInfo?.('Nieprawidłowy moduł piekarnikowy','Wybierz urządzenie i sprawdź, czy podane wysokości mieszczą się w module.');
+        return false;
+      }
+
       if((draft.type==='stojąca'||draft.type==='moduł') && draft.subType==='szuflady'){
         const geometry=ns.cabinetCutlist.resolveDrawerFrontGeometry(draft,room);
         if(!geometry.ok){
@@ -162,6 +167,10 @@
 
       const aventos = validateAventosForDraftSafe(room, draft);
       if(aventos && aventos.ok === false){
+        if(ns.ovenModule?.isModule(draft)){
+          showInfo?.('Sprawdź klapę nad urządzeniami',aventos.msg || 'Sprawdź wymiary frontu i dobór podnośnika.');
+          return false;
+        }
         applyAventosValidationUISafe(room, draft);
         return false;
       }

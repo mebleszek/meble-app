@@ -20,6 +20,11 @@
   }
   for(const cab of room.cabinets){
    if(!['stojąca','wisząca','moduł'].includes(cab.type)||!fronts.getSubTypeOptionsForType(cab.type).some(option=>option.v===cab.subType))fail('EXPORT_UNSUPPORTED_STRUCTURE');
+   const oven = FC.ovenModule?.isModule(cab);
+   if(oven && (cab.setId||!FC.ovenModule.layout(cab)))fail('EXPORT_INVALID_GEOMETRY');
+   if(!oven && cab.details.ovenModule!==undefined)fail('EXPORT_INVALID_FIELD');
+   if(cab.details.hoodVariant!==undefined && (cab.type!=='wisząca'||cab.subType!=='okap'||
+     !['w_zabudowie','z_szufladka','podszafkowa'].includes(cab.details.hoodVariant)))fail('EXPORT_INVALID_FIELD');
    if(cab.frontCount!=null&&(!Number.isSafeInteger(Number(cab.frontCount))||Number(cab.frontCount)<0))fail('EXPORT_INVALID_GEOMETRY');
    const copy=clone(cab);
    if(!cab.setId){

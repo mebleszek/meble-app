@@ -139,6 +139,7 @@
 
   function renderExtraDetails(ctx){
     const st = ctx.subType;
+    if(st==='piekarnikowa') return ns.ovenModuleView.render(ctx) || true;
     if(st==='cargo')return ns.cabinetModalCargo.render(ctx);
     const d=ctx.draft.details||{};
     if(st==='uchylne'&&(d.flapVendor||'blum')==='blum'&&(d.flapKind||'HKI')==='HKI')

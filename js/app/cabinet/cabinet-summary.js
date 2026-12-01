@@ -79,6 +79,13 @@ function getCabinetExtraSummary(room, cab){
 
   // moduł
   if(cab.type === 'moduł'){
+    if(ns.ovenModule?.isModule(cab)){
+      const layout=ns.ovenModule.layout(cab);
+      if(!layout)return 'Sprawdź wymiary urządzeń';
+      const stack=layout.rows.map(row=>row.label).join(' → ');
+      const front=layout.cover==='flap'?'Klapa':'Liczba drzwi: '+layout.fronts.length;
+      return layout.fronts.length ? stack+' • '+front : stack;
+    }
     // standardowa: wnętrze (półki / szuflady wewnętrzne)
     if(cab.subType === 'standardowa'){
       const inside = String(d.insideMode || 'polki');
