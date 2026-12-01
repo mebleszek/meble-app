@@ -75,7 +75,7 @@
     body.appendChild(footer);
 
     function renderFooter(){ backBtn.style.display = view === 'menu' ? 'none' : ''; footer.style.display = view === 'menu' ? 'none' : ''; }
-    function setView(next){ view = (['backup','defaults','cabinetAppearance','workSources','company','businessCosts','hourlyRates'].includes(next) || next === 'security' && FC.projectTakeoverPin) ? next : 'menu'; render(); }
+    function setView(next){ view = (next === 'backup' || next === 'defaults' || next === 'cabinetAppearance' || next === 'workSources' || next === 'company' || next === 'businessCosts' || next === 'hourlyRates' || next === 'security' && FC.projectTakeoverPin) ? next : 'menu'; render(); }
     function render(){
       const version = ++renderVersion;
       renderFooter();
