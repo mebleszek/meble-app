@@ -108,7 +108,7 @@
     if(mode!=='outline' && color) group.style.setProperty('--drawing2d-fill',color);
     svg('rect',{x:left,y:top,width:right-left,height:bottom-top,class:'drawing2d-cabinet-face'},group);
     if(mode==='texture' && wood){
-      svg('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'url(#drawing2d-grain)','pointer-events':'none'},group);
+      svg('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'url(#drawing2d-grain)',class:'drawing2d-cabinet-grain','pointer-events':'none'},group);
     }
     if(!wall){
       const [a,b] = FC.drawingGeometry.frontLine(ownWall,p,dimensions);

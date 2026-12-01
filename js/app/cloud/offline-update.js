@@ -54,14 +54,22 @@
   if(started||!service||!window.isSecureContext)return;
   started=true;
   const root=new URL('./',document.baseURI),script=new URL('offline-worker.js',root);
-  let registration,checking=false,installing=false,candidate=null,dismissed=null,confirmed=false;
+  let registration,checking=false,installing=false,candidate=null,dismissed=null,confirmed=false,hideTimer;
+  const watched=new WeakSet();
   const notice=document.createElement('aside');notice.id='offline-update-notice';notice.hidden=true;
   const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const update=document.createElement('button');update.type='button';update.className='btn';update.textContent='Aktualizuj';
   const later=document.createElement('button');later.type='button';later.className='btn';later.textContent='Później';
-  notice.append(status,update,later);document.body.appendChild(notice);
+  const progress=document.createElement('progress');progress.className='offline-update-progress';progress.setAttribute('aria-label','Postęp aktualizacji');
+  notice.append(status,update,later,progress);document.body.appendChild(notice);
   const show=(message,actions=true)=>{
+   clearTimeout(hideTimer);progress.hidden=true;
    status.textContent=message;notice.hidden=false;update.hidden=later.hidden=!actions;
+  };
+  const showProgress=(message,done,total)=>{
+   show(message,false);progress.hidden=false;
+   if(total===undefined)progress.removeAttribute('value');
+   else{progress.max=total;progress.value=done;}
   };
   const busyMessage='Zakończ edycję i wybierz „Wyjdź”, a potem spróbuj ponownie.';
   const messages={
@@ -85,15 +93,15 @@
    installing=true;
    const body=document.body,wasInert=body.inert;
    body.inert=true;
-   show('Instalowanie aktualizacji…',false);
+   showProgress('Instalowanie aktualizacji…');
    let reloading=false,marked=false;
    try{
     await FC.applicationStartup.prepareClientUpdate(async assertReady=>{
      assertReady();
      if(target.worker!==registration.waiting||service.controller?.scriptURL!==script.href)throw Error('CANDIDATE_CHANGED');
      window.sessionStorage.setItem(marker,target.version);marked=true;
-     await activate({...target,registration,service},assertReady,()=>show('Oczekiwanie na uruchomienie nowej wersji…',false));
-     show('Otwieranie nowej wersji…',false);
+     await activate({...target,registration,service},assertReady,()=>showProgress('Oczekiwanie na uruchomienie nowej wersji…'));
+     showProgress('Otwieranie nowej wersji…',1,1);
      const leaving=new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}));
      reloading=true;
      try{window.location.reload();}
@@ -126,12 +134,43 @@
     const result=await rpc(active,{type:'VERIFY_STATIC_SHELL'});
     if(result?.complete!==true||result.version!==expected||active!==service.controller)return;
     window.sessionStorage.removeItem(marker);confirmed=true;
-    if(!candidate)show('Aplikacja zaktualizowana.',false);
+    if(!candidate&&(notice.hidden||progress.hidden)){
+     show('Aplikacja zaktualizowana.',false);
+     hideTimer=setTimeout(()=>{notice.hidden=true;},5000);
+    }
    }catch(_){}
   }
   function watch(){
    const worker=registration.installing;
-   worker?.addEventListener('statechange',()=>{if(worker.state==='installed')void inspect();});
+   if(!worker||watched.has(worker)||worker.scriptURL!==script.href)return;
+   watched.add(worker);
+   const channel=new MessageChannel();
+   let previous,shown=false;
+   const changed=()=>{
+    if(worker.state!=='installed'&&worker.state!=='redundant')return;
+    channel.port1.close();
+    worker.removeEventListener('statechange',changed);
+    if(shown&&!installing&&!progress.hidden)notice.hidden=true;
+    if(worker.state==='installed')void inspect();
+   };
+   worker.addEventListener('statechange',changed);
+   if(service.controller?.scriptURL!==script.href||registration.scope!==root.href){channel.port1.close();return;}
+   channel.port1.onmessage=({data})=>{
+    if(installing||candidate||registration.installing!==worker||data?.type!=='STATIC_SHELL_INSTALL_PROGRESS'
+      ||data.protocol!==protocol||!validVersion(data.version))return;
+    const {phase,total,processed,verified}=data;
+    if(!['install','verify'].includes(phase)||![total,processed,verified].every(Number.isSafeInteger)
+      ||total<1||processed<0||processed>total||verified<0||verified>total
+      ||(phase==='verify'&&processed!==total))return;
+    if(previous&&(data.version!==previous.version||total!==previous.total||processed<previous.processed
+      ||verified<previous.verified||(previous.phase==='verify'&&phase==='install')))return;
+    previous=data;shown=true;
+    const done=phase==='install'?processed:verified;
+    const title=phase==='install'?'Przygotowywanie plików':'Sprawdzanie plików';
+    showProgress(title+'… '+done+' / '+total,done,total);
+   };
+   try{worker.postMessage({type:'OBSERVE_STATIC_SHELL_INSTALL'},[channel.port2]);}
+   catch(_){channel.port1.close();}
   }
   async function check(){
    if(checking||installing||navigator.onLine===false)return;

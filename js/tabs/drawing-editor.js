@@ -52,7 +52,7 @@
       items = drawing.placements.flatMap(p=>{
         const cabinet = byId.get(p.cabinetId), wall = byWall.get(p.wallId);
         if(!cabinet || !wall) return [];
-        const dimensions = G.size(cabinet,p.rotation);
+        const dimensions = G.size(cabinet,p.rotation,room);
         if(!dimensions) return [];
         return [{p,cabinet,wall,dimensions,box:G.planBox(wall,p,dimensions),label:title(cabinet)}];
       });
@@ -132,7 +132,7 @@
       wallField(fields,item.p.wallId,walls);
       field(fields,'Od początku ściany','along',item.p.along);
       field(fields,'Od ściany','inset',item.p.inset);
-      field(fields,'Od podłogi','elevation',item.p.elevation);
+      field(fields,'Od podłogi','elevation',G.bottom(item.p,item.dimensions));
       const extras = node('div',{class:'drawing2d-form-extras'});
       extras.append(button('Edytuj szafkę','edit'),button('Zdejmij z rysunku','unplace'));
       for(const warning of warnings.get(item.p.cabinetId)||[]) extras.append(node('p',{class:'drawing2d-warning'},warning));
@@ -291,13 +291,13 @@
       if(item){select(item,true);draw();return;}
       const cab = room.cabinets.find(row=>row.id===id);
       if(!wall || !cab) return;
-      const dimensions = G.size(cab,0);
+      const dimensions = G.size(cab,0,room);
       if(!dimensions) return;
       const base = FC.ovenModule?.isModule(cab) ? items.find(row=>row.p.cabinetId===state.selected && row.wall.id===wall.id &&
         row.cabinet.type==='stojąca' && row.p.rotation===0 && row.dimensions.span===dimensions.span && row.dimensions.depth>=dimensions.depth) : null;
       const elevation = base ? base.p.elevation+base.dimensions.height : G.elevation(room,cab);
-      const along = base ? base.p.along : Math.max(0,...items.filter(row=>row.p.wallId===wall.id && row.p.elevation<elevation+dimensions.height
-        && row.p.elevation+row.dimensions.height>elevation).map(row=>row.p.along+row.dimensions.span));
+      const along = base ? base.p.along : Math.max(0,...items.filter(row=>row.p.wallId===wall.id && G.bottom(row.p,row.dimensions)<elevation+dimensions.height
+        && row.p.elevation+row.dimensions.height>elevation-dimensions.floorOffset).map(row=>row.p.along+row.dimensions.span));
       const p = {cabinetId:id,wallId:wall.id,along,inset:base?.p.inset || 0,elevation,rotation:0};
       void commit({...drawing,placements:[...drawing.placements,p]},()=>select({p},true));
     }
@@ -492,9 +492,9 @@
           void commit({...drawing,surfaces:updated},()=>openSurface(surfaceUI.edit(next)));
         }catch(error){FC.infoBox?.open({title:'Sprawdź właściwości panelu',message:error.message,okOnly:true});}
       }else{
-        const p = items.find(row=>row.p.cabinetId===state.selected)?.p;
-        if(!p) return;
-        const next = {...p,wallId:read('wallId'),along:read('along'),inset:read('inset'),elevation:read('elevation')};
+        const item = items.find(row=>row.p.cabinetId===state.selected);
+        if(!item) return;
+        const next = {...item.p,wallId:read('wallId'),along:read('along'),inset:read('inset'),elevation:read('elevation')+item.dimensions.floorOffset};
         void commit(replacePlacement(next),()=>select({p:next},false));
       }
     });

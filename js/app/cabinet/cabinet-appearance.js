@@ -68,8 +68,14 @@
   function legsMm(cab,room){
     if(cab.type!=='stojąca') return 0;
     if(variant(cab)==='wolnostojaca') return 15;
-    const height = Number(cab.details?.legHeightCm ?? room?.settings?.legHeight ?? 10);
+    const ownHeight = String(cab.details?.legHeightCm ?? '').trim();
+    const height = Number((ownHeight || room?.settings?.legHeight) ?? 10);
     return Math.max(0,Math.round(height*10)||0);
+  }
+
+  function heightIncludesLegs(cab){
+    return variant(cab)==='wolnostojaca' ||
+      !['0','false','no','nie','off'].includes(String(cab.details?.heightIncludesLegs).trim().toLowerCase());
   }
 
   function pieces(cab,room){
@@ -133,5 +139,5 @@
     return doors();
   }
 
-  FC.cabinetAppearance = {styles,catalog,key,variant,read,write,pieces,legsMm};
+  FC.cabinetAppearance = {styles,catalog,key,variant,read,write,pieces,legsMm,heightIncludesLegs};
 })(typeof window !== 'undefined' ? window : globalThis);

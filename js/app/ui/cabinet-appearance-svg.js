@@ -14,14 +14,17 @@
     const A = FC.cabinetAppearance;
     const choice = style || A.read()[A.key(cab)] || 'technical';
     const {left,right,top,bottom} = box, width = right-left, height = bottom-top;
-    const leg = Math.min(A.legsMm(cab,room),height*.33);
-    const includesLegs = !['0','false','no','nie','off'].includes(String(cab.details?.heightIncludesLegs));
+    const includesLegs = A.heightIncludesLegs(cab);
+    const leg = includesLegs ? Math.min(A.legsMm(cab,room),height) : A.legsMm(cab,room);
     const faceHeight = (includesLegs && cab.type==='stojąca') ? height-leg : height;
     const hardwareColor = choice==='contrast'?'#192d37':'#526571';
     const lineColor = choice==='contrast'?'#182d3b':'#647881';
     const mark = node(group,'g',{'pointer-events':'none','data-cabinet-pattern':A.key(cab),'data-cabinet-appearance':choice,'aria-hidden':'true'});
     const stroke = {stroke:lineColor,'stroke-width':choice==='contrast'?1.5:0.65,'vector-effect':'non-scaling-stroke'};
-    if(includesLegs && leg>0)group.querySelector('.drawing2d-cabinet-face')?.setAttribute('height',faceHeight);
+    if(includesLegs && leg>0){
+      group.querySelector('.drawing2d-cabinet-face')?.setAttribute('height',faceHeight);
+      group.querySelector('.drawing2d-cabinet-grain')?.setAttribute('height',faceHeight);
+    }
     function rect(x,y,w,h,fill,extra={}){
       return node(mark,'rect',{x,y,width:w,height:h,fill,...extra});
     }
@@ -63,7 +66,8 @@
   function preview(cab,options){
     const width=Math.round(cab.width*10),height=Math.round(cab.height*10);
     if(!(width>0&&height>0))return null;
-    const image=node(null,'svg',{viewBox:`-24 -24 ${width+48} ${height+80}`,width:72,height:82,'aria-hidden':'true',class:'cabinet-pattern-preview'});
+    const A = FC.cabinetAppearance, extra = A.heightIncludesLegs(cab) ? 0 : A.legsMm(cab,options?.room);
+    const image=node(null,'svg',{viewBox:`-24 -24 ${width+48} ${height+48+extra}`,width:72,height:82,'aria-hidden':'true',class:'cabinet-pattern-preview'});
     node(image,'rect',{x:0,y:0,width,height,class:'drawing2d-cabinet-face',fill:'#f0f3f4'});
     elevation(image,cab,{left:0,top:0,right:width,bottom:height},options);
     return image;
