@@ -99,8 +99,22 @@ async function main(){
    const pattern='select[aria-label="Szafki stojące · Standardowa · 2 drzwi"]';
    await fill(pattern,'contrast');
    assert.equal(await browser.evaluate('document.querySelector(".cabinet-pattern-row:nth-of-type(2) [data-cabinet-appearance]").dataset.cabinetAppearance'),'contrast');
+   await browser.evaluate('document.querySelector("select[aria-label=\\"Lodówka wolnostojąca\\"]").closest("details").open=true');
+   await fill('select[aria-label="Lodówka wolnostojąca"]','contrast');
+   const sketches=await browser.evaluate(`(() => {
+    const A=window.FC.cabinetAppearance,S=window.FC.cabinetAppearanceSvg;
+    return Object.keys(A.appliances).map(kind=>{
+     const preview=S.appliancePreview(kind);
+     return preview.querySelector('[data-appliance-sketch]')?.children.length>2 ? kind : null;
+    });
+   })()`);
+   assert.equal(sketches.length,17);
+   assert.ok(sketches.every(Boolean));
    await tap('.data-settings-actions .btn-success');
    await tap('.info-box button');
+   assert.equal(await browser.evaluate(`window.FC.cabinetAppearanceSvg.preview({type:'stojąca',subType:'lodowkowa',
+    details:{fridgeOption:'wolnostojaca'},width:60,height:200,frontCount:2})
+    .querySelector('[data-appliance-sketch="free-fridge"]').dataset.applianceStyle`),'contrast');
    await tap('.panel-box__close');
    await until('!document.querySelector(".panel-box-backdrop")');
   }

@@ -5,6 +5,32 @@
   const types = ['stojąca','moduł','wisząca'];
   const styles = {technical:'Techniczny',handles:'Z uchwytami',contrast:'Kontrastowy'};
   const drawers = {'1_big':[1],'2_equal':[1,1],'3_equal':[1,1,1],'3_1_2_2':[1,2,2],'5_equal':[1,1,1,1,1]};
+  const appliances = Object.freeze({
+    'free-fridge':{label:'Lodówka wolnostojąca',aspect:2.9},
+    'built-in-fridge':{label:'Lodówka do zabudowy',aspect:2.9},
+    tall:{label:'Piekarnik wysoki',aspect:1},
+    compact:{label:'Piekarnik niski',aspect:.75},
+    microwave:{label:'Mikrofala do zabudowy',aspect:.65},
+    dishwasher:{label:'Zmywarka do zabudowy',aspect:1.28},
+    hood:{label:'Okap w zabudowie / teleskopowy',aspect:.29},
+    'under-hood':{label:'Okap podszafkowy',aspect:.19},
+    'hood-chimney':{label:'Okap kominowy',aspect:.67},
+    'hood-island':{label:'Okap wyspowy',aspect:.67},
+    hob:{label:'Płyta indukcyjna / ceramiczna',aspect:.81},
+    'gas-hob':{label:'Płyta gazowa',aspect:.81},
+    sink:{label:'Zlew',aspect:.76},
+    washer:{label:'Pralka do zabudowy',aspect:1.34},
+    dryer:{label:'Suszarka do zabudowy',aspect:1.34},
+    'coffee-machine':{label:'Ekspres do zabudowy',aspect:.75},
+    'warming-drawer':{label:'Podgrzewacz szufladowy',aspect:.27}
+  });
+  const applianceStyles = {technical:'Szkic techniczny',contrast:'Szkic kontrastowy'};
+  const applianceKey = kind => 'appliance:'+kind;
+  const applianceSubTypes = Object.freeze({
+    okap_podszafkowy:'under-hood',okap_teleskopowy:'hood',okap_kominowy:'hood-chimney',okap_wyspowy:'hood-island',
+    mikrofalowka:'microwave',pralka:'washer',suszarka:'dryer',ekspres:'coffee-machine',
+    ekspres_do_zabudowy:'coffee-machine',podgrzewacz:'warming-drawer',podgrzewacz_szufladowy:'warming-drawer'
+  });
 
   function variants(sub){
     if(sub==='szuflady') return [
@@ -60,8 +86,9 @@
     return FC.storage?.getJSON(keyName,{}) || {};
   }
   function write(value){
-    const known = new Set(catalog().map(row=>row.key));
-    const clean = Object.fromEntries(Object.entries(value).filter(([id,style])=>known.has(id)&&Object.hasOwn(styles,style)&&style!=='technical'));
+    const known = new Map(catalog().map(row=>[row.key,styles]));
+    for(const kind of Object.keys(appliances))known.set(applianceKey(kind),applianceStyles);
+    const clean = Object.fromEntries(Object.entries(value).filter(([id,style])=>known.has(id)&&Object.hasOwn(known.get(id),style)&&style!=='technical'));
     return FC.storage?.setJSON(keyName,clean)===true;
   }
 
@@ -119,9 +146,11 @@
     if(type==='zlewowa' && selected==='szuflada') return [panel('sink',0,0,1,.26),...horizontal('drawer',[1],0,1,.26,.74)];
     if(type==='zlewowa') return [panel('sink',0,0,1,.26),...doors(count,0,1,.26,.74)];
     if(type==='piekarnikowa'){
-      const h = Math.min(.95,Math.max(.15,(Number(d.ovenHeight)||60)/Number(cab.height)));
+      const usable = Number(cab.height) - (heightIncludesLegs(cab)?legsMm(cab,room)/10:0);
+      const h = Math.min(1,(Number(d.ovenHeight)||60)/Math.max(1,usable));
       const ovenFirst = d.ovenOption!=='szuflada_gora' && d.ovenOption!=='klapka_gora';
-      return [panel(selected,0,ovenFirst?0:1-h,1,h),panel(String(d.ovenOption||'').includes('szuflada')?'drawer':'door',0,ovenFirst?h:0,1,1-h)];
+      const cover = String(d.ovenOption||'szuflada_dol').startsWith('klapka') ? 'flap' : 'drawer';
+      return [panel(selected,0,ovenFirst?0:1-h,1,h),panel(cover,0,ovenFirst?h:0,1,1-h)];
     }
     if(type==='lodowkowa') return horizontal(selected==='wolnostojaca'?'free-fridge':'built-in-fridge',Number(d.fridgeFrontCount)===1?[1]:[2,1]);
     if(type==='okap'){
@@ -136,8 +165,11 @@
       return [...doors(count,left?blind:0,1-blind),panel(selected==='nerka'?'kidney':selected==='magic_corner'?'cargo':'blind',left?0:1-blind,0,blind,1)];
     }
     if(type==='narozna_l') return [panel('corner-l',0,0,.5,1),panel(selected==='karuzela'?'carousel':'door',.5,0,.5,1)];
-    return doors();
+    if(type==='plyta'||type==='płyta')return [panel(d.hobType==='gas'?'gas-hob':'hob',0,0,1,1)];
+    const alias = String(type||'').replace('ó','o');
+    const device = Object.hasOwn(applianceSubTypes,alias) ? applianceSubTypes[alias] : null;
+    return device ? [panel(device,0,0,1,1)] : doors();
   }
 
-  FC.cabinetAppearance = {styles,catalog,key,variant,read,write,pieces,legsMm,heightIncludesLegs};
+  FC.cabinetAppearance = {styles,appliances,applianceStyles,applianceKey,catalog,key,variant,read,write,pieces,legsMm,heightIncludesLegs};
 })(typeof window !== 'undefined' ? window : globalThis);

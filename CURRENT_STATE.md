@@ -1,5 +1,12 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Szkice sprzętów — 01.12.2026
+
+- **USTALONE** — wzorce w trybiku mają pokazywać szkice sprzętów odpowiadające wybranej konfiguracji. W projekcie Martiki lodówka wolnostojąca ma 600 mm. Projekt ma objąć LED pod wszystkimi szafkami górnymi.
+- **WDROŻONE NA GAŁĘZI** — „Wzorzec szafek → Sprzęty i wyposażenie” zawiera 17 szkiców w wersji technicznej i kontrastowej. Wybór obowiązuje dla danego sprzętu w bieżącym profilu. Elementy rysowane z istniejących danych szafki korzystają z tych samych szkiców co trybik. Ścieżki przechowywania projektów, cen i robocizny zachowują bieżący kontrakt.
+- **SPRAWDZONE** — syntetyczny Chrome na Windows otwiera 17 podglądów, zapisuje wybór i stosuje go w grafice wolnostojącej lodówki. Przeszedł kreator 20 typów i zestawów A/C/D ze sprawdzeniem odczytu po restarcie offline. W publicznej aplikacji zapisano Martikę z lodówką 600 mm, podstawą i modułem piekarnika, zlewem, zmywarką, okapem i oboma narożnikami. Po ponownym otwarciu widoczne są dwa ciągi górne, cztery odcinki LED oraz blaty 38 mm osadzone na korpusach. Zakończenie sesji zwolniło blokadę pokoju.
+- **BRAKUJE** — pełnego CI i publikacji. Szkic płyty gazowej jest dostępny w trybiku. Bieżący kreator nie udostępnia osobnego pozycjonowania płyty na blacie. W profilu użytkownika lista blatów jest pusta, a wybrana lista koloru frontu zawiera biały laminat. Wymagane dekory opisano w notatce projektu.
+
 ## Osadzenie szafek, pasek aktualizacji i audyt kreatora — 01.12.2026
 
 - **USTALONE** — wysokość „Od podłogi” odnosi się do dolnej krawędzi szafki wraz z jej nóżkami. Aktualizator pokazuje postęp przygotowania i sprawdzenia plików oraz przełączania wersji. Potwierdzenie sukcesu znika samoczynnie. Baza `b95ba858e2b9f3ff40b0c5d4e42b4055db6298ba` po PR #186.

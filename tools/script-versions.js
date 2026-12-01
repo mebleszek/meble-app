@@ -4,9 +4,9 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
   "js/app/cabinet/oven-module-view.js":"20261201_cabinet_patterns_v1",
-  "js/app/ui/data-settings-cabinet-appearance-view.js":"20261201_cabinet_patterns_v1",
-  "js/app/ui/cabinet-appearance-svg.js":"20261201_drawing_floor_v1",
-  "js/app/cabinet/cabinet-appearance.js":"20261201_drawing_floor_v1",
+  "js/app/ui/data-settings-cabinet-appearance-view.js":"20261201_appliance_sketches_v1",
+  "js/app/ui/cabinet-appearance-svg.js":"20261201_appliance_sketches_v1",
+  "js/app/cabinet/cabinet-appearance.js":"20261201_appliance_sketches_v1",
   "js/app/cabinet/oven-module.js":"20261201_cabinet_patterns_v1",
   "js/app/ui/confirm-box.js":"20261128_drawing_surfaces_v1",
   "js/app/ui/drawing-geometry.js":"20261201_drawing_floor_v1",

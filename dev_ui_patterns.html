@@ -369,13 +369,18 @@
             <span>Szuflady · 1 mała i 2 duże</span>
             <select class="cabinet-extra-field__control" id="cabinetPatternStyle" aria-label="Wzorzec szuflad"></select>
           </label>
+          <label class="cabinet-pattern-row">
+            <span class="cabinet-pattern-sample" id="appliancePatternDemo"></span>
+            <span>Lodówka wolnostojąca</span>
+            <select class="cabinet-extra-field__control" id="appliancePatternStyle" aria-label="Wzorzec lodówki wolnostojącej"></select>
+          </label>
         </div>
       </article>
     </section>
   </main>
   <script src="js/app/cabinet/oven-module.js?v=20261201_cabinet_patterns_v1"></script>
-  <script src="js/app/cabinet/cabinet-appearance.js?v=20261201_drawing_floor_v1"></script>
-  <script src="js/app/ui/cabinet-appearance-svg.js?v=20261201_drawing_floor_v1"></script>
+  <script src="js/app/cabinet/cabinet-appearance.js?v=20261201_appliance_sketches_v1"></script>
+  <script src="js/app/ui/cabinet-appearance-svg.js?v=20261201_appliance_sketches_v1"></script>
   <script src="js/app/ui/drawing-mobile.js?v=20261128_drawing_surfaces_v1"></script>
   <script>
     (() => {
@@ -386,6 +391,12 @@
       const render = () => target.replaceChildren(window.FC.cabinetAppearanceSvg.preview(example,{style:style.value}));
       style.addEventListener('change',render);
       render();
+      const applianceStyle = document.getElementById('appliancePatternStyle');
+      const applianceTarget = document.getElementById('appliancePatternDemo');
+      for (const [value, label] of Object.entries(window.FC.cabinetAppearance.applianceStyles)) applianceStyle.add(new Option(label,value));
+      const renderAppliance = () => applianceTarget.replaceChildren(window.FC.cabinetAppearanceSvg.appliancePreview('free-fridge',applianceStyle.value));
+      applianceStyle.addEventListener('change',renderAppliance);
+      renderAppliance();
     })();
     (() => {
       const handle = document.querySelector('.pattern-preview .drawing2d-panel-handle');
