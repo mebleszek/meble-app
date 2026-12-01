@@ -75,7 +75,9 @@
     const settings = room.settings || {};
     if(cabinet.type === 'wisząca') return mm((Number(settings.bottomHeight)||90)+(Number(settings.gapHeight)||55));
     if(cabinet.type === 'moduł') return mm(Number(settings.bottomHeight)||90);
-    return cabinet.details?.heightIncludesLegs === 'yes' ? 0 : mm(settings.legHeight ?? 10);
+    if(cabinet.subType==='lodowkowa'&&cabinet.details?.fridgeOption==='wolnostojaca')return 0;
+    const bodyOnly=['0','false','no','nie','off'].includes(String(cabinet.details?.heightIncludesLegs));
+    return bodyOnly ? mm(cabinet.details?.legHeightCm ?? settings.legHeight ?? 10) : 0;
   }
 
   function closest(value,candidates,tolerance){

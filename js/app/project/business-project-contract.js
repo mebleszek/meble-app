@@ -22,7 +22,7 @@
   const listed=(investor.rooms||[]).map(r=>r.id),defs=project.projectData.meta.roomDefs||{},order=project.projectData.meta.roomOrder||[];
   if(!defs||!Array.isArray(order)||new Set(listed).size!==listed.length||listed.some(x=>!id(x)))fail();
   const rooms=Object.keys(defs);if(rooms.some(x=>!id(x)||defs[x]?.id!==x)||new Set(order).size!==order.length||order.length!==rooms.length||order.some(x=>!rooms.includes(x))||listed.some(x=>!rooms.includes(x)))fail();
-  for(const r of rooms){const value=project.projectData[r];try{FC.projectExportContract[options.local===true?'validateLocalOwnedRoom':'validateOwnedRoom'](value);}catch(e){throw Object.assign(Error('LF_PROJECT_SCHEMA_BLOCKED'),{code:'LF_PROJECT_SCHEMA_BLOCKED',reason:/^EXPORT_[A-Z_]+$/.test(e?.code||'')?e.code:'EXPORT_INVALID_FIELD'});}}
+  for(const r of rooms){const value=project.projectData[r];try{FC.projectExportContract[options.local===true?'validateLocalOwnedRoom':'validateBusinessOwnedRoom'](value);}catch(e){throw Object.assign(Error('LF_PROJECT_SCHEMA_BLOCKED'),{code:'LF_PROJECT_SCHEMA_BLOCKED',reason:/^EXPORT_[A-Z_]+$/.test(e?.code||'')?e.code:'EXPORT_INVALID_FIELD'});}}
   for(const o of offers)if(!id(o.id)||o.project?.id!==project.id||o.investor?.id!==investor.id)fail();
   const names=Object.keys(project.projectData).filter(k=>!['meta','schemaVersion'].includes(k));
   for(const k of names)if(!rooms.includes(k)){

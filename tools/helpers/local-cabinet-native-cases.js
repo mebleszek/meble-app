@@ -12,6 +12,24 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   await until('!window.FC.actions.isLocked("add-cabinet")');await tap('#floatingAdd');await until(modal+'==="flex"');
   await tap('#cabinetTypeChoices .choice-tile:nth-child('+(index+1)+')');await fill('#cmSubType',variant);
   await fill('#cmWidth','90');await fill('#cmHeight',variant==='lodowkowa'?'210':variant==='uchylne'?'40':type==='stojąca'?'100':'80');await fill('#cmDepth','60');
+  if(type==='moduł'&&variant==='piekarnikowa'&&!baseProbe){
+   await fill('#cmHeight','125');
+   await tap('#cmOvenModule .oven-module-buttons button:nth-child(2)');
+   await tap('#cmOvenModule .oven-module-buttons button:nth-child(3)');
+   assert.deepEqual(await evaluate('cabinetModalState.draft.details.ovenModule.appliances.map(a=>a.kind)'),['microwave','compact']);
+   const devices='#cmOvenModule .oven-module-preview [data-oven-slot]';
+   const points=await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(devices)}),el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})`);
+   assert.equal(points.length,2);
+   await getBrowser().send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...points[0]});
+   await getBrowser().send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...points[1]});
+   await getBrowser().send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...points[1]});
+   assert.deepEqual(await evaluate('cabinetModalState.draft.details.ovenModule.appliances.map(a=>a.kind)'),['compact','microwave']);
+   await tap('#cmOvenModule .oven-module-buttons button:nth-child(1)');
+   assert.deepEqual(await evaluate('cabinetModalState.draft.details.ovenModule.appliances.map(a=>a.kind)'),['tall','microwave']);
+   await fill('#cmOvenModule .oven-module-cover select','door:2');
+   assert.equal(await evaluate('window.FC.ovenModule.layout(cabinetModalState.draft).remainingMm'),270);
+   assert.deepEqual(await evaluate('window.FC.ovenModule.layout(cabinetModalState.draft).fronts.map(f=>[f.width,f.height])'),[[45,27],[45,27]]);
+  }
   if(variant==='cargo'&&!baseProbe){
    await fill('#cmWidth','20');await fill('#cmDepth','51');await fill('#cmOpeningSystem','uchwyt klienta');
    await fill('#cmExtraSelectCargoModel','');const previous=await evaluate('JSON.stringify(projectData)');
@@ -100,6 +118,7 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   if(baseProbe){await until('!!document.querySelector(".info-box")&&'+ready);assert.equal(await evaluate(modal),'flex');assert.match(await evaluate('document.querySelector(".info-box").textContent'),/Zapis niepotwierdzony/);assert.deepEqual(await evaluate('projectData[uiState.roomType].cabinets.map(c=>c.id)'),before);console.log('BASE_FAIL native oven cabinetModalSave → LOCAL-FIRST refuses save; form retained');return;}
   await until(modal+'==="none"&&'+ready);
   const cab=await evaluate('projectData[uiState.roomType].cabinets.at(-1)');assert.equal(cab.subType,variant);assert.equal(cab.type,type);assert.ok(!before.includes(cab.id));ids.push({id:cab.id,field:variant==='narozna_l'?'cmST':'cmDepth',value:variant==='narozna_l'?101:61,bottom:needsBottom?cab.details.drawerBottomColor:null,back:index===0&&variant==='standardowa'?cab.details.backPosition:null,system:index===0&&variant==='szuflady',cargoModel:variant==='cargo'?cab.details.cargoModel:null});
+  if(type==='moduł'&&variant==='piekarnikowa')ids.at(-1).oven=true;
   if(index===0&&variant==='szuflady')assert.equal(cab.details.drawerLoadKg,'40');
   if(variant==='uchylne')assert.equal(cab.details.flapIntegration,type==='wisząca'?'full':'partial','The explicit HKi choice is persisted, not both configurations at once');
   await tap('#cab-'+cab.id+' [data-act="edit"]');await until(modal+'==="flex"');await fill(variant==='narozna_l'?'#cmST':'#cmDepth',variant==='narozna_l'?'101':'61');await tap('#cabinetModalSave');await until(modal+'==="none"&&'+ready);
@@ -226,6 +245,12 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   assert.equal(await evaluate('document.getElementById("cmExtraSelectCargoModel").value'),cargoModel,'Cold restart retains Cargo family');
   assert.equal(await evaluate('window.FC.hardwareCargoCatalog.select(uiState.roomType,cabinetModalState.draft).ok'),true);
   if(fullTop)assert.equal(await evaluate('window.FC.cabinetCutlist.getCabinetCutList(cabinetModalState.draft,uiState.roomType).filter(p=>p.name==="Wieniec górny"||p.name.startsWith("Trawers")).map(p=>p.name).join(",")'),'Wieniec górny');
+  await tap('#cabinetModalCancel');await until(modal+'==="none"');
+ }
+ for(const {id} of ids.filter(row=>row.oven)){
+  await tap('#cab-'+id+' [data-act="edit"]');await until(modal+'==="flex"');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#cmOvenModule .oven-module-preview [data-oven-slot]"),node=>node.dataset.cabinetPiece)'),['tall','microwave']);
+  assert.equal(await evaluate('document.querySelector("#cmOvenModule .oven-module-cover select").value'),'door:2');
   await tap('#cabinetModalCancel');await until(modal+'==="none"');
  }
  for(const {id,duoAngle}of ids.filter(row=>row.duoAngle)){

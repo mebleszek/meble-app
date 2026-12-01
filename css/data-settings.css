@@ -266,3 +266,20 @@ textarea.data-settings-form-control{min-height:90px;resize:vertical;}
   .data-settings-recalculate-actions{display:grid;grid-template-columns:1fr;}
   .data-settings-recalculate-actions .btn{width:100%;}
 }
+.cabinet-pattern-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) minmax(90px, 160px);
+  gap: 8px;
+  align-items: center;
+  min-height: 84px;
+}
+
+.cabinet-pattern-sample {
+  display: grid;
+  place-items: center;
+}
+
+.cabinet-pattern-row select {
+  min-width: 0;
+  width: 100%;
+}

@@ -212,7 +212,7 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
  function recovery(pid){
   const iid=projectOwners.get(pid);if(!iid)fail('LF_P0B_REGISTRY_REQUIRED');
   return createP0BProjectRecovery({store,protocol,channel:getSync().channel(pid),investorId:iid,assertAccess,
-   roomContract:{validateRoom:value=>fc.projectExportContract.validateOwnedRoom(value),
+   roomContract:{validateRoom:value=>fc.projectExportContract.validateBusinessOwnedRoom(value),
     validateProject:value=>fc.roomProjectModel.validate(value),normalizeProject:value=>fc.projectModel.normalizeProjectRecord(value),
     createRoomProject:(iid,plan)=>fc.roomProjectModel.create(iid,{...plan.definition,projectStatus:'nowy'},plan.room),
     async validateRoomProject(record,plan,remote){fc.roomProjectModel.validate(record);if(record.id!==plan.id||!equal(record.projectData[record.id],plan.room))fail('LF_ROOM_COPY_SCOPE_UNCONFIRMED');const card=remote.value.document.payload.investor;const document={payload:{project:record,investor:{...card,rooms:[record.projectData.meta.roomDefs[record.id]]},offers:[]}};fc.businessProjectContract.validate(document.payload);validateProjectDependencies(fc.businessProjectContract,fc.globalDataContract,document,remote.value.globals.model);},

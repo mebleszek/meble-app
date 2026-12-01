@@ -98,6 +98,13 @@
     }
     grid.appendChild(buildTile({
       icon:'settings',
+      title:'Wzorzec szafek',
+      sub:'Grafika szafek używana we wszystkich projektach.',
+      section:'cabinetAppearance',
+      onClick:()=> setView('cabinetAppearance'),
+    }));
+    grid.appendChild(buildTile({
+      icon:'settings',
       title:'Domyślne materiały i okucia',
       sub:'Globalny korpus, front, plecy oraz marki okuć używane jako fallback programu.',
       section:'defaults',

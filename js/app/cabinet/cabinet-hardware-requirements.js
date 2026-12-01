@@ -259,6 +259,10 @@
   function getUnadjustedHingeRequirement(room, cab){
     if(!cab || typeof cab !== 'object') return noHinge('empty', 'Brak szafki.');
     if(isSetFollower(room, cab)) return noHinge('set_follower', 'Korpus zestawu nieprowadzący — okucia liczy front zestawu.');
+    if(FC.ovenModule?.isModule(cab)){
+      const cover=FC.ovenModule.coverCabinet(cab);
+      return cover ? getUnadjustedHingeRequirement(room,cover) : noHinge('oven_module_no_cover','Moduł bez frontu nad urządzeniami.');
+    }
 
     const type = typeOf(cab);
     const sub = subTypeOf(cab);
@@ -459,6 +463,10 @@
   }
 
   function getHingeRequirementsWithQty(room, cab){
+    if(FC.ovenModule?.isModule(cab)){
+      const cover=FC.ovenModule.coverCabinet(cab);
+      return cover ? getHingeRequirementsWithQty(room,cover) : [];
+    }
     if(cab?.subType==='cargo')return [];const lift=FC.hardwareLiftCatalog.hfHinges(room,cab);if(lift)return lift;
     const baseReq = getBaseHingeRequirement(room, cab);
     if(!baseReq || baseReq.kind !== 'hinge') return baseReq ? [baseReq] : [];
@@ -574,6 +582,10 @@
     return {ok:true,handleQty:handle?qty:0,hexaQty:hexa?qty:0,tiponQty:tipon?qty:0};
   }
   function getOpeningRequirements(room,cab,frontParts){
+    if(FC.ovenModule?.isModule(cab)){
+      const cover=FC.ovenModule.coverCabinet(cab);
+      return cover ? getOpeningRequirements(room,cover,frontParts) : [];
+    }
     const info=getOpeningInfo(room,cab,frontParts);
     if(!info.ok)throw Object.assign(Error(info.code),{code:info.code});const lift=FC.hardwareLiftCatalog.openingRequirements(room,cab,info.tiponQty);if(lift)return lift;
     return [
@@ -582,6 +594,10 @@
     ].filter(row=>row.qty>0).map(row=>Object.assign({kind:'opening',hardwareGroup:'accessories',category:'Inne',expectedUnit:'szt.'},row));
   }
   function getChannelInfo(cab){
+    if(FC.ovenModule?.isModule(cab)){
+      const cover=FC.ovenModule.coverCabinet(cab);
+      return cover ? getChannelInfo(cover) : {ok:true,count:0,edgeMeters:0};
+    }
     if(text(cab && cab.openingSystem).toLowerCase()!=='korytkowy')return {ok:true,count:0,edgeMeters:0};
     const orientation=text(details(cab).channelOrientation)||'horizontal';
     if(!['horizontal','vertical'].includes(orientation))return {ok:false,code:'CHANNEL_ORIENTATION_INVALID'};

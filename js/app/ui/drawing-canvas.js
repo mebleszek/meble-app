@@ -96,7 +96,7 @@
     return {color:palette.find(([pattern])=>pattern.test(name))?.[1],wood};
   }
 
-  function cabinet(canvas,item,wall,{selected,warnings,mode}){
+  function cabinet(canvas,item,wall,{selected,warnings,mode,room,appearance}){
     const {p,cabinet:c,dimensions,wall:ownWall} = item;
     const {left,right,top,bottom} = itemBox(item,wall);
     const classes = ['drawing2d-cabinet','drawing2d-cabinet-'+(c.type==='wisząca'?'upper':c.type==='moduł'?'middle':'lower')];
@@ -113,9 +113,9 @@
     if(!wall){
       const [a,b] = FC.drawingGeometry.frontLine(ownWall,p,dimensions);
       line(group,a.x,a.y,b.x,b.y,'drawing2d-front');
-    }else if(p.rotation===0){
-      const fronts = Number(c.frontCount)||0;
-      if(fronts===2 && c.subType!=='szuflady') line(group,(left+right)/2,top,(left+right)/2,bottom,'drawing2d-front');
+      FC.cabinetAppearanceSvg?.plan(group,c,a,b,appearance?.[FC.cabinetAppearance.key(c)]);
+    }else{
+      FC.cabinetAppearanceSvg?.elevation(group,c,{left,right,top,bottom},{room,style:appearance?.[FC.cabinetAppearance.key(c)],showFronts:p.rotation===0});
     }
     if(right-left>=350 && bottom-top>=180){
       label(group,(left+right)/2,(top+bottom)/2+16,`${dimensions.span} mm`,'drawing2d-cabinet-label');

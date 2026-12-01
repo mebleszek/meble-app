@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Wzorzec szafek i moduł piekarnikowy — 01.12.2026
+
+- **USTALONE** — wzorzec graficzny w trybiku strony głównej ma obowiązywać w istniejących i nowych projektach. Szafki stojące pokazują nóżki, a wiszące oznaczenia zawieszek. Moduł piekarnikowy pokazuje niski albo wysoki piekarnik, mikrofalę i fronty nad urządzeniami. Urządzenia można zamienić miejscami wyłącznie w obrębie modułu. Gałąź `feat/cabinet-appearance-oven-module`, baza `91a55ab60a1784bc5a4476a594dbb165ee72bf5b`.
+- **WDROŻONE** — wspólny renderer wzorców RYSUNKU, kart szafek i podglądu ustawień. Wzorzec każdego wariantu zapisuje się dla wszystkich projektów w bieżącym profilu. Ma trzy style. Moduł wstawia się na wybranej dolnej szafce pasującej wymiarami. Ma edytowalne wysokości urządzeń, ilustrację ich kolejności, przeciąganie między urządzeniami oraz jeden front, dwoje drzwi albo klapę na pozostałej przestrzeni. Fronty trafiają do istniejącej ścieżki formatek i okuć. Zapis własnego pokoju przyjmuje warianty z kreatora po sprawdzeniu ich rodzimej geometrii i ról. Selektywny profil wymiany danych zachował dotychczasowe ograniczenia.
+- **KONTROLE CELOWANE** — aplikacja w Chrome 158.0.8127.89 na Windows w odrębnym profilu syntetycznym. Trybik, wybór wyglądu, wyświetlenie szafek, przełożenie urządzeń w podglądzie, zapis, ponowne otwarcie i restart offline. Test geometrii i zapisu obejmuje 20 typów, odrzucenie niepasujących urządzeń i nieprawidłowych frontów, okleinowanie oraz zachowanie wcześniejszych danych. Osobna regresja Rysunku 2D przeszła zapis powierzchni i odczyt po restarcie.
+- **NAPRAWA PR #186** — [pierwszy Preflight #1434](https://github.com/mebleszek/meble-app/actions/runs/46598938659) wykazał brak pięciu nowych skryptów w wykazie kolejności i niezgodność kontroli trasy „Dane do czynności i wyceny”. Wykaz odpowiada obu wejściom aplikacji, a dotychczasowe warunki wyboru widoku zostały zachowane. Statyczny preflight i (work-quantity-sources-settings-smoke.js) przechodzą lokalnie.
+- **BRAKUJE** — pełnego CI i osobnej próby wydania. Kuchnia Martiki w opublikowanej aplikacji czeka na tę wersję. Do korekty przewidziano rzeczywiste warianty narożnika i urządzeń, dolną szafkę ze słupkiem piekarnikowym nad nią oraz uzupełnienie ciągów wiszących na obu ścianach bez okna. Przed zapisem trzeba ponownie sprawdzić styk blatu z oknem i osadzenie nóżek na podłodze.
+
 ## Przyciąganie w RYSUNKU — 30.11.2026
 
 - Tryb „Do narożnika” łączy wierzchołki szafek w rzucie z góry i w widoku ściany. Tryb „Do krawędzi” w widoku ściany dociąga dolną krawędź do podłogi oraz górną do sufitu.

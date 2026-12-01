@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {fixture}=require('./project-selective-export-smoke');
 const clone=x=>JSON.parse(JSON.stringify(x));
-const r=fixture();for(const f of ['cabinet/front-material-source','cloud/cloud-pilot-contract','project/business-project-contract'])new Function('window',fs.readFileSync('js/app/'+f+'.js','utf8'))(r.s);
+const r=fixture();for(const f of ['cabinet/front-material-source','cabinet/cabinet-appearance','cloud/cloud-pilot-contract','project/business-project-contract'])new Function('window',fs.readFileSync('js/app/'+f+'.js','utf8'))(r.s);
 let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.businessProjectContract,fronts=r.FC.cabinetFronts;
 (async()=>{
  const {projectApplicationRows}=await import('../sync/application-replication.mjs');
@@ -12,16 +12,40 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
   room.settings={...room.settings,legHeight:10,bottomHeight:82};
   const cab={id:'native',type,subType:opt.v,width:90,height:type==='stojąca'?100:80,depth:60,frontCount:2,bodyColor:'laminat',frontMaterial:'laminat',frontColor:'',backMaterial:'HDF',details:{shelves:2,ovenHeight:60,gl:100,gp:60,st:100,sp:60,blindPart:20,fridgeOption:'zabudowa',fridgeFrontCount:'2',drawerSystem:'skrzynkowe',drawerLayout:'3_1_2_2',podFrontMode:'drzwi'}};
   if(opt.v==='lodowkowa')cab.height=210;
+  if(type==='moduł'&&opt.v==='piekarnikowa')Object.assign(cab,{height:140,details:{ovenModule:{cover:'door',appliances:[{kind:'microwave',heightMm:380},{kind:'tall',heightMm:600}]}}});
   room.cabinets.push(cab);r.s.projectData=project.projectData;fronts.generateFrontsForCabinet('kuchnia',cab);
   const before=clone(room);const payload={project,investor:r.FC.investors.readAll().find(i=>i.id===project.investorId),offers:[]};
   assert.equal(c.validate(payload,{local:true}),true,type+'/'+opt.v);assert.deepEqual(clone(room),before,'Validation must not mutate IDs/fronts/model');
   const bad=clone(payload);bad.project.projectData.kuchnia.cabinets[0].width=-1;assert.throws(()=>c.validate(bad,{local:true}));
   if(room.fronts.length){const badFront=clone(payload);badFront.project.projectData.kuchnia.fronts[0].height+=7;assert.throws(()=>c.validate(badFront,{local:true}),/LF_PROJECT_SCHEMA_BLOCKED/);}
-  if(!['standardowa','szuflady'].includes(opt.v))assert.throws(()=>c.validate(payload),e=>e.code==='LF_PROJECT_SCHEMA_BLOCKED'&&e.reason==='EXPORT_UNSUPPORTED_STRUCTURE');
+  if(!['standardowa','szuflady'].includes(opt.v)){
+   assert.equal(c.validate(payload),true,'Owned synchronization accepts native '+type+'/'+opt.v);
+   assert.throws(()=>r.FC.projectExportContract.validateOwnedRoom(room),e=>e.code==='EXPORT_UNSUPPORTED_STRUCTURE','Selective export profile stays closed');
+  }
   if(opt.v==='piekarnikowa'){
    const rows={fc_projects_v1:JSON.stringify([project]),fc_investors_v1:JSON.stringify([payload.investor]),fc_quote_snapshots_v1:'[]'};
-   await assert.rejects(c.build({getItem:k=>rows[k]??null},project.id),e=>e.reason==='EXPORT_UNSUPPORTED_STRUCTURE');
-   assert.throws(()=>projectApplicationRows(rows,{scope:project.id},{value:{document:{payload}}},{},c),e=>e.reason==='EXPORT_UNSUPPORTED_STRUCTURE');
+   const outcome=await c.build({getItem:k=>rows[k]??null},project.id);
+   assert.equal(outcome.ok,true);
+   const received=projectApplicationRows(rows,{scope:project.id},{value:{document:outcome.document}},{},c);
+   assert.deepEqual(JSON.parse(received.fc_projects_v1)[0].projectData.kuchnia,clone(room));
+   if(type==='moduł'){
+    const A=r.FC.ovenModule, original=clone(cab), stack=cab.details.ovenModule.appliances;
+    assert.deepEqual(clone(A.layout(cab).fronts.map(f=>[f.width,f.height])),[[45,42],[45,42]]);
+    assert.equal(A.swap(stack,0,9),stack,'A drop outside the second position cannot move anything');
+    const changed={...cab,details:{flapVendor:'blum',flapKind:'HK_top',ovenModule:{cover:'flap',appliances:A.swap(stack,0,1)}},frontCount:1};
+    assert.deepEqual(clone(A.layout(changed).rows.map(f=>f.kind)),['tall','microwave']);
+    assert.deepEqual(clone(fronts.previewFrontsForCabinet(room,changed).map(f=>[f.width,f.height])),[[90,42]]);
+    assert.deepEqual(clone(r.FC.frontHardware.getCabinetFrontPartsForLocalDraft(room,changed).flatMap(f=>f.partRoleIds)),['front.flap.single']);
+    assert.equal(A.coverCabinet(changed).height,42);
+    assert.equal(A.coverCabinet(changed).subType,'uchylne');
+    assert.equal(A.coverCabinet(cab).subType,'standardowa');
+    assert.equal(A.layout({...cab,height:90}),null);
+    const invalid=clone(payload);
+    invalid.project.projectData.kuchnia.cabinets[0].details.ovenModule.appliances[0].kind='compact';
+    assert.throws(()=>c.validate(invalid),error=>error.reason==='EXPORT_INVALID_GEOMETRY');
+    assert.deepEqual(clone(cab),original);
+    assert.deepEqual(clone(r.FC.cabinetAppearance.pieces(changed).map(p=>p.kind)),['flap','tall','microwave']);
+   }
   }
   for(const change of [
    room=>room.production=[],room=>room.production={partOverrides:{native:2}},
@@ -78,6 +102,14 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
   }
   console.log('PASS local/native '+type+'/'+opt.v);n++;
  }
+ const A=r.FC.cabinetAppearance,patterns=A.catalog();
+ assert.equal(new Set(patterns.map(row=>row.key)).size,patterns.length,'Each selectable family has a unique pattern key');
+ for(const type of ['stojąca','wisząca','moduł'])for(const opt of fronts.getSubTypeOptionsForType(type))
+  assert.ok(patterns.some(row=>row.type===type&&row.sample.subType===opt.v),'Pattern for '+type+'/'+opt.v);
+ const sample=patterns.find(row=>row.type==='stojąca'&&row.sample.subType==='szuflady'&&row.sample.details.drawerLayout==='5_equal');
+ assert.equal(A.write({[sample.key]:'contrast',invented:'handles'}),true);
+ assert.deepEqual(clone(A.read()),{[sample.key]:'contrast'});
+ assert.equal(A.key({...sample.sample,width:90,height:95}),sample.key);
  for(const presetId of ['A','C','D'])for(const frontCount of [1,2]){
   const project=r.row();for(const value of Object.values(project.projectData))if(value&&Array.isArray(value.cabinets)){value.cabinets=[];value.fronts=[];value.sets=[];delete value.production;delete value.layout;}
   const room=project.projectData.kuchnia,set={id:'set-native',presetId,number:1,frontCount,frontMaterial:'laminat',frontColor:'',params:{presetId,hB:82,hTop:50,...(presetId==='A'?{w1:60,w2:60}:{w:60}),...(presetId==='D'?{hM:70}:{})}};

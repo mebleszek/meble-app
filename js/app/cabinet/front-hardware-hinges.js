@@ -80,6 +80,10 @@ function blumHingesPerDoor(wCm, hCm, frontMaterial, hasHandle){
 
 
 function getDoorFrontPanelsForHinges(room, cab){
+  if(ns.ovenModule?.isModule(cab)){
+    const cover=ns.ovenModule.coverCabinet(cab);
+    return cover ? getDoorFrontPanelsForHinges(room,cover) : [];
+  }
   const out = [];
   if(!cab) return out;
   const setDoors = getSetDoorFrontPanels(room, cab);

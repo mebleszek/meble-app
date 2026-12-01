@@ -36,7 +36,8 @@ function getSubTypeOptionsForType(typeVal){
     return [
       { v:'standardowa', t:'Standardowa' },
       { v:'szuflady', t:'Szufladowa' },{v:'cargo',t:'Cargo'},
-      { v:'uchylne', t:'Uchylna' }
+      { v:'uchylne', t:'Uchylna' },
+      { v:'piekarnikowa', t:'Piekarnikowa' }
     ];
   }
   return [{ v:'standardowa', t:'Standardowa' }];
@@ -145,6 +146,8 @@ function applySubTypeRules(room, updated, subTypeVal){
         shelves: (cur.shelves != null ? cur.shelves : 2)
       });
       updated.frontCount = getFlapFrontCount(updated);
+    } else if(subTypeVal === 'piekarnikowa'){
+      updated.details = Object.assign({},updated.details,{shelves:0,insideMode:'polki'});
     } else {
       // standardowa
       const cur = (updated.details || {});
@@ -154,6 +157,8 @@ function applySubTypeRules(room, updated, subTypeVal){
   }
 
   updated.subType = subTypeVal;
+  if(!(updated.type==='moduł' && subTypeVal==='piekarnikowa') && updated.details?.ovenModule)delete updated.details.ovenModule;
+  if(!(updated.type==='wisząca' && subTypeVal==='okap') && updated.details?.hoodVariant)delete updated.details.hoodVariant;
 
   // piekarnikowa: parametry piekarnika + półka techniczna
   if(updated.type === 'stojąca' && subTypeVal === 'piekarnikowa'){
@@ -388,6 +393,7 @@ function getFlapFrontCountFromDetails(details){
 
 
 function ensureFrontCountRules(cab){
+  if(ns.ovenModule?.isModule(cab)) return;
   if(cab.subType==='cargo'){cab.frontCount=1;return;}
   if(cab.subType === 'narozna_l'){
     cab.frontCount = 2;
@@ -431,7 +437,7 @@ function ensureFrontCountRules(cab){
   if(cab.type === 'stojąca'){
     if(cab.subType === 'rogowa_slepa'){
       const co = cab.details?.cornerOption || 'polki';
-      if(co === 'magic_corner') cab.frontCount = 1;
+      if(['magic_corner','nerka'].includes(co)) cab.frontCount = 1;
     }
     if(!cab.frontCount || cab.frontCount < 1) cab.frontCount = 2;
     return;
@@ -454,6 +460,10 @@ function resolveBlumAventosInfo(draft, room){
   return null;
 }
 function validateAventosForDraft(room, draft){
+  if(ns.ovenModule?.isModule(draft)){
+    const cover=ns.ovenModule.coverCabinet(draft);
+    return cover?.subType==='uchylne'?validateAventosForDraft(room,cover):{ok:true};
+  }
   if(!room || !draft) return { ok:true };
   if(draft.subType==='cargo')return ns.hardwareCargoCatalog.validate(room,draft);
   if(String(draft.subType || '') !== 'uchylne') return { ok:true };
@@ -626,7 +636,7 @@ function syncDraftFromCabinetModalForm(d){
   if(pcv !== null) d.bodyPcvMode = pcvMode(pcv);
 
   const fc = num('cmFrontCount'); // może nie istnieć (np. klapa/narożna L)
-  if(fc !== null) d.frontCount = fc;
+  if(fc !== null && !ns.ovenModule?.isModule(d)) d.frontCount = fc;
 
   // półki
   // UWAGA: cmShelves istnieje w DOM zawsze (ukryty wrap), ale nie każda szafka używa tego pola.
@@ -708,6 +718,13 @@ function generateFrontsForCabinet(room, cab, preview){
 
   const mat = cab.frontMaterial || 'laminat';
   const col = cab.frontColor || '';
+
+  if(ns.ovenModule?.isModule(cab)){
+    const layout=ns.ovenModule.layout(cab);
+    if(!layout)throw Object.assign(Error('Piekarnikowa: urządzenia nie mieszczą się w module.'),{code:'EXPORT_INVALID_GEOMETRY'});
+    for(const front of layout.fronts)emit({cabId:cab.id,material:mat,color:col,width:front.width,height:front.height,note:front.note});
+    return;
+  }
 
   // effectiveW: szerokość używana do frontów (niektóre typy mają zaślepienia)
   let effectiveW = Number(cab.width)||0;
