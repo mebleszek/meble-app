@@ -54,6 +54,7 @@
     if(!entries||typeof entries!=='object'||Array.isArray(entries))fail('EXPORT_INVALID_FIELD');
     for(const entry of Object.values(entries)){
     if(!entry||typeof entry!=='object'||Array.isArray(entry)||('edges' in entry&&(!entry.edges||Object.keys(entry.edges).sort().join(',')!=='h1,h2,w1,w2'||Object.values(entry.edges).some(v=>typeof v!=='boolean'))))fail('EXPORT_INVALID_FIELD');
+    if(entry.cutAllowance!==undefined&&!FC.cutAllowance?.valid(entry.cutAllowance))fail('EXPORT_INVALID_FIELD');
     }
    }
   }

@@ -441,6 +441,7 @@ async function main(){
     if(kind==='countertop'){
      assert.match(await browser.evaluate(`document.querySelector('${surfaceForm} [name=surfaceMaterial] option:checked').textContent`),/Z USTAWIEŃ PROGRAMU.*Dąb Artisan/);
      await fill(surfaceForm+' [name=depth0]','520');
+     await fill(surfaceForm+' [name=cut0end]','50');
     }
     if(kind==='wall'){
      await fill(surfaceForm+' [name=wallId]','3');
@@ -457,6 +458,20 @@ async function main(){
    const withSurfaces=await browser.evaluate(value);
    const [counter,led,wallPanel,wallLed]=withSurfaces.surfaces;
    assert.deepEqual(counter.sections.map(({wallId,along,length,depth})=>[wallId,along,length,depth]),[[1,1788,1412,520],[2,520,180,600]]);
+   assert.deepEqual(counter.sections[0].cutAllowance,{end:50});
+   assert.match(await browser.evaluate(`[...document.querySelectorAll('[data-surface="${counter.id}"] title')].map(e=>e.textContent).join(' ')`),/Koniec odcinka \+50 mm/);
+   assert.equal(await browser.evaluate(`window.FC.drawingCutParts.parts(projectData,[uiState.roomType]).find(p=>p.drawingSource.surfaceId==='${counter.id}'&&p.cutAllowance).w`),1462);
+   const dimensionFilter=action('layer','dimensions');
+   await tap('.drawing2d-menu summary[aria-label="Widok"]');await tap(dimensionFilter);
+   const dimensionsHidden=`(()=>{const nodes=[...document.querySelectorAll('[data-drawing-layer="dimensions"]')];return nodes.length>0&&nodes.every(node=>node.style.display==='none');})()`;
+   assert.equal(await browser.evaluate(dimensionsHidden),true);
+   assert.equal(await browser.evaluate('document.querySelector(".drawing2d-surface").style.display'), '');
+   await tap('.drawing2d-menu summary[aria-label="Widok"]');
+   await tap(action('view',1));assert.equal(await browser.evaluate(dimensionsHidden),true);
+   await tap('.drawing2d-menu summary[aria-label="Widok"]');await tap(dimensionFilter);
+   assert.equal(await browser.evaluate(dimensionsHidden),false);
+   await tap('.drawing2d-menu summary[aria-label="Widok"]');
+   await tap(action('view',0));
    assert.deepEqual(led.sections[0].cabinetIds,[cabinetIds[0],cabinetIds[2]]);
    assert.equal(wallPanel.sections[0].wallId,3);
    assert.equal(wallPanel.sections[0].length,1250);

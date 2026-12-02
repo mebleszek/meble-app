@@ -36,6 +36,7 @@
   }
 
   function surfaceFacts(total,accessories,surface,materialScope,room){
+    if(['filler','side','panel'].includes(surface.kind))return;
     const work=surface.work||{glued:surface.kind==='wall',lighting:{enabled:surface.kind==='led'}};
     if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
     const countertop=surface.kind==='countertop'?FC.drawingCountertopJoints?.resolve(surface,room.drawing2d?.walls):null;

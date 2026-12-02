@@ -1,13 +1,14 @@
 (function(root){
   'use strict';
   const FC = root.FC = root.FC || {};
-  const names = Object.freeze({countertop:'Blat',led:'Panel LED',wall:'Panel ścienny'});
+  const names = Object.freeze({countertop:'Blat',led:'Panel LED',wall:'Panel ścienny',filler:'Blenda',side:'Bok obcy',panel:'Formatka montażowa'});
+  const isFittingPart=kind=>['filler','side','panel'].includes(kind);
   const keys = ['along','inset','elevation','length','depth','height'];
   const geometry = section=>[section.wallId,...keys.map(key=>section[key])];
   const footprint = surface=>surface?.sections.map(section=>JSON.stringify(geometry(section))).sort();
   const alike = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const mm = (value,fallback)=>Math.round(Number(value)*10)||fallback;
-  const horizontal = surface=>surface.kind!=='wall' && surface.plane!=='vertical';
+  const horizontal = surface=>surface.kind==='countertop'||surface.kind==='led'&&surface.plane!=='vertical';
   const frontClearanceMm = 30;
   const supportTop = ({p,dim})=>p.elevation+dim.height;
 
@@ -95,6 +96,19 @@
     return [...new Set(surface.sections.flatMap(section=>section.cabinetIds))];
   }
 
+  function carryAllowances(before,after){
+    const used=new Set();
+    for(const section of before.filter(row=>row.cutAllowance)){
+      const candidates=after.filter(row=>row.wallId===section.wallId
+        && (section.cabinetIds.length?row.cabinetIds.some(id=>section.cabinetIds.includes(id)):row.cabinetIds.length===0));
+      const match=candidates.length===1?candidates[0]:before.length===1&&after.length===1?after[0]:null;
+      if(!match||used.has(match))return false;
+      match.cutAllowance={...section.cutAllowance};
+      used.add(match);
+    }
+    return true;
+  }
+
   function keepCorner(room,sections,before){
     const walls = room.drawing2d.walls;
     const adjusted = sections.map(section=>({...section}));
@@ -153,7 +167,9 @@
     }
     // An unplaced support is still linked so placing it again can pick up the panel.
     for(const id of ids) if(!supported.has(id)) sections[0].cabinetIds.push(id);
-    const next = {...surface,sections:[...sections,...surface.sections.filter(section=>!section.cabinetIds.length)]};
+    const loose=surface.sections.filter(section=>!section.cabinetIds.length).map(section=>({...section}));
+    const next = {...surface,sections:[...sections,...loose]};
+    if(!carryAllowances(surface.sections,next.sections))return null;
     return surface.kind==='countertop' ? FC.drawingCountertopJoints.retainWork(surface,next,room.drawing2d.walls) : next;
   }
 
@@ -237,5 +253,5 @@
     });
   }
 
-  FC.drawingSurfaces = {names,keys,horizontal,anchors,onWall,fit,refit,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies};
+  FC.drawingSurfaces = {names,isFittingPart,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies};
 })(window);

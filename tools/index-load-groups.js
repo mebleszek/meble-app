@@ -208,6 +208,7 @@ const INDEX_LOAD_GROUPS = [
     "label": "Room / session / app runtime foundation",
     "scripts": [
       "js/app/material/material-part-options.js",
+      "js/app/project/project-cut-allowance.js",
       "js/app/material/material-edge-store.js",
       "js/app/material/material-tab-data.js",
       "js/app/rozrys/rozrys-grain.js",
@@ -321,6 +322,7 @@ const INDEX_LOAD_GROUPS = [
       "js/app/ui/drawing-mobile.js",
       "js/app/ui/drawing-editor-controls.js",
       "js/app/ui/drawing-surface-controls.js",
+      "js/app/material/material-cut-allowance-view.js",
       "js/tabs/drawing-editor.js",
       "js/tabs/rysunek.js",
       "js/tabs/material.js",

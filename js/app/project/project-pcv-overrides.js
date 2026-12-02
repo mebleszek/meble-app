@@ -109,7 +109,7 @@
   function inspectRoom(projectId,roomId){
     try{ const state=roomContext(projectId,roomId,true); return state.ok ? {ok:true} : state; }catch(_){return failure('READ_FAILED');}
   }
-  function context(address, calculation){
+  function context(address, calculation, allowanceOnly=false){
     const info=addressInfo(address);
     if(!info) return failure('INVALID_ADDRESS');
     const state=roomContext(address.projectId,address.roomId,calculation);
@@ -139,7 +139,7 @@
         if((part.sourceIssues || []).length) return failure('SOURCE_UNRESOLVED');
         if(![part.a,part.b,part.qty].every(value=>Number.isFinite(Number(value)) && Number(value)>0)) return failure('PCV_INELIGIBLE');
         if(calculation && part.pcvEligible!==false && !FC.materialEdgeStore.resolveMaterialType(part.material))return failure('MATERIAL_TYPE_UNRESOLVED');
-        if(!calculation && !FC.materialEdgeStore.isPcvEligiblePart(part)) return failure('PCV_INELIGIBLE');
+        if(!calculation && !allowanceOnly && !FC.materialEdgeStore.isPcvEligiblePart(part)) return failure('PCV_INELIGIBLE');
         matches.push({part,cabinet,count:matching.length,qty:info.space==='partOverrides'?matching.length:matching.reduce((n,source)=>n+source.qty,0)});
       }
     }
@@ -161,16 +161,19 @@
           if(!object(owner)) return failure('INVALID_OVERRIDE_DATA');
           entry=owner[info.roleId];
           if(entry !== undefined && (!object(entry) || (has(entry,'edges') && !edgesValid(entry.edges)))) return failure('INVALID_OVERRIDE_DATA');
+          if(entry?.cutAllowance!==undefined&&!FC.cutAllowance?.valid(entry.cutAllowance))return failure('INVALID_CUT_ALLOWANCE');
         }
       }
     }
     return {ok:true,address,info,project,record,defaults,entry,eligible,matches,edges:clone(eligible && entry && entry.edges || defaults)};
   }
-  function get(address, calculation){
+  function get(address, calculation, allowanceOnly=false){
     try{
-      const state=context(address,calculation);
+      const state=context(address,calculation,allowanceOnly);
       if(!state.ok) return state;
-      return Object.assign({ok:true,edges:state.edges,defaults:clone(state.defaults),source:state.eligible ? (state.entry && has(state.entry,'edges') ? 'override' : 'default') : 'ineligible',eligible:state.eligible},calculation?{geometries:state.matches.map(row=>({aCm:Number(row.part.a),bCm:Number(row.part.b),qty:row.qty,material:FC.materialEdgeStore.normalizeMaterialKey(row.part.material),mode:FC.materialEdgeStore.getCabinetPcvMode(row.cabinet)}))}:{});
+      return Object.assign({ok:true,edges:state.edges,defaults:clone(state.defaults),source:state.eligible ? (state.entry && has(state.entry,'edges') ? 'override' : 'default') : 'ineligible',eligible:state.eligible},
+        state.entry?.cutAllowance?{cutAllowance:clone(state.entry.cutAllowance)}:{},
+        calculation?{geometries:state.matches.map(row=>({aCm:Number(row.part.a),bCm:Number(row.part.b),qty:row.qty,material:FC.materialEdgeStore.normalizeMaterialKey(row.part.material),mode:FC.materialEdgeStore.getCabinetPcvMode(row.cabinet)}))}:{});
     }catch(error){return failure(error && error.code === 'INVALID_DRAWER_FRONT_GEOMETRY' ? error.code : 'READ_FAILED');}
   }
   function baselineProduction(session,address){
@@ -178,7 +181,7 @@
     const record=rows.find(row=>String(row.id) === address.projectId);
     return record.projectData[address.roomId].production;
   }
-  function change(address,patch,clear){
+  function change(address,patch,clear,field='edges'){
     try{
       const sessionGuard=FC.session;
       if(addressInfo(address) && sessionGuard && sessionGuard.active && sessionGuard.durable
@@ -186,20 +189,22 @@
         && sessionGuard.canSaveProject && !sessionGuard.canSaveProject()){
         return Object.assign({ok:false},sessionGuard.lastError || {code:'SESSION_UNCONFIRMED'});
       }
-      const state=context(address);
+      const isAllowance=field==='cutAllowance';
+      const state=context(address,false,isAllowance);
       if(!state.ok) return state;
       const ui=window.uiState, session=FC.session;
       if(!ui || ui.roomType !== address.roomId || !session || typeof session.begin !== 'function'
         || (session.active && (session.projectId !== address.projectId || session.roomId !== address.roomId))) return failure('EDIT_CONTEXT_MISMATCH');
-      if(!clear && (!object(patch) || Object.keys(patch).some(key=>!edgeKeys.includes(key) || typeof patch[key] !== 'boolean'))) return failure('INVALID_EDGES');
-      const desired=clear ? state.defaults : Object.assign({},state.edges,patch);
-      if(!clear && equal(desired,state.edges)) return {ok:true,changed:false};
-      const remove=equal(desired,state.defaults);
-      const existing=state.entry && state.entry.edges;
+      if(isAllowance?!FC.cutAllowance?.valid(patch):!clear&&(!object(patch)||Object.keys(patch).some(key=>!edgeKeys.includes(key)||typeof patch[key]!=='boolean')))
+        return failure(isAllowance?'INVALID_CUT_ALLOWANCE':'INVALID_EDGES');
+      const desired=isAllowance?patch:clear?state.defaults:Object.assign({},state.edges,patch);
+      if(!isAllowance&&!clear&&equal(desired,state.edges))return {ok:true,changed:false};
+      const remove=isAllowance?desired===undefined:equal(desired,state.defaults);
+      const existing=state.entry?.[field];
       if(remove ? !existing : existing && equal(existing,desired)) return {ok:true,changed:false};
       if(session.begin(address.roomId) !== true) return failure('BEGIN_FAILED');
       if(!session.inspectNavigationState || !session.inspectNavigationState()) return failure('SESSION_UNCONFIRMED');
-      const fresh=context(address);
+      const fresh=context(address,false,isAllowance);
       if(!fresh.ok) return fresh;
       if(fresh.project !== state.project || !equal(fresh.record,state.record)) return failure('PROJECT_WRITE_CONFLICT');
       const next=clone(state.project), room=next[address.roomId], info=state.info;
@@ -207,7 +212,7 @@
       const space=production[info.space] || (production[info.space]={});
       const owner=space[info.ownerId] || (space[info.ownerId]={});
       const entry=owner[info.roleId] || (owner[info.roleId]={});
-      if(remove) delete entry.edges; else entry.edges=clone(desired);
+      if(remove) delete entry[field]; else entry[field]=clone(desired);
       // Prune only the addressed path. Preserve grain, other roles and baseline empty containers.
       const baseline=baselineProduction(session,address);
       const baselineSpace=baseline && baseline[info.space], baselineOwner=baselineSpace && baselineSpace[info.ownerId];
@@ -215,7 +220,7 @@
       if(!Object.keys(owner).length && !(baselineSpace && object(baselineSpace[info.ownerId]) && !Object.keys(baselineSpace[info.ownerId]).length)) delete space[info.ownerId];
       if(!Object.keys(space).length && !(baseline && object(baseline[info.space]) && !Object.keys(baseline[info.space]).length)) delete production[info.space];
       if(!Object.keys(production).length && baseline === undefined) delete room.production;
-      const result=FC.project.saveConfirmed(next,{expectedRecord:state.record});
+      const result=FC.project.saveConfirmed(next,{expectedRecord:state.record,...(isAllowance&&FC.applicationWrite?{draft:true}:{})});
       if(!result || result.ok !== true){
         return result && result.projectSaved
           ? {ok:false,code:result.code || 'SAVE_UNCONFIRMED',projectSaved:true}
@@ -228,10 +233,16 @@
         if(session.markUnconfirmedProjectWrite) session.markUnconfirmedProjectWrite();
         return {ok:false,code:'SAVE_UNCONFIRMED',projectSaved:true};
       }
-      try{ if(typeof projectData !== 'undefined') projectData=result.project; }catch(_){ }
-      window.projectData=result.project;
-      return {ok:true,changed:true,edges:clone(desired)};
+      const apply=()=>{
+        try{ if(typeof projectData !== 'undefined') projectData=result.project; }catch(_){ }
+        window.projectData=result.project;
+      };
+      if(isAllowance&&FC.applicationWrite)FC.applicationWrite.afterCommit(apply);else apply();
+      return {ok:true,changed:true,...(desired!==undefined?{[field]:clone(desired)}:{})};
     }catch(error){return failure(error && error.code === 'INVALID_DRAWER_FRONT_GEOMETRY' ? error.code : 'WRITE_FAILED');}
   }
-  FC.projectPcvOverrides={withCalculationRead,calculationSource,inspectRoom,get:address=>get(address,false),getForCalculation:address=>get(address,true),setEdges:(address,patch)=>change(address,patch,false),clearEdges:address=>change(address,null,true)};
+  FC.projectPcvOverrides={withCalculationRead,calculationSource,inspectRoom,get:address=>get(address,false),getForCalculation:address=>get(address,true),
+    setEdges:(address,patch)=>change(address,patch,false),clearEdges:address=>change(address,null,true),
+    getAllowance:address=>get(address,false,true),
+    setAllowance:(address,allowance)=>change(address,allowance,false,'cutAllowance')};
 })();
