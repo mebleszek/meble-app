@@ -12,6 +12,12 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   await until('!window.FC.actions.isLocked("add-cabinet")');await tap('#floatingAdd');await until(modal+'==="flex"');
   await tap('#cabinetTypeChoices .choice-tile:nth-child('+(index+1)+')');await fill('#cmSubType',variant);
   await fill('#cmWidth','90');await fill('#cmHeight',variant==='lodowkowa'?'210':variant==='uchylne'?'40':type==='stojąca'?'100':'80');await fill('#cmDepth','60');
+  if(variant==='okap'){
+   assert.deepEqual(await evaluate('Array.from(document.getElementById("cmExtraSelectHoodVariant").options,o=>o.value)'),['z_szufladka','podszafkowa']);
+   await fill('#cmExtraSelectHoodVariant','z_szufladka');
+   assert.equal(await evaluate('document.getElementById("cmHoodDrawerHeight").value'),'4.5');
+   await fill('#cmHoodDrawerHeight','6.2');
+  }
   if(type==='moduł'&&variant==='piekarnikowa'&&!baseProbe){
    await fill('#cmHeight','125');
    await tap('#cmOvenModule .oven-module-buttons button:nth-child(2)');
@@ -121,6 +127,10 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   if(type==='moduł'&&variant==='piekarnikowa')ids.at(-1).oven=true;
   if(index===0&&variant==='szuflady')assert.equal(cab.details.drawerLoadKg,'40');
   if(variant==='uchylne')assert.equal(cab.details.flapIntegration,type==='wisząca'?'full':'partial','The explicit HKi choice is persisted, not both configurations at once');
+  if(variant==='okap'){
+   assert.equal(cab.details.hoodDrawerHeightCm,6.2);
+   assert.equal(await evaluate('projectData[uiState.roomType].fronts.filter(f=>f.cabId===projectData[uiState.roomType].cabinets.at(-1).id).map(f=>f.height).join()'),'73.8,73.8');
+  }
   await tap('#cab-'+cab.id+' [data-act="edit"]');await until(modal+'==="flex"');await fill(variant==='narozna_l'?'#cmST':'#cmDepth',variant==='narozna_l'?'101':'61');await tap('#cabinetModalSave');await until(modal+'==="none"&&'+ready);
   assert.equal(await evaluate('Number(projectData[uiState.roomType].cabinets.find(c=>c.id==='+JSON.stringify(cab.id)+')'+(variant==='narozna_l'?'.details.st':'.depth')+')'),variant==='narozna_l'?101:61);
   console.log('PASS native modal add/edit/save '+type+'/'+variant);

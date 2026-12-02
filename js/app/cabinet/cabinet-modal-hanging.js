@@ -100,9 +100,21 @@
     if(st==='uchylne'&&d.flapVendor==='hafele'&&(d.flapKind||'DUO')==='DUO')
       addSelect('Kąt otwarcia DUO','flapAngle',[{v:'',t:'Wybierz kąt'},{v:'75',t:'75°'},{v:'90',t:'90°'},{v:'110',t:'110°'}]);
     if(st === 'narozna_l') renderCornerLExtraDetails(ctx);
-    if(st === 'okap') addSelect('Typ okapu','hoodVariant',[
-      {v:'w_zabudowie',t:'W zabudowie'},{v:'z_szufladka',t:'Z szufladką'},{v:'podszafkowa',t:'Podszafkowy'}
-    ]);
+    if(st === 'okap'){
+      const {hoodDrawerDefault} = ns.cabinetAppearance;
+      draft.details ??= {};
+      if(draft.details.hoodVariant!=='z_szufladka')draft.details.hoodVariant='podszafkowa';
+      addSelect('Typ okapu','hoodVariant',[
+        {v:'z_szufladka',t:'Z szufladką'},{v:'podszafkowa',t:'Podszafkowy'}
+      ]);
+      if(draft.details.hoodVariant==='z_szufladka'){
+        const field=addNumber('Wysokość szufladki (cm)','hoodDrawerHeightCm',hoodDrawerDefault);
+        const input=field.querySelector('input');
+        input.id='cmHoodDrawerHeight';
+        input.step=ns.cabinetModalFields.dimensions().name==='mm'?'1':'0.1';
+        field.querySelector('label').htmlFor=input.id;
+      }
+    }
 
     if(st === 'dolna_podblatowa'){
       if(!d.podFrontMode){

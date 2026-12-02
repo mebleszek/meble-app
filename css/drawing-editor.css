@@ -92,7 +92,7 @@
   background: #fff;
   box-shadow: 0 5px 12px #20313824;
 }
-.drawing2d-obstacle-menu > div { max-height: min(320px,45vh); overflow-y: auto; }
+.drawing2d-obstacle-menu > div, .drawing2d-layer-menu > div { max-height: min(380px,55vh); overflow-y: auto; }
 .drawing2d-zoom { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
 .drawing2d-work { display: grid; grid-template-columns: minmax(0,1fr) minmax(250px,28%); }
 .drawing2d-stage {
@@ -146,6 +146,7 @@
 .drawing2d-surface-size, .drawing2d-surface-cabinets { margin: 0; min-width: 0; padding: 8px; border: 1px solid var(--drawing-line); }
 .drawing2d-surface-size { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 8px; }
 .drawing2d-surface-cabinets label { display: flex; align-items: center; gap: 8px; margin: 0; }
+.drawing2d-surface-cabinets strong { display: block; margin-top: 6px; }
 .drawing2d-surface-cabinets input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: 0 0 auto; }
 .confirm-message--lines { max-height: min(48dvh,24rem); overflow-y: auto; }
 .confirm-message--lines p { margin: 0 0 6px; }

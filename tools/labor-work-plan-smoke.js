@@ -158,7 +158,8 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
  f.catalogStore={getHardwareSettings:()=>({defaultMarkupPercent:20})};
  f.catalogSelectors.getAccessories=()=>['strip','profile','supply','switch'].map(id=>({id:'hw_realization_'+id,name:id,purchasePriceGross:id==='supply'?60:30,hardwareUnit:'szt.'}));
- const panel={kind:'led',sections:[{length:2400,height:600}],work:{lighting:{enabled:true,supply:true,switch:'toggle'}}};
+ const panel={kind:'led',sections:[{wallId:1,length:1600,height:600,cabinetIds:[]},{wallId:2,length:800,height:600,cabinetIds:[]}],
+   work:{lighting:{enabled:true,supply:true,switch:'toggle'}}};
  r.project.kuchnia.drawing2d={surfaces:[panel]};
  const catalog=r.rates(),settings={visits:[{travel:true,start:'09:00',finish:'10:12',driveMinutes:41,km:40},{travel:true,settled:true}],payments:[{amount:500},{amount:200,settled:true}],cutting:{}};
  const extra=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:r.project,settings,stock:catalog,
@@ -169,7 +170,8 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  near(row('survey').hours*60,75);near(row('survey_travel').hours*60,45);assert.equal(f.realizationSettings.paid(settings),500);
  near(row('order_parts').hours*60,10);near(row('order_boards').hours*60,10);
  assert.equal(row('order_hardware').qty,5);assert.equal(row('own_cut').qty,31);assert.equal(row('supplier_hdf').total,30);assert.equal(row('supplier_cut'),undefined);
- near(row('panel_screw').hours*60,36);near(row('led_panel').hours*60,30);near(row('led_route').hours*60,36);
+ near(row('panel_screw').hours*60,36);near(row('led_panel').hours*60,60);near(row('led_route').hours*60,36);
+ assert.equal(row('led_panel').qty,2);assert.equal(row('led_profile').qty,2);assert.equal(row('led_prep_panel').qty,2);
  near(row('tools_in').hours*60,40);near(row('tools_out').hours*60,40);
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_strip').qty,2.4);
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_supply').total,72);
@@ -214,6 +216,15 @@ test('right-angle countertop seams independently govern blank sizes and bearing 
  const minutes=(id,expected)=>near(work.find(row=>row.id==='realization_'+id).hours*60,expected);
  minutes('joint_prep_workshop',30);minutes('joint_workshop',60);minutes('bolt_workshop',60);
  minutes('joint_prep_site',30);minutes('joint_site',60);minutes('bolt_site',45);minutes('countertop_join',60);
+ const stepped={...surface,sections:surface.sections.map((row,index)=>index===1?{...row,elevation:800}:row)};
+ const resolved=f.drawingCountertopJoints.resolve(stepped,drawing.walls);
+ assert.equal(resolved.joints.length,0);
+ assert.equal(resolved.pieces.map(row=>row.length).join(','),'2300,2200,1800');
+ for(const candidate of [stepped,{...stepped,connections:undefined,work:{joints:[{depth:600,work:'workshop'}]}}]){
+  const priced=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:{kuchnia:{drawing2d:{...drawing,surfaces:[candidate]}}},
+   stock:r.rates(),settings:{visits:[],payments:[],cutting:{}}});
+  assert.equal(priced.work.some(row=>/realization_(countertop_join|joint_|bolt_)/.test(row.id)),false);
+ }
 });
 test('full-length stock compares both shelf directions without rotating locked cuts',()=>{
  const r=setup(),f=r.FC;

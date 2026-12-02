@@ -51,7 +51,7 @@
     select(group,'Włącznik','workSwitch',options,lighting?.switch);
   }
 
-  function surfaceForm(fields,draft){
+  function surfaceForm(fields,draft,walls){
     const work=draft.work||{};
     const group=node('fieldset',{class:'drawing2d-surface-size'});
     group.append(node('legend',{},'Czynności do wyceny'));
@@ -65,7 +65,9 @@
       numberField(group,'Otwory pod płytę wycinane u klienta','workHobCuts',work.hobCuts);
       numberField(group,'Osadzenie zlewu (szt.)','workSinks',work.sinks);
       const joints=work.joints||[];
-      for(let index=0;!draft.connections&&index<Math.max(draft.sections.length-1,joints.length);index++){
+      const {joints:corners,stepped}=FC.drawingCountertopJoints.resolve(draft,walls);
+      if(stepped&&corners.length)group.append(node('p',{},'Ustaw wykonanie po kliknięciu styku na rzucie.'));
+      for(let index=0;!stepped&&!draft.connections&&index<Math.max(corners.length,joints.length);index++){
         const item=joints[index];
         select(group,'Wcinka '+(index+1),'workJoint'+index,
           [['none','Brak połączenia'],['ready','Gotowa wcinka'],['workshop','Wykonujemy w warsztacie'],['site','Wykonujemy u klienta']],item?.work);

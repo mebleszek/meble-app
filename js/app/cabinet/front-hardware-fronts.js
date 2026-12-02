@@ -397,7 +397,8 @@ function getCabinetFrontPartsForLocalDraft(room, cab, sourceContext){
 
   // Reszta: 1 lub 2 drzwiowe
   const fcDoors = Math.max(1, Number(cab.frontCount||2));
-  const fh = getFrontHeightForCab();
+  const height = getFrontHeightForCab();
+  const fh = ns.cabinetFronts?.hoodFrontHeight?.(cab,height) ?? height;
   const wEach = fcDoors ? Math.round((effectiveW / fcDoors) * 10) / 10 : 0;
   for(let i=0;i<fcDoors;i++) addFront(wEach, fh,pairRole('front.door',fcDoors,i));
   cab.frontCount = fcDoors;

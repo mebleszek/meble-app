@@ -172,7 +172,8 @@ function getDoorFrontPanelsForHinges(room, cab){
   if(fc <= 0) return out;
 
   const wEach = effectiveW / fc;
-  const hEach = (type === 'stojąca') ? frontHeight() : (Number(cab.height) || 0);
+  const height = (type === 'stojąca') ? frontHeight() : (Number(cab.height) || 0);
+  const hEach = ns.cabinetFronts?.hoodFrontHeight?.(cab,height) ?? height;
   for(let i=0;i<fc;i++) out.push({ w: wEach, h: hEach , material: (cab.frontMaterial || 'laminat') , hasHandle: hasHandle });
   return out;
 }

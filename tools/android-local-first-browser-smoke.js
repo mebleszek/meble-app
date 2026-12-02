@@ -443,11 +443,11 @@ async function main(){
      await fill(surfaceForm+' [name=wallId]','4');
     }
     assert.equal(await browser.evaluate('!!document.querySelector(".drawing2d-surface.is-preview")'),true);
-    await tap(surfaceForm+' button[type=submit]');await ready();
+    await tap(surfaceForm+' button.drawing2d-primary');await ready();
    }
    const withSurfaces=await browser.evaluate(value);
    const [counter,led,wallPanel,wallLed]=withSurfaces.surfaces;
-   assert.deepEqual(counter.sections.map(({wallId,along,length,depth})=>[wallId,along,length,depth]),[[1,1788,1412,520],[2,520,180,500]]);
+   assert.deepEqual(counter.sections.map(({wallId,along,length,depth})=>[wallId,along,length,depth]),[[1,1788,1412,520],[2,520,180,600]]);
    assert.deepEqual(led.sections[0].cabinetIds,[cabinetIds[0],cabinetIds[2]]);
    assert.equal(wallPanel.sections[0].wallId,3);
    assert.equal(wallPanel.sections[0].length,1250);
@@ -482,7 +482,8 @@ async function main(){
    await until('document.querySelector(".confirm-title")?.textContent==="Dostosować blaty i panele?"');
    await tap('.confirm-box .is-success');await ready();
    assert.equal(await browser.evaluate(value+'.surfaces[0].sections[0].length'),1600);
-   assert.equal(await browser.evaluate(value+'.surfaces[1].sections[0].length'),1600);
+   assert.deepEqual(await browser.evaluate(value+'.surfaces[1].sections.map(row=>[row.along,row.length,row.cabinetIds])'),
+     [[1600,612,[cabinetIds[0]]],[2400,800,[cabinetIds[2]]]],'Odcinki LED są rozdzielone po powstaniu przerwy między szafkami');
    await tap(action('undo'));await ready();assert.deepEqual(await browser.evaluate(value),withSurfaces);
    await tap(action('view',2));await selectCabinet(cabinetIds[1]);
    await tap('.drawing2d-menu summary[aria-label="Więcej"]');await tap('.drawing2d-more '+action('edit'));

@@ -1,5 +1,17 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Rysunek, sprzęty i odcinki LED — 02.12.2026
+
+- **DOPRECYZOWANIE WŁAŚCICIELA** — wysokość dolnych szafek z parametrów pomieszczenia jest sugestią. Blat dopasowany do szafek opiera się na ich rzeczywistych górnych krawędziach. Szafki na różnych wysokościach dostają odcinki na swoich poziomach. Wcinka lub skos w narożniku wymaga rzeczywistego styku na tym samym poziomie. Odcinki na różnych wysokościach pozostają w rozkroju i wycenie jako osobne formatki bez naliczania ich połączenia. Przy montażu do ściany wysokość przepisana z parametrów jest wartością początkową do edycji. Zapisany już blat zachowuje geometrię do jawnego zastosowania dopasowania.
+- **KONTROLA PODPARCIA** — Chrome 158 na Windows i dane syntetyczne. Rysunek 10/10. Szafka 720 mm pod blatem przy sugestii 880 mm, różne wysokości na jednej ścianie, trwały zapis odcinków i połączenie narożne na wspólnym poziomie. Wycena prac i formaty rozkroju 27/27. Pełne CI i publikacja oczekują.
+- **KOREKTY PRZED WYDANIEM** — Enter zapisuje formularz blatu. Wyrównanie korpusów ma osobny przycisk. Ukrycie warstwy blatów ukrywa też styki. Geometrię i ilości LED wczytuje się z zapisanych odcinków. Dopasowanie po ruchu szafki zmienia je dopiero po potwierdzeniu.
+- **KOREKTA PO CI #1437** — `android-globals-recovery-smoke.js` wykrył stary hash źródła po zmianie kontraktu projektu. Odtworzono `code-global-catalogs.generated.mjs` i manifest. Porównanie potwierdziło identyczny model, dane i reguły katalogu. Zmieniły się wyłącznie dowody pochodzenia źródeł. Test odzyskiwania przeszedł lokalnie 7/7.
+
+- **USTALONE** — w kreatorze są tylko okap z szufladką i okap podszafkowy. Domyślna szufladka ma 45 mm. Na rysunku sprzęt nie zmienia wymiarów przypisanego frontu. Jeden odcinek LED obejmuje stykające się szafki na jednej ścianie i wysokości. Nowy blat ma domyślnie 600 mm głębokości, a krawędź korpusu jest odsunięta o 30 mm od przodu blatu przy wyrównaniu.
+- **WDROŻONE NA GAŁĘZI** `fix/drawing-equipment-and-layout` od `c071b8dc6c9d33e9dc1ea31e1a90b2a0a4b9590e` — kreator zapisuje wysokość szufladki i wylicza krótszy front w materiale, okuciach i szkicu. Oba okapy i zlew mają półprzezroczyste szkice. Front zmywarki zasłania wyłącznie swój obszar, poniżej pozostaje obudowa. Listy mocowań są grupowane według ścian i ułożone od lewej do prawej. Profil i podłączenie LED liczą się na odcinek, a taśma według sumy długości. Można wyrównać korpusy do blatu, zmienić lub zamienić nazwy ścian i przełączać pięć warstw rysunku.
+- **SPRAWDZONE** — Windows, syntetyczny Chrome 158. Zapis wyrównania, zamiana nazw i anulowanie, Rysunek 9/9. Kreator okapu pokazał dwie opcje, domyślne 45 mm i zapisał próbę z szufladką 62 mm oraz frontami 738 mm. Po restarcie offline odczytano 25 szafek testowych z zachowanymi ID. Testy celowane potwierdziły materiał okapów, liczbę podłączeń na dwóch ścianach i zgodność zapisu projektu. Zmiany w projekcie Martiki w tym zadaniu nie były zapisywane.
+- **BRAKUJE** — pełnego CI i publikacji.
+
 ## Szkice sprzętów — 01.12.2026
 
 - **USTALONE** — wzorce w trybiku mają pokazywać szkice sprzętów odpowiadające wybranej konfiguracji. W projekcie Martiki lodówka wolnostojąca ma 600 mm. Projekt ma objąć LED pod wszystkimi szafkami górnymi.

@@ -29,7 +29,7 @@
     const start = G.toPlan(wall,0,0), end = G.toPlan(wall,wall.length,0);
     line(canvas,start.x,start.y,end.x,end.y,'drawing2d-wall');
     const midpoint = G.toPlan(wall,wall.length/2,-115);
-    const caption = label(canvas,midpoint.x,midpoint.y,`${G.wallName(wall.id)} · ${wall.length} mm`);
+    const caption = label(canvas,midpoint.x,midpoint.y,`${G.wallName(wall)} · ${wall.length} mm`);
     if(!wall.dx) caption.setAttribute('transform',`rotate(-90 ${midpoint.x} ${midpoint.y})`);
   }
 
@@ -39,7 +39,7 @@
     line(canvas,0,wall.height+42,0,wall.height+115,'drawing2d-dimension');
     line(canvas,wall.length,wall.height+42,wall.length,wall.height+115,'drawing2d-dimension');
     label(canvas,wall.length/2,wall.height+142,`${wall.length} mm`);
-    label(canvas,wall.length/2,-65,`${FC.drawingGeometry.wallName(wall.id)} · wysokość ${wall.height} mm`);
+    label(canvas,wall.length/2,-65,`${FC.drawingGeometry.wallName(wall)} · wysokość ${wall.height} mm`);
   }
 
   function itemBox(item,wall){
@@ -65,7 +65,7 @@
     const alert = warnings.get(o.id)||[];
     const group = svg('g',{class:`drawing2d-obstacle drawing2d-obstacle-${o.kind}${alert.length?' has-warning':''}${selectedObstacle===o.id?' is-selected':''}`,
       'data-obstacle':o.id,role:'button',tabindex:0,'aria-pressed':selectedObstacle===o.id,
-      'aria-label':`${name} · ${FC.drawingGeometry.wallName(wall.id)}`},canvas);
+      'aria-label':`${name} · ${FC.drawingGeometry.wallName(wall)}`},canvas);
     svg('rect',{x:left,y:top,width:right-left,height:bottom-top,class:'drawing2d-obstacle-face'},group);
     if(o.kind==='window'){
       if(elevation || !wall.dx) line(group,(left+right)/2,top,(left+right)/2,bottom,'drawing2d-obstacle-detail');
@@ -102,7 +102,7 @@
     const classes = ['drawing2d-cabinet','drawing2d-cabinet-'+(c.type==='wisząca'?'upper':c.type==='moduł'?'middle':'lower')];
     if(warnings.has(p.cabinetId)) classes.push('has-warning');
     if(selected === p.cabinetId) classes.push('is-selected');
-    const group = svg('g',{class:classes.join(' '),'data-cabinet':p.cabinetId,role:'button',tabindex:0,
+    const group = svg('g',{class:classes.join(' '),'data-cabinet':p.cabinetId,'data-drawing-layer':FC.drawingEditorControls.cabinetLayer(c),role:'button',tabindex:0,
       'aria-label':item.label,'aria-pressed':selected===p.cabinetId},canvas);
     const {color,wood} = surface(c);
     if(mode!=='outline' && color) group.style.setProperty('--drawing2d-fill',color);
@@ -125,7 +125,9 @@
 
   function surfaceBoxes({walls,wall,surfaces=[]}){
     const G = FC.drawingGeometry, byWall = new Map(walls.map(row=>[row.id,row]));
-    return surfaces.flatMap(surface=>(FC.drawingCountertopJoints?.resolve(surface,walls).pieces||surface.sections).flatMap(section=>{
+    return surfaces.flatMap(surface=>(surface.kind==='countertop'
+      ? FC.drawingCountertopJoints.resolve(surface,walls).pieces
+      : surface.sections).flatMap(section=>{
       const support = byWall.get(section.wallId);
       if(!support || (wall && wall.id!==section.wallId)) return [];
       const box = wall ? {left:section.along,right:section.along+section.length,
@@ -141,8 +143,8 @@
     for(const {surface,section,box,support} of rows){
       const {left,right,top,bottom} = box;
       const name = M.names[surface.kind], width = right-left, height = bottom-top;
-      const nameAndWall = name+' · '+FC.drawingGeometry.wallName(section.wallId);
-      const attributes = {class:`drawing2d-surface drawing2d-surface-${surface.kind}${surface.id===options.selectedSurface?' is-selected':''}`};
+      const nameAndWall = name+' · '+FC.drawingGeometry.wallName(support);
+      const attributes = {'data-drawing-layer':surface.kind,class:`drawing2d-surface drawing2d-surface-${surface.kind}${surface.id===options.selectedSurface?' is-selected':''}`};
       if(surface.preview) attributes.class += ' is-preview';
       else Object.assign(attributes,{'data-surface':surface.id,role:'button',tabindex:0,
         'aria-label':nameAndWall,'aria-pressed':surface.id===options.selectedSurface});
@@ -160,7 +162,9 @@
       for(const joint of FC.drawingCountertopJoints?.resolve(surface,options.walls).joints||[]){
         const {outer,inner}=joint;
         const title=FC.drawingCountertopJoints.modes[joint.mode]+' • '+Math.round(joint.length)+' mm';
-        const target=surface.preview?canvas:svg('g',{'data-counter-joint':surface.id+'|'+joint.id,role:'button',tabindex:0,'aria-label':title},canvas);
+        const attrs={'data-drawing-layer':'countertop'};
+        if(!surface.preview)Object.assign(attrs,{'data-counter-joint':surface.id+'|'+joint.id,role:'button',tabindex:0,'aria-label':title});
+        const target=svg('g',attrs,canvas);
         line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-surface-seam');
         if(!surface.preview){
           line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-joint-hit');
@@ -216,7 +220,7 @@
     const visible = wall ? items.filter(item=>item.p.wallId===wall.id) : items;
     const visibleObstacles = wall ? obstacles.filter(item=>item.o.wallId===wall.id) : obstacles;
     const canvas = svg('svg',{class:`drawing2d-canvas drawing2d-${mode}`,viewBox:frame(options).join(' '),
-      'aria-label':wall?'Widok · '+FC.drawingGeometry.wallName(wall.id):'Rzut pomieszczenia z góry'},stage);
+      'aria-label':wall?'Widok · '+FC.drawingGeometry.wallName(wall):'Rzut pomieszczenia z góry'},stage);
     canvas.style.width = zoom+'%';
     canvas.style.height = Math.round(470*zoom/100)+'px';
     if(mode==='texture'){

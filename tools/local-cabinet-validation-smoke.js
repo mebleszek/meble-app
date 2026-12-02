@@ -67,6 +67,21 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
   // Empty override entries and unrelated native metadata are retained by the PCV API.
   const empty=clone(payload);empty.project.projectData.kuchnia.production.partOverrides.native[Object.keys(room.production.partOverrides.native)[0]]={};assert.equal(c.validate(empty,{local:true}),true);
   delete room.production;delete room.layout;delete room.futurePlacement;
+  if(opt.v==='okap'){
+   for(const [details,height] of [
+    [{hoodVariant:'w_zabudowie'},80],[{hoodVariant:'z_szufladka'},80],
+    [{hoodVariant:'z_szufladka',hoodDrawerHeightCm:4.5},75.5],[{hoodVariant:'z_szufladka',hoodDrawerHeightCm:6.2},73.8],
+    [{hoodVariant:'podszafkowa'},80]
+   ]){
+    cab.details={shelves:2,...details};
+    fronts.generateFrontsForCabinet('kuchnia',cab);
+    assert.equal(c.validate(payload,{local:true}),true);
+    assert.equal(c.validate(payload),true);
+    assert.ok(room.fronts.length&&room.fronts.every(front=>front.height===height));
+    const formatki=r.FC.frontHardware.getCabinetFrontPartsForLocalDraft(room,clone(cab));
+    assert.ok(formatki.length&&formatki.every(part=>part.b===height));
+   }
+  }
   const modes=opt.v==='lodowkowa'?[{fridgeFrontCount:'1'},{fridgeOption:'wolnostojaca'}]:opt.v==='dolna_podblatowa'?[{podFrontMode:'brak'},{podFrontMode:'szuflady'}]:opt.v==='uchylne'?[{flapVendor:'blum',flapKind:'HF_top'}]:[];
   for(const mode of modes){cab.details={...cab.details,...mode};fronts.generateFrontsForCabinet('kuchnia',cab);assert.equal(c.validate(payload,{local:true}),true,'Native special front mode '+JSON.stringify(mode));if(mode.flapKind==='HF_top')assert.equal(room.fronts.length,2);}
   if(opt.v==='uchylne'){
