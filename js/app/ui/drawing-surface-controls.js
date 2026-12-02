@@ -85,9 +85,10 @@
 
     if(FC.drawingMaterials && ['countertop','wall'].includes(draft.kind)){
       const input=node('select',{name:'surfaceMaterial'});
-      const inherited=room?.preferences?.surfaceMaterials?.[draft.kind];
+      const inherited=FC.drawingMaterials.roomReference(draft.kind,room);
       const current=FC.catalogSelectors?.findSheetMaterial(inherited);
-      const title=current?'Z WYWIADU • '+FC.drawingMaterials.label(current):'Z WYWIADU • wybierz domyślny materiał';
+      const source=room?.preferences?.surfaceMaterials?.[draft.kind]?'Z WYWIADU':'Z USTAWIEŃ PROGRAMU';
+      const title=current?source+' • '+FC.drawingMaterials.label(current):'Wybierz domyślny materiał';
       for(const row of FC.drawingMaterials.options(draft.kind,title,draft.materialId))input.append(node('option',{value:row.value},row.label));
       input.value=draft.materialId||'';
       const label=node('label',{},'Materiał i dekor');
@@ -131,7 +132,7 @@
 
   function syncMaterial(form,draft,room){
     if(!form.elements.surfaceMaterial)return;
-    const id=form.elements.surfaceMaterial.value||room?.preferences?.surfaceMaterials?.[draft.kind];
+    const id=FC.drawingMaterials.reference({...draft,materialId:form.elements.surfaceMaterial.value},room);
     const item=FC.catalogSelectors?.findSheetMaterial(id);
     const thickness=FC.drawingMaterials?.accepts(draft.kind,item)?Number(item.thicknessMm)||0:0;
     for(const [index] of draft.sections.entries()){

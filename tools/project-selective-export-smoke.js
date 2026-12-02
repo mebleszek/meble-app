@@ -349,7 +349,8 @@ async function nativeFixture(seed){
   s.projectData=FC.project.load();roomId=s.projectData.meta.roomOrder[0];
   s.uiState=FC.uiState.set({entry:'rooms',activeTab:'pokoje',roomType:null,currentInvestorId:investorId});
  }
- s.cabinetModalState={mode:'add',editingId:null};s.materials=[{name:'TEST laminat',materialType:'laminat'}];
+ s.cabinetModalState={mode:'add',editingId:null};
+ s.materials=FC.catalogSelectors.getSheetMaterials().concat({name:'TEST laminat',materialType:'laminat'});
  s.generateFrontsForCabinet=FC.cabinetFronts.generateFrontsForCabinet;
  const storage=s.localStorage,rows=()=>Object.fromEntries(storage.rows),row=()=>JSON.parse(storage.getItem(P)).find(x=>x.id===projectId);
  function finish(){

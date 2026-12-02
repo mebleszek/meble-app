@@ -248,5 +248,24 @@ test('full-length stock compares both shelf directions without rotating locked c
  const line=f.wycenaCoreMaterialPlan.buildMaterialLine(item.name,rows,item,{plan});
  assert.equal(line.qty,2);assert.equal(line.unit,'szt.');assert.equal(line.total,820);
 });
+test('a drawing without an explicit countertop inherits a stocked decor through cutting and piece pricing',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-materials','project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine','wycena/wycena-core-material-plan'])r.load('js/app/'+file+'.js');
+ const stock={id:'m_worktop_d4225_ov',name:'Dąb Artisan',materialType:'blat',sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:533,priceUnit:'piece',hasGrain:true};
+ const item=query=>[stock.id,stock.name].includes(query?.materialId||query)?stock:null;
+ f.catalogSelectors.getSheetMaterials=()=>[stock];f.catalogSelectors.findSheetMaterial=item;
+ f.catalogSelectors.materialFormat=()=>({width:4100,height:600});
+ const section={wallId:1,length:1100,depth:600,height:38};
+ f.drawingCountertopJoints={resolve:()=>({valid:true,pieces:[section]})};f.drawingGeometry={wallName:()=> 'A'};
+ const room={drawing2d:{walls:[],surfaces:[{id:'top',kind:'countertop',materialId:''}]}};
+ const parts=f.drawingCutParts.parts({kuchnia:room},['kuchnia']);
+ assert.deepEqual(parts.map(({materialId,w,h})=>[materialId,w,h])[0],[stock.id,1100,600]);
+ const state={unit:'mm',kerf:4};f.drawingCutParts.useFullFormat(state,stock);
+ const plan=f.rozrysEngine.computePlan(state,parts);
+ const line=f.wycenaCoreMaterialPlan.buildMaterialLine(stock.name,parts,stock,{plan});
+ assert.equal(line.qty,1);assert.equal(line.total,533);
+ f.catalogSelectors.getSheetMaterials=()=>[];
+ assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
+});
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

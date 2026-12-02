@@ -261,7 +261,9 @@
     for(const [kind,label] of [['countertop','Domyślny blat'],['wall','Domyślny panel ścienny']]){
       const materials=ns.drawingMaterials;
       if(!materials)break;
-      const empty='— wybierz materiał —';
+      const global=materials.programReference(kind);
+      const inherited=ns.catalogSelectors?.findSheetMaterial(global);
+      const empty=inherited?'Z ustawień programu • '+materials.label(inherited):'— wybierz materiał —';
       const field=makeChoiceField({
         label,title:'Wybierz: '+label.toLowerCase(),emptyLabel:empty,
         get:d=>d.surfaceMaterials?.[kind]||'',

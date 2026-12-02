@@ -11,6 +11,7 @@
       const room=project?.[roomId];
       for(const surface of room?.drawing2d?.surfaces||[]){
         const id=FC.drawingMaterials.reference(surface,room);
+        if(!id&&surface.kind==='countertop')fail('DRAWING_MATERIAL_REQUIRED','Wybierz materiał blatu w RYSUNKU, WYWIADZIE lub ustawieniach programu.');
         if(!id)continue;
         const item=FC.catalogSelectors.findSheetMaterial({materialId:id});
         if(!FC.drawingMaterials.accepts(surface.kind,item)||item.id!==id)
