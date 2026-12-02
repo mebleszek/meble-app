@@ -194,6 +194,7 @@ async function addInvestor(page, name) {
   await page.locator('#openFurnitureProjectsBtn').click();
   await idle(page);
   await page.locator('#modeHubRoot [data-action="new-investor"]').click();
+  await idle(page);
   for (const [id, value] of Object.entries({
     invName: name, invPhone: '123456789', invCity: 'Test City',
     invEmail: 'local@example.invalid', invAddress: 'Synthetic address',
@@ -201,6 +202,7 @@ async function addInvestor(page, name) {
   })) await page.locator('#' + id).fill(value);
   await page.locator('#invSourceLaunch button').click();
   await page.locator('.rozrys-choice-modal .rozrys-choice-option:not([disabled])').nth(1).click();
+  await idle(page);
   await page.locator('#investorActionBar [data-investor-action="save"]').click();
   await page.locator('.confirm-box .is-success').click();
   await page.locator('[data-investor-action="add-room"]').waitFor();

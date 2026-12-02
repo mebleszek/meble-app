@@ -6,6 +6,7 @@
 - **DZIEDZICZENIE** — trybik udostępnia wybór domyślnego blatu. Startowo działa Dąb Artisan. Ręczny wybór w RYSUNKU ma pierwszeństwo, potem wybór pomieszczenia w WYWIADZIE, potem ustawienia programu. Nowe szafki odczytują ustawienia odpowiedniej strefy. Puste ustawienia materiałów korzystają z dostępnego W1100 dla korpusu i frontu laminowanego oraz białych pleców HDF 3 mm.
 - **ROZKRÓJ I WYCENA** — blat bez ręcznie przypisanego materiału bierze materiał domyślny. Przy braku materiału lub formatu aplikacja zgłasza problem. Edytowane ceny właściciela, ręczne preferencje pomieszczeń i zapisane oferty zachowują swoje dane. Blat powierzony przez klienta pozostaje w [planie](ROADMAP.md).
 - **KONTROLA** — Chrome 158 na Windows oraz dane syntetyczne. Nowy pokój otwiera kreatory dolnej i górnej szafki z podpowiedzią W1100. W RYSUNKU widać odziedziczony Dąb Artisan. Test rozkroju i wyceny potwierdza naliczenie pełnego blatu za sztukę. CI #1439 ujawniło, że test eksportu zastępował listę materiałów jednym dekorem i pomijał W1100. Test używa teraz rzeczywistego katalogu z dodatkowym dekorem syntetycznym.
+- **KOREKTA TESTU PRZEGLĄDARKOWEGO** — w CI #1440 zrzut pokazał `LF_APPLICATION_BUSY` przy próbie zapisu nowej kartoteki w teście. Test czeka na zakończenie transakcji po otwarciu formularza i przed kliknięciem zapisu. Dalej sprawdza skuteczny zapis i odczyt po ponownym otwarciu przeglądarki.
 
 ## Rysunek, sprzęty i odcinki LED — 02.12.2026
 
