@@ -11,11 +11,22 @@
   function rows(kind){
     return (FC.catalogSelectors?.getSheetMaterials?.()||[]).filter(row=>accepts(kind,row)&&!FC.cabinetDrawerRequirements?.isBottomCatalogRow?.(row));
   }
-  function reference(surface,room){
-    return surface.materialId||room.preferences?.surfaceMaterials?.[surface.kind]||'';
+  const hasFormat=row=>row.sheetWidthMm>0&&row.sheetHeightMm>0&&row.thicknessMm>0;
+  function programReference(kind,defaults){
+    if(kind!=='countertop')return '';
+    const saved=(defaults?.general||FC.programDefaults?.getGeneralDefaults())?.countertopMaterialId;
+    if(saved)return saved;
+    const available=rows(kind).filter(hasFormat);
+    return (available.find(row=>row.id==='m_worktop_d4225_ov')||available.find(row=>row.symbol?.trim().toUpperCase()==='D4225 OV')||available[0])?.id||'';
   }
-  function options(kind,empty,current){
-    const list=rows(kind);
+  function roomReference(kind,room){
+    return room?.preferences?.surfaceMaterials?.[kind]||programReference(kind);
+  }
+  function reference(surface,room){
+    return surface.materialId||roomReference(surface.kind,room);
+  }
+  function options(kind,empty,current,requireFormat=false){
+    const list=requireFormat?rows(kind).filter(hasFormat):rows(kind);
     const result=[{value:'',label:empty},...list.map(row=>({value:row.id,label:label(row)}))];
     if(current&&!list.some(row=>row.id===current))result.push({value:current,label:'Brak pozycji w cenniku • '+current});
     return result;
@@ -24,5 +35,5 @@
     return Object.fromEntries(Object.keys(types).filter(kind=>typeof value?.[kind]==='string'&&value[kind].trim())
       .map(kind=>[kind,value[kind].trim()]));
   }
-  FC.drawingMaterials={accepts,label,reference,options,normalize};
+  FC.drawingMaterials={accepts,label,programReference,roomReference,reference,options,normalize};
 })(window);

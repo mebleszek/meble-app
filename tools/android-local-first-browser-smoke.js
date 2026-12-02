@@ -133,7 +133,13 @@ async function main(){
   for(const [index,width]of [60,70,80].entries()){
    phase='real cabinet form '+(index+1);
    await until('!window.FC.actions.isLocked("add-cabinet")');await tap('#floatingAdd');await until('document.getElementById("cabinetModal").style.display==="flex"');
-   await tap('#cabinetTypeChoices .choice-tile:first-child');await fill('#cmWidth',String(width));await fill('#cmHeight','82');await fill('#cmDepth','50');
+   if(index===0){
+    await tap('#cabinetTypeChoices .choice-tile:nth-child(2)');
+    for(const id of ['cmBodyColor','cmFrontColor'])assert.match(await browser.evaluate(`document.getElementById(${JSON.stringify(id)}).value`),/W1100/);
+   }
+   await tap('#cabinetTypeChoices .choice-tile:first-child');
+   if(index===0)for(const id of ['cmBodyColor','cmFrontColor'])assert.match(await browser.evaluate(`document.getElementById(${JSON.stringify(id)}).value`),/W1100/);
+   await fill('#cmWidth',String(width));await fill('#cmHeight','82');await fill('#cmDepth','50');
    await tap('#cabinetModalSave');await until('document.getElementById("cabinetModal").style.display==="none"&&!window.FC.applicationStartup.inspect().transactionPending');
    assert.equal(await browser.evaluate('projectData[uiState.roomType].cabinets.length'),index+1);
    if(index===0&&process.argv.includes('--cabinet-variants-only')){
@@ -432,7 +438,10 @@ async function main(){
    for(const [kind,supports] of [['countertop',cabinetIds],['led',[cabinetIds[0],cabinetIds[2]]],['wall',[]],['led',[]]]){
     await openSurface(kind);
     for(const id of supports)await tap(surfaceForm+' [name="support"][value="'+id+'"]');
-    if(kind==='countertop')await fill(surfaceForm+' [name=depth0]','520');
+    if(kind==='countertop'){
+     assert.match(await browser.evaluate(`document.querySelector('${surfaceForm} [name=surfaceMaterial] option:checked').textContent`),/Z USTAWIEŃ PROGRAMU.*Dąb Artisan/);
+     await fill(surfaceForm+' [name=depth0]','520');
+    }
     if(kind==='wall'){
      await fill(surfaceForm+' [name=wallId]','3');
      await fill(surfaceForm+' [name=length0]','1250');

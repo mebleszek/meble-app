@@ -44,7 +44,7 @@ function runtime(seed){
   const settings = ()=>{ const scroll = s.document.createElement('div'); FC.dataSettingsDefaultsView.render(scroll); return scroll; };
   const room = ()=>FC.wywiadRoomPreferences.buildInlineForm('kuchnia',api.getRoomPreferences('kuchnia'));
   const update = fn=>{ const d = FC.programDefaults.read(); fn(d); return FC.programDefaults.write(d); };
-  return { s, FC, api, ui, writes, settings, room, update };
+  return { s, FC, api, ui, writes, settings, room, update, load:file=>vm.runInContext(fs.readFileSync(path.join(ROOT,file),'utf8'),s,{filename:file}) };
 }
 function field(form,title){ return Array.from(form.querySelectorAll('button')).find(btn=> btn.getAttribute('aria-label') === title); }
 function save(form){ form.querySelector('.btn-success').click(); }
@@ -193,6 +193,29 @@ test('21 SETTINGS WRITE FAILURE keeps previous globals and current draft',async(
   assert.equal(r.s.localStorage.getItem(KEY),previous);
   assert.equal(field(form,'Wybierz: Korpus — Dolna').textContent,'U999');
   assert.equal(r.ui.messages.at(-1).title,'Nie zapisano ustawień');
+});
+test('22 Empty rooms inherit stocked cabinet materials and the selected worktop',async()=>{
+  const r=runtime();
+  const oak={id:'m_worktop_d4225_ov',materialType:'blat',name:'Dąb Artisan',sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38};
+  const marble={...oak,id:'m_worktop_f800_st9',name:'Marmur Crystal'};
+  r.FC.catalogSelectors={getSheetMaterials:()=>[{id:'formatless',materialType:'blat'},oak,marble],
+    findSheetMaterial:name=>name==='W1100'?{materialType:'laminat',name:'W1100'}:[oak,marble].find(row=>row.id===name)};
+  r.load('js/app/ui/drawing-materials.js');
+  const form=r.settings(),launcher=field(form,'Wybierz: Domyślny blat'),surface={kind:'countertop'};
+  assert.match(launcher.textContent,/Dąb Artisan/);
+  for(const zone of ['Dolna','Górna']){
+    assert.equal(field(form,'Wybierz: Korpus — '+zone).textContent,'W1100');
+    assert.equal(field(form,'Wybierz: Kolor frontu — '+zone).textContent,'W1100');
+  }
+  const room=r.s.projectData.kuchnia,materials=r.FC.drawingMaterials;
+  assert.equal(materials.reference(surface,room),oak.id);
+  await pick(r,launcher,marble.id);save(form);
+  assert.deepEqual(r.ui.choices.at(-1).options.map(row=>row.value).join(','),oak.id+','+marble.id);
+  assert.equal(materials.reference(surface,room),marble.id);
+  assert.match(r.room().textContent,/Z ustawień programu.*Marmur Crystal/);
+  room.preferences.surfaceMaterials={countertop:oak.id};
+  assert.equal(materials.reference(surface,room),oak.id);
+  assert.equal(materials.reference({...surface,materialId:marble.id},room),marble.id);
 });
 (async()=>{ for(const [name,fn] of tests){await fn(); console.log('PASS '+name);} console.log(`program-defaults-v2-pcv-smoke: PASS (${tests.length}/${tests.length})`); })()
 .catch(error=>{console.error(error.stack || error); process.exitCode=1;});

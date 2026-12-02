@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Blaty i domyślne materiały — 02.12.2026
+
+- **CENNIK** — [SWISS KRONO Dąb Artisan D4225 OV](https://sklep.swisskrono.pl/produkt/d4225-ov-dab-artisan-probka-blatu/) z kierunkiem słoja i [EGGER Marmur Crystal F800 ST9](https://www.egger.com/pl/meble-i-aranzacja-wnetrz/dekory/F800_9) bez kierunku. Oba mają format 4100 × 600 × 38 mm, rozliczenie za sztukę i edytowalne ceny startowe brutto 533 zł oraz 666,65 zł. Źródła cen z 02.12.2026 to [Kosmaz](https://kosmaz.pl/pl/sklep/produkty/blaty-laminowane-kuchenne/blat-kuchenny-dab-artisan-d4225ov-38x4100x600%2C13%2C10377) i [Meble.pl](https://www.meble.pl/p5877475%2Cblat-egger-f800-st9-marmur-crystal-4100x600x38-mm.html).
+- **DZIEDZICZENIE** — trybik udostępnia wybór domyślnego blatu. Startowo działa Dąb Artisan. Ręczny wybór w RYSUNKU ma pierwszeństwo, potem wybór pomieszczenia w WYWIADZIE, potem ustawienia programu. Nowe szafki odczytują ustawienia odpowiedniej strefy. Puste ustawienia materiałów korzystają z dostępnego W1100 dla korpusu i frontu laminowanego oraz białych pleców HDF 3 mm.
+- **ROZKRÓJ I WYCENA** — blat bez ręcznie przypisanego materiału bierze materiał domyślny. Przy braku materiału lub formatu aplikacja zgłasza problem. Edytowane ceny właściciela, ręczne preferencje pomieszczeń i zapisane oferty zachowują swoje dane. Blat powierzony przez klienta pozostaje w [planie](ROADMAP.md).
+
 ## Rysunek, sprzęty i odcinki LED — 02.12.2026
 
 - **DOPRECYZOWANIE WŁAŚCICIELA** — wysokość dolnych szafek z parametrów pomieszczenia jest sugestią. Blat dopasowany do szafek opiera się na ich rzeczywistych górnych krawędziach. Szafki na różnych wysokościach dostają odcinki na swoich poziomach. Wcinka lub skos w narożniku wymaga rzeczywistego styku na tym samym poziomie. Odcinki na różnych wysokościach pozostają w rozkroju i wycenie jako osobne formatki bez naliczania ich połączenia. Przy montażu do ściany wysokość przepisana z parametrów jest wartością początkową do edycji. Zapisany już blat zachowuje geometrię do jawnego zastosowania dopasowania.

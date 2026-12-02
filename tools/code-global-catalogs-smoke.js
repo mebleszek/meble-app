@@ -14,7 +14,15 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
  test('full validateBundle and runtime contracts, exact record IDs, dictionary closure, rates and quantity source references',async()=>{
   assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,4);
   assert.deepEqual(first.validation.dependencies.map(d=>d.kind),['programDefaults']);
-  assert.equal(m.materials.length,11);assert.equal(m.hardware.length,496);assert.equal(m.labor.length,198);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,46);
+  assert.equal(m.materials.length,13);assert.equal(m.hardware.length,496);assert.equal(m.labor.length,198);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,46);
+  for(const [id,symbol,name,hasGrain,price] of [
+   ['m_worktop_d4225_ov','D4225 OV','Dąb Artisan',true,533],
+   ['m_worktop_f800_st9','F800 ST9','Marmur Crystal',false,666.65],
+  ]){
+   const row=m.materials.find(row=>row.id===id);
+   assert.deepEqual([row.materialType,row.symbol,row.name,row.sheetWidthMm,row.sheetHeightMm,row.thicknessMm,row.priceUnit,row.hasGrain,row.price],
+    ['blat',symbol,name,4100,600,38,'piece',hasGrain,price]);
+  }
   for(const id of ['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate','pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms','pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust','pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount'])assert.ok(m.labor.some(row=>row.id===id),'Approved opening norm '+id);
   for(const color of ['white','grey'])assert.ok(m.materials.some(row=>row.id==='m_drawer_bottom_10_'+color&&row.purchasePrice===200&&row.thicknessMm===10));
   for(const domain of ['materials','hardware','labor','workshopServices'])assert.deepEqual(m[domain].map(r=>r.id),raw[domain].map(r=>r.id));

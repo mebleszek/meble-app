@@ -49,7 +49,8 @@
     });
     const out = {
       version:2,
-      general:{ finishStandard:text(general.finishStandard), blendStandard:text(general.blendStandard) },
+      general:{ finishStandard:text(general.finishStandard), blendStandard:text(general.blendStandard),
+        ...(text(general.countertopMaterialId)?{countertopMaterialId:text(general.countertopMaterialId)}:{}) },
       zones,
       hardware:{
         hingesManufacturer:text(hardware.hingesManufacturer || hardware.hingeManufacturer || hardware.defaultHingesManufacturer),
@@ -99,7 +100,14 @@
 
   function reset(){ return write(DEFAULT_PROGRAM_DEFAULTS); }
 
-  function getZoneDefaults(zone){ return clone(read().zones[ZONE_KEYS.includes(zone) ? zone : 'lower']); }
+  function getZoneDefaults(zone,defaults=read()){
+    const saved=defaults.zones[ZONE_KEYS.includes(zone) ? zone : 'lower'];
+    const factory=FC.catalogSelectors?.findSheetMaterial?.('W1100');
+    const white=factory?.materialType==='laminat'?factory.name:'';
+    const frontMaterial=saved.frontMaterial||'laminat';
+    return {...saved,bodyColor:saved.bodyColor||white,frontMaterial,
+      frontColor:saved.frontColor||(frontMaterial==='laminat'?white:''),backMaterial:saved.backMaterial||'HDF 3mm biała'};
+  }
   // Compatibility projection; all values still come from the canonical zones.
   function getMaterialDefaults(zone){
     const z = getZoneDefaults(zone);
@@ -140,7 +148,7 @@
     if(defaults.general.finishStandard) parts.push(defaults.general.finishStandard);
     if(defaults.general.blendStandard) parts.push(defaults.general.blendStandard);
     ZONE_KEYS.forEach((key)=>{
-      const z = defaults.zones[key];
+      const z = getZoneDefaults(key,defaults);
       const values = [z.bodyColor, z.frontMaterial, z.frontColor, z.backMaterial, z.openingSystem, z.bodyPcvMode === 'front' ? 'PCV pod kolor frontu' : '', z.bodyPcvCustomColor].filter(Boolean);
       if(values.length) parts.push(({ lower:'Dolna', middle:'Środkowa', upper:'Górna' })[key] + ': ' + values.join(' / '));
     });

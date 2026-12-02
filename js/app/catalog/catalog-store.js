@@ -24,6 +24,8 @@
     { id:'m5', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-STD', edgeWastePercent:10, name:'Obrzeże PCV standard', price:10, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb; zapas według pola Zapas do wyceny (%) tej pozycji.' },
     { id:'m7', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-FRONT', edgeWastePercent:10, name:'PCV pod kolor frontów', price:20, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb PCV pod kolor frontów; zapas według pola Zapas do wyceny (%) tej pozycji.' },
     { id:'m6', materialType:'blat', manufacturer:'Start', symbol:'BLAT-4100', name:'Blat roboczy 4100 mm', price:420, priceUnit:'piece', hasGrain:true, starterPrice:true, note:'Cena startowa za całą sztukę blatu 4,1 m.' },
+    { id:'m_worktop_d4225_ov', materialType:'blat', manufacturer:'SWISS KRONO', symbol:'D4225 OV', name:'Dąb Artisan', sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:533,priceUnit:'piece',hasGrain:true,starterPrice:true,note:'Cena startowa brutto za całą sztukę, 130 zł/mb × 4,1 m. Oferta Kosmaz z 02.12.2026. Sprawdź przed wyceną.' },
+    { id:'m_worktop_f800_st9', materialType:'blat', manufacturer:'EGGER', symbol:'F800 ST9', name:'Marmur Crystal', sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:666.65,priceUnit:'piece',hasGrain:false,starterPrice:true,note:'Cena startowa brutto za całą sztukę. Oferta Meble.pl z 02.12.2026. Sprawdź przed wyceną.' },
     { id:'m_drawer_bottom_10_white', materialType:'laminat', manufacturer:'Start', symbol:'DNO-10-BIALY', name:'Dno szuflad 10 mm białe', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:10,billingIncrement:'m2',purchasePrice:200,markupPercent:0,pricingMode:'markup',price:200,priceUnit:'sheet',hasGrain:false,starterPrice:true,note:'Cena zakupu startowa właściciela: 200 zł/arkusz. Rozliczenie w m² według wspólnych reguł cennika; format i narzut są edytowalne.' },
     { id:'m_drawer_bottom_10_grey', materialType:'laminat', manufacturer:'Start', symbol:'DNO-10-SZARY', name:'Dno szuflad 10 mm szare', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:10,billingIncrement:'m2',purchasePrice:200,markupPercent:0,pricingMode:'markup',price:200,priceUnit:'sheet',hasGrain:false,starterPrice:true,note:'Cena zakupu startowa właściciela: 200 zł/arkusz. Rozliczenie w m² według wspólnych reguł cennika; format i narzut są edytowalne.' },
     { id:'m_drawer_bottom_16_white', materialType:'laminat', manufacturer:'Start', symbol:'DNO-16-BIALY', name:'Płyta szuflad systemowych 16 mm biała', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:16,billingIncrement:'m2',purchasePrice:200,markupPercent:0,pricingMode:'markup',price:200,priceUnit:'sheet',hasGrain:false,starterPrice:true,note:'Cena zakupu startowa właściciela: 200 zł/arkusz. Rozliczenie w m² według wspólnych reguł cennika; format i narzut są edytowalne.' },
@@ -288,7 +290,7 @@
   function ensureStarterMaterialSeeds(rows){
     const list = (Array.isArray(rows) ? rows : []).map((row)=> normalizeMaterialRow(row));
     const keys = new Set(list.map(materialSeedKey));
-    for(const seed of DEFAULT_SHEET_MATERIALS.filter(row=>row.id.startsWith('m_drawer_bottom_'))){
+    for(const seed of DEFAULT_SHEET_MATERIALS.filter(row=>row.id.startsWith('m_drawer_bottom_')||row.id.startsWith('m_worktop_'))){
       if(!list.some(row=>row.id===seed.id||materialSeedKey(row)===materialSeedKey(seed)))list.push(normalizeMaterialRow(seed));
     }
 

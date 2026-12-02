@@ -34,7 +34,7 @@ function expectedMaterialUpgrade(before,candidate){
    }
    return next;
   });
-  if(candidate)for(const row of candidate.materials.filter(row=>/^m_drawer_bottom_(?:10|16)_(?:white|grey)$/.test(row.id))){
+  if(candidate)for(const row of candidate.materials.filter(row=>/^m_(?:drawer_bottom_(?:10|16)_(?:white|grey)|worktop_(?:d4225_ov|f800_st9))$/.test(row.id))){
    if(!old.some(previous=>previous.id===row.id))upgraded.push(key==='fc_materials_v1'
     ?Object.fromEntries(['id','materialType','manufacturer','symbol','name','price','hasGrain'].map(field=>[field,row[field]]))
     :{...structuredClone(row),priceUserEditedAt:''});

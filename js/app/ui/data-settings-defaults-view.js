@@ -138,14 +138,23 @@
     }
     card.appendChild(titleRow);
 
-    const summary = h('div', { class:'data-settings-defaults-summary muted', text:FC.programDefaults.buildSummary(draft) });
+    const surfaceMaterials=FC.drawingMaterials;
+    const countertopId=()=>surfaceMaterials?.programReference('countertop',draft)||'';
+    const countertopOptions=()=>surfaceMaterials?.options('countertop','',countertopId(),true).filter(row=>row.value)||[];
+    const countertopLabel=id=>countertopOptions().find(row=>row.value===id)?.label;
+    function summaryText(){
+      const current=FC.programDefaults.buildSummary(draft);
+      const countertop=countertopLabel(countertopId());
+      return countertop?'Blat • '+countertop+' / '+current:current;
+    }
+    const summary = h('div', { class:'data-settings-defaults-summary muted', text:summaryText() });
     card.appendChild(summary);
 
     const materialGrid = h('div', { class:'data-settings-defaults-grid', 'data-accordion-group':'' });
     const refreshers = [];
     function refreshAll(){
       refreshers.forEach((fn)=>{ try{ fn(); }catch(_){ } });
-      summary.textContent = FC.programDefaults.buildSummary(draft);
+      summary.textContent = summaryText();
     }
 
     const api = FC.roomPreferences;
@@ -154,6 +163,13 @@
       const field = makeChoiceField({ label, get:d=>d.general[key], set:(d,v)=>{ d.general[key] = text(v); }, options }, draft, refreshAll);
       refreshers.push(field.refresh); generalGrid.appendChild(field.wrap);
     });
+    if(surfaceMaterials){
+      const field=makeChoiceField({label:'Domyślny blat',get:countertopId,
+        set:(d,value)=>{d.general.countertopMaterialId=text(value);},choices:countertopOptions,
+        format:id=>countertopLabel(id)||'Brak blatu z formatem w cenniku'
+      },draft,refreshAll);
+      refreshers.push(field.refresh);generalGrid.appendChild(field.wrap);
+    }
     card.appendChild(dom.makeAccordion('Ogólne', [generalGrid], { open:false }));
 
     api.ZONE_KEYS.forEach((zoneKey)=>{
@@ -169,7 +185,7 @@
       ];
       fields.forEach((cfg)=>{
         const field = makeChoiceField(Object.assign({},cfg,{ title:'Wybierz: ' + cfg.label + ' — ' + meta.shortLabel,
-          get:d=>d.zones[zoneKey][cfg.key], set:(d,v)=>{ d.zones[zoneKey][cfg.key] = text(v); } }),draft,refreshAll);
+          get:d=>FC.programDefaults.getZoneDefaults(zoneKey,d)[cfg.key], set:(d,v)=>{ d.zones[zoneKey][cfg.key] = text(v); } }),draft,refreshAll);
         refreshers.push(field.refresh); grid.appendChild(field.wrap);
       });
       const custom = h('div', { class:'data-settings-default-field' });
