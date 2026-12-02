@@ -381,7 +381,7 @@
         const sections=new Set(surface.sections.map(section=>section.wallId));
         const pairs=new Set(value.walls.slice(1).filter((wall,index)=>sections.has(wall.id)&&sections.has(value.walls[index].id))
           .map(wall=>value.walls[value.walls.indexOf(wall)-1].id+'-'+wall.id));
-        if(surface.kind!=='countertop'||sections.size!==surface.sections.length||Object.keys(surface.connections).some(key=>!pairs.has(key)))fail('EXPORT_INVALID_REFERENCE',p);
+        if(surface.kind!=='countertop'||Object.keys(surface.connections).some(key=>!pairs.has(key)))fail('EXPORT_INVALID_REFERENCE',p);
       }
       unique(surface.sections.flatMap(section=>section.cabinetIds),p);
       for(const section of surface.sections){

@@ -9,6 +9,7 @@
   const mm = (value,fallback)=>Math.round(Number(value)*10)||fallback;
   const horizontal = surface=>surface.kind!=='wall' && surface.plane!=='vertical';
   const frontClearanceMm = 30;
+  const supportTop = ({p,dim})=>p.elevation+dim.height;
 
   function onWall(kind,wallId,room,plane){
     const bottom = mm(room.settings?.bottomHeight,820);
@@ -47,9 +48,21 @@
     return groups.sort((a,b)=>a[0].p.along-b[0].p.along || a[0].p.elevation-b[0].p.elevation);
   }
 
+  function countertopRuns(rows){
+    const groups = [];
+    for(const row of [...rows].sort((a,b)=>a.p.along-b.p.along || supportTop(a)-supportTop(b))){
+      const last = groups.at(-1);
+      if(last && supportTop(last[0])===supportTop(row))last.push(row);
+      else groups.push([row]);
+    }
+    return groups;
+  }
+
   function fit(kind,room,ids,plane,legacyDepth=false){
-    const groups = supports(room,ids).flatMap(([wallId,rows])=>
-      kind==='led' ? ledRuns(rows).map(run=>[wallId,run]) : [[wallId,rows]]);
+    const groups = supports(room,ids).flatMap(([wallId,rows])=>{
+      const runs = kind==='led' ? ledRuns(rows) : kind==='countertop' ? countertopRuns(rows) : [rows];
+      return runs.map(run=>[wallId,run]);
+    });
     const sections = groups.map(([wallId,rows])=>{
       const section = onWall(kind,wallId,room,plane);
       const along = Math.min(...rows.map(({p})=>p.along));
@@ -57,18 +70,20 @@
       const inset = Math.min(...rows.map(({p})=>p.inset));
       const depth = kind==='countertop' && !legacyDepth ? section.depth : Math.max(...rows.map(({p,dim})=>p.inset+dim.depth))-inset;
       const bottom = Math.min(...rows.map(({p})=>p.elevation));
-      const top = Math.max(...rows.map(({p,dim})=>p.elevation+dim.height));
+      const top = Math.max(...rows.map(supportTop));
       if(!horizontal({kind,plane})) return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,elevation:kind==='led'?bottom:top};
       return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,inset,depth,
         elevation:kind==='led'?bottom-section.height:top};
     });
     // A perpendicular run starting at the same corner meets the face of the first run.
     if(kind==='countertop'){
-      const walls = room.drawing2d.walls, byWall = new Map(sections.map(section=>[section.wallId,section]));
+      const walls = room.drawing2d.walls;
       for(let i=1;i<walls.length;i++){
-        const back = byWall.get(walls[i-1].id), side = byWall.get(walls[i].id);
-        if(!back || !side || back.elevation!==side.elevation || back.inset!==0 || side.inset!==0) continue;
-        if(back.along+back.length!==walls[i-1].length || back.length<side.depth || side.along!==0 || side.length<=back.depth) continue;
+        const previous = walls[i-1];
+        const back = sections.find(row=>row.wallId===previous.id && !row.inset && row.along+row.length===previous.length);
+        const side = back && sections.find(row=>row.wallId===walls[i].id && !row.inset && row.along===0
+          && row.elevation===back.elevation && back.length>=row.depth && row.length>back.depth);
+        if(!side)continue;
         side.along = back.depth;
         side.length -= back.depth;
       }
@@ -100,9 +115,11 @@
     const adjusted = sections.map(section=>({...section}));
     for(let i=1;i<walls.length;i++){
       const a = walls[i-1], b = walls[i];
-      const left = before.find(row=>row.wallId===a.id), right = before.find(row=>row.wallId===b.id);
-      const nextLeft = adjusted.find(row=>row.wallId===a.id), nextRight = adjusted.find(row=>row.wallId===b.id);
+      const left = before.find(row=>row.wallId===a.id && row.along+row.length===a.length);
+      const right = left && before.find(row=>row.wallId===b.id && row.along===left.depth && row.elevation===left.elevation);
+      const nextLeft = left && adjusted[before.indexOf(left)], nextRight = right && adjusted[before.indexOf(right)];
       if(!left || !right || !nextLeft || !nextRight || right.along!==left.depth) continue;
+      if(nextLeft.wallId!==left.wallId || nextRight.wallId!==right.wallId)continue;
       if(left.inset || right.inset || nextLeft.inset || nextRight.inset) continue;
       if(left.elevation!==right.elevation || nextLeft.elevation!==nextRight.elevation
         || left.along+left.length!==a.length || nextLeft.along+nextLeft.length!==a.length || nextLeft.length<nextRight.depth) continue;
@@ -134,14 +151,25 @@
       const previous = surface.sections.find(row=>row.wallId===section.wallId && row.cabinetIds.some(id=>section.cabinetIds.includes(id)))
         || surface.sections.find(row=>row.cabinetIds.some(id=>section.cabinetIds.includes(id)));
       if(previous?.offsets){
-        section.offsets = previous.offsets;
+        section.offsets = {...previous.offsets};
+        if(surface.kind==='countertop'){
+          section.offsets.elevation = 0;
+          if(previous.wallId!==section.wallId || previous.cabinetIds.length!==section.cabinetIds.length
+            || previous.cabinetIds.some(id=>!section.cabinetIds.includes(id))){
+            section.offsets.along = 0;
+            section.offsets.length = 0;
+          }
+        }
         for(const key of keys) section[key] += section.offsets[key];
+      }else if(surface.kind==='countertop'){
+        section.offsets = Object.fromEntries(keys.map(key=>[key,0]));
       }
       if(!keys.every(key=>Number.isSafeInteger(section[key])) || [section.length,section.depth,section.height].some(value=>value<=0)) return null;
     }
     // An unplaced support is still linked so placing it again can pick up the panel.
     for(const id of ids) if(!supported.has(id)) sections[0].cabinetIds.push(id);
-    return {...surface,sections:[...sections,...surface.sections.filter(section=>!section.cabinetIds.length)]};
+    const next = {...surface,sections:[...sections,...surface.sections.filter(section=>!section.cabinetIds.length)]};
+    return surface.kind==='countertop' ? FC.drawingCountertopJoints.retainWork(surface,next,room.drawing2d.walls) : next;
   }
 
   function changes(before,after,changed){
@@ -169,11 +197,12 @@
       along:'początek',inset:'odsunięcie',elevation:'od podłogi'};
     const remaining = [...before.sections], lines = [];
     for(const section of after.sections){
-      const index = remaining.findIndex(row=>row.wallId===section.wallId);
+      const index = remaining.findIndex(row=>row.wallId===section.wallId && (row.cabinetIds.some(id=>section.cabinetIds.includes(id))
+        || !row.cabinetIds.length && !section.cabinetIds.length));
       const original = index<0 ? null : remaining.splice(index,1)[0];
       const changes = original ? Object.keys(labels).filter(key=>section[key]!==original[key])
         .map(key=>`${labels[key]} ${original[key]} → ${section[key]} mm`).join(', ')
-        : `nowy odcinek ${section.length} × ${flat?section.depth:section.height} mm`;
+        : `nowy odcinek ${section.length} × ${flat?section.depth:section.height} mm, od podłogi ${section.elevation} mm`;
       if(changes) lines.push(`${names[before.kind]} · ${wallName(section.wallId,walls)} — ${changes}`);
     }
     for(const section of remaining) lines.push(`${names[before.kind]} · ${wallName(section.wallId,walls)} — odcinek znika po dopasowaniu`);

@@ -12,8 +12,9 @@
   }
 
   function edit(surface,room){
-    if(room)surface={...surface,sections:FC.drawingSurfaces.ledSections(surface,room)};
-    const ids = FC.drawingSurfaces.anchors(surface);
+    const M = FC.drawingSurfaces, ids = M.anchors(surface);
+    if(room && surface.kind==='countertop' && ids.length)surface=M.refit(surface,room)||surface;
+    if(room && surface.kind==='led')surface={...surface,sections:M.ledSections(surface,room)};
     return {...structuredClone(surface),ids,wallId:surface.sections[0].wallId,source:ids.length?'cabinet':'wall'};
   }
 
@@ -98,11 +99,13 @@
     for(const [index,section] of draft.sections.entries()){
       const horizontal = M.horizontal(draft);
       const group = node('fieldset',{class:'drawing2d-surface-size'});
-      group.append(node('legend',{},G.wallName(section.wallId,walls)+(draft.kind==='led'?` · ${section.along} mm`:'')));
+      const onSameWall = draft.sections.filter(row=>row.wallId===section.wallId);
+      group.append(node('legend',{},G.wallName(section.wallId,walls)+(onSameWall.length>1?` · od ${section.along} mm`:'')));
       field(group,'Od początku ściany','along'+index,section.along);
       field(group,'Długość','length'+index,section.length,1);
       field(group,'Odsunięcie od ściany','inset'+index,section.inset);
       field(group,'Od podłogi','elevation'+index,section.elevation);
+      if(draft.kind==='countertop' && section.cabinetIds.length)group.querySelector('[name=elevation'+index+']').readOnly=true;
       field(group,horizontal?'Głębokość':'Grubość','depth'+index,section.depth,1);
       field(group,horizontal?'Grubość':'Wysokość','height'+index,section.height,1);
       if(draft.kind==='countertop'&&draft.source==='wall'&&draft.sections.length>1)
@@ -116,7 +119,7 @@
           fields.append(button('Dodaj odcinek • '+G.wallName(wall),'add-counter-section',wall.id));
       }
     }
-    FC.realizationDrawingView?.surfaceForm(fields,draft);
+    FC.realizationDrawingView?.surfaceForm(fields,draft,walls);
     if(draft.id) fields.append(button('Usuń z rysunku','remove-surface',draft.id));
     const footer = submitBar(draft.id?'Zastosuj':'Dodaj do rysunku');
     footer.querySelector('button').disabled = !draft.sections.length;
@@ -165,6 +168,7 @@
     const M = FC.drawingSurfaces;
     const sections = draft.sections.map((section,index)=>{
       const fields = Object.fromEntries(M.keys.map(key=>[key,Number(data.get(key+index))]));
+      if(draft.kind==='countertop' && section.cabinetIds.length)fields.elevation=section.elevation;
       return {...section,...fields};
     });
     const work=FC.realizationDrawingView?.readSurface(draft,data),materialId=data.get('surfaceMaterial')||'';

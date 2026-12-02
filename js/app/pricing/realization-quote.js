@@ -47,7 +47,9 @@
     addFacts(total,'silicone',n(work.silicone));
     if(surface.kind==='countertop'){
       addFacts(total,'countertop',length);
-      const joints=surface.connections?countertop?.joints.filter(joint=>joint.configured&&joint.work!=='none')||[]:work.joints||[];
+      const joints=surface.connections||countertop?.stepped
+        ? countertop?.joints.filter(joint=>joint.configured&&joint.work!=='none')||[]
+        : work.joints||[];
       for(const joint of joints){
         addFacts(total,'countertop_join');
         if(joint.work==='ready') continue;

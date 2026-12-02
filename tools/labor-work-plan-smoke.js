@@ -216,6 +216,15 @@ test('right-angle countertop seams independently govern blank sizes and bearing 
  const minutes=(id,expected)=>near(work.find(row=>row.id==='realization_'+id).hours*60,expected);
  minutes('joint_prep_workshop',30);minutes('joint_workshop',60);minutes('bolt_workshop',60);
  minutes('joint_prep_site',30);minutes('joint_site',60);minutes('bolt_site',45);minutes('countertop_join',60);
+ const stepped={...surface,sections:surface.sections.map((row,index)=>index===1?{...row,elevation:800}:row)};
+ const resolved=f.drawingCountertopJoints.resolve(stepped,drawing.walls);
+ assert.equal(resolved.joints.length,0);
+ assert.equal(resolved.pieces.map(row=>row.length).join(','),'2300,2200,1800');
+ for(const candidate of [stepped,{...stepped,connections:undefined,work:{joints:[{depth:600,work:'workshop'}]}}]){
+  const priced=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:{kuchnia:{drawing2d:{...drawing,surfaces:[candidate]}}},
+   stock:r.rates(),settings:{visits:[],payments:[],cutting:{}}});
+  assert.equal(priced.work.some(row=>/realization_(countertop_join|joint_|bolt_)/.test(row.id)),false);
+ }
 });
 test('full-length stock compares both shelf directions without rotating locked cuts',()=>{
  const r=setup(),f=r.FC;

@@ -74,6 +74,36 @@
         const base=M.alignBodies(counter,room).find(row=>row.cabinetId==='base');
         H.assert(counter.sections[0].depth===600&&base.inset===20&&G.size(cabinets.at(-1),0,room).depth===550,'Korpus nie ma 30 mm do przodu blatu');
       }),
+      H.makeTest('Rysunek','Różne wysokości pod blatem','Faktyczne górne krawędzie wyznaczają odcinki, także przy połączeniu narożnym.',()=>{
+        const M=FC.drawingSurfaces;
+        const support=(id,width,height)=>({id,type:'stojąca',width,height,depth:55});
+        const place=(cabinetId,wallId,along)=>({cabinetId,wallId,along,inset:0,elevation:0,rotation:0});
+        const corners=[{...walls[0],length:1800},walls[1]];
+        const cabinets=[support('high',120,82),support('side',120,82),support('low',60,72)];
+        const room={cabinets,settings:{bottomHeight:88,legHeight:10,counterThickness:3.8},
+          drawing2d:{version:1,walls:corners,placements:[place('high',1,600),place('side',2,0),place('low',1,0)]}};
+        const fitted=M.fit('countertop',room,cabinets.map(row=>row.id));
+        const signature=sections=>JSON.stringify(sections.map(row=>[row.wallId,row.along,row.elevation,row.length]));
+        H.assert(M.onWall('countertop',1,room).elevation===880&&signature(M.fit('countertop',room,['low']))==='[[1,0,720,600]]',
+          'Sugerowana wysokość pomieszczenia przestawiła blat nad niższą szafką');
+        H.assert(signature(fitted)==='[[1,0,720,600],[1,600,820,1200],[2,600,820,600]]','Blaty nie oparły się na właściwych szafkach');
+        const surface={id:'step-counter',kind:'countertop',frontClearanceMm:30,sections:M.withOffsets('countertop',room,fitted),
+          connections:{'1-2':{mode:'left',work:'workshop'}}};
+        FC.projectExportContract.validateDrawing({...room.drawing2d,surfaces:[surface]},cabinets);
+        const plan=FC.drawingCountertopJoints.resolve(surface,corners);
+        H.assert(signature(plan.pieces)===signature(fitted)&&plan.joints.length===1&&plan.joints[0].configured,
+          'Rozkrój zgubił jeden poziom lub utracił połączenie równych odcinków');
+        const sameTop=FC.drawingCountertopJoints.resolve({...surface,connections:{'1-2':{mode:'miter',work:'workshop'}}},corners);
+        H.assert(sameTop.joints.length===1&&sameTop.joints[0].mode==='miter','Brak połączenia skośnego na równych blatach');
+        const differentTop=FC.drawingCountertopJoints.resolve({...surface,sections:surface.sections.map(row=>
+          row.wallId===2?{...row,elevation:720}:row)},corners);
+        H.assert(differentTop.pieces.length===3&&differentTop.joints.length===0,'Blaty na różnych poziomach dostały wcinkę');
+        const raised={...surface,sections:surface.sections.map(row=>({...row,elevation:row.elevation+10,offsets:{...row.offsets,elevation:10}}))};
+        H.assert(signature(M.refit(raised,room).sections)===signature(fitted),'Dopasowanie zachowało szczelinę nad podporami');
+        const edited=FC.drawingSurfaceControls.edit(surface,room);
+        const form=FC.drawingSurfaceControls.form(edited,{items:[],walls:corners,room});
+        H.assert(form.elements.elevation0.readOnly&&Number(form.elements.elevation0.value)===720,'Formularz pozwala odsunąć blat od zaznaczonej podpory');
+      }),
       H.makeTest('Rysunek','Fronty sprzętów','Grafika pokazuje rzeczywiste wymiary frontu, a sprzęt pod nim jest widoczny.',()=>{
         const base={width:60,height:82,depth:55,frontCount:1,type:'stojąca'};
         const room={settings:{legHeight:10}};
