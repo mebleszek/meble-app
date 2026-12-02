@@ -123,11 +123,11 @@
     svg('title',{},group,[item.label,...(warnings.get(p.cabinetId)||[])].join(' '));
   }
 
-  function surfaceBoxes({walls,wall,room,surfaces=[]}){
+  function surfaceBoxes({walls,wall,surfaces=[]}){
     const G = FC.drawingGeometry, byWall = new Map(walls.map(row=>[row.id,row]));
     return surfaces.flatMap(surface=>(surface.kind==='countertop'
       ? FC.drawingCountertopJoints.resolve(surface,walls).pieces
-      : FC.drawingSurfaces.ledSections(surface,room)).flatMap(section=>{
+      : surface.sections).flatMap(section=>{
       const support = byWall.get(section.wallId);
       if(!support || (wall && wall.id!==section.wallId)) return [];
       const box = wall ? {left:section.along,right:section.along+section.length,
@@ -162,7 +162,9 @@
       for(const joint of FC.drawingCountertopJoints?.resolve(surface,options.walls).joints||[]){
         const {outer,inner}=joint;
         const title=FC.drawingCountertopJoints.modes[joint.mode]+' • '+Math.round(joint.length)+' mm';
-        const target=surface.preview?canvas:svg('g',{'data-counter-joint':surface.id+'|'+joint.id,role:'button',tabindex:0,'aria-label':title},canvas);
+        const attrs={'data-drawing-layer':'countertop'};
+        if(!surface.preview)Object.assign(attrs,{'data-counter-joint':surface.id+'|'+joint.id,role:'button',tabindex:0,'aria-label':title});
+        const target=svg('g',attrs,canvas);
         line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-surface-seam');
         if(!surface.preview){
           line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-joint-hit');

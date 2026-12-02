@@ -39,7 +39,7 @@
     const work=surface.work||{glued:surface.kind==='wall',lighting:{enabled:surface.kind==='led'}};
     if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
     const countertop=surface.kind==='countertop'?FC.drawingCountertopJoints?.resolve(surface,room.drawing2d?.walls):null;
-    const sections=countertop?.pieces||FC.drawingSurfaces?.ledSections(surface,room)||surface.sections||[];
+    const sections=countertop?.pieces||surface.sections||[];
     const length=metre(sections.reduce((sum,row)=>sum+n(row.length),0));
     if(!(length>0))return;
     const templates=work.templates?.length||0;

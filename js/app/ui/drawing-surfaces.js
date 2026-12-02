@@ -91,21 +91,6 @@
     return sections;
   }
 
-  function ledSections(surface,room){
-    if(surface.kind!=='led' || !room?.drawing2d?.placements)return surface.sections;
-    return surface.sections.flatMap(section=>{
-      if((section.cabinetIds?.length||0)<2)return [section];
-      const fitted = fit('led',room,section.cabinetIds,surface.plane).filter(run=>run.wallId===section.wallId);
-      if(fitted.length<2)return [section];
-      const offsets = section.offsets || {};
-      return fitted.map(run=>{
-        const geometry = Object.fromEntries(keys.map(key=>[key,run[key]+(offsets[key]||0)]));
-        if(geometry.length<=0 || geometry.depth<=0 || geometry.height<=0)return run;
-        return {...run,...geometry,offsets};
-      });
-    });
-  }
-
   function anchors(surface){
     return [...new Set(surface.sections.flatMap(section=>section.cabinetIds))];
   }
@@ -252,5 +237,5 @@
     });
   }
 
-  FC.drawingSurfaces = {names,keys,horizontal,anchors,onWall,fit,refit,ledSections,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies};
+  FC.drawingSurfaces = {names,keys,horizontal,anchors,onWall,fit,refit,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies};
 })(window);

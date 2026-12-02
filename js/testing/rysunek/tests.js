@@ -103,6 +103,13 @@
         const edited=FC.drawingSurfaceControls.edit(surface,room);
         const form=FC.drawingSurfaceControls.form(edited,{items:[],walls:corners,room});
         H.assert(form.elements.elevation0.readOnly&&Number(form.elements.elevation0.value)===720,'Formularz pozwala odsunąć blat od zaznaczonej podpory');
+        H.assert(form.querySelector('button[type=submit]').classList.contains('drawing2d-primary'),'Domyślne zatwierdzenie uruchamia wyrównanie');
+        const canvas=FC.drawingCanvas.paint(root.document.createElement('div'),{
+          walls:FC.drawingGeometry.walls(room.drawing2d),items:[],obstacles:[],surfaces:[surface],mode:'outline',zoom:100
+        });
+        const seam=canvas.querySelector('[data-counter-joint]');
+        FC.drawingEditorControls.setLayer(canvas,'countertop',false);
+        H.assert(seam?.style.display==='none','Ukrycie blatów pozostawiło widoczny styk');
       }),
       H.makeTest('Rysunek','Fronty sprzętów','Grafika pokazuje rzeczywiste wymiary frontu, a sprzęt pod nim jest widoczny.',()=>{
         const base={width:60,height:82,depth:55,frontCount:1,type:'stojąca'};

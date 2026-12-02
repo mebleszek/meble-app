@@ -174,7 +174,7 @@
       aside.append(tabs);
       const content = node('div',{class:'drawing2d-panel-content'});
       if(state.panel==='cabinet-list') content.append(cabinetList());
-      else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall,room));
+      else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall));
       else if(state.panel==='realization-finish') content.append(FC.realizationDrawingView.finishForm(state.finishDraft||drawing.finish));
       else if(state.panel==='counter-joint'&&state.joint)content.append(surfaceUI.jointForm(state.joint.surface,state.joint.joint,state.joint.resolved,walls));
       else if(state.surface) content.append(surfaceUI.form(state.surface,{items,walls,room}));

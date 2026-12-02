@@ -14,11 +14,10 @@
   function edit(surface,room){
     const M = FC.drawingSurfaces, ids = M.anchors(surface);
     if(room && surface.kind==='countertop' && ids.length)surface=M.refit(surface,room)||surface;
-    if(room && surface.kind==='led')surface={...surface,sections:M.ledSections(surface,room)};
     return {...structuredClone(surface),ids,wallId:surface.sections[0].wallId,source:ids.length?'cabinet':'wall'};
   }
 
-  function list(drawing,hasWall,room){
+  function list(drawing,hasWall){
     const {node,button} = FC.drawingEditorControls, M = FC.drawingSurfaces;
     const list = node('div',{class:'drawing2d-cabinet-list'});
     list.append(node('h3',{},'Blaty i panele'));
@@ -28,7 +27,7 @@
       list.append(action);
     }
     for(const surface of drawing.surfaces||[]){
-      const count = M.ledSections(surface,room).length;
+      const count = surface.sections.length;
       const action = button(M.names[surface.kind],'edit-surface',surface.id);
       action.append(node('small',{},count===1 ? FC.drawingGeometry.wallName(surface.sections[0].wallId,drawing.walls) : count+' odcinki'));
       list.append(action);
@@ -124,7 +123,7 @@
     const footer = submitBar(draft.id?'Zastosuj':'Dodaj do rysunku');
     footer.querySelector('button').disabled = !draft.sections.length;
     if(draft.kind==='countertop' && draft.source==='cabinet' && draft.ids.length)
-      footer.prepend(node('button',{type:'submit',name:'align'},'Wyrównaj korpusy do blatu'));
+      footer.append(node('button',{type:'submit',name:'align'},'Wyrównaj korpusy do blatu'));
     form.append(fields,footer);
     syncMaterial(form,draft,room);
     return form;
