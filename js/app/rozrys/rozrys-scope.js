@@ -182,16 +182,18 @@
           if(!sourceMaterial) continue;
           const resolved = typeof cfg.resolveRozrysPartFromSource === 'function' ? cfg.resolveRozrysPartFromSource(p) : null;
           if(!resolved) continue;
-          const w = resolved.w;
-          const h = resolved.h;
+          const allowance=p.cutAllowance;
+          const [w,h]=allowance?FC.cutAllowance.blank(resolved.w,resolved.h,allowance,resolved.direction==='vertical'):[resolved.w,resolved.h];
           if(!(w > 0 && h > 0)) continue;
           const qty = resolved.qty;
           if(!(qty > 0)) continue;
           const isFront = (String(resolved.name || '').trim() === 'Front') || !!(typeof cfg.isFrontMaterialKey === 'function' && cfg.isFrontMaterialKey(sourceMaterial));
           const catalogMaterial=FC.catalogSelectors?.findSheetMaterial(resolved.materialKey);
           const materialKey = catalogMaterial?catalogMaterial.name:resolved.materialKey;
-          const name = resolved.name;
-          const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:'');
+          const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.partLabels):'';
+          const name = note?resolved.name+' • '+note:resolved.name;
+          const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:'')
+            +(FC.cutAllowance?.key(allowance)||'');
           const group = ensureGroup(materialKey);
           group.sourceMaterials.add(sourceMaterial);
           group.rooms.add(room);
@@ -202,6 +204,7 @@
           } else {
             map.set(key, {
               ...(provenance ? provenance.copy(p) : {}),
+              ...(allowance?{cutAllowance:allowance}:{}),
               name,
               w,
               h,

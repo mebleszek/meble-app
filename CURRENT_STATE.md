@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Naddatek do docinki — 02.12.2026
+
+- **USTALONE** — długość i położenie po montażu opisuje RYSUNEK. Osobne wartości w milimetrach wskazują krawędzie do docinki. ROZRYS i nowa WYCENA używają wymiaru przed docinką, również wtedy, gdy potrzeba dodatkowej sztuki materiału.
+- **WDROŻONE** — naddatek na odcinkach blatów, paneli LED i ściennych, blend, boków obcych oraz formatek montażowych z RYSUNKU. W zakładce MATERIAŁ naddatek zapisuje się przy roli formatki szafki lub zestawu. Wartość zero oznacza wymiar montażowy. Naddatek jest częścią projektu i nie zmienia wymiarów montażowych, połączeń blatów, klasyfikacji PCV ani reguł robocizny.
+- **WIDOK** — przełącznik „Wymiary” pokazuje lub ukrywa wymiarowanie oraz oznaczenia naddatków. Nazwy ścian i obrysy pozostają widoczne.
+
 ## Blaty i domyślne materiały — 02.12.2026
 
 - **CENNIK** — [SWISS KRONO Dąb Artisan D4225 OV](https://sklep.swisskrono.pl/produkt/d4225-ov-dab-artisan-probka-blatu/) z kierunkiem słoja i [EGGER Marmur Crystal F800 ST9](https://www.egger.com/pl/meble-i-aranzacja-wnetrz/dekory/F800_9) bez kierunku. Oba mają format 4100 × 600 × 38 mm, rozliczenie za sztukę i edytowalne ceny startowe brutto 533 zł oraz 666,65 zł. Źródła cen z 02.12.2026 to [Kosmaz](https://kosmaz.pl/pl/sklep/produkty/blaty-laminowane-kuchenne/blat-kuchenny-dab-artisan-d4225ov-38x4100x600%2C13%2C10377) i [Meble.pl](https://www.meble.pl/p5877475%2Cblat-egger-f800-st9-marmur-crystal-4100x600x38-mm.html).

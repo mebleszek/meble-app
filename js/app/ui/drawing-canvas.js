@@ -23,23 +23,30 @@
   function label(parent,x,y,text,kind='drawing2d-label'){
     return svg('text',{x,y,class:kind,'text-anchor':'middle'},parent,text);
   }
+  function dimension(node){
+    node.setAttribute('data-drawing-layer','dimensions');
+    return node;
+  }
 
   function planWall(canvas,wall){
     const G = FC.drawingGeometry;
     const start = G.toPlan(wall,0,0), end = G.toPlan(wall,wall.length,0);
     line(canvas,start.x,start.y,end.x,end.y,'drawing2d-wall');
     const midpoint = G.toPlan(wall,wall.length/2,-115);
-    const caption = label(canvas,midpoint.x,midpoint.y,`${G.wallName(wall)} · ${wall.length} mm`);
+    const caption = label(canvas,midpoint.x,midpoint.y,G.wallName(wall));
+    dimension(svg('tspan',{},caption,` · ${wall.length} mm`));
     if(!wall.dx) caption.setAttribute('transform',`rotate(-90 ${midpoint.x} ${midpoint.y})`);
   }
 
   function elevationWall(canvas,wall){
     svg('rect',{x:0,y:0,width:wall.length,height:wall.height,class:'drawing2d-elevation-wall'},canvas);
-    line(canvas,0,wall.height+80,wall.length,wall.height+80,'drawing2d-dimension');
-    line(canvas,0,wall.height+42,0,wall.height+115,'drawing2d-dimension');
-    line(canvas,wall.length,wall.height+42,wall.length,wall.height+115,'drawing2d-dimension');
-    label(canvas,wall.length/2,wall.height+142,`${wall.length} mm`);
-    label(canvas,wall.length/2,-65,`${FC.drawingGeometry.wallName(wall)} · wysokość ${wall.height} mm`);
+    const markings=dimension(svg('g',{},canvas));
+    line(markings,0,wall.height+80,wall.length,wall.height+80,'drawing2d-dimension');
+    line(markings,0,wall.height+42,0,wall.height+115,'drawing2d-dimension');
+    line(markings,wall.length,wall.height+42,wall.length,wall.height+115,'drawing2d-dimension');
+    label(markings,wall.length/2,wall.height+142,`${wall.length} mm`);
+    const caption=label(canvas,wall.length/2,-65,FC.drawingGeometry.wallName(wall));
+    dimension(svg('tspan',{},caption,` · wysokość ${wall.height} mm`));
   }
 
   function itemBox(item,wall){
@@ -118,7 +125,7 @@
       FC.cabinetAppearanceSvg?.elevation(group,c,{left,right,top,bottom},{room,style:appearance?.[FC.cabinetAppearance.key(c)],showFronts:p.rotation===0});
     }
     if(right-left>=350 && bottom-top>=180){
-      label(group,(left+right)/2,(top+bottom)/2+16,`${dimensions.span} mm`,'drawing2d-cabinet-label');
+      dimension(label(group,(left+right)/2,(top+bottom)/2+16,`${dimensions.span} mm`,'drawing2d-cabinet-label'));
     }
     svg('title',{},group,[item.label,...(warnings.get(p.cabinetId)||[])].join(' '));
   }
@@ -144,7 +151,8 @@
       const {left,right,top,bottom} = box;
       const name = M.names[surface.kind], width = right-left, height = bottom-top;
       const nameAndWall = name+' · '+FC.drawingGeometry.wallName(support);
-      const attributes = {'data-drawing-layer':surface.kind,class:`drawing2d-surface drawing2d-surface-${surface.kind}${surface.id===options.selectedSurface?' is-selected':''}`};
+      const styleKind=M.isFittingPart(surface.kind)?'wall':surface.kind;
+      const attributes = {'data-drawing-layer':styleKind,class:`drawing2d-surface drawing2d-surface-${styleKind}${surface.id===options.selectedSurface?' is-selected':''}`};
       if(surface.preview) attributes.class += ' is-preview';
       else Object.assign(attributes,{'data-surface':surface.id,role:'button',tabindex:0,
         'aria-label':nameAndWall,'aria-pressed':surface.id===options.selectedSurface});
@@ -154,7 +162,24 @@
         svg('polygon',{points,class:'drawing2d-surface-face'},group);
       }else svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
       if(options.wall && width>=350 && height>=150) label(group,(left+right)/2,(top+bottom)/2,name);
-      svg('title',{},group,`${nameAndWall} · ${section.length} × ${M.horizontal(surface)?section.depth:section.height} mm`);
+      const flat=M.horizontal(surface),size=`${section.length} × ${flat?section.depth:section.height} mm`;
+      const allowance=FC.cutAllowance?.note(section.cutAllowance,FC.cutAllowance.drawingLabels(flat));
+      if(allowance){
+        const points=options.wall
+          ? [{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}]
+          : FC.drawingCountertopJoints.contour({frontStart:0,frontEnd:0,...section},support);
+        const edgePoints={start:[0,3],end:[1,2],near:[0,1],far:[3,2]};
+        for(const [edge,mm] of Object.entries(section.cutAllowance)){
+          if((edge==='near'||edge==='far')&&!!options.wall===flat)continue;
+          const [a,b]=edgePoints[edge].map(i=>points[i]);
+          const marker=dimension(line(group,a.x,a.y,b.x,b.y,'drawing2d-cut-allowance-edge'));
+          marker.setAttribute('data-cut-allowance-edge',edge);
+          svg('title',{},marker,FC.cutAllowance.note({[edge]:mm},FC.cutAllowance.drawingLabels(flat)));
+        }
+      }
+      if(allowance&&surface.id===options.selectedSurface)
+        dimension(label(group,(left+right)/2,(top+bottom)/2,`${size} · ${allowance}`));
+      svg('title',{},group,[nameAndWall,size,allowance].filter(Boolean).join(' · '));
     }
     if(options.wall) return;
     for(const surface of options.surfaces||[]){
@@ -210,7 +235,8 @@
     svg('polygon',{points:`${tip.x},${tip.y} ${tip.x-95*dx-45*dy},${tip.y-95*dy+45*dx} ${tip.x-95*dx+45*dy},${tip.y-95*dy-45*dx}`,
       class:'drawing2d-preview-arrow'},group);
     const mid = G.toPlan(wall,wall.length/2,-115);
-    const caption = label(group,mid.x,mid.y,hasLength?`${G.wallName(wall.id)} · ${wall.length} mm`:'Wpisz długość');
+    const caption = label(group,mid.x,mid.y,hasLength?G.wallName(wall.id):'Wpisz długość');
+    if(hasLength)dimension(svg('tspan',{},caption,` · ${wall.length} mm`));
     if(!wall.dx) caption.setAttribute('transform',`rotate(-90 ${mid.x} ${mid.y})`);
   }
 

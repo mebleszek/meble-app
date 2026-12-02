@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   const FC = root.FC = root.FC || {}, doc = root.document;
-  const layers = {lower:'Dolne szafki',countertop:'Blaty',upper:'Górne szafki',led:'LED-y',module:'Moduły'};
+  const layers = {lower:'Dolne szafki',countertop:'Blaty',upper:'Górne szafki',led:'LED-y',module:'Moduły',dimensions:'Wymiary'};
   const cabinetLayer = cabinet=>cabinet.type==='moduł'?'module':cabinet.type==='wisząca'?'upper':'lower';
   function node(tag,attrs={},text){
     const element = doc.createElement(tag);

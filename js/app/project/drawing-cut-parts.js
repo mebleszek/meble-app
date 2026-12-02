@@ -11,7 +11,8 @@
       const room=project?.[roomId];
       for(const surface of room?.drawing2d?.surfaces||[]){
         const id=FC.drawingMaterials.reference(surface,room);
-        if(!id&&surface.kind==='countertop')fail('DRAWING_MATERIAL_REQUIRED','Wybierz materiał blatu w RYSUNKU, WYWIADZIE lub ustawieniach programu.');
+        if(!id&&(surface.kind==='countertop'||['filler','side','panel'].includes(surface.kind)||surface.sections?.some(row=>row.cutAllowance)))
+          fail('DRAWING_MATERIAL_REQUIRED','Wybierz materiał formatki w RYSUNKU.');
         if(!id)continue;
         const item=FC.catalogSelectors.findSheetMaterial({materialId:id});
         if(!FC.drawingMaterials.accepts(surface.kind,item)||item.id!==id)
@@ -23,12 +24,19 @@
         if(!resolved.valid)fail('DRAWING_COUNTERTOP_CUT_INVALID','Sprawdź wymiary połączeń blatu w RYSUNKU.');
         const material=FC.catalogSelectors.findSheetMaterial(item.name)?.id===id?item.name:id;
         for(const [index,section] of resolved.pieces.entries()){
-          const dimensions=[section.length,countertop?section.depth:section.height];
+          const flat=countertop||surface.kind==='led'&&surface.plane!=='vertical';
+          const nominal=[section.length,flat?section.depth:section.height];
+          const allowance=section.cutAllowance;
+          const dimensions=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
+          if(!dimensions.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');
           const source={roomId,surfaceId:surface.id,wallId:section.wallId,index,materialId:id};
           const sourceSig='rysunek|'+JSON.stringify(source);
-          result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:(countertop?'Blat':'Panel ścienny')+' • '+FC.drawingGeometry.wallName(section.wallId,drawing.walls),
+          const name=(FC.drawingSurfaces?.names[surface.kind]||(countertop?'Blat':'Panel ścienny'))+' • '+FC.drawingGeometry.wallName(section.wallId,drawing.walls);
+          const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.drawingLabels(flat)):'';
+          result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:note?name+' • '+note:name,
             w:dimensions[0],h:dimensions[1],qty:1,sourceSig,grainMode:'default',
-            drawingSource:source,lockRotation:product(item)&&(countertop||item.hasGrain===true)});
+            drawingSource:source,...(allowance?{cutAllowance:allowance}:{}),
+            lockRotation:product(item)&&(countertop||item.hasGrain===true)});
         }
       }
     }
@@ -50,7 +58,7 @@
     return aggregate;
   }
 
-  const signature=part=>part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h;
+  const signature=part=>part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(FC.cutAllowance?.key(part.cutAllowance)||'');
   function validate(selected,current,roomIds,scope){
     const expectedParts=parts(current,roomIds).filter(part=>!scope||(scope.includeCorpus&&(scope.kind!=='material'||scope.material===part.material)));
     const expected=new Map(expectedParts.map(part=>[part.sourceSig,part]));

@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   const FC=root.FC=root.FC||{};
-  const types={countertop:['blat'],wall:['splashback','laminat']};
+  const types={countertop:['blat'],wall:['splashback','laminat'],led:['laminat'],filler:['laminat'],side:['laminat'],panel:['laminat']};
   const rowType=row=>String(row?.materialType||'').toLowerCase();
   function accepts(kind,row){return !!row&&!!types[kind]?.includes(rowType(row));}
   function label(row){
@@ -32,7 +32,7 @@
     return result;
   }
   function normalize(value){
-    return Object.fromEntries(Object.keys(types).filter(kind=>typeof value?.[kind]==='string'&&value[kind].trim())
+    return Object.fromEntries(['countertop','wall'].filter(kind=>typeof value?.[kind]==='string'&&value[kind].trim())
       .map(kind=>[kind,value[kind].trim()]));
   }
   FC.drawingMaterials={accepts,label,programReference,roomReference,reference,options,normalize};

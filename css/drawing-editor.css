@@ -129,6 +129,7 @@
 .drawing2d-surface { --surface-color: #865728; cursor: pointer; }
 .drawing2d-surface-led { --surface-color: #246777; }
 .drawing2d-surface-wall { --surface-color: #665286; }
+.drawing2d-cut-allowance-edge { stroke:#9a550d; stroke-width:2; stroke-dasharray:6 4; vector-effect:non-scaling-stroke; pointer-events:none; }
 .drawing2d-outline .drawing2d-surface { --surface-color: #46595c; }
 .drawing2d-surface-face {
   fill: var(--surface-color);
@@ -145,6 +146,7 @@
 [data-counter-joint]:focus .drawing2d-surface-seam { stroke: var(--drawing-line); stroke-width: 4; }
 .drawing2d-surface-size, .drawing2d-surface-cabinets { margin: 0; min-width: 0; padding: 8px; border: 1px solid var(--drawing-line); }
 .drawing2d-surface-size { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 8px; }
+.drawing2d-surface-size > .drawing2d-surface-size { grid-column:1/-1; }
 .drawing2d-surface-cabinets label { display: flex; align-items: center; gap: 8px; margin: 0; }
 .drawing2d-surface-cabinets strong { display: block; margin-top: 6px; }
 .drawing2d-surface-cabinets input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: 0 0 auto; }

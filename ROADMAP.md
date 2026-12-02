@@ -518,6 +518,8 @@ Osobno zabezpieczyć klucze usług zewnętrznych (np. ORS) — nie trzymać sekr
 
 **Blat dostarczony przez klienta — etap przyszły, decyzja właściciela 02.12.2026.** Przed wdrożeniem ustalić warunki przyjęcia i kontroli materiału, odpowiedzialność za braki lub uszkodzenia oraz dopłatę za obsługę materiału powierzonego. Osobno określić wycenę zamówionych prac, w tym wycięć i montażu. Do tego czasu obowiązuje wybór blatu z cennika.
 
+**Naddatek do docinki — decyzja właściciela 02.12.2026.** Wprowadzać w pełnych milimetrach przy konkretnej krawędzi formatki. RYSUNEK pokazuje wymiar po montażu z oznaczeniem krawędzi, a ROZRYS i WYCENA biorą wymiar powiększony przed docinką. Dotyczy blatów, paneli LED i naściennych, blend, boków obcych oraz innych formatek dobieranych na montażu.
+
 **Ostry i rozwarty kąt między ścianami — odległy etap, niski priorytet.** Najpierw dopracować rysunek i rozliczanie połączeń blatów przy narożnikach ścian 90°. W późniejszym, osobno zatwierdzonym etapie rozszerzyć geometrię ścian o kąty ostre i rozwarte i sprawdzić, jak wpływają na linię łączenia, wymiary prostokątnych odcinków do ROZRYSU oraz liczbę gniazd w WYCENIE. Termin otwarty.
 
 **Odzyskiwanie RYSUNKU 2D.** Każdy wdrożony element rysunku należy do konkretnego projektu i pomieszczenia. „Pobierz najnowszą wersję” ma odtworzyć rysunek z potwierdzonej rewizji. „Zachowaj kopię pomieszczenia” ma zachować jego rysunek i przepiąć odwołania do skopiowanych szafek. WYCENĘ można przeliczyć po odzyskaniu pomieszczenia. ROZRYS formatek pozostaje osobnym modułem.

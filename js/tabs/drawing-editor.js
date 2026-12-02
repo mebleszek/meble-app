@@ -247,6 +247,7 @@
       if(!canvas || !paintOptions.preview) return;
       paintOptions.preview = wallPreview();
       renderer.paintPreview(canvas,paintOptions.preview);
+      if(state.hiddenLayers.has('dimensions'))setLayer(canvas,'dimensions',false);
       const frame = renderer.frame(paintOptions);
       if(camera) camera.refit(frame);
       else canvas.setAttribute('viewBox',frame.join(' '));
@@ -421,6 +422,11 @@
       }
     },true);
     shell.addEventListener('input',event=>{
+      const surfaceForm=event.target.closest('[data-drawing-form="surface"]');
+      if(surfaceForm&&event.target.name.startsWith('cut')){
+        try{state.surface.sections=surfaceUI.readAllowances(state.surface,new FormData(surfaceForm));}catch(_){}
+        return;
+      }
       if(!event.target.closest('[data-drawing-form="wall"]')) return;
       state.wallDraft ??= {};
       state.wallDraft[event.target.name] = event.target.value;
@@ -436,9 +442,16 @@
       const form = event.target.closest('[data-drawing-form="surface"]');
       if(form&&event.target.name==='surfaceMaterial')surfaceUI.syncMaterial(form,state.surface,room);
       if(!form || !['support','source','wallId','plane'].includes(event.target.name) || busy) return;
-      state.surface.materialId=form.elements.surfaceMaterial?.value||'';
-      surfaceUI.setSupports(state.surface,room,new FormData(form));
-      draw();
+      try{
+        const draft={...state.surface,materialId:form.elements.surfaceMaterial?.value||''};
+        surfaceUI.setSupports(draft,room,new FormData(form));
+        state.surface=draft;
+        draw();
+      }catch(error){
+        try{state.surface.sections=surfaceUI.readAllowances(state.surface,new FormData(form));}catch(_){}
+        draw();
+        FC.infoBox?.open({title:'Sprawdź naddatek',message:error.message,okOnly:true});
+      }
     });
     shell.addEventListener('submit',event=>{
       event.preventDefault();

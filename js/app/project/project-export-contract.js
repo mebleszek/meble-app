@@ -101,7 +101,14 @@
     params:shape({presetId:oneOf(['A','C','D']),...fields('w1 w2 w hB hM hTop dBottom dModule blende',numeric)})},['id','presetId','frontCount','params']);
   const front=shape({id:ident,cabId:nullable(ident),setId:nullable(ident),setNumber:nullable(count),...fields('material color',text),width:positive,height:positive,note:text,frontMaterialSource:serializedSource},['id','width','height']);
   const edges=shape(fields('w1 w2 h1 h2',boolean),['w1','w2','h1','h2']);
-  const overrides=dict(dict(shape({edges},['edges'])));
+  const cutAllowance=(value,p)=>{
+    if(!value||!Object.keys(value).length)bad(p);
+    return shape(fields('start end near far',wallMeasure))(value,p);
+  };
+  const overrides=dict(dict((value,p)=>{
+    if(!value?.edges&&!value?.cutAllowance)fail('EXPORT_REQUIRED_FIELD',p+'.edges');
+    return shape({edges,cutAllowance})(value,p);
+  }));
   const production=shape({partOverrides:overrides,cabinetGroupOverrides:overrides,setGroupOverrides:overrides});
   const rowItem=(v,p)=>obj(v)&&v.kind==='cabinet'?shape({kind:oneOf(['cabinet']),id:ident},['kind','id'])(v,p)
     :shape({kind:oneOf(['gap']),id:ident,width:positive,label:text},['kind','id','width'])(v,p);
@@ -122,14 +129,14 @@
   const surfaceGeometry=fields('along inset elevation length depth height',millimeters);
   const surfaceSection=shape({...fields('wallId length depth height',wallMeasure),
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),
-    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry))},
+    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
     sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,silicone:numeric,lighting:led,
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
   });
-  const surface=shape({id:ident,kind:oneOf(['countertop','led','wall']),plane:oneOf(['horizontal','vertical']),
+  const surface=shape({id:ident,kind:oneOf(['countertop','led','wall','filler','side','panel']),plane:oneOf(['horizontal','vertical']),
     sections:array(surfaceSection),work:surfaceWork,materialId:ident,frontClearanceMm:wallOffset,
     connections:dict(shape({mode:oneOf(['left','right','miter']),work:oneOf(['ready','workshop','site','none'])},['mode','work']))},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),

@@ -267,5 +267,38 @@ test('a drawing without an explicit countertop inherits a stocked decor through 
  f.catalogSelectors.getSheetMaterials=()=>[];
  assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
 });
+test('cut-to-fit uses edge allowances in the stock count and keeps the installed dimensions',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['project/project-cut-allowance','ui/drawing-materials','ui/drawing-surfaces','ui/drawing-countertop-joints','project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine','wycena/wycena-core-material-plan'])r.load('js/app/'+file+'.js');
+ const oak={id:'m_worktop_d4225_ov',name:'Dąb Artisan',materialType:'blat',sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:533,priceUnit:'piece',hasGrain:true};
+ const board={id:'decor',name:'Dekor',materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18,price:240,priceUnit:'sheet'};
+ f.catalogSelectors.getSheetMaterials=()=>[oak,board];
+ f.catalogSelectors.findSheetMaterial=query=>[oak,board].find(row=>[row.id,row.name].includes(query?.materialId||query));
+ f.catalogSelectors.materialFormat=()=>({width:4100,height:600});
+ const section={wallId:1,along:0,inset:0,elevation:820,length:2000,depth:600,height:38,cabinetIds:[]};
+ f.drawingGeometry={wallName:()=> 'A'};
+ const room={cabinets:[],drawing2d:{walls:[],surfaces:['first','second'].map(id=>({id,kind:'countertop',sections:[clone(section)]}))}};
+ const project={kuchnia:room},parts=()=>f.drawingCutParts.parts(project,['kuchnia']);
+ const price=rows=>{
+  const state={unit:'mm',kerf:4};f.drawingCutParts.useFullFormat(state,oak);
+  return f.wycenaCoreMaterialPlan.buildMaterialLine(oak.name,rows,oak,{plan:f.rozrysEngine.computePlan(state,rows)});
+ };
+ assert.equal(price(parts()).total,533);
+ for(const [index,surface] of room.drawing2d.surfaces.entries())surface.sections[0].cutAllowance={[index?'start':'end']:50};
+ const padded=parts();
+ assert.equal(padded.every(p=>p.w===2050&&p.h===600),true);
+ assert.match(padded[0].name,/Koniec odcinka \+50 mm/);
+ assert.equal(price(padded).total,1066);
+ assert.equal(room.drawing2d.surfaces.every(row=>row.sections[0].length===2000),true);
+ room.drawing2d.surfaces[0].sections[0].cutAllowance={start:50};
+ assert.throws(()=>f.drawingCutParts.validate(padded,project,['kuchnia']),{code:'DRAWING_CUT_SOURCE_CHANGED'});
+ for(const kind of ['led','wall','filler','side','panel']){
+  room.drawing2d.surfaces=[{id:'one',kind,materialId:board.id,sections:[{...section,height:350,cutAllowance:{end:30,near:15,far:5}}]}];
+  assert.deepEqual(clone(parts().map(row=>[row.w,row.h])),[[2030,kind==='led'?620:370]]);
+ }
+ assert.equal(f.cutAllowance.valid({end:-1}),false);
+ assert.equal(f.cutAllowance.valid({extra:50}),false);
+ assert.deepEqual(clone(f.cutAllowance.blank(500,700,{start:10,near:20},true)),[520,710]);
+});
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

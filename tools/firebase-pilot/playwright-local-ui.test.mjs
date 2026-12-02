@@ -251,6 +251,17 @@ test('cabinet and fronts survive confirmed project save and Chromium restart', (
   await page.locator('#cabinetModal').waitFor({ state: 'hidden' });
   const draft = await readImage(page);
   assert.equal(JSON.parse(draft.fc_edit_session_v1).active, true);
+  await page.locator('.tab-btn[data-tab="material"]').click();
+  await idle(page);
+  await page.locator('.material-cabinet-accordion .mat-cab-head').first().click();
+  await idle(page);
+  const allowance = page.locator('[data-pcv-owner*="body.side.left"]').getByRole('button',{name:'Naddatek',exact:true});
+  await allowance.click();
+  const dialog=page.getByRole('dialog').filter({hasText:'Naddatek do docinki'});
+  await dialog.locator('[name="end"]').fill('25');
+  await dialog.getByRole('button',{name:'Zapisz',exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  await idle(page);
   await page.locator('#sessionSave').click();
   await page.waitForFunction(() => !window.FC.session.active && !window.FC.applicationStartup.inspect().transactionPending);
   const saved = await readImage(page);
@@ -262,6 +273,7 @@ test('cabinet and fronts survive confirmed project save and Chromium restart', (
   const [cabinet] = room.cabinets;
   assert.deepEqual([cabinet.width, cabinet.height, cabinet.depth], [66, 82, 50]);
   assert.ok(room.fronts.some(front => front.cabId === cabinet.id));
+  assert.deepEqual(room.production.partOverrides[cabinet.id]['body.side.left'],{cutAllowance:{end:25}});
   page = await restart();
   await reopenInvestor(page, investor);
   await page.locator('.investor-room-quick-btn[data-action="open-room"][data-room="' + roomId + '"]').click();

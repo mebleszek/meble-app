@@ -13,7 +13,7 @@ function fixture(){
  r.s.materials.push({name:'HDF',materialType:'hdf',price:20,priceUnit:'m2'},{name:'Obrzeże PCV standard',symbol:'PCV-STD',materialType:'obrzeże',price:3,priceUnit:'mb'},
  {name:'PCV pod kolor frontów',symbol:'PCV-FRONT',materialType:'obrzeże',price:5,priceUnit:'mb'});
  for(const item of r.s.materials){if(item.materialType==='laminat'){item.price=100;item.priceUnit='m2';}}
- for(const file of ['js/app/project/project-pcv-overrides.js','js/app/project/project-pcv-resolver.js','js/app/wycena/wycena-core-utils.js',
+ for(const file of ['js/app/project/project-cut-allowance.js','js/app/project/project-pcv-overrides.js','js/app/project/project-pcv-resolver.js','js/app/wycena/wycena-core-utils.js',
  'js/app/wycena/wycena-core-catalog.js','js/app/wycena/wycena-core-material-plan.js','js/app/optimizer/cut-optimizer.js','js/app/rozrys/rozrys-engine.js','js/app/rozrys/rozrys-cache.js'])load(r,file);
  r.api=r.FC.projectPcvOverrides;r.calc=(rooms=['room'],extra={})=>r.FC.projectPcvResolver.requireCollection(rooms,{...options,...extra});
  r.roz=(rooms=['room'],extra={})=>r.FC.rozrysScope.aggregatePartsForProject(rooms,{...options,...extra,safeGetProject:()=>r.s.projectData,resolveRozrysPartFromSource:r.FC.materialPartOptions.resolvePartForRozrys});
@@ -36,6 +36,27 @@ test('Identical cabinets keep independent PCV and aggregate without double count
  const result=r.calc();near(result.edgeMeters,17.122);
  const left=contributions(rows(result)).filter(c=>c.address.partRoleId==='body.side.left');assert.equal(left.length,2);near(left.find(c=>c.address.cabinetId==='one').meters,1.364);near(left.find(c=>c.address.cabinetId==='two').meters,0.682);
  const agg=r.roz();near(agg.edgeMeters,result.edgeMeters);near(contributions(aggParts(agg)).reduce((n,c)=>n+c.meters,0),result.edgeMeters);
+});
+test('A cut allowance belongs to one side and changes the blank, not PCV or installed geometry',()=>{
+ const r=fixture(),left=address(),right=address('one','body.side.right');
+ const before=r.roz(),witness=aggParts(before).find(p=>p.sourceRefs.some(ref=>ref.partRoleId===left.partRoleId&&ref.cabinetId==='one'));
+ assert.equal(r.api.setAllowance(left,{start:-5}).ok,false);
+ assert.equal(r.api.setAllowance(left,{start:50,far:12}).ok,true);
+ const parts=aggParts(r.roz()),padded=parts.find(p=>p.cutAllowance);
+ assert.deepEqual(clone([padded.w,padded.h]),[witness.w+50,witness.h+12]);
+ assert.match(padded.name,/lewa \+50 mm/);
+ assert.equal(padded.qty,1);
+ assert.equal(r.api.getAllowance(right).cutAllowance,undefined);
+ assert.deepEqual(clone(r.api.getAllowance(left).cutAllowance),{start:50,far:12});
+ assert.equal(r.FC.projectPcvResolver.validatePlanParts(parts,options),true);
+ assert.deepEqual(clone(r.quote().groups),clone(r.roz().groups));
+ assert.equal(r.roz().edgeMeters,before.edgeMeters);
+ assert.equal(r.api.setEdges(left,{w2:true}).ok,true);
+ assert.deepEqual(clone(r.api.getAllowance(left).cutAllowance),{start:50,far:12});
+ const beforeClear=aggParts(r.roz()).find(p=>p.cutAllowance);
+ assert.equal(r.api.setAllowance(left,undefined).ok,true);
+ assert.equal(r.api.get(left).edges.w2,true);
+ assert.throws(()=>r.FC.projectPcvResolver.validatePlanParts([beforeClear],options),{code:'PROJECT_PCV_STALE_GEOMETRY'});
 });
 test('Two rooms and combined scope sum the exact selected contributions',()=>{
  const r=fixture();assert.equal(r.api.setEdges(address(),{w2:true}).ok,true);

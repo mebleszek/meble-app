@@ -388,6 +388,20 @@
         `;
         table.appendChild(row);
 
+        if(source&&isBoard&&FC.materialCutAllowanceView){
+          const button=document.createElement('button');
+          button.type='button';
+          button.className='btn material-row-tools__opts-btn';
+          const note=FC.cutAllowance.note(p.cutAllowance,FC.cutAllowance.partLabels);
+          button.textContent=note?'Naddatek • '+note:'Naddatek';
+          button.addEventListener('click',()=>FC.materialCutAllowanceView.open({
+            address:source,name:p.name+sourceLabel,qty:p.qty,width:Math.round(Number(p.a)*10),height:Math.round(Number(p.b)*10),
+            isCurrent:()=>projectRecordFingerprint(FC.projectStore.getById(source.projectId))===renderedRecord,
+            onSave:()=>{renderCabinets();FC.views?.refreshSessionButtons?.();}
+          }));
+          row.lastElementChild.appendChild(button);
+        }
+
         if(canHavePcv && projectMode && source){
           const config={sig,name:p.name+sourceLabel,material:p.material,aCm:Number(p.a),bCm:Number(p.b),fmtCm,sizeText:`${fmtCm(p.a)} × ${fmtCm(p.b)} cm`};
           row.querySelector('[data-part-options]').addEventListener('click',()=>{

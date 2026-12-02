@@ -4,7 +4,7 @@
 
   function create(room,wallId,kind,selected){
     const M = FC.drawingSurfaces;
-    const byCabinet = kind!=='wall' && room.drawing2d.placements.length>0;
+    const byCabinet = ['countertop','led'].includes(kind) && room.drawing2d.placements.length>0;
     const ids = byCabinet && selected ? [selected] : [];
     const plane = kind==='led' ? (byCabinet?'horizontal':'vertical') : undefined;
     return {kind,plane,wallId,source:byCabinet?'cabinet':'wall',ids,
@@ -83,12 +83,12 @@
       fields.append(label);
     }
 
-    if(FC.drawingMaterials && ['countertop','wall'].includes(draft.kind)){
+    if(FC.drawingMaterials){
       const input=node('select',{name:'surfaceMaterial'});
       const inherited=FC.drawingMaterials.roomReference(draft.kind,room);
       const current=FC.catalogSelectors?.findSheetMaterial(inherited);
       const source=room?.preferences?.surfaceMaterials?.[draft.kind]?'Z WYWIADU':'Z USTAWIEŃ PROGRAMU';
-      const title=current?source+' • '+FC.drawingMaterials.label(current):'Wybierz domyślny materiał';
+      const title=current?source+' • '+FC.drawingMaterials.label(current):'Wybierz materiał';
       for(const row of FC.drawingMaterials.options(draft.kind,title,draft.materialId))input.append(node('option',{value:row.value},row.label));
       input.value=draft.materialId||'';
       const label=node('label',{},'Materiał i dekor');
@@ -108,6 +108,13 @@
       if(draft.kind==='countertop' && section.cabinetIds.length)group.querySelector('[name=elevation'+index+']').readOnly=true;
       field(group,horizontal?'Głębokość':'Grubość','depth'+index,section.depth,1);
       field(group,horizontal?'Grubość':'Wysokość','height'+index,section.height,1);
+      if(FC.cutAllowance){
+        const allowance=node('fieldset',{class:'drawing2d-surface-size'});
+        allowance.append(node('legend',{},'Naddatek do docinki'));
+        const labels=FC.cutAllowance.drawingLabels(horizontal);
+        FC.cutAllowance.edges.forEach((edge,i)=>field(allowance,labels[i],'cut'+index+edge,section.cutAllowance?.[edge]||0,0));
+        group.append(allowance);
+      }
       if(draft.kind==='countertop'&&draft.source==='wall'&&draft.sections.length>1)
         group.append(button('Usuń odcinek','remove-counter-section',section.wallId));
       fields.append(group);
@@ -119,7 +126,7 @@
           fields.append(button('Dodaj odcinek • '+G.wallName(wall),'add-counter-section',wall.id));
       }
     }
-    FC.realizationDrawingView?.surfaceForm(fields,draft,walls);
+    if(!M.isFittingPart(draft.kind))FC.realizationDrawingView?.surfaceForm(fields,draft,walls);
     if(draft.id) fields.append(button('Usuń z rysunku','remove-surface',draft.id));
     const footer = submitBar(draft.id?'Zastosuj':'Dodaj do rysunku');
     footer.querySelector('button').disabled = !draft.sections.length;
@@ -136,7 +143,7 @@
     const item=FC.catalogSelectors?.findSheetMaterial(id);
     const thickness=FC.drawingMaterials?.accepts(draft.kind,item)?Number(item.thicknessMm)||0:0;
     for(const [index] of draft.sections.entries()){
-      const input=form.elements[(draft.kind==='countertop'?'height':'depth')+index];
+      const input=form.elements[(FC.drawingSurfaces.horizontal(draft)?'height':'depth')+index];
       if(input){
         input.readOnly=thickness>0;
         if(thickness>0)input.value=String(thickness);
@@ -145,8 +152,15 @@
   }
 
   function setSupports(draft,room,data){
+    const candidate={...draft,sections:readAllowances(draft,data)};
+    applySupports(candidate,room,data);
+    Object.assign(draft,candidate);
+  }
+
+  function applySupports(draft,room,data){
     const M = FC.drawingSurfaces;
-    if(FC.realizationDrawingView)draft.work=FC.realizationDrawingView.readSurface(draft,data);
+    if(FC.realizationDrawingView&&!M.isFittingPart(draft.kind))draft.work=FC.realizationDrawingView.readSurface(draft,data);
+    const before=draft.sections;
     draft.source = data.get('source');
     const plane = data.get('plane') || undefined, keepPlane = draft.plane===plane;
     if(data.has('frontClearance'))draft.frontClearanceMm=Math.round(Number(data.get('frontClearance'))*10);
@@ -162,16 +176,28 @@
         ? draft.sections : previous && !previous.cabinetIds.length && keepPlane
         ? [{...previous,wallId:draft.wallId}] : [M.onWall(draft.kind,draft.wallId,room,draft.plane)];
     }
+    if(before.some(section=>section.cutAllowance)&&(!keepPlane||!M.carryAllowances(before,draft.sections)))
+      throw Error('Wyzeruj naddatek albo zachowaj dotychczasowe odcinki i orientację.');
+  }
+
+  function readAllowances(draft,data){
+    return draft.sections.map((section,index)=>{
+      const next={...section},allowance=FC.cutAllowance?.fields(data,'cut'+index,section.cutAllowance);
+      if(allowance)next.cutAllowance=allowance;
+      else delete next.cutAllowance;
+      return next;
+    });
   }
 
   function read(draft,room,data){
     const M = FC.drawingSurfaces;
-    const sections = draft.sections.map((section,index)=>{
+    const sections = readAllowances(draft,data).map((section,index)=>{
       const fields = Object.fromEntries(M.keys.map(key=>[key,Number(data.get(key+index))]));
       if(draft.kind==='countertop' && section.cabinetIds.length)fields.elevation=section.elevation;
       return {...section,...fields};
     });
-    const work=FC.realizationDrawingView?.readSurface(draft,data),materialId=data.get('surfaceMaterial')||'';
+    const work=M.isFittingPart(draft.kind)?undefined:FC.realizationDrawingView?.readSurface(draft,data);
+    const materialId=data.get('surfaceMaterial')||'';
     const clearance=data.has('frontClearance')?Math.round(Number(data.get('frontClearance'))*10):draft.frontClearanceMm;
     const next={id:draft.id || 'surface_'+FC.utils.uid(),kind:draft.kind,...(draft.plane?{plane:draft.plane}:{}),
       ...(clearance!==undefined?{frontClearanceMm:clearance}:{}),
@@ -224,6 +250,8 @@
 
   function saveDraft(draft,room,data,align){
     const next = read(draft,room,data), drawing = room.drawing2d, rows = drawing.surfaces||[];
+    if((FC.drawingSurfaces.isFittingPart(next.kind)||next.sections.some(row=>row.cutAllowance))
+      && !FC.drawingMaterials?.reference(next,room))throw Error('Wybierz materiał formatki.');
     const placements = align ? FC.drawingSurfaces.alignBodies(next,room) : drawing.placements;
     if(align)next.sections=FC.drawingSurfaces.withOffsets(next.kind,{...room,drawing2d:{...drawing,placements}},next.sections,next.plane,next.sections);
     const updated = rows.some(row=>row.id===next.id) ? rows.map(row=>row.id===next.id?next:row) : [...rows,next];
@@ -271,5 +299,5 @@
     draft.wallId=draft.sections[0].wallId;
   }
 
-  FC.drawingSurfaceControls = {create,edit,list,form,syncMaterial,setSupports,read,saveDraft,jointForm,readJoint,findJoint,jointContext,editSections};
+  FC.drawingSurfaceControls = {create,edit,list,form,syncMaterial,setSupports,read,readAllowances,saveDraft,jointForm,readJoint,findJoint,jointContext,editSections};
 })(window);

@@ -62,12 +62,15 @@
               if(resolved.ok!==true)fail(resolved.code,{address:target});
               const mode=cabSplit.mode,edges=resolved.edges;
               const meters=FC.materialEdgeStore.edgingMetersForPart({a,b,qty:count},edges);
-              const contribution={address:target,qty:count,aCm:a,bCm:b,edges:clone(edges),mode,meters,source:resolved.source};
-              const bucketKey=mode+':'+bits(edges);
+              const allowance=resolved.cutAllowance;
+              const contribution={address:target,qty:count,aCm:a,bCm:b,edges:clone(edges),mode,meters,source:resolved.source,
+                ...(allowance?{cutAllowance:clone(allowance)}:{})};
+              const pcvKey=mode+':'+bits(edges),bucketKey=pcvKey+(FC.cutAllowance?.key(allowance)||'');
               let row=buckets.get(bucketKey);
               if(!row){
                 row=Object.assign({},clone(original),{qty:0,sourceRefs:[],sourceGroups:[],sourceIssues:[],
-                  effectivePcv:{projectId,key:bucketKey,edges:clone(edges),body:0,front:0,total:0,contributions:[]}});
+                  ...(allowance?{cutAllowance:clone(allowance)}:{}),
+                  effectivePcv:{projectId,key:pcvKey,edges:clone(edges),body:0,front:0,total:0,contributions:[]}});
                 delete row.partRoleIds;delete row.sourceGroupRoles;
                 buckets.set(bucketKey,row);
               }
@@ -108,7 +111,7 @@
   }
   function planKey(part){
     if(FC.drawingCutParts?.isDrawing(part))return FC.drawingCutParts.signature(part);
-    return part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+'||pcv:'+part.effectivePcv.projectId+':'+part.effectivePcv.key;
+    return part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+'||pcv:'+part.effectivePcv.projectId+':'+part.effectivePcv.key+(FC.cutAllowance?.key(part.cutAllowance)||'');
   }
   function withQuantity(part, offset){
     const row=clone(part),pcv=row.effectivePcv;
@@ -175,7 +178,12 @@
         if(!Number.isFinite(c.meters)||Math.abs(meters-c.meters)>1e-9)fail('METERS_MISMATCH');
         if(bits(resolved.edges)!==bits(c.edges)||bits(pcv.edges)!==bits(c.edges)||pcv.key!==c.mode+':'+bits(c.edges))fail('STALE_EDGES');
         const w=Math.round(c.aCm*10),h=Math.round(c.bCm*10),vertical=part.grainMode==='vertical';
-        if(part.w!==(vertical?h:w)||part.h!==(vertical?w:h))fail('GEOMETRY_MISMATCH');
+        const allowance=resolved.cutAllowance;
+        const allowanceKey=FC.cutAllowance?.key;
+        if(allowanceKey&&(allowanceKey(part.cutAllowance)!==allowanceKey(allowance)||allowanceKey(c.cutAllowance)!==allowanceKey(allowance)))
+          fail('STALE_GEOMETRY');
+        const [width,height]=allowance?FC.cutAllowance.blank(vertical?h:w,vertical?w:h,allowance,vertical):[vertical?h:w,vertical?w:h];
+        if(part.w!==width||part.h!==height)fail('GEOMETRY_MISMATCH');
       }
     }
     if(window.projectData!==ram || (multi?FC.roomQuoteSources.revision(rooms):JSON.stringify(FC.projectStore.getById(options.projectId)))!==revision)fail('READ_CONFLICT');
