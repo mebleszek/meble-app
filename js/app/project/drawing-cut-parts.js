@@ -7,6 +7,16 @@
   const blend=kind=>kind==='side-filler'||kind==='top-filler';
   const coveredEdges=Object.freeze({w1:true,w2:true,h1:true,h2:true});
 
+  function dimensions(surface,section){
+    const horizontal=surface.kind==='countertop'||surface.kind==='led'&&surface.plane!=='vertical';
+    const installed=[section.length,horizontal?section.depth:section.height];
+    const fastening=blend(surface.kind)?60:0, spare=blend(surface.kind)?50:0;
+    const allowance=section.cutAllowance, nominal=installed.slice();
+    nominal[surface.kind==='side-filler'?0:1]+=fastening+spare;
+    const blank=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
+    return {installed,blank,fastening,spare};
+  }
+
   function parts(project,roomIds){
     const result=[];
     for(const roomId of roomIds){
@@ -27,17 +37,16 @@
         const material=FC.catalogSelectors.findSheetMaterial(item.name)?.id===id?item.name:id;
         for(const [index,section] of resolved.pieces.entries()){
           const flat=countertop||surface.kind==='led'&&surface.plane!=='vertical';
-          const strip=blend(surface.kind), side=surface.kind==='side-filler';
-          const nominal=[section.length+(side?110:0),(flat?section.depth:section.height)+(strip&&!side?110:0)];
+          const strip=blend(surface.kind);
           const allowance=section.cutAllowance;
-          const dimensions=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
-          if(!dimensions.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');
+          const {blank}=dimensions(surface,section);
+          if(!blank.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');
           const source={roomId,surfaceId:surface.id,wallId:section.wallId,index,materialId:id};
           const sourceSig='rysunek|'+JSON.stringify(source);
           const name=(FC.drawingSurfaces?.names[surface.kind]||(countertop?'Blat':'Panel ścienny'))+' • '+FC.drawingGeometry.wallName(section.wallId,drawing.walls);
           const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.drawingLabels(flat)):'';
           result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:note?name+' • '+note:name,
-            w:dimensions[0],h:dimensions[1],qty:1,sourceSig,grainMode:'default',
+            w:blank[0],h:blank[1],qty:1,sourceSig,grainMode:'default',
             drawingSource:source,...(allowance?{cutAllowance:allowance}:{}),
             ...(strip?{drawingEdges:coveredEdges}:{}),
             lockRotation:product(item)&&(countertop||item.hasGrain===true)});
@@ -97,5 +106,5 @@
       boardH:Math.min(format.width,format.height)/scale,edgeTrim:0,heur:'max',
       realHalfQty:0,realHalfBoardW:0,realHalfBoardH:0,stockExactQty:0});
   }
-  FC.drawingCutParts={parts,append,signature,validate,current,isDrawing,isFullProduct,useFullFormat,edgeMeters};
+  FC.drawingCutParts={parts,append,signature,validate,current,isDrawing,isFullProduct,useFullFormat,edgeMeters,dimensions};
 })(window);

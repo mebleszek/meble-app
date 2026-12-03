@@ -312,6 +312,12 @@ test('blend installed dimensions stay exact and stock adds the L fastening strip
    {id:'above',kind:'top-filler',materialId:board.id,sections:[top]}]};
  const rows=f.drawingCutParts.parts({kuchnia:{drawing2d}},['kuchnia']);
  assert.deepEqual(clone(rows.map(({w,h})=>[w,h])),[[160,2530],[1200,190]]);
+ assert.deepEqual(clone(f.drawingCutParts.dimensions({kind:'side-filler'},side)),
+  {installed:[50,2500],blank:[160,2530],fastening:60,spare:50});
+ assert.deepEqual(clone(f.drawingCutParts.dimensions({kind:'top-filler'},{...top,cutAllowance:{start:10,end:15,far:2}})),
+  {installed:[1200,80],blank:[1225,192],fastening:60,spare:50});
+ assert.deepEqual(clone(f.drawingCutParts.dimensions({kind:'filler'},side)),
+  {installed:[50,2500],blank:[50,2530],fastening:0,spare:0});
  near(f.drawingCutParts.edgeMeters(rows),8.16);
  const plan=f.rozrysEngine.computePlan({unit:'mm',boardW:2800,boardH:2070},rows);
  assert.equal(plan.sheets.flatMap(s=>s.placements).filter(p=>p.edgeW1&&p.edgeW2&&p.edgeH1&&p.edgeH2).length,2);

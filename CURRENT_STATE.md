@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Wymiar blendy w ROZRYSIE — 03.12.2026
+
+- **USTALONE** — właściwości blendy pokazują wymiar po montażu i pełną formatkę przed docinką.
+- **WDROŻONE NA GAŁĘZI** `fix/blend-cut-dimensions` — formularz blendy bocznej, górnej lub dowolnej podaje oba wymiary oraz uwzględnione naddatki. Podgląd podczas wpisywania korzysta z tego samego obliczenia co ROZRYS. Warianty L dodatkowo pokazują zapas na mocowanie i docinkę listwy.
+- **SPRAWDZONE** — Chrome na Windows, dane syntetyczne. Sprawdzono trzy warianty blendy, reakcję na zmianę naddatku i odtworzenie wpisanej wartości przy przebudowie formularza. Testy rozrysu i wyceny 31/31.
+
 ## Rysunek, wykończenia i dokumenty — 03.12.2026
 
 - **USTALONE** — utrata podparcia i kolizja blatu mają być widoczne w RYSUNKU. Zlew oraz płyta pokazują położenie urządzenia, a oddzielne potwierdzenie dolicza wycięcie do wyceny jeden raz. Naddatki pozostają przypisane do krawędzi i powiększają formatki przed docinką.

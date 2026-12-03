@@ -66,12 +66,14 @@
         if(!form||!key)return;
         const fields=entries(form);
         const initial=new Map(fields.map(el=>[signature(el),valueOf(el)]));
+        const draft=records.get(key);
         for(const el of fields){
-          const value=records.get(key)?.get(signature(el));
+          const value=draft?.get(signature(el));
           if(value===undefined)continue;
           if(isToggle(el))el.checked=value;
           else if(el.tagName!=='SELECT'||[...el.options].some(option=>option.value===value))el.value=value;
         }
+        if(draft)form.dispatchEvent(new Event('input'));
         active={key,form,initial};
         const footer=form.querySelector('.drawing2d-form-footer');
         if(footer&&!form.querySelector('[data-drawing-action^="cancel-"]'))footer.prepend(button('Anuluj','cancel-form'));
