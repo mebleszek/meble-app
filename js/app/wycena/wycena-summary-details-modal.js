@@ -62,10 +62,7 @@
     return FC.quoteCalculationRegister.exactNumber(value);
   }
   function displayCalculation(row){
-    const saved=text(row && row.calculation);
-    // New descriptions were checked against the source amount before saving.
-    // Older descriptions use frozen numeric operands, never today's catalog.
-    return saved.includes('(zaokrąglenie do groszy).')?saved:FC.quoteCalculationRegister.describeCalculation(row);
+    return FC.quoteCalculationRegister.describeSavedCalculation(row);
   }
   function laborUnit(row){ return text(row && row.unit) || 'szt.'; }
   function formatQty(row){ return `${roundText(row && row.quantity)}${laborUnit(row) ? ' ' + laborUnit(row) : ''}`; }

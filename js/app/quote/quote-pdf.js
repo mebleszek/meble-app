@@ -273,7 +273,7 @@
       const group=api.logisticsGroup(line)||line.sectionLabel;
       const quantity=[api.exactNumber(line.quantity),line.unit].filter(Boolean).join(' ');
       const facts=[quantity,line.hours>0?api.timeText(line.hours):'',line.hourlyRate>0?clientMoney(line.hourlyRate)+'/h':''].filter(Boolean).join(' • ');
-      const notes=[api.logisticsRoute(line),line.note,line.calculation,...(line.warnings||[])].filter(Boolean);
+      const notes=[api.logisticsRoute(line),line.note,api.describeSavedCalculation(line),...(line.warnings||[])].filter(Boolean);
       return '<tr>'+cell(group)+cell(api.displayLineName(line))+cell(facts)+cell(clientMoney(line.total))
         +'<td>'+notes.map(note=>'<div>'+escapeHtml(note)+'</div>').join('')+'</td></tr>';
     }).join('');

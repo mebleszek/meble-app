@@ -30,7 +30,7 @@ const reg = sandbox.FC.quoteCalculationRegister.buildRegister({
   quoteRates:[
     {name:'Załadunek i rozładunek korpusów',sourceId:'labor_delivery_loading',qty:1,total:20.125},
     {name:'Dojazd',sourceRole:'transport-travel-time',trips:5,qty:2.5,unit:'h',total:90},
-    {name:'Kilometry',sourceRole:'transport-distance',trips:5,qty:20,unit:'km',total:13},
+    {name:'Kilometry',sourceRole:'transport-distance',trips:5,qty:20,quantity:0,unit:'km',unitPrice:0.65,total:13},
     {name:'Pakowanie',sourceId:'realization_wrap',qty:1,total:10.125},
   ],
 }, {});
@@ -46,6 +46,7 @@ near(parts.quoteRates,10.12,'Pakowanie pozostaje w usługach dodatkowych bez ró
 near(Object.values(parts).reduce((sum,value)=>sum+value,0),reg.totals.subtotal,'Podział zachowuje grosze zapisanej sumy');
 assert(reg.lines.filter(row=>api.logisticsGroup(row)).length===4,'Każdy z czterech składników trafia do logistyki dokładnie raz');
 assert(api.logisticsRoute(reg.lines.find(row=>row.unit==='km'))==='Kursy: 5 × 4 km = 20 km','Przebieg pokazuje kursy z zapisanej oferty');
+assert(api.describeSavedCalculation(reg.lines.find(row=>row.unit==='km')).includes('0,65 zł/km) = 13,00 zł'),'Do kosztu dostawy można odtworzyć działanie z zamrożonej pozycji');
 assert(api.logisticsRoute(reg.lines.find(row=>row.unit==='h'))==='Kursy: 5 × 30 min = 150 min','Czas pokazuje kursy z zapisanej oferty');
 
 vm.runInContext(snapshotSrc, sandbox, { filename:'quote-snapshot.js' });

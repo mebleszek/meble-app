@@ -863,9 +863,9 @@
     return rows;
   }
 
-  function collectElementLines(selectionOverride, pricedAggregate){
+  function collectElementLines(selectionOverride){
     const normalizedSelection = selectionApi.normalizeQuoteSelection(selectionOverride);
-    const aggregate = pricedAggregate || source.getSelectedAggregate(normalizedSelection);
+    const aggregate = source.getSelectedAggregate(normalizedSelection);
     const scope = normalizedSelection.materialScope;
     const materialsOrdered = source.getScopedMaterials(aggregate, normalizedSelection);
     const rows = new Map();

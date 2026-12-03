@@ -270,7 +270,8 @@ test('a drawing without an explicit countertop inherits a stocked decor through 
  r.load('js/app/rozrys/rozrys-scope.js');
  r.load('js/app/quote/quote-pdf.js');
  const aggregate={selectedRooms:['kuchnia'],materials:[stock.name],groups:{[stock.name]:{allParts:parts,corpusParts:parts,frontParts:[]}}};
- const elements=f.wycenaCoreLines.collectElementLines({materialScope:{includeCorpus:true,includeFronts:true}},aggregate);
+ f.wycenaCoreSource.getSelectedAggregate=()=>aggregate;
+ const elements=f.wycenaCoreLines.collectElementLines({materialScope:{includeCorpus:true,includeFronts:true}});
  assert.equal(elements[0].materialLabel,line.name);
  const html=f.quotePdf.buildPrintHtml({lines:{materials:[line],elements},totals:{grand:533}});
  assert.match(html,/Blat — Dąb Artisan • 38 mm/);

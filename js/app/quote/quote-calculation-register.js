@@ -99,6 +99,10 @@
     // Older/incomplete records retain their source amount. Do not invent operands.
     return `Kwota źródłowa ${exactNumber(p.total)} zł; po zaokrągleniu ${moneyText(p.total)}. Brak pełnego rozbicia działań w zapisanej pozycji.`;
   }
+  function describeSavedCalculation(row){
+    const saved=text(row.calculation);
+    return saved.includes('(zaokrąglenie do groszy).') ? saved : describeCalculation(row);
+  }
   function roundingExplanation(register, commercial){
     const r=register||{},t=r.totals||{},c=commercial||{};
     const sections=Object.keys(SECTION_LABELS).filter(key=>!['discount','total'].includes(key));
@@ -490,6 +494,6 @@
     buildRegister,
     normalizeRegister,
     normalizeRegisterLine,getRegister,
-    describeCalculation, exactNumber, timeText, roundingExplanation, logisticsGroup, logisticsRoute, displayLineName, costSections,
+    describeCalculation, describeSavedCalculation, exactNumber, timeText, roundingExplanation, logisticsGroup, logisticsRoute, displayLineName, costSections,
   };
 })();
