@@ -75,6 +75,36 @@
     return Object.keys(fixtures).length?fixtures:undefined;
   }
 
+  function blendDimensions(form,section,index,draft){
+    const {node}=FC.drawingEditorControls;
+    const {edges,fields,drawingLabels,note}=FC.cutAllowance;
+    const box=node('fieldset',{class:'drawing2d-surface-size'});
+    const values=node('output',{'data-blend-dimensions':index,style:'grid-column:1/-1'});
+    box.append(node('legend',{},'Formatka do ROZRYSU'),values);
+    const format=mm=>mm.join(' × ')+' mm';
+    function refresh(){
+      const {elements}=form;
+      const geometry=['length'+index,'height'+index].map(name=>elements[name]);
+      const allowances=edges.map(edge=>elements['cut'+index+edge]);
+      try{
+        if([...geometry,...allowances].some(input=>!input.value||!input.validity.valid))throw Error();
+        const [length,height]=geometry.map(input=>input.valueAsNumber);
+        const cutAllowance=fields(new FormData(form),'cut'+index,section.cutAllowance);
+        const {installed,blank,fastening,spare}=FC.drawingCutParts.dimensions(draft,{length,height,cutAllowance});
+        if(!blank.every(Number.isSafeInteger))throw Error();
+        const extra=note(cutAllowance,drawingLabels(false));
+        values.replaceChildren(node('div',{},'Wymiar montażowy '+format(installed)),
+          node('strong',{},'Do rozkroju '+format(blank)));
+        if(fastening)values.append(node('div',{},'Szerokość listwy: +'+fastening+' mm mocowania i +'+spare+' mm zapasu'));
+        if(extra)values.append(node('div',{},extra));
+      }catch(_){
+        values.textContent='Wpisz poprawne wymiary i naddatki w pełnych milimetrach.';
+      }
+    }
+    form.addEventListener('input',refresh);
+    return box;
+  }
+
   function form(draft,{items,walls,room,warnings=[]}){
     const {node,field,button,wallField,submitBar} = FC.drawingEditorControls;
     const M = FC.drawingSurfaces, G = FC.drawingGeometry;
@@ -83,7 +113,7 @@
     fields.append(node('h3',{},M.names[draft.kind]));
     for(const warning of warnings)fields.append(node('p',{class:'drawing2d-warning',role:'status'},warning));
     if(M.isBlend(draft.kind))fields.append(node('p',{class:'drawing2d-form-note'},
-      'Listwa do wykonania L. Rozrys powiększa szerokość blendy o 60 mm na mocowanie i 50 mm zapasu. Oklej cztery krawędzie. Naddatek na długości wpisz poniżej.'));
+      'Listwa do wykonania L. Oklej cztery krawędzie.'));
     const label = node('label',{},'Mocowanie'), select = node('select',{name:'source'});
     select.append(node('option',{value:'cabinet'},'Do szafek'),node('option',{value:'wall'},'Do ściany'));
     select.value = draft.source;
@@ -160,6 +190,7 @@
         const labels=FC.cutAllowance.drawingLabels(horizontal);
         FC.cutAllowance.edges.forEach((edge,i)=>field(allowance,labels[i],'cut'+index+edge,section.cutAllowance?.[edge]||0,0));
         group.append(allowance);
+        if(M.isBlend(draft.kind)||draft.kind==='filler')group.append(blendDimensions(form,section,index,draft));
       }
       if(draft.kind==='countertop')fixtureFields(group,section,index);
       if(draft.kind==='countertop'&&draft.source==='wall'&&draft.sections.length>1)
@@ -181,6 +212,7 @@
       footer.append(node('button',{type:'submit',name:'align'},'Wyrównaj korpusy do blatu'));
     form.append(fields,footer);
     syncMaterial(form,draft,room);
+    if(M.isBlend(draft.kind)||draft.kind==='filler')form.dispatchEvent(new Event('input'));
     return form;
   }
 
