@@ -130,7 +130,8 @@ async function main(){
  const {codeCandidate}=await import('../sync/code-global-catalogs.generated.mjs');
  const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'meble-sw-upgrade-')),old=path.join(dir,'old'),profile=path.join(dir,'profile');fs.mkdirSync(old);
  const archive=path.join(dir,'old.tar');
- await execFile('git',['archive','-o',archive,'2930e0d769d9576d387764af439eab7df9fd5636'],{cwd:root,timeout:30000});
+ // Keep the historical published bytes even on Windows with core.autocrlf.
+ await execFile('git',['-c','core.autocrlf=false','archive','-o',archive,'2930e0d769d9576d387764af439eab7df9fd5636'],{cwd:root,timeout:30000});
  await execFile('tar',['-xf',archive,'-C',old],{timeout:30000});
  // The incremental worker reuses unchanged resources. Hold a file that is
  // provably DIFFERENT across the old and current release, so the slow-install

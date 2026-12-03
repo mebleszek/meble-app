@@ -130,7 +130,7 @@ const versions = Object.freeze({
   "js/app/ui/data-settings-company-view.js":"20261116_p0b_company_save_v2",
   "js/app/ui/data-settings-defaults-view.js":"20261202_countertop_defaults_v1",
   "js/core/actions.js":"20261118_room_quote_v1",
- "js/app/cloud/offline-update.js":"20261201_update_progress_v1",
+ "js/app/cloud/offline-update.js":"20261203_update_progress_v2",
   "js/app/shared/data-backup-snapshot-apply.js":"20261031_investor_delete_v2",
   "js/app/investor/investor-actions.js": "20261118_room_quote_v1",
   "js/app/investor/investor-ui.js": "20261122_device_names_v1",

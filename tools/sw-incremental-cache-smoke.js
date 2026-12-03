@@ -57,17 +57,22 @@ function harness(oldFiles,networkFiles=expected,{validOldName=true,completeCurre
    waitUntil:task=>{job=task;}});
   await job;return rows;
  };
- async function activate({owned=true,otherClient=false,latePeer=false,badProof=false,invalidScope=false}={}){
+ async function activate({owned=true,otherClient=false,latePeer=false,badProof=false,invalidScope=false,newerInstalling=false,lateInstall=false,progress=false}={}){
   const replies=[],windowClient={type:'window',id:'caller',url:invalidScope?root+'sw-update.html':root+'index.html'};
   let activated=0,checks=0,job;
   self.MEBLE_UPDATE_OWNS_WRITER=async id=>id===windowClient.id&&owned;
   self.skipWaiting=async()=>{activated++;};
+  self.registration.installing=newerInstalling?{state:'installing'}:null;
   self.clients={matchAll:async()=>otherClient||(latePeer&&++checks>2)?[windowClient,{id:'peer'}]:[windowClient]};
   const channel={postMessage(message){
-   replies.push({status:message.status,reason:message.reason});
-   if(message.status==='prepared')queueMicrotask(()=>this.onmessage({data:{nonce:badProof?'other':message.nonce,version:message.version,confirm:true}}));
+   const {status,reason,verified,total}=message;
+   replies.push(status==='verifying'?{status,verified,total}:{status,reason});
+   if(status==='prepared')queueMicrotask(()=>{
+    if(lateInstall)self.registration.installing={state:'installing'};
+    this.onmessage({data:{nonce:badProof?'other':message.nonce,version:message.version,confirm:true}});
+   });
   },close(){}};
-  events.message({data:{type:'ACTIVATE_STATIC_SHELL',protocol:1,version:manifest.version,nonce:'activation-proof'},source:windowClient,ports:[channel],waitUntil:task=>{job=task;}});
+  events.message({data:{type:'ACTIVATE_STATIC_SHELL',protocol:1,version:manifest.version,nonce:'activation-proof',progress},source:windowClient,ports:[channel],waitUntil:task=>{job=task;}});
   await job;
   return {activated,replies};
  }
@@ -108,9 +113,12 @@ function harness(oldFiles,networkFiles=expected,{validOldName=true,completeCurre
  assert.equal(current.get(new URL('unchanged.js',root).href).bytes.toString(),expected['unchanged.js']);
  assert.deepEqual(await h.activate(),{activated:0,replies:[{status:'refused',reason:'INSTALL_UNCONFIRMED'}]},'A damaged candidate must never activate');
  h=harness({},expected,{completeCurrent:true});
- for(const [input,reason] of [[{owned:false},'OTHER_TAB'],[{otherClient:true},'OTHER_TAB'],[{latePeer:true},'OTHER_TAB'],[{badProof:true},'APP_BUSY'],[{invalidScope:true},'CANDIDATE_CHANGED']]){
+ for(const [input,reason] of [[{owned:false},'OTHER_TAB'],[{otherClient:true},'OTHER_TAB'],[{latePeer:true},'OTHER_TAB'],[{badProof:true},'APP_BUSY'],[{invalidScope:true},'CANDIDATE_CHANGED'],[{newerInstalling:true},'CANDIDATE_CHANGED'],[{lateInstall:true},'CANDIDATE_CHANGED']]){
   const refusal=await h.activate(input);assert.equal(refusal.activated,0);assert.deepEqual(refusal.replies.at(-1),{status:'refused',reason});
  }
  const accepted=await h.activate();assert.equal(accepted.activated,1);assert.equal(accepted.replies.at(-1).status,'accepted');
- console.log('PASS incremental Service Worker: verified reuse, atomic failure, ACK counters and guarded activation against a late tab, bad proof and corrupt cache');
+ const measured=await h.activate({progress:true});
+ assert.equal(measured.activated,1);
+ assert.deepEqual(measured.replies.filter(row=>row.status==='verifying').map(row=>[row.verified,row.total]),[[0,3],[1,3],[2,3],[3,3]]);
+ console.log('PASS incremental Service Worker: verified reuse, atomic failure, measured activation and refusal for late tabs, bad proof, corrupt cache and a newer installer');
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});

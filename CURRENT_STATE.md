@@ -1,5 +1,12 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Przełączanie wersji i postęp w Chrome — 03.12.2026
+
+- **USTALONE** — Chrome ma przełączyć się na najnowszy sprawdzony pakiet. Pasek pokazuje procent i liczbę plików na podstawie pomiaru workera.
+- **WDROŻONE** — wykrycie nowszego pakietu usuwa możliwość kliknięcia starszego oczekującego wydania. Worker ponawia tę kontrolę przed przełączeniem. Ponowna weryfikacja po kliknięciu „Aktualizuj” podaje liczniki, a po sprawdzeniu plików osobny komunikat opisuje przełączanie. Potwierdzenie pojawia się po przeładowaniu i odczycie właściwego hasha.
+- **SPRAWDZONE** — Chrome 158 na Windows odtworzył ofertę starszego pakietu w trakcie przygotowywania nowszego. Po poprawce sprawdził wybór najnowszego pakietu, pasek z licznikami, odmowę przy edycji, oczekującym zapisie i drugiej karcie, jedno przeładowanie z zachowaniem danych oraz aktywację oczekującego pakietu po ponownym otwarciu Chrome. [Dowody](tools/reports/android-safe-sw-update-20261031.md#najnowszy-pakiet-i-mierzony-postęp-w-chrome--03122026).
+- **BRAKUJE** — pełnego CI, publikacji tej poprawki i potwierdzenia na zwykłym profilu właściciela. Projekt Martiki bez zmian.
+
 ## Wymiar blendy w ROZRYSIE — 03.12.2026
 
 - **USTALONE** — właściwości blendy pokazują wymiar po montażu i pełną formatkę przed docinką.

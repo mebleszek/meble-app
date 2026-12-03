@@ -80,13 +80,14 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 const activationProtocol=1;
 let activationRunning=false;
 async function activateUpdate(event){
-  const {protocol,version,nonce}=event.data,port=event.ports[0],source=event.source;
-  const reply=(status,reason)=>port.postMessage({protocol:activationProtocol,version:MANIFEST.version,nonce,status,reason});
+  const {protocol,version,nonce,progress}=event.data,port=event.ports[0],source=event.source;
+  const reply=(status,reason,details)=>port.postMessage({protocol:activationProtocol,version:MANIFEST.version,nonce,status,reason,...details});
   const eligible=()=>source?.type==='window'&&[root.pathname,new URL('index.html',root).pathname].includes(new URL(source.url).pathname);
+  const currentCandidate=()=>!self.registration.installing&&self.registration.waiting?.state==='installed';
   let ownsAttempt=false;
   try{
     if(protocol!==activationProtocol||version!==MANIFEST.version||typeof nonce!=='string'||!nonce||!eligible()||
-      self.registration.waiting?.state!=='installed'||activationRunning){reply('refused','CANDIDATE_CHANGED');return;}
+      !currentCandidate()||activationRunning){reply('refused','CANDIDATE_CHANGED');return;}
     activationRunning=ownsAttempt=true;
     const onlyOwner=async()=>{
       if(!await self.MEBLE_UPDATE_OWNS_WRITER(source.id))return false;
@@ -94,8 +95,11 @@ async function activateUpdate(event){
       return windows.length===1&&windows[0].id===source.id;
     };
     if(!await onlyOwner()){reply('refused','OTHER_TAB');return;}
-    await complete();
+    const report=progress===true?verified=>reply('verifying',undefined,{verified,total:MANIFEST.files.length}):undefined;
+    report?.(0);
+    await complete(report);
     if(!await onlyOwner()){reply('refused','OTHER_TAB');return;}
+    if(!currentCandidate()){reply('refused','CANDIDATE_CHANGED');return;}
     const confirmed=await new Promise(resolve=>{
       const timer=setTimeout(()=>resolve(false),5000);
       port.onmessage=e=>{
@@ -106,7 +110,7 @@ async function activateUpdate(event){
     });
     if(!confirmed){reply('refused','APP_BUSY');return;}
     if(!await onlyOwner()){reply('refused','OTHER_TAB');return;}
-    if(self.registration.waiting?.state!=='installed'){reply('refused','CANDIDATE_CHANGED');return;}
+    if(!currentCandidate()){reply('refused','CANDIDATE_CHANGED');return;}
     await self.skipWaiting();
     reply('accepted');
   }catch(_){reply('refused','INSTALL_UNCONFIRMED');}

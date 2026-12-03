@@ -10,6 +10,7 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function oneClickUpdate(){
  const {openBrowserDevice}=await import('./local-first-browser.mjs');
  const root=path.resolve(__dirname,'../..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'meble-one-click-update-'));
+ const profile=path.join(dir,'profile');
  let browser,build='old-one-click';
  const index=()=>`<!doctype html><meta charset="utf-8"><body data-build="${build}">
  <link rel="stylesheet" href="./css/app-runtime.css">
@@ -46,11 +47,11 @@ async function oneClickUpdate(){
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
  const base='http://127.0.0.1:'+server.address().port;
  try{
-  browser=await openBrowserDevice({base:base+'/start'},path.join(dir,'profile'));
+  browser=await openBrowserDevice({base:base+'/start'},profile);
   const {evaluate,send}=browser,status='document.querySelector("#offline-update-notice p")';
   const until=async expression=>{
    const end=Date.now()+20000;
-   while(Date.now()<end){if(await evaluate(expression))return;await pause(50);}
+   while(Date.now()<end){if(await browser.evaluate(expression))return;await pause(50);}
    throw Error('ONE_CLICK_BROWSER_TIMEOUT '+expression+' '+JSON.stringify(await evaluate(`({build:document.body?.dataset.build,text:${status}?.textContent})`)));
   };
   const click=async selector=>{
@@ -59,7 +60,7 @@ async function oneClickUpdate(){
    await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});
    await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
   };
-  const verify=slot=>evaluate(`navigator.serviceWorker.getRegistration().then(reg=>new Promise(resolve=>{
+  const verify=slot=>browser.evaluate(`navigator.serviceWorker.getRegistration().then(reg=>new Promise(resolve=>{
    const c=new MessageChannel();c.port1.onmessage=e=>{c.port1.close();resolve(e.data);};reg.${slot}.postMessage({type:'VERIFY_STATIC_SHELL'},[c.port2]);
   }))`);
   await evaluate('navigator.serviceWorker.register("/app/offline-worker.js").then(reg=>new Promise((resolve,reject)=>{const w=reg.installing||reg.waiting||reg.active;if(!w)throw Error("Missing fixture worker");const check=()=>{if(w.state==="activated")resolve(true);if(w.state==="redundant")reject(Error("Initial worker refused"));};w.addEventListener("statechange",check);check();}))');
@@ -75,11 +76,20 @@ async function oneClickUpdate(){
   await evaluate(`new Promise((resolve,reject)=>{const q=indexedDB.open('one-click-data',1);q.onupgradeneeded=()=>q.result.createObjectStore('rows');q.onerror=reject;q.onsuccess=()=>{const db=q.result,tx=db.transaction('rows','readwrite');tx.objectStore('rows').put({id:'cabinet',width:61,raw:' preserved '},'project');tx.oncomplete=()=>{db.close();resolve(true);};};})`);
   await evaluate('localStorage.setItem("one-click-source","EXACT SOURCE");window.testEditing=true;window.oldDocument=crypto.randomUUID();true');
   const documentId=await evaluate('oldDocument');
+  const button='#offline-update-notice button:first-of-type',meter='document.querySelector("#offline-update-notice progress")';
+  build='intermediate-one-click';const intermediate=manifest().version;
+  await evaluate('dispatchEvent(new Event("online"));true');
+  await until(status+'.textContent==="Nowa wersja gotowa."');
+  assert.equal((await verify('waiting')).version,intermediate);
   build='new-one-click';const newer=manifest().version;
   await evaluate('dispatchEvent(new Event("online"));true');
-  const button='#offline-update-notice button:first-of-type',meter='document.querySelector("#offline-update-notice progress")';
-  await until(`${meter}?.max===${files.length}&&${meter}.value<${meter}.max&&!${meter}.hidden`);
+  await until('navigator.serviceWorker.getRegistration().then(reg=>!!reg.installing)');
+  assert.equal(await evaluate(`document.querySelector('${button}').getClientRects().length`),0,
+   'Chrome must stop offering the intermediate package while the newer one installs');
+  assert.equal((await verify('active')).version,older.version);
+  await until(`${meter}?.max===${2*files.length}&&${meter}.value<${meter}.max&&!${meter}.hidden`);
   await until(status+'.textContent==="Nowa wersja gotowa."');
+  assert.equal((await verify('waiting')).version,newer);
   await click(button);await until(status+'.textContent.includes("Zakończ edycję")');
   assert.equal(await evaluate('oldDocument'),documentId);assert.equal((await verify('active')).version,older.version);
   await evaluate('window.testEditing=false;window.testQueue=true;true');
@@ -115,16 +125,41 @@ async function oneClickUpdate(){
   })()`);
   assert.deepEqual(recovered,['APPLICATION_WRITER_FENCE','VERIFY_APPLICATION_WRITER_FENCE']);
   console.log('PASS real Chromium writer fence: read-only proof reconciles a lost ACK with the existing binding');
+  await evaluate(`(() => {
+   window.fixtureProgress=[];
+   const meter=${meter};
+   new MutationObserver(()=>{
+    if(!meter.hidden)fixtureProgress.push({value:meter.getAttribute('value'),max:meter.max,text:${status}.textContent});
+    sessionStorage.setItem('fixture-update-progress',JSON.stringify(fixtureProgress));
+   }).observe(meter,{attributes:true});
+   return true;
+  })()`);
   await click(button);
   await until('document.body?.dataset.build==="new-one-click"');
   await until(status+'?.textContent==="Aplikacja zaktualizowana."');
   assert.equal(await evaluate('document.querySelector("#offline-update-notice").hidden'),false);
   assert.deepEqual(await verify('active'),{complete:true,version:newer});
   assert.equal(await evaluate("sessionStorage.getItem('fixture-load-count')"),'2','The browser reloads the application exactly once');
+  const progress=await evaluate("JSON.parse(sessionStorage.getItem('fixture-update-progress')||'[]')");
+  assert.equal(progress.some(row=>row.value===null),false,'The update meter must never be indeterminate');
+  assert.ok(progress.some(row=>row.text.includes('Sprawdzanie pakietu')&&Number(row.value)>0&&row.max===files.length),
+   'Chrome must render measured verification progress after the click');
   assert.equal(await evaluate('localStorage.getItem("one-click-source")'),'EXACT SOURCE');
   assert.deepEqual(await evaluate(`new Promise(resolve=>{const q=indexedDB.open('one-click-data',1);q.onsuccess=()=>{const db=q.result,tx=db.transaction('rows'),req=tx.objectStore('rows').get('project');tx.oncomplete=()=>{db.close();resolve(req.result);};};})`),{id:'cabinet',width:61,raw:' preserved '});
   await until('document.querySelector("#offline-update-notice").hidden===true');
-  console.log('PASS real Chromium one-click update: blocked by dirty form, pending save and another tab, then verified new shell reloads once and preserves RAW/IndexedDB');
+  console.log('PASS real Chromium one-click update: newest candidate, measured file progress, dirty form/pending save/other tab guards, exactly one reload, data preserved');
+  build='restart-one-click';const restartVersion=manifest().version;
+  await evaluate('dispatchEvent(new Event("online"));true');
+  await until(status+'.textContent==="Nowa wersja gotowa."');
+  assert.equal((await verify('waiting')).version,restartVersion);
+  assert.equal((await verify('active')).version,newer);
+  await browser.gracefulClose();
+  browser=await openBrowserDevice({base:base+'/start'},profile);
+  await browser.send('Page.navigate',{url:base+'/app/index.html'});
+  await until('document.body?.dataset.build==="restart-one-click"&&!!navigator.serviceWorker.controller');
+  assert.deepEqual(await verify('active'),{complete:true,version:restartVersion});
+  assert.equal(await browser.evaluate('localStorage.getItem("one-click-source")'),'EXACT SOURCE');
+  console.log('PASS real Chromium restart: waiting worker activates after Chrome closes, exact new shell and preserved localStorage');
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));fs.rmSync(dir,{recursive:true,force:true});}
 }
 module.exports={oneClickUpdate};
