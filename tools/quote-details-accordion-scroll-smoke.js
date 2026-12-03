@@ -2,6 +2,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const assert = require('node:assert/strict');
 const {versions, assertHtmlVersions} = require('./script-versions');
 
@@ -20,13 +21,13 @@ const token = '20260628_drawer_systems_materials_v1';
 [
   ['total', "['Suma przed rabatem', totals.subtotal, 'total']"],
   ['grand-total', "['Razem', totals.grand, 'total']"],
-  ['materials', "['Materiały', totals.materials, 'materials']"],
-  ['accessories', "['Akcesoria', totals.accessories, 'accessories']"],
-  ['labor', "['Robocizna szafek', totals.labor, 'labor']"],
-  ['quoteRates', "['Usługi dodatkowe', totals.quoteRates, 'quoteRates']"],
-  ['services', "['Montaż AGD', totals.services, 'services']"],
   ['discount', "['Rabat', totals.discount, 'discount']"],
 ].forEach(([name, needle])=> { if(!has(preview, needle)) fail(`Brak wejścia szczegółów WYCENY: ${name}`); });
+const ctx={window:{}};
+vm.runInNewContext(read('js/app/quote/quote-calculation-register.js'),ctx);
+const keys=Array.from(ctx.window.FC.quoteCalculationRegister.costSections(),row=>row[2]);
+assert.deepEqual(keys,['materials','accessories','project','labor','logistics','quoteRates','services']);
+assert.ok(has(preview,'FC.quoteCalculationRegister.costSections(') && has(preview,'data-quote-detail-section') && has(preview,'open(snapshot, detailSection)'));
 
 [
   'function getDetailsBody(group)',
@@ -151,6 +152,6 @@ if(failures.length){
   process.exit(1);
 }
 console.log('Quote details accordion scroll smoke OK');
-console.log(' - wejścia szczegółów: total/materials/accessories/labor/quoteRates/services/discount');
+console.log(' - wejścia szczegółów: total/materials/accessories/project/labor/logistics/quoteRates/services/discount');
 console.log(' - modal ma jednolity grid, body scroll i scroll-padding');
 console.log(' - akordeony szczegółów używają wzorca ROZRYS/UI patterns bez twardych wysokości');

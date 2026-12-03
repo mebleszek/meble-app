@@ -169,7 +169,7 @@
       unitPrice,
       total,
       hours:0,
-      note:'Automatycznie z Inwestora: ' + (ctx.displayValue || (qty + ' km')),
+      note:'Trasa na jeden kurs: ' + (ctx.billableBreakdown?.label || ctx.displayValue || (qty + ' km')),
       calculation:calcText,
       pricingMode:String(def.pricingMode || ''),
       startPrice,

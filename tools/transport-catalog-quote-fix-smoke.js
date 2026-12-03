@@ -26,8 +26,8 @@ assert(persistence.includes('Nie można usunąć pozycji startowej'), 'Usuwanie 
 assert(itemForm.includes('defaultQuoteRate'), 'Przycisk Usuń nie jest ukrywany dla domyślnej pozycji cennika');
 assert(registerSrc.includes("transport:'Transport'") && registerSrc.includes('isTransportLine'), 'Rejestr wyliczeń nie rozdziela transportu od robocizny/stawki');
 assert(quoteSnapshot.includes('isTransportQuoteLine') && quoteSnapshot.includes('const transport ='), 'Snapshot oferty nie liczy osobnego totalu transportu');
-assert(preview.includes("['Transport', totals.transport, 'transport']"), 'Podsumowanie WYCENY nie pokazuje osobnego wiersza Transport');
-assert(details.includes("['Transport', totals.transport]"), 'Szczegóły WYCENY nie pokazują transportu w podziale kosztów');
+assert(preview.includes('FC.quoteCalculationRegister.costSections(') && details.includes('FC.quoteCalculationRegister.logisticsGroup'),
+  'WYCENA powinna prezentować zapisany transport w podziale Logistyki');
 assert(store.includes('transport: roundFingerprintNumber(totals.transport)'), 'Fingerprint snapshotu nie uwzględnia transportu');
 
 const sandbox = { console, window:{}, globalThis:null, setTimeout, clearTimeout };
@@ -86,6 +86,8 @@ assert(reg.totals.project === 100, 'Pozycja kategorii Projekt powinna trafić do
 assert(reg.totals.quoteRates === 0, 'Robocizna/stawki nie mogą zawierać transportu ani pozycji projektu');
 assert(reg.totals.subtotal === 105 && reg.totals.grand === 105, 'Suma oferty powinna zawierać transport i projekt');
 assert(reg.lines.some((row)=> row.section === 'transport'), 'Transport powinien być osobną sekcją rejestru');
+const logistics=FC.quoteCalculationRegister.costSections(reg).find(row=>row[2]==='logistics');
+assert(logistics?.[0]==='Logistyka' && logistics[1]===5, 'Koszt transportu powinien być widoczny raz w Logistyce');
 assert(reg.lines.some((row)=> row.section === 'project'), 'Projekt powinien być osobną sekcją rejestru');
 
 console.log('Transport catalog quote fix smoke: OK');

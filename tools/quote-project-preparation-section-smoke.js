@@ -22,7 +22,7 @@ assert(laborCore.includes('isProjectAutomation'), 'Automaty projektu muszą być
 assert(!laborCore.includes('project-design-parts-labor') && !laborCore.includes('project-design-unusual-labor'), 'Stare role projektu jako robocizna szafek nie mogą zostać w kodzie');
 assert(registerSrc.includes("project:'Projekt i przygotowanie'"), 'Rejestr wyliczeń musi mieć sekcję Projekt i przygotowanie');
 assert(snapshotSrc.includes('project: normalizeLaborLines') && snapshotSrc.includes('const project = Math.max'), 'Snapshot musi przechowywać lines.project i totals.project');
-assert(previewSrc.includes("'Projekt i przygotowanie', totals.project, 'project'"), 'Podsumowanie WYCENY musi pokazywać dział Projekt i przygotowanie');
+assert(previewSrc.includes('FC.quoteCalculationRegister.costSections('), 'Podsumowanie WYCENY używa wspólnego podziału');
 assert(detailsSrc.includes("['labor','project'].includes"), 'Modal szczegółów musi renderować szczegóły projektu jak linie czasowe');
 
 const sandbox = {
@@ -71,6 +71,8 @@ const laborLines = [{
 }];
 
 const register = sandbox.FC.quoteCalculationRegister.buildRegister({ project:projectLines, labor:laborLines }, {});
+const projectCost=sandbox.FC.quoteCalculationRegister.costSections(register).find(row=>row[2]==='project');
+assert(projectCost?.[0]==='Projekt i przygotowanie' && projectCost[1]===140, 'Podsumowanie WYCENY musi pokazywać osobny dział projektu');
 close(register.totals.project, 140, 'Rejestr ma osobny total projektu');
 close(register.totals.labor, 100, 'Robocizna szafek nie może zawierać projektu');
 close(register.totals.subtotal, 240, 'Subtotal ma zawierać projekt i robociznę');
