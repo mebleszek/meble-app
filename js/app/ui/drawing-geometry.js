@@ -64,13 +64,44 @@
   }
 
   const bottom = (p,dimensions)=>p.elevation-(dimensions.floorOffset||0);
+  const isFlipped=cabinet=>['1','true','right'].includes(String(cabinet?.details?.cornerFlip).toLowerCase());
+
+  function localShape(cabinet,width,depth){
+    const details=cabinet.details||{};
+    const rectangle=[[0,0],[width,0],[width,depth],[0,depth]];
+    if(cabinet.subType==='narozna_l'){
+      const gl=mm(details.gl),gp=mm(details.gp),st=mm(details.st),step=mm(Number(details.sp)+1.8);
+      if(gl>0&&gp>0&&gl!==gp&&st===width&&Math.max(gl,gp)===depth&&step>0&&step<st){
+        return {outline:[[0,0],[st,0],[st,gp],[step,gp],[step,gl],[0,gl]],
+          rectangles:[[[0,0],[step,gl]],[[step,0],[st,gp]]],fronts:[[[st,gp],[step,gp]],[[step,gp],[step,gl]]]};
+      }
+    }
+    const start=cabinet.subType==='rogowa_slepa'?Math.min(width,Math.max(0,mm(details.blindPart)||0)):0;
+    return {outline:rectangle,rectangles:[[[0,0],[width,depth]]],fronts:start<width?[[[width,depth],[start,depth]]]:[]};
+  }
 
   function size(cabinet, rotation, room){
-    const width = mm(cabinet.width), depth = mm(cabinet.depth), height = mm(cabinet.height);
+    const corner=cabinet.subType==='narozna_l',detail=cabinet.details||{};
+    const width = (corner&&mm(detail.st)>0?mm(detail.st):mm(cabinet.width));
+    const depth = (corner&&mm(detail.gl)>0&&mm(detail.gp)>0?Math.max(mm(detail.gl),mm(detail.gp)):mm(cabinet.depth)), height = mm(cabinet.height);
     if(![width,depth,height].every(value=>Number.isSafeInteger(value) && value>0)) return null;
     const dimensions = rotation % 2 ? {span:depth,depth:width,height} : {span:width,depth,height};
     if(room)dimensions.floorOffset=floorOffset(cabinet,room);
+    if(corner||cabinet.subType==='rogowa_slepa')Object.assign(dimensions,{local:localShape(cabinet,width,depth),width0:width,depth0:depth,handed:isFlipped(cabinet)});
     return dimensions;
+  }
+
+  function planShape(wall,p,dimensions){
+    if(!dimensions.local)return null;
+    const {width0:w,depth0:d,local,handed}=dimensions;
+    const flip=handed!==!!p.mirrored;
+    const transform=([a,b])=>{
+      const x=flip?w-a:a;
+      const [along,inset]=[[x,b],[d-b,x],[w-x,d-b],[b,w-x]][quarter(p.rotation)];
+      return toPlan(wall,p.along+along,p.inset+inset);
+    };
+    return {outline:local.outline.map(transform),
+      boxes:local.rectangles.map(rect=>bounds(rect.map(transform))),fronts:local.fronts.map(line=>line.map(transform))};
   }
 
   function planBox(wall, placement, dimensions){
@@ -167,11 +198,13 @@
   function overlapsObstacle(item,obstacle){
     const {p,dimensions,box} = item, {o,wall} = obstacle;
     if(!overlaps(bottom(p,dimensions),p.elevation+dimensions.height,o.elevation,o.elevation+o.height)) return false;
-    if(o.kind==='radiator') return overlapBox(box,obstacle.box);
-    const a = fromPlan(wall,{x:box.left,y:box.top}), b = fromPlan(wall,{x:box.right,y:box.bottom});
-    if(!overlaps(Math.min(a.along,b.along),Math.max(a.along,b.along),o.along,o.along+o.width)) return false;
-    const reachesWall = Math.min(a.inset,b.inset)<=0 && Math.max(a.inset,b.inset)>0;
-    return reachesWall || (o.kind==='window' && p.wallId===o.wallId && Math.max(a.inset,b.inset)>0);
+    return (item.shape?.boxes||[box]).some(part=>{
+      if(o.kind==='radiator') return overlapBox(part,obstacle.box);
+      const a = fromPlan(wall,{x:part.left,y:part.top}), b = fromPlan(wall,{x:part.right,y:part.bottom});
+      if(!overlaps(Math.min(a.along,b.along),Math.max(a.along,b.along),o.along,o.along+o.width))return false;
+      const reachesWall = Math.min(a.inset,b.inset)<=0 && Math.max(a.inset,b.inset)>0;
+      return reachesWall || (o.kind==='window' && p.wallId===o.wallId && Math.max(a.inset,b.inset)>0);
+    });
   }
 
   function warnings(items,obstacles=[]){
@@ -186,7 +219,8 @@
       if(excess>0) add(p.cabinetId,`Poza obrysem ściany o ${excess} mm.`);
       if(p.inset<0) add(p.cabinetId,`Za ścianą o ${-p.inset} mm.`);
       for(const other of items.slice(index+1)){
-        if(overlapBox(box,other.box) && overlaps(bottom(p,d),p.elevation+d.height,bottom(other.p,other.dimensions),other.p.elevation+other.dimensions.height)){
+        if(overlapBox(box,other.box) && overlaps(bottom(p,d),p.elevation+d.height,bottom(other.p,other.dimensions),other.p.elevation+other.dimensions.height)
+          && (item.shape?.boxes||[box]).some(part=>(other.shape?.boxes||[other.box]).some(otherPart=>overlapBox(part,otherPart)))){
           add(p.cabinetId,`Kolizja z: ${other.label}.`);
           add(other.p.cabinetId,`Kolizja z: ${item.label}.`);
         }
@@ -206,5 +240,5 @@
     return messages;
   }
 
-  FC.drawingGeometry = {walls,wallName,wallShortName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,frontLine,elevation,bottom,snap,warnings,obstacles,obstacleNames};
+  FC.drawingGeometry = {walls,wallName,wallShortName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,planShape,frontLine,elevation,bottom,snap,warnings,overlapBox,obstacles,obstacleNames,isFlipped};
 })(window);

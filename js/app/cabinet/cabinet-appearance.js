@@ -114,7 +114,7 @@
     const fronts = saved?.length ? saved : FC.cabinetFronts?.previewFrontsForCabinet(room || {settings:{legHeight:10,bottomHeight:82}},cab) || [];
     const height = Number(cab.height) - (cab.type==='stojąca' && heightIncludesLegs(cab)?legsMm(cab,room)/10:0);
     return fronts.map(front=>{
-      const piece = {kind,x,y,w:front.width/cab.width,h:front.height/height};
+      const piece = {kind,x,y,w:front.width/cab.width,h:front.height/height,color:front.color};
       if(stack)y += piece.h+gap/10/height;
       else x += piece.w;
       return piece;
@@ -189,7 +189,7 @@
     }
     if(type==='rogowa_slepa'){
       const blind = Math.min(1,Math.max(0,(Number(d.blindPart)||0)/Number(cab.width)));
-      const left = d.cornerFlip!=='1' && d.cornerFlip!=='right';
+      const left = !['1','true','right'].includes(String(d.cornerFlip).toLowerCase());
       return [...fittedFronts(cab,room,'door',{x:left?blind:0}),panel(selected==='nerka'?'kidney':selected==='magic_corner'?'cargo':'blind',left?0:1-blind,0,blind,1)];
     }
     if(type==='narozna_l'){

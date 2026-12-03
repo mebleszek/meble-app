@@ -4,6 +4,8 @@
   const fail=(code,message)=>{throw Object.assign(Error(message),{code,quoteValidation:true,title:'Sprawdź materiał z RYSUNKU'});};
   const product=row=>['blat','splashback'].includes(String(row?.materialType||'').toLowerCase());
   const isDrawing=part=>!!part?.drawingSource;
+  const blend=kind=>kind==='side-filler'||kind==='top-filler';
+  const coveredEdges=Object.freeze({w1:true,w2:true,h1:true,h2:true});
 
   function parts(project,roomIds){
     const result=[];
@@ -11,7 +13,7 @@
       const room=project?.[roomId];
       for(const surface of room?.drawing2d?.surfaces||[]){
         const id=FC.drawingMaterials.reference(surface,room);
-        if(!id&&(surface.kind==='countertop'||['filler','side','panel'].includes(surface.kind)||surface.sections?.some(row=>row.cutAllowance)))
+        if(!id&&(surface.kind==='countertop'||FC.drawingSurfaces.isFittingPart(surface.kind)||surface.sections?.some(row=>row.cutAllowance)))
           fail('DRAWING_MATERIAL_REQUIRED','Wybierz materiał formatki w RYSUNKU.');
         if(!id)continue;
         const item=FC.catalogSelectors.findSheetMaterial({materialId:id});
@@ -25,7 +27,8 @@
         const material=FC.catalogSelectors.findSheetMaterial(item.name)?.id===id?item.name:id;
         for(const [index,section] of resolved.pieces.entries()){
           const flat=countertop||surface.kind==='led'&&surface.plane!=='vertical';
-          const nominal=[section.length,flat?section.depth:section.height];
+          const strip=blend(surface.kind), side=surface.kind==='side-filler';
+          const nominal=[section.length+(side?110:0),(flat?section.depth:section.height)+(strip&&!side?110:0)];
           const allowance=section.cutAllowance;
           const dimensions=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
           if(!dimensions.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');
@@ -36,6 +39,7 @@
           result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:note?name+' • '+note:name,
             w:dimensions[0],h:dimensions[1],qty:1,sourceSig,grainMode:'default',
             drawingSource:source,...(allowance?{cutAllowance:allowance}:{}),
+            ...(strip?{drawingEdges:coveredEdges}:{}),
             lockRotation:product(item)&&(countertop||item.hasGrain===true)});
         }
       }
@@ -58,7 +62,8 @@
     return aggregate;
   }
 
-  const signature=part=>part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(FC.cutAllowance?.key(part.cutAllowance)||'');
+  const signature=part=>part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(FC.cutAllowance?.key(part.cutAllowance)||'')+(part.drawingEdges?'||edges4':'');
+  const edgeMeters=parts=>parts.reduce((sum,row)=>sum+(row.drawingEdges?2*(row.w+row.h)*row.qty/1000:0),0);
   function validate(selected,current,roomIds,scope){
     const expectedParts=parts(current,roomIds).filter(part=>!scope||(scope.includeCorpus&&(scope.kind!=='material'||scope.material===part.material)));
     const expected=new Map(expectedParts.map(part=>[part.sourceSig,part]));
@@ -92,5 +97,5 @@
       boardH:Math.min(format.width,format.height)/scale,edgeTrim:0,heur:'max',
       realHalfQty:0,realHalfBoardW:0,realHalfBoardH:0,stockExactQty:0});
   }
-  FC.drawingCutParts={parts,append,signature,validate,current,isDrawing,isFullProduct,useFullFormat};
+  FC.drawingCutParts={parts,append,signature,validate,current,isDrawing,isFullProduct,useFullFormat,edgeMeters};
 })(window);

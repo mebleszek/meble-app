@@ -1,7 +1,8 @@
 (function(root){
   'use strict';
   const FC=root.FC=root.FC||{};
-  const types={countertop:['blat'],wall:['splashback','laminat'],led:['laminat'],filler:['laminat'],side:['laminat'],panel:['laminat']};
+  const types={countertop:['blat'],wall:['splashback','laminat'],led:['laminat'],filler:['laminat'],side:['laminat'],panel:['laminat'],
+    'side-filler':['laminat'],'top-filler':['laminat'],plinth:['laminat'],'closing-side':['laminat']};
   const rowType=row=>String(row?.materialType||'').toLowerCase();
   function accepts(kind,row){return !!row&&!!types[kind]?.includes(rowType(row));}
   function label(row){

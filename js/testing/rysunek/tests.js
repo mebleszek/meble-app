@@ -25,7 +25,8 @@
           const cabinet = list.querySelector('svg [data-cabinet="cab1"]');
           H.assert(cabinet,'Brak tej samej szafki');
           const layers = [...list.querySelectorAll('[data-drawing-action="layer"]')];
-          H.assert(layers.length===5&&layers.every(layer=>layer.getAttribute('aria-pressed')==='true'),'Warstwy powinny być domyślnie widoczne');
+          H.assert(layers.map(layer=>layer.dataset.value).join(',')==='lower,countertop,upper,led,module,wall,dimensions'&&
+            layers.every(layer=>layer.getAttribute('aria-pressed')==='true'),'Warstwy powinny być domyślnie widoczne');
           const lower = layers.find(layer=>layer.dataset.value==='lower');
           lower.click();
           H.assert(cabinet.style.display==='none'&&lower.getAttribute('aria-pressed')==='false','Warstwa dolnych szafek się nie ukryła');
@@ -55,6 +56,34 @@
           catch(error){refused = error.exportFailure===true;}
           H.assert(refused,'Nieprawidłowy rysunek został przyjęty');
         }
+      }),
+      H.makeTest('Rysunek','Lustrzany narożnik','Odbicie przekłada obrys i oba fronty, ale nie obraca szafki.',()=>{
+        const G=FC.drawingGeometry,[wall]=G.walls(drawing);
+        const cabinet={id:'L',type:'stojąca',subType:'narozna_l',width:100,depth:80,height:82,
+          details:{gl:80,gp:55,st:100,sp:50}};
+        const p={cabinetId:'L',wallId:1,along:0,inset:0,elevation:0,rotation:0};
+        const dim=G.size(cabinet,0);
+        const left=G.planShape(wall,p,dim), right=G.planShape(wall,{...p,mirrored:true},dim);
+        H.assert(left.outline.length===6&&left.fronts.length===2,'Zgubiono schodek lub front narożnika');
+        H.assert(left.outline.every(({x,y},i)=>x+right.outline[i].x===1000&&y===right.outline[i].y),'Odbicie nie zachowuje osi ściany');
+        const narrow={left:700,top:650,right:800,bottom:750};
+        H.assert(!left.boxes.some(box=>G.overlapBox(box,narrow))&&right.boxes.some(box=>G.overlapBox(box,narrow)),
+          'Kolizja jest liczona dla pustego miejsca w narożniku');
+        FC.projectExportContract.validateDrawing({version:1,walls,placements:[{...p,mirrored:true}]},[cabinet]);
+      }),
+      H.makeTest('Rysunek','Blendy i cokoły','Boczna od podłogi do sufitu, górne i cokoły według kolejnych szafek.',()=>{
+        const M=FC.drawingSurfaces;
+        const cabinets=['a','b','c'].map(id=>({id,type:'stojąca',width:60,height:82,depth:55}));
+        const placements=cabinets.map(({id},i)=>({cabinetId:id,wallId:1,along:[0,600,1500][i],inset:0,elevation:0,rotation:0}));
+        const room={cabinets,settings:{legHeight:10},drawing2d:{walls,placements}};
+        const side=M.onWall('side-filler',2,room);
+        const plinth=M.fit('plinth',room,cabinets.map(row=>row.id));
+        const top=M.fit('top-filler',room,cabinets.map(row=>row.id));
+        H.assert(side.elevation===0&&side.height===2500,'Stracono wysokość ściany blendy bocznej');
+        H.assert(plinth.map(row=>row.length).join(',')==='1200,600'&&plinth.every(row=>row.elevation===0&&row.height===100),
+          'Cokół nie respektuje szerokości korpusów albo poziomu podłogi');
+        H.assert(top.map(row=>row.length).join(',')==='1200,600'&&top.every(row=>row.elevation===820&&row.height===1780),
+          'Blenda górna nie respektuje wymiarów biegu');
       }),
       H.makeTest('Rysunek','Blat i odcinki LED','Dobór szafek według ścian i położenia. Dopasowanie korpusów do przodu blatu.',()=>{
         const M=FC.drawingSurfaces, G=FC.drawingGeometry;

@@ -235,7 +235,7 @@
       const pdfBtn = deps.h('button', { class:'btn-primary', type:'button', text:'PDF' });
       if(isArchived) pdfBtn.disabled = true;
       pdfBtn.addEventListener('click', ()=>{
-        try{ FC.quotePdf && typeof FC.quotePdf.openQuotePdf === 'function' && FC.quotePdf.openQuotePdf(snap); }catch(_){ }
+        FC.quotePdf?.openDocuments(snap);
       });
       actions.appendChild(pdfBtn);
       const deleteBtn = deps.h('button', { class:'btn-danger', type:'button', text:'Usuń' });

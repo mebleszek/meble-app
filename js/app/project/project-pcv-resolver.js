@@ -223,7 +223,7 @@
       placement.id=placement.key+'#'+(index+1);
       const piece=withQuantity(Object.assign({},row,{qty:1}),{skip:index});
       if(FC.drawingCutParts?.isDrawing(row)){
-        if(['W1','W2','H1','H2'].some(key=>placement['edge'+key]))fail('PLACEMENT_EDGES_MISMATCH');
+        if(['w1','w2','h1','h2'].some(key=>!!placement['edge'+key.toUpperCase()]!==!!row.drawingEdges?.[key]))fail('PLACEMENT_EDGES_MISMATCH');
         placement.drawingSource=clone(row.drawingSource);
         continue;
       }

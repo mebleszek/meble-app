@@ -686,7 +686,7 @@ function hoodFrontHeight(cab, height){
   return Math.round((height-Number(cab.details.hoodDrawerHeightCm))*10)/10;
 }
 
-function generateFrontsForCabinet(room, cab, preview){
+function generateFrontsForCabinet(room, cab, preview, options){
   const roomData = preview ? room : projectData[room];
   const emit = preview ? front=>preview.push(front) : front=>addFront(room,front);
   const nextId = preview ? ()=>undefined : ()=>FC.utils.uid();
@@ -703,13 +703,12 @@ function generateFrontsForCabinet(room, cab, preview){
   // tylko jeśli ma sens
   if(!(cab.type === 'stojąca' || cab.type === 'wisząca' || cab.type === 'moduł')) return;
 
-  // wysokość frontów: dla szafek stojących odejmujemy wysokość nóżek (ustawienia pomieszczenia)
+  const legacyHeight=!!options?.legacyHeight||cab.subType==='zmywarkowa';
+  const legacyLeg=Number(roomData?.settings?.legHeight)||0;
   function getFrontHeightForCab(){
     let h = Number(cab.height) || 0;
     if(cab.type === 'stojąca'){
-      const s = (roomData && roomData.settings) ? roomData.settings : {};
-      const leg = Number(s.legHeight) || 0;
-      if(leg > 0) h = Math.max(0, h - leg);
+      h=legacyHeight||!ns.cabinetCutlist?.bodyHeightCm?Math.max(0,h-legacyLeg):ns.cabinetCutlist.bodyHeightCm(cab,roomData);
     }
     return hoodFrontHeight(cab,h);
   }
@@ -805,9 +804,10 @@ if((cab.type === 'wisząca' || cab.type === 'moduł') && cab.subType === 'uchyln
 
     if(opt === 'zabudowa'){
       const s = roomData.settings;
-      const legH = (Number(s.legHeight)||0);
-      const bottomFront = Math.max(0, (Number(s.bottomHeight)||0) - legH); // dolny front bez nóg
-      const totalFrontH = Math.max(0, (Number(cab.height)||0) - legH); // suma wysokości frontów (bez nóg)
+      const legH = legacyHeight?legacyLeg:ns.cabinetCutlist?.standingLegHeightCm?.(cab,roomData)??legacyLeg;
+      const totalFrontH = getFrontHeightForCab();
+      const bottomFront = legacyHeight?Math.max(0,(Number(s.bottomHeight)||0)-legH):
+        Math.min(totalFrontH,Math.max(0,(Number(s.bottomHeight)||0)-legH));
       if(fc === '1'){
         const r = resolveFridge('single');
         emit({ cabId: cab.id, material: r.material, color: r.color, width: Number(cab.width)||0, height: getFrontHeightForCab(), note: `Lodówkowa (1 front)`, frontMaterialSource: frontSourcePayload(r, 'single') });
@@ -893,8 +893,8 @@ if((cab.type === 'wisząca' || cab.type === 'moduł') && cab.subType === 'uchyln
     applyAventosValidationUI,
     syncDraftFromCabinetModalForm,
     generateFrontsForCabinet,hoodFrontHeight,
-    previewFrontsForCabinet(roomData,cabinet){
-      const out=[];generateFrontsForCabinet(roomData,JSON.parse(JSON.stringify(cabinet)),out);return out;
+    previewFrontsForCabinet(roomData,cabinet,options){
+      const out=[];generateFrontsForCabinet(roomData,JSON.parse(JSON.stringify(cabinet)),out,options);return out;
     }
   };
 })();

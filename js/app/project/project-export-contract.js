@@ -76,7 +76,9 @@
   const setSource=shape(sourceFields,['source','label','material','color']);
   const serializedSource=shape({...sourceFields,part:oneOf(['single','lower','upper'])},['source','label']);
   const led=shape({enabled:boolean,supply:boolean,switch:oneOf(['none','front','integrated','toggle'])});
-  const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption cornerFlip dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
+  const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
+    cornerFlip:(v,p)=>typeof v==='boolean'?v:text(v,p),
+    ...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
     hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),hoodDrawerHeightCm:positive,
     ovenModule:shape({cover:oneOf(['door','flap']),appliances:array(shape({kind:oneOf(['tall','compact','microwave']),heightMm:positive},['kind','heightMm']))},['cover','appliances']),
     cabinetLed:shape({left:boolean,right:boolean,top:boolean,bottom:boolean,traverse:count,partitions:array(ident),supply:boolean,switch:oneOf(['none','front','integrated','toggle'])}),
@@ -127,21 +129,24 @@
     return value;
   };
   const surfaceGeometry=fields('along inset elevation length depth height',millimeters);
+  const fixture=shape({along:wallOffset,inset:wallOffset,width:wallMeasure,depth:wallMeasure,confirmed:boolean},
+    ['along','inset','width','depth','confirmed']);
   const surfaceSection=shape({...fields('wallId length depth height',wallMeasure),
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),
-    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance},
+    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance,
+    fixtures:shape({sink:fixture,hob:fixture,'gas-hob':fixture})},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
     sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,silicone:numeric,lighting:led,
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
   });
-  const surface=shape({id:ident,kind:oneOf(['countertop','led','wall','filler','side','panel']),plane:oneOf(['horizontal','vertical']),
+  const surface=shape({id:ident,kind:oneOf(['countertop','led','wall','filler','side','panel','side-filler','top-filler','plinth','closing-side']),plane:oneOf(['horizontal','vertical']),
     sections:array(surfaceSection),work:surfaceWork,materialId:ident,frontClearanceMm:wallOffset,
     connections:dict(shape({mode:oneOf(['left','right','miter']),work:oneOf(['ready','workshop','site','none'])},['mode','work']))},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),
     walls:array(shape({...fields('id length height',wallMeasure),name:text},['id','length','height'])),
-    placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3])},
+    placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3]),mirrored:boolean},
       ['cabinetId','wallId','along','inset','elevation','rotation'])),
     obstacles:array(obstacle),surfaces:array(surface),
     finish:shape({fillerFit:numeric,fillerLength:count,plinth:numeric,plinthCut:count,silicone:numeric})},['version','walls','placements']);
@@ -176,7 +181,7 @@
     for(const fronts of owners.values()){
       if(!fronts.some(f=>f.note))continue; // Empty/missing notes retain the original contract.
       const first=fronts[0],owner=first.setId?sets.get(first.setId):cabinets.get(first.cabId);
-      let expected;
+      let expected,legacyHeight;
       if(first.setId){
         const s=owner,d=s.params,height=Number(d.hB)+Number(d.hTop)+(s.presetId==='D'?Number(d.hM):0);
         const width=s.presetId==='A'?Number(d.w1)+Number(d.w2):Number(d.w);
@@ -190,7 +195,9 @@
         expected=geometry.panels.map((panel,index)=>[panel.widthMm/10,panel.heightMm/10,`Szuflada ${index+1}`]);
         if(Number(owner.frontCount)!==expected.length)fail('EXPORT_INVALID_GEOMETRY',p+'.cabinets[].frontCount');
       }else{
-        const width=Number(owner.width),height=Number(owner.height)-(owner.type==='stojąca'?Number(value.settings.legHeight||0):0);
+        const width=Number(owner.width),prior=Number(owner.height)-(owner.type==='stojąca'?Number(value.settings.legHeight||0):0);
+        const height=FC.cabinetCutlist?.bodyHeightCm?.(owner,value)??prior;
+        if(fronts.every(front=>Math.abs(Number(front.height)-prior)<=1e-8))legacyHeight=prior;
         const left=Math.round(width/2*10)/10;
         expected=Number(owner.frontCount)===1?[[width,height,'1 front']]
           :Number(owner.frontCount)===2?[[left,height,'Front 1/2'],[width-left,height,'Front 2/2']]:[];
@@ -200,7 +207,7 @@
         const index=expected.findIndex(item=>item[2]===f.note);
         if(index<0||used.has(index))fail('EXPORT_UNSUPPORTED_NOTE',p+'.fronts[].note');
         used.add(index);
-        const [width,height]=expected[index];
+        const [width,currentHeight]=expected[index],height=legacyHeight??currentHeight;
         if(!(width>0&&height>0)||Math.abs(Number(f.width)-width)>1e-8||Math.abs(Number(f.height)-height)>1e-8)
           fail('EXPORT_INVALID_GEOMETRY',p+'.fronts[]');
         if(f.material!==(owner.frontMaterial||'laminat')||f.color!==(owner.frontColor||''))fail('EXPORT_INVALID_REFERENCE',p+'.fronts[]');
@@ -394,7 +401,12 @@
       for(const section of surface.sections){
         if(!walls.has(section.wallId)||section.cabinetIds.some(id=>!cabinets.has(id))
           ||!!section.offsets!==!!section.cabinetIds.length)fail('EXPORT_INVALID_REFERENCE',p);
+        if(surface.kind==='side-filler'&&(section.elevation!==0||section.height!==value.walls.find(row=>row.id===section.wallId).height))bad(p);
         if(![section.along+section.length,section.inset+section.depth,section.elevation+section.height].every(Number.isSafeInteger))bad(p);
+        if(section.fixtures&&(surface.kind!=='countertop'||section.fixtures.hob&&section.fixtures['gas-hob']))bad(p);
+        for(const row of Object.values(section.fixtures||{})){
+          if(!Number.isSafeInteger(row.along+row.width)||!Number.isSafeInteger(row.inset+row.depth))bad(p);
+        }
       }
     }
   }

@@ -1,8 +1,11 @@
 (function(root){
   'use strict';
   const FC = root.FC = root.FC || {};
-  const names = Object.freeze({countertop:'Blat',led:'Panel LED',wall:'Panel ścienny',filler:'Blenda',side:'Bok obcy',panel:'Formatka montażowa'});
-  const isFittingPart=kind=>['filler','side','panel'].includes(kind);
+  const names = Object.freeze({countertop:'Blat',led:'Panel LED',wall:'Panel ścienny',filler:'Blenda',
+    'side-filler':'Blenda boczna','top-filler':'Blenda górna',plinth:'Cokół',side:'Bok obcy','closing-side':'Bok zakańczający',
+    panel:'Formatka montażowa'});
+  const isFittingPart=kind=>['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(kind);
+  const isBlend=kind=>kind==='side-filler'||kind==='top-filler';
   const keys = ['along','inset','elevation','length','depth','height'];
   const geometry = section=>[section.wallId,...keys.map(key=>section[key])];
   const footprint = surface=>surface?.sections.map(section=>JSON.stringify(geometry(section))).sort();
@@ -15,6 +18,11 @@
   function onWall(kind,wallId,room,plane){
     const bottom = mm(room.settings?.bottomHeight,820);
     const across = horizontal({kind,plane});
+    const height=room.drawing2d?.walls.find(row=>row.id===wallId)?.height;
+    if(kind==='side-filler')return {wallId,cabinetIds:[],along:0,inset:0,elevation:0,length:50,depth:18,height:height||2500};
+    if(kind==='closing-side')return {wallId,cabinetIds:[],along:0,inset:0,elevation:0,length:600,depth:18,height:bottom};
+    if(kind==='top-filler'||kind==='plinth')return {wallId,cabinetIds:[],along:0,inset:0,elevation:kind==='plinth'?0:Math.max(0,(height||2500)-50),
+      length:600,depth:18,height:kind==='plinth'?mm(room.settings?.legHeight,100):50};
     return {wallId,cabinetIds:[],along:0,inset:0,elevation:kind==='led'?bottom+550:bottom,
       length:600,depth:across?(kind==='led'?300:600):18,
       height:across?(kind==='led'?18:mm(room.settings?.counterThickness,38)):(kind==='led'?300:500)};
@@ -59,9 +67,23 @@
     return groups;
   }
 
+  function finishRuns(rows,kind){
+    const height=kind==='top-filler'?supportTop:()=>0;
+    const runs=[];
+    let end;
+    for(const row of [...rows].sort((a,b)=>height(a)-height(b)||a.p.along-b.p.along)){
+      const last=runs.at(-1);
+      if(last&&height(last[0])===height(row)&&row.p.along===end)last.push(row);
+      else runs.push([row]);
+      end=row.p.along+row.dim.span;
+    }
+    return runs.sort((a,b)=>a[0].p.along-b[0].p.along);
+  }
+
   function fit(kind,room,ids,plane,legacyDepth=false){
     const groups = supports(room,ids).flatMap(([wallId,rows])=>{
-      const runs = kind==='led' ? ledRuns(rows) : kind==='countertop' ? countertopRuns(rows) : [rows];
+      const runs = kind==='led' ? ledRuns(rows) : kind==='countertop' ? countertopRuns(rows)
+        : kind==='top-filler'||kind==='plinth'?finishRuns(rows,kind):[rows];
       return runs.map(run=>[wallId,run]);
     });
     const sections = groups.map(([wallId,rows])=>{
@@ -72,6 +94,13 @@
       const depth = kind==='countertop' && !legacyDepth ? section.depth : Math.max(...rows.map(({p,dim})=>p.inset+dim.depth))-inset;
       const bottom = Math.min(...rows.map(({p})=>p.elevation));
       const top = Math.max(...rows.map(supportTop));
+      const cabinetIds=rows.map(({p})=>p.cabinetId);
+      if(kind==='top-filler'||kind==='plinth'){
+        const wall=room.drawing2d.walls.find(row=>row.id===wallId);
+        const front=Math.max(...rows.map(({p,dim})=>p.inset+dim.depth));
+        return {...section,cabinetIds,along,length,inset:Math.max(0,front-section.depth),
+          ...(kind==='top-filler'?{elevation:top,height:Math.max(1,wall.height-top)}:{})};
+      }
       if(!horizontal({kind,plane})) return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,elevation:kind==='led'?bottom:top};
       return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,inset,depth,
         elevation:kind==='led'?bottom-section.height:top};
@@ -107,6 +136,63 @@
       used.add(match);
     }
     return true;
+  }
+
+  function carryFixtures(before,after){
+    const assigned=new Set();
+    for(const section of before.filter(row=>row.fixtures)){
+      const candidates=after.filter(row=>row.wallId===section.wallId
+        && (section.cabinetIds.length?row.cabinetIds.some(id=>section.cabinetIds.includes(id)):row.cabinetIds.length===0));
+      const match=candidates.length===1?candidates[0]:null;
+      if(!match||assigned.has(match))return false;
+      match.fixtures=structuredClone(section.fixtures);
+      assigned.add(match);
+    }
+    return true;
+  }
+
+  function fitsFixture(row,section,piece=section){
+    const along=section.along+row.along,back=section.inset+row.inset-piece.inset;
+    const far=(back+row.depth)/piece.depth;
+    return back>=0&&far<=1&&along>=piece.along+far*(piece.frontStart||0)
+      && along+row.width<=piece.along+piece.length-far*(piece.frontEnd||0);
+  }
+
+  function intersectsCountertop(box,section,wall){
+    const G=FC.drawingGeometry;
+    const a=G.fromPlan(wall,{x:box.left,y:box.top}),b=G.fromPlan(wall,{x:box.right,y:box.bottom});
+    const near=Math.max(section.inset,Math.min(a.inset,b.inset));
+    const far=Math.min(section.inset+section.depth,Math.max(a.inset,b.inset));
+    if(near>=far)return false;
+    const at=(near-section.inset)/section.depth;
+    const start=section.along+at*section.frontStart,end=section.along+section.length-at*section.frontEnd;
+    return Math.max(start,Math.min(a.along,b.along))<Math.min(end,Math.max(a.along,b.along));
+  }
+
+  function countertopWarnings(surface,walls,items,obstacles){
+    const G=FC.drawingGeometry, warnings=[];
+    const pieces=FC.drawingCountertopJoints.resolve(surface,walls).pieces;
+    for(const [index,section] of pieces.entries()){
+      const wall=walls.find(row=>row.id===section.wallId);
+      if(!wall)continue;
+      const prefix=G.wallName(wall)+' · ';
+      const supports=items.filter(item=>item.p.elevation+item.dimensions.height===section.elevation&&
+        !['wisząca','moduł'].includes(item.cabinet.type)&&
+        !['zmywarkowa','lodowkowa'].includes(item.cabinet.subType));
+      if(section.cabinetIds.length&&!supports.some(item=>(item.shape?.boxes||[item.box]).some(box=>intersectsCountertop(box,section,wall))))
+        warnings.push(prefix+'Blat stracił podparcie na szafkach.');
+      for(const {o,box:obstacle} of obstacles){
+        if(o.elevation>=section.elevation+section.height||section.elevation>=o.elevation+o.height)continue;
+        const opening=o.kind!=='radiator'&&o.wallId===section.wallId&&section.inset<=0&&section.inset+section.depth>0
+          && section.along<o.along+o.width&&o.along<section.along+section.length;
+        if(opening||o.kind==='radiator'&&obstacle&&intersectsCountertop(obstacle,section,wall))
+          warnings.push(prefix+'Blat koliduje z przeszkodą: '+G.obstacleNames[o.kind]+'.');
+      }
+      const source=surface.sections[index];
+      if(Object.values(source.fixtures||{}).some(row=>!fitsFixture(row,source,section)))
+        warnings.push(prefix+'Sprawdź położenie zlewu lub płyty poza blatem.');
+    }
+    return [...new Set(warnings)];
   }
 
   function keepCorner(room,sections,before){
@@ -169,7 +255,7 @@
     for(const id of ids) if(!supported.has(id)) sections[0].cabinetIds.push(id);
     const loose=surface.sections.filter(section=>!section.cabinetIds.length).map(section=>({...section}));
     const next = {...surface,sections:[...sections,...loose]};
-    if(!carryAllowances(surface.sections,next.sections))return null;
+    if(!carryAllowances(surface.sections,next.sections)||!carryFixtures(surface.sections,next.sections))return null;
     return surface.kind==='countertop' ? FC.drawingCountertopJoints.retainWork(surface,next,room.drawing2d.walls) : next;
   }
 
@@ -253,5 +339,5 @@
     });
   }
 
-  FC.drawingSurfaces = {names,isFittingPart,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies};
+  FC.drawingSurfaces = {names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies,fitsFixture,countertopWarnings};
 })(window);

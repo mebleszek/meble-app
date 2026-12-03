@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   const FC = root.FC = root.FC || {}, doc = root.document;
-  const layers = {lower:'Dolne szafki',countertop:'Blaty',upper:'Górne szafki',led:'LED-y',module:'Moduły',dimensions:'Wymiary'};
+  const layers = {lower:'Dolne szafki',countertop:'Blaty',upper:'Górne szafki',led:'LED-y',module:'Moduły',wall:'Panele i wykończenia',dimensions:'Wymiary'};
   const cabinetLayer = cabinet=>cabinet.type==='moduł'?'module':cabinet.type==='wisząca'?'upper':'lower';
   function node(tag,attrs={},text){
     const element = doc.createElement(tag);
@@ -42,6 +42,61 @@
     return footer;
   }
 
+  function formMemory(){
+    const records=new Map();
+    const entries=form=>[...form.elements].filter(el=>el.name&&el.type!=='submit'&&!el.readOnly);
+    const signature=el=>el.name+(el.type==='checkbox'||el.type==='radio'?':'+el.value:'');
+    let active;
+    const isToggle=el=>el.type==='checkbox'||el.type==='radio';
+    const valueOf=el=>isToggle(el)?el.checked:el.value;
+    const changes=({form,initial})=>entries(form).flatMap(el=>{
+      const name=signature(el),value=valueOf(el);
+      return initial.get(name)===value?[]:[[name,value]];
+    });
+    return {
+      dirty:()=>!!active&&changes(active).length>0,
+      remember(){
+        if(!active)return;
+        const draft=changes(active);
+        if(draft.length)records.set(active.key,new Map(draft));
+        else records.delete(active.key);
+        active=null;
+      },
+      mount(form,key){
+        if(!form||!key)return;
+        const fields=entries(form);
+        const initial=new Map(fields.map(el=>[signature(el),valueOf(el)]));
+        for(const el of fields){
+          const value=records.get(key)?.get(signature(el));
+          if(value===undefined)continue;
+          if(isToggle(el))el.checked=value;
+          else if(el.tagName!=='SELECT'||[...el.options].some(option=>option.value===value))el.value=value;
+        }
+        active={key,form,initial};
+        const footer=form.querySelector('.drawing2d-form-footer');
+        if(footer&&!form.querySelector('[data-drawing-action^="cancel-"]'))footer.prepend(button('Anuluj','cancel-form'));
+      },
+      discard(){
+        if(active)records.delete(active.key);
+        active=null;
+      }
+    };
+  }
+
+  function changeView(state,value,keepForm){
+    state.view=Number(value);
+    if(state.view)state.wall=state.view;
+    if(!keepForm)Object.assign(state,{selected:null,wallForm:null,wallDraft:null,obstacle:null,surface:null});
+    state.camera=null;
+  }
+
+  function viewTabs(walls,current){
+    const nav=node('nav',{class:'drawing2d-views','aria-label':'Widoki rysunku'});
+    nav.append(button('Rzut z góry','view',0,!current));
+    for(const wall of walls)nav.append(button(FC.drawingGeometry.wallName(wall),'view',wall.id,current===wall.id));
+    return nav;
+  }
+
   function wallField(form,wallId,walls){
     const wallLabel = node('label',{},'Ściana'), select = node('select',{name:'wallId'});
     for(const row of walls) select.append(node('option',{value:row.id},FC.drawingGeometry.wallName(row)));
@@ -58,11 +113,11 @@
     if(side==='left' || side==='right')fields.append(node('p',{class:'drawing2d-form-note'},
       `Od ${side==='left'?'początku':'końca'} ściany ${G.wallShortName(wall)}`));
     const label = node('label',{},'Nazwa ściany'), input = node('input',{type:'text',name:'name',maxlength:40,required:''});
-    input.value = state.wallDraft?.name ?? name;
+    input.value = name;
     label.append(input);
     fields.append(label);
-    field(fields,'Długość','length',state.wallDraft?.length ?? (edit?wall.length:undefined),1);
-    field(fields,'Wysokość','height',state.wallDraft?.height ?? wall?.height ?? Math.round((Number(room.settings?.roomHeight)||260)*10),1);
+    field(fields,'Długość','length',edit?wall.length:undefined,1);
+    field(fields,'Wysokość','height',wall?.height ?? Math.round((Number(room.settings?.roomHeight)||260)*10),1);
     form.append(fields,submitBar(edit?'Zastosuj':'Dodaj ścianę'));
     return form;
   }
@@ -84,7 +139,11 @@
     const next = {id,length:Number(data.get('length')),height:Number(data.get('height'))};
     if(name!==G.wallShortName(id))next.name=name;
     const rows = drawing.walls.map(row=>row===sameName?{...row,name:G.wallShortName(wall)}:row);
-    void commit({...drawing,walls:G.wallRows(rows,side,next)},()=>{
+    const updated=side==='edit'&&drawing.surfaces?.some(row=>row.kind==='side-filler')
+      ? {surfaces:drawing.surfaces.map(surface=>surface.kind!=='side-filler'?surface:{...surface,sections:surface.sections.map(section=>
+        section.wallId===id?{...section,height:next.height}:section)})}
+      : {};
+    void commit({...drawing,...updated,walls:G.wallRows(rows,side,next)},()=>{
       state.wall=id;
       state.wallForm=null;
       state.wallDraft=null;
@@ -118,19 +177,23 @@
       .map(([value,label])=>button(label,'snap',value,state.snap===value));
     if(media.matches){
       const selectedActions = [button('Edytuj szafkę','edit'),button('Edytuj położenie','properties'),
-        button('Obróć 90° w lewo','rotate',-1),button('Obróć 90° w prawo','rotate',1)];
+        button('Obróć 90° w lewo','rotate',-1),button('Obróć 90° w prawo','rotate',1),button('Odbij lustrzanie','rotate','mirror')];
       for(const control of selectedActions) control.disabled = !hasSelection;
       const more = menu('Więcej','⋯',[
         button('Blaty i panele','surface-list'),
+        ...(walls.length?[button('Dokumentacja montażowa PDF','installation-pdf')]:[]),
         node('strong',{},'Zaznaczona szafka'),...selectedActions,node('strong',{},'Przyciąganie'),...snap
       ]);
       more.classList.add('drawing2d-more');
       bar.append(more);
     }else if(hasSelection){
       bar.append(menu('Szafka','▤',[button('Edytuj szafkę','edit'),button('Edytuj położenie','properties')]),
-        menu('Obrót','↻',[button('90° w lewo','rotate',-1),button('90° w prawo','rotate',1)]));
+        menu('Obrót','↻',[button('90° w lewo','rotate',-1),button('90° w prawo','rotate',1),button('Odbij lustrzanie','rotate','mirror')]));
     }
-    if(!media.matches) bar.append(button('Blaty i panele','surface-list'),menu('Przyciąganie','⊣',snap));
+    if(!media.matches){
+      bar.append(button('Blaty i panele','surface-list'),menu('Przyciąganie','⊣',snap));
+      if(walls.length)bar.append(button('Dokumentacja montażowa PDF','installation-pdf'));
+    }
     const zoomOut = button('−','zoom',-25), zoomIn = button('+','zoom',25);
     zoomOut.setAttribute('aria-label','Pomniejsz'); zoomIn.setAttribute('aria-label','Powiększ');
     const controls = node('div',{class:'drawing2d-view-tools','aria-label':'Skala i historia'});
@@ -147,5 +210,5 @@
       group.style.display=visible?'':'none';
   }
 
-  FC.drawingEditorControls = {node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer};
+  FC.drawingEditorControls = {node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs};
 })(window);
