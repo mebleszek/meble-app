@@ -363,6 +363,7 @@
     const roomsText = (aggregate && Array.isArray(aggregate.selectedRooms) ? aggregate.selectedRooms : []).map(source.roomLabel).join(', ');
     const edgeBasis = opts.pcvMode === 'project' ? FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope})) : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope);
     const lines = [];
+    let drawingEdgeMeters=0;
     for(const material of materialsOrdered){
       assertCurrent();
       const group = aggregate && aggregate.groups ? aggregate.groups[material] : null;
@@ -370,6 +371,7 @@
         ? FC.rozrysScope.getGroupPartsForScope(group, scope)
         : ((group && group.parts) || group && group.allParts || []);
       if(!selectedParts || !selectedParts.length) continue;
+      drawingEdgeMeters+=FC.drawingCutParts?.edgeMeters(selectedParts)||0;
       const priceItem = catalog.materialPriceLookup(material);
       if(!priceItem)throw selectionApi.createQuoteValidationError('material_catalog_unresolved','Sprawdź cennik materiałów','Brak jednoznacznej pozycji materiału w cenniku: '+material);
       const priceUnit = normalizeUnit(priceItem && priceItem.priceUnit, material);
@@ -388,7 +390,7 @@
     }
 
     const edgeSplit = edgeBasis && edgeBasis.edgeMetersByMode ? edgeBasis.edgeMetersByMode : { body:Number(edgeBasis && edgeBasis.edgeMeters) || 0, front:0 };
-    const rawBodyEdgeMeters = round(Number(edgeSplit.body) || 0, 3);
+    const rawBodyEdgeMeters = round((Number(edgeSplit.body)||0)+drawingEdgeMeters,3);
     const rawFrontEdgeMeters = round(Number(edgeSplit.front) || 0, 3);
     if(rawBodyEdgeMeters > 0){
       lines.push(buildEdgeLine({ mode:'body', rawMeters:rawBodyEdgeMeters, priceItem:findEdgePriceItem('body'), roomsText }));

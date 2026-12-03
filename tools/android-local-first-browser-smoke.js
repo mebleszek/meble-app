@@ -197,11 +197,16 @@ async function main(){
    await fill(wallForm+' [name=length]','2400');await tap(wallForm+' button[type=submit]');await ready();
    assert.deepEqual(await browser.evaluate('window.FC.drawingGeometry.walls('+value+').map(({x,y,dx,dy})=>[x,y,dx,dy])'),[[0,0,1,0],[3200,0,0,1]]);
    await tap(action('view',1));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[0]));await ready();
-   await fill(position+' [name=along]','650');await tap(position+' button[type=submit]');await ready();
+   await fill(position+' [name=along]','650');await tap(action('view',0));await tap(action('view',1));
+   assert.equal(await browser.evaluate(`document.querySelector(${JSON.stringify(position+' [name=along]')}).value`),'650','Widok zachowuje wpisaną wartość');
+   await tap(position+' button[type=submit]');await ready();
    await tap(action('view',2));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[1]));await ready();
    await tap('.drawing2d-menu summary[aria-label="Obrót"]');await tap(action('rotate',1));await ready();
    const second='('+value+').placements[1]';
    assert.equal(await browser.evaluate(second+'.rotation'),1);
+   await tap('.drawing2d-menu summary[aria-label="Obrót"]');await tap(action('rotate','mirror'));await ready();
+   assert.equal(await browser.evaluate(second+'.mirrored'),true);
+   assert.equal(await browser.evaluate(second+'.rotation'),1,'Odbicie nie obraca szafki');
    await tap(action('view',0));
    const target='[data-cabinet="'+cabinetIds[1]+'"] rect', start=await waitForGesturePoint(browser.evaluate,target,{stable:true});
    const step=await browser.evaluate('document.querySelector(".drawing2d-canvas").getScreenCTM().a');

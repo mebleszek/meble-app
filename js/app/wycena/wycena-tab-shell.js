@@ -508,7 +508,7 @@
     const pdfBtn = h('button', { class:'btn-primary', type:'button', text:'PDF' });
     if(!currentQuote || currentQuote.error || currentQuote.meta?.offlineUnconfirmed) pdfBtn.disabled = true;
     pdfBtn.addEventListener('click', ()=>{
-      try{ FC.quotePdf && typeof FC.quotePdf.openQuotePdf === 'function' && FC.quotePdf.openQuotePdf(currentQuote); }catch(_){ }
+      FC.quotePdf?.openDocuments(currentQuote);
     });
     actions.appendChild(pdfBtn);
     try{ if(FC.wycenaDiagnostics && typeof FC.wycenaDiagnostics.renderTopbarButton === 'function') FC.wycenaDiagnostics.renderTopbarButton(actions); }catch(_){ }

@@ -82,20 +82,9 @@
   function getClientPdfData(snapshot){
     const snap = normalizeSnapshot(snapshot);
     const lines = snap && snap.lines || {};
-    const scope = snap && snap.scope || {};
-    const fallbackSelection = {
-      selectedRooms: Array.isArray(scope && scope.selectedRooms) ? scope.selectedRooms.slice() : [],
-      materialScope: scope && scope.materialScope ? scope.materialScope : null,
-    };
-    let fallback = null;
-    try{
-      if(FC.wycenaCore && typeof FC.wycenaCore.collectClientPdfDetails === 'function') fallback = FC.wycenaCore.collectClientPdfDetails(fallbackSelection);
-    }catch(_){ fallback = null; }
-    const elements = Array.isArray(lines && lines.elements) && lines.elements.length ? lines.elements : (fallback && Array.isArray(fallback.elements) ? fallback.elements : []);
-    const materials = uniqueRowsByName(Array.isArray(lines && lines.materials) && lines.materials.length ? lines.materials : (fallback && Array.isArray(fallback.materials) ? fallback.materials : []));
-    const accessories = Array.isArray(lines && lines.accessories) && lines.accessories.length ? lines.accessories : (fallback && Array.isArray(fallback.accessories) ? fallback.accessories : []);
-    const services = Array.isArray(lines && lines.quoteRates) && lines.quoteRates.length ? lines.quoteRates : (fallback && Array.isArray(fallback.services) ? fallback.services : []);
-    const agd = Array.isArray(lines && lines.agdServices) && lines.agdServices.length ? lines.agdServices : (fallback && Array.isArray(fallback.agd) ? fallback.agd : []);
+    const saved=key=>Array.isArray(lines[key])?lines[key]:[];
+    const elements=saved('elements'),materials=uniqueRowsByName(saved('materials'));
+    const accessories=saved('accessories'),services=saved('quoteRates'),agd=saved('agdServices');
     return { elements, materials, accessories, services, agd };
   }
 
@@ -111,7 +100,8 @@
     return rows.join('') || '<div class="quote-pdf-empty">Brak dodatkowych warunków oferty.</div>';
   }
 
-  function buildPrintHtml(snapshot){
+  const isPreliminary=snap=>!!(snap?.meta?.preliminary||snap?.commercial?.preliminary);
+  function buildPrintHtml(snapshot,options={}){
     const snap = normalizeSnapshot(snapshot);
     const investor = snap && snap.investor || null;
     const project = snap && snap.project || null;
@@ -119,8 +109,8 @@
     const roomLabels = (function(){ try{ return FC.quoteSnapshotStore && typeof FC.quoteSnapshotStore.getScopeRoomLabels === 'function' ? FC.quoteSnapshotStore.getScopeRoomLabels(snap) : (Array.isArray(scope && scope.roomLabels) ? scope.roomLabels : []); }catch(_){ return Array.isArray(scope && scope.roomLabels) ? scope.roomLabels : []; } })();
     const totals = snap && snap.totals || {};
     const commercial = snap && snap.commercial || {};
-    const selectedByClient = !!(snap && snap.meta && snap.meta.selectedByClient);
-    const preliminary = !!(snap && ((snap.meta && snap.meta.preliminary) || (snap.commercial && snap.commercial.preliminary)));
+    const preliminary = options.preliminary===true||isPreliminary(snap);
+    const selectedByClient = !options.preliminary&&!!snap?.meta?.selectedByClient;
     let versionName = '';
     try{
       if(FC.quoteSnapshotStore && typeof FC.quoteSnapshotStore.getEffectiveVersionName === 'function') versionName = normalizeText(FC.quoteSnapshotStore.getEffectiveVersionName(snap));
@@ -130,7 +120,7 @@
     const investorLabel = normalizeText(investor && (investor.companyName || investor.name));
     const grand = Number(totals && totals.grand) || 0;
     const scopeLabel = scopeModeLabel(scope && scope.materialScopeMode);
-    const badge = preliminary ? 'Wstępna wycena' : 'Wycena końcowa';
+    const badge = preliminary ? 'Wycena wstępna' : 'Oferta';
     const clientPdf = getClientPdfData(snap);
     const materialsHtml = (clientPdf.materials || []).map(formatMaterialLine).join('');
     const accessoriesHtml = (clientPdf.accessories || []).map((row)=> formatSimpleLine(row, 'szt.')).join('');
@@ -140,7 +130,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8" />
-<title>Oferta - ${escapeHtml(title)}</title>
+<title>${badge} – ${escapeHtml(title)}</title>
 <style>
   @page { size:A4; margin:11mm; }
   *{ box-sizing:border-box; }
@@ -186,17 +176,17 @@
   <main class="sheet">
     <section class="hero">
       <div class="hero-main">
-        <div class="eyebrow">Oferta dla klienta</div>
+        <div class="eyebrow">${escapeHtml(badge)} dla klienta</div>
         <h1 class="title">${escapeHtml(title)}</h1>
-        <p class="subtitle">Dokument handlowy przygotowany dla klienta. Szczegółowy rozkład kosztów pozostaje w podglądzie programu i nie jest pokazywany w tym PDF.</p>
+        ${preliminary?'<p class="subtitle">Kwota orientacyjna, do potwierdzenia po pomiarze i ustaleniu ostatecznego zakresu.</p>':''}
         <div class="hero-badges">
-          <span class="hero-badge is-warm">${escapeHtml(badge)}</span>
+          <span class="hero-badge is-warm">${preliminary?escapeHtml(badge):'Wycena końcowa'}</span>
           <span class="hero-badge ${selectedByClient ? 'is-green' : ''}">${escapeHtml(selectedByClient ? 'Zaakceptowana' : 'Przygotowana do prezentacji')}</span>
           ${versionName ? `<span class="hero-badge">${escapeHtml(versionName)}</span>` : ''}
         </div>
       </div>
       <div class="hero-total">
-        <div class="hero-total__label">Cena końcowa oferty</div>
+        <div class="hero-total__label">${preliminary?'Szacunkowa wartość':'Cena oferty'}</div>
         <div class="hero-total__value">${escapeHtml(money(grand))}</div>
         <div class="hero-total__meta">Data wyceny: ${escapeHtml(formatDateTime(snap && snap.generatedAt))}<br/>Pomieszczenia: ${escapeHtml(roomLabels.join(', ') || '—')}<br/>Zakres: ${escapeHtml(scopeLabel)}</div>
       </div>
@@ -224,7 +214,7 @@
       </div>
       <div class="section">
         <h2 class="section-title">Podsumowanie handlowe</h2>
-        ${row('Cena końcowa oferty', money(grand))}
+        ${row(preliminary?'Szacunkowa wartość':'Cena oferty', money(grand))}
         ${totals.paidMeasurement>0?row('Wpłacono za pomiar',money(totals.paidMeasurement))+row('Pozostało do zapłaty',money(totals.amountDue)):''}
         ${row('Pomieszczenia', roomLabels.join(', ') || '—')}
         ${row('Zakres', scopeLabel)}
@@ -261,18 +251,107 @@
     }
   }
 
-  function openQuotePdf(snapshot){
+  function openQuotePdf(snapshot,options){
     const snap = normalizeSnapshot(snapshot);
     const hasLines = !!(snap && snap.lines && (Array.isArray(snap.lines.materials) || Array.isArray(snap.lines.accessories) || Array.isArray(snap.lines.agdServices) || Array.isArray(snap.lines.quoteRates) || Array.isArray(snap.lines.elements)));
     if(!hasLines){
       try{ FC.infoBox && FC.infoBox.open && FC.infoBox.open({ title:'Brak wyceny', message:'Najpierw wygeneruj wycenę, aby przygotować PDF dla klienta.' }); }catch(_){ }
       return false;
     }
-    return openPrintView(buildPrintHtml(snap));
+    return openPrintView(buildPrintHtml(snap,options));
+  }
+
+  const agreementFields=[['number','Numer umowy'],['date','Data i miejsce zawarcia'],['company','Wykonawca i adres'],
+    ['customer','Zamawiający i adres'],['place','Adres montażu'],['scope','Zakres wykonania i montażu',true],
+    ['deadline','Terminy realizacji i montażu'],['payment','Warunki płatności',true],['acceptance','Zasady odbioru',true],
+    ['notes','Pozostałe ustalenia',true,false]];
+  const warrantyFields=[['number','Numer karty gwarancyjnej'],['date','Data wystawienia'],['company','Gwarant i adres'],
+    ['customer','Klient'],['scope','Meble objęte gwarancją',true],['period','Okres gwarancji i początek jego biegu'],
+    ['territory','Obszar obowiązywania'],['notice','Kontakt i sposób zgłoszenia reklamacji',true],
+    ['obligations','Obowiązki gwaranta i warunki gwarancji',true]];
+  const titles={agreement:'Umowa wykonania i montażu',warranty:'Karta gwarancyjna'};
+
+  function businessHtml(snapshot,kind,values){
+    const agreement=kind==='agreement', title=titles[kind];
+    const fields=agreement?agreementFields:warrantyFields;
+    const version=FC.quoteSnapshotStore?.getEffectiveVersionName?.(snapshot)||snapshot.commercial?.versionName||'';
+    return `<!doctype html><html lang="pl"><meta charset="utf-8"><title>${title}</title>
+      <style>@page{size:A4;margin:16mm}body{font:11pt/1.45 Arial,sans-serif;color:#14232a}header{border-bottom:2px solid #197266}
+      h1{font-size:21pt}dl>div{border-bottom:1px solid #dfe7e5;padding:7px 0;break-inside:avoid}
+      dt{font-weight:bold}dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+      footer{display:flex;gap:40pt;margin-top:64pt;break-inside:avoid}footer span{flex:1;border-top:1px solid #677b85;padding-top:6pt}</style>
+      <header><h1>${title}</h1></header><dl>${fields.filter(([key])=>values[key]).map(([key,label])=>
+        `<div><dt>${label}</dt><dd>${escapeHtml(values[key])}</dd></div>`).join('')}
+      ${version?`<div><dt>Wariant oferty</dt><dd>${escapeHtml(version)}</dd></div>`:''}
+      ${agreement?`<div><dt>Wynagrodzenie według oferty</dt><dd>${escapeHtml(money(snapshot.totals.grand))}</dd></div>`:''}</dl>
+      ${agreement?'':'<p>Gwarancja nie wyłącza, nie ogranicza ani nie zawiesza uprawnień kupującego wynikających z przepisów o niezgodności towaru z umową. Środki ochrony prawnej z tego tytułu przysługują kupującemu z mocy prawa i na koszt sprzedawcy.</p>'}
+      <footer><span>${agreement?'Wykonawca':'Gwarant'}</span>${agreement?'<span>Zamawiający</span>':''}</footer></html>`;
+  }
+
+  function openDocuments(snapshot){
+    const snap=normalizeSnapshot(snapshot);
+    if(!snap?.lines||snap.meta?.offlineUnconfirmed)return false;
+    const {node}=FC.drawingEditorControls;
+    const dialog=node('dialog',{class:'drawing2d-document-dialog','aria-label':'Dokumenty PDF'});
+    const body=node('div',{class:'drawing2d-form-fields'});
+    const close=node('button',{type:'button'},'Zamknij');
+    close.addEventListener('click',()=>dialog.close());
+    dialog.append(close,body);
+    function action(text,run,disabled=false){
+      const el=node('button',{type:'button',class:'btn'},text);
+      el.disabled=disabled;
+      el.addEventListener('click',run);
+      body.append(el);
+    }
+    function menu(){
+      body.replaceChildren(node('h2',{},'Dokumenty PDF'));
+      action('Wycena wstępna',()=>openQuotePdf(snap,{preliminary:true}));
+      action('Oferta',()=>openQuotePdf(snap),isPreliminary(snap));
+      action(titles.agreement,()=>edit('agreement'),isPreliminary(snap));
+      action(titles.warranty,()=>edit('warranty'),isPreliminary(snap));
+    }
+    function edit(kind){
+      const company=FC.companyProfile?.read()?.company||{}, investor=snap.investor||{};
+      const labels=FC.quoteSnapshotStore?.getScopeRoomLabels?.(snap)||snap.scope?.roomLabels||[];
+      const customerAddress=[investor.address||investor.addressLine,[investor.postalCode,investor.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      const initial={
+        company:[company.legalName||company.displayName,company.addressLine,[company.postalCode,company.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+        customer:[investor.companyName||investor.name,customerAddress].filter(Boolean).join(', '),
+        place:customerAddress,scope:labels.join(', '),
+        notice:kind==='warranty'?[company.email,company.phone].filter(Boolean).join(', '):'',deadline:snap.commercial?.leadTime||''
+      };
+      body.replaceChildren(node('h2',{},titles[kind]));
+      action('Wróć do dokumentów',menu);
+      const form=node('form',{class:'drawing2d-form-fields'});
+      for(const [name,title,multiline,required=true] of kind==='agreement'?agreementFields:warrantyFields){
+        const label=node('label',{},title), field=node(multiline?'textarea':'input',{name,maxlength:multiline?4000:300});
+        field.required=required;field.value=initial[name]||'';
+        label.append(field);form.append(label);
+      }
+      form.append(node('button',{type:'submit',class:'btn-primary'},'Otwórz wydruk PDF'));
+      form.addEventListener('submit',event=>{
+        event.preventDefault();
+        const values=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
+        if([...form.elements].some(el=>el.required&&!values[el.name])){
+          FC.infoBox.open({title:'Uzupełnij dokument',message:'Wpisz wszystkie wymagane dane.',okOnly:true});
+          return;
+        }
+        openPrintView(businessHtml(snap,kind,values));
+      });
+      body.append(form);
+    }
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);
+    menu();
+    dialog.showModal();
+    return true;
   }
 
   FC.quotePdf = {
     buildPrintHtml,
     openQuotePdf,
+    openDocuments,
+    openPrintView,
+    businessHtml,
   };
 })();

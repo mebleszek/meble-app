@@ -166,6 +166,7 @@
 .drawing2d-obstacle.has-warning .drawing2d-obstacle-face { fill-opacity: .25; stroke: #a12f25; stroke-width: 2; pointer-events: stroke; }
 .drawing2d-obstacle.has-warning.is-selected .drawing2d-obstacle-face { stroke-dasharray: 5 3; stroke-width: 2.5; }
 .drawing2d-cabinet.has-warning .drawing2d-cabinet-face { stroke: #a12f25; stroke-dasharray: 5 3; stroke-width: 2; }
+.drawing2d-surface.has-warning .drawing2d-surface-face { stroke: #a12f25; stroke-dasharray: 5 3; stroke-width: 2; }
 .drawing2d-cabinet.is-selected .drawing2d-cabinet-face { stroke: #087b70; stroke-width: 2.5; }
 .drawing2d-cabinet.is-snapped .drawing2d-cabinet-face { stroke: #087b70; stroke-width: 3; stroke-dasharray: 4 2; }
 .drawing2d-panel { min-width: 0; border-left: 1px solid var(--drawing-line); background: #fff; }
@@ -193,6 +194,9 @@
 .drawing2d-status, .drawing2d-warning { margin: 0; padding: 7px 9px; font-size: .82rem; }
 .drawing2d-status:empty { display: none; }
 .drawing2d-warning { border-left: 2px solid #a12f25; background: #fbf0ec; color: #7e261d; }
+.drawing2d-document-dialog { width: min(94vw, 680px); max-height: 85dvh; border: 1px solid #84968f; border-radius: 12px; }
+.drawing2d-document-dialog::backdrop { background: #172a3590; }
+.drawing2d-document-dialog textarea { display: block; width: 100%; min-height: 4.5em; }
 @media (max-width: 760px) {
   body.drawing2d-mobile > header {
     height: calc(56px + env(safe-area-inset-top));

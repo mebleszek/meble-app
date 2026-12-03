@@ -91,7 +91,16 @@
     return image;
   }
 
-  function elevation(group,cab,box,{room,style,showFronts=true}={}){
+  function opening(cab){
+    const system=String(cab.openingSystem||'').trim().toLowerCase();
+    if(system.includes('hexa'))return 'hexa';
+    if(system==='korytkowy')return 'channel';
+    if(system==='uchwyt klienta')return 'customer';
+    if(system==='ukw'||system==='podchwyt')return 'edge';
+    return '';
+  }
+
+  function elevation(group,cab,box,{room,style,showFronts=true,mirrored=false,frontFill,parts}={}){
     const A = FC.cabinetAppearance;
     const preferences = A.read();
     const choice = style || preferences[A.key(cab)] || 'technical';
@@ -119,8 +128,8 @@
       for(const pos of [.09,.91])rect(left+width*pos-hanger/2,top+faceHeight*.04,hanger,hanger,'none',{...stroke,'data-cabinet-hanger':'true',opacity:.68});
     }
     if(!showFronts)return;
-    for(const part of A.pieces(cab,room)){
-      const x = left+width*part.x, y = top+faceHeight*part.y, w = width*part.w, h = faceHeight*part.h;
+    for(const part of parts||A.pieces(cab,room)){
+      const x = left+width*(mirrored?1-part.x-part.w:part.x), y = top+faceHeight*part.y, w = width*part.w, h = faceHeight*part.h;
       if(w<=0||h<=0)continue;
       if(Object.hasOwn(A.appliances,part.kind)){
         const preferred = preferences[A.applianceKey(part.kind)];
@@ -128,11 +137,19 @@
         appliance(piece,part.kind,{x,y,w,h},preferred||'technical');
         continue;
       }
-      const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':choice==='contrast'?'#aabdc750':'none';
+      const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
-      if(['door','drawer','flap','cargo'].includes(part.kind) && (choice!=='technical'||part.kind==='flap'||part.kind==='cargo') && String(cab.openingSystem).toLowerCase()!=='tip-on'){
-        rect(x+w*.34,y+h*(part.kind==='flap' ? .78 : .19),w*.32,Math.min(w*.025,h*.09),hardwareColor);
-      }else if(['kidney','carousel','corner-l'].includes(part.kind)){
+      const kind=opening(cab);
+      if(kind&&['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(part.kind)){
+        const attrs={'data-opening-system':kind}, t=Math.min(12,w*.04,h*.09);
+        if(kind==='channel'&&cab.details?.channelOrientation==='vertical')
+          rect(mirrored?x:x+w-t,y+h*.08,t,h*.84,hardwareColor,attrs);
+        else if(kind==='channel'||kind==='edge'||kind==='hexa')
+          rect(x+w*.04,part.kind==='flap'?y+h-t:y,w*.92,t,hardwareColor,{...attrs,...(kind==='hexa'?{rx:t/2}:{})});
+        else
+          rect(x+w*.34,y+h*(part.kind==='flap' ? .78 : .19),w*.32,t,hardwareColor,{...attrs,rx:t/2});
+      }
+      if(['kidney','carousel','corner-l'].includes(part.kind)){
         node(mark,'ellipse',{cx:x+w*.5,cy:y+h*.5,rx:w*.32,ry:h*.21,fill:'none',...stroke});
       }
     }
@@ -147,18 +164,19 @@
     elevation(image,cab,{left:0,top:0,right:width,bottom:height},options);
     return image;
   }
-  function plan(group,cab,a,b,style){
+  function plan(group,cab,a,b,style,room){
     const A = FC.cabinetAppearance;
     const choice = style || A.read()[A.key(cab)] || 'technical';
     const mark = node(group,'g',{'pointer-events':'none','data-cabinet-pattern':A.key(cab),'data-cabinet-appearance':choice,'aria-hidden':'true'});
     const point = t => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-    const line = (from,to)=>node(mark,'line',{x1:from.x,y1:from.y,x2:to.x,y2:to.y,class:'drawing2d-front','vector-effect':'non-scaling-stroke'});
-    if(choice==='contrast')line(a,b).style.strokeWidth='3px';
-    else if(choice==='handles'&&String(cab.openingSystem).toLowerCase()!=='tip-on'){
-      const positions = new Map(A.pieces(cab).filter(p=>p.kind==='door'||p.kind==='drawer').map(p=>[p.x,p.w]));
-      if(!positions.size)positions.set(0,1);
-      for(const [x,w] of positions)line(point(x+w*.32),point(x+w*.68)).style.strokeWidth='3px';
-    }
+    const kind=opening(cab), length=Math.hypot(b.x-a.x,b.y-a.y);
+    if(!length||!kind||!A.pieces(cab,room).some(p=>['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(p.kind)))return;
+    const [from,to]=kind==='customer'?[.34,.66]:[.06,.94];
+    const p=point(from),q=point(to),offset=kind==='customer'?20:kind==='hexa'?10:0;
+    const x=(b.y-a.y)/length*offset,y=(a.x-b.x)/length*offset;
+    node(mark,'line',{x1:p.x+x,y1:p.y+y,x2:q.x+x,y2:q.y+y,'data-opening-system':kind,
+      stroke:'#364b55','stroke-width':kind==='channel'?2.4:1.6,'stroke-linecap':kind==='hexa'?'round':'butt',
+      'stroke-dasharray':kind==='channel'?'5 2':'none','vector-effect':'non-scaling-stroke'});
   }
-  FC.cabinetAppearanceSvg = {elevation,preview,plan,appliancePreview};
+  FC.cabinetAppearanceSvg = {elevation,preview,plan,appliancePreview,appliance};
 })(typeof window !== 'undefined' ? window : globalThis);

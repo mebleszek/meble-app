@@ -482,6 +482,8 @@
   window.FC.cabinetCutlist = window.FC.cabinetCutlist || {};
   window.FC.cabinetCutlist.getCabinetCutList = getCabinetCutList;
   window.FC.cabinetCutlist.backGeometry = backGeometry;
+  window.FC.cabinetCutlist.bodyHeightCm = (cab,room)=>bodyHeightCm(cab,room,cab.type,false);
+  window.FC.cabinetCutlist.standingLegHeightCm = standingLegHeightCm;
   window.FC.cabinetCutlist.interiorDimensions = function(cab,room){
     const back=backGeometry(cab,room),t=boardThicknessCm();if(!back.ok)return back;
     return {ok:true,widthMm:Math.round((Number(cab.width)-2*t)*10),heightMm:Math.round((bodyHeightCm(cab,room,cab.type,false)-2*t)*10),depthMm:back.usableDepthMm};

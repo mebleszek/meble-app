@@ -300,5 +300,37 @@ test('cut-to-fit uses edge allowances in the stock count and keeps the installed
  assert.equal(f.cutAllowance.valid({extra:50}),false);
  assert.deepEqual(clone(f.cutAllowance.blank(500,700,{start:10,near:20},true)),[520,710]);
 });
+test('blend installed dimensions stay exact and stock adds the L fastening strip, length allowance and four covered edges',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['project/project-cut-allowance','ui/drawing-geometry','ui/drawing-materials','ui/drawing-surfaces','ui/drawing-countertop-joints','project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine'])r.load('js/app/'+file+'.js');
+ const board={id:'decor',name:'Dekor',materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18};
+ f.catalogSelectors.findSheetMaterial=()=>board;
+ const wall={id:1,length:3200,height:2500}, side={wallId:1,along:0,inset:500,length:50,depth:18,height:2500,elevation:0,
+   cabinetIds:[],cutAllowance:{near:30}};
+ const top={...side,along:50,length:1200,height:80,elevation:2420,cutAllowance:undefined};
+ const drawing2d={walls:[wall],placements:[],surfaces:[{id:'from-floor',kind:'side-filler',materialId:board.id,sections:[side]},
+   {id:'above',kind:'top-filler',materialId:board.id,sections:[top]}]};
+ const rows=f.drawingCutParts.parts({kuchnia:{drawing2d}},['kuchnia']);
+ assert.deepEqual(clone(rows.map(({w,h})=>[w,h])),[[160,2530],[1200,190]]);
+ near(f.drawingCutParts.edgeMeters(rows),8.16);
+ const plan=f.rozrysEngine.computePlan({unit:'mm',boardW:2800,boardH:2070},rows);
+ assert.equal(plan.sheets.flatMap(s=>s.placements).filter(p=>p.edgeW1&&p.edgeW2&&p.edgeH1&&p.edgeH2).length,2);
+ assert.deepEqual([side.length,side.height,top.length,top.height],[50,2500,1200,80]);
+});
+test('an appliance sketch is not a cut; a confirmed cut is added once even if already listed manually',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','investor/realization-settings','pricing/realization-quote'])r.load('js/app/'+file+'.js');
+ const fixture={along:120,inset:60,width:500,depth:450,confirmed:false};
+ const surface={kind:'countertop',sections:[{wallId:1,length:1600,depth:600,height:38,inset:0,elevation:820,
+   along:0,cabinetIds:[],fixtures:{sink:fixture}}]};
+ const drawing2d={walls:[{id:1,length:1600,height:2500}],surfaces:[surface]};
+ const quantity=()=>f.realizationQuote.collect({selectedRooms:['kuchnia'],project:{kuchnia:{drawing2d}},stock:r.rates(),
+   settings:{visits:[],payments:[],cutting:{}}}).work.find(row=>row.id==='realization_appliance_cut')?.qty||0;
+ assert.equal(quantity(),0);
+ fixture.confirmed=true;assert.equal(quantity(),1);
+ surface.work={sinkCuts:1};assert.equal(quantity(),1);
+ surface.sections[0].fixtures.hob={...fixture,along:900};
+ assert.equal(quantity(),2);
+});
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

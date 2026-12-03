@@ -36,7 +36,7 @@
   }
 
   function surfaceFacts(total,accessories,surface,materialScope,room){
-    if(['filler','side','panel'].includes(surface.kind))return;
+    if(['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(surface.kind))return;
     const work=surface.work||{glued:surface.kind==='wall',lighting:{enabled:surface.kind==='led'}};
     if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
     const countertop=surface.kind==='countertop'?FC.drawingCountertopJoints?.resolve(surface,room.drawing2d?.walls):null;
@@ -61,7 +61,10 @@
       }
       if(templates)addFacts(total,'countertop_fit_prep');
       addFacts(total,'countertop_fit',templates);
-      addFacts(total,'appliance_cut',n(work.sinkCuts)+n(work.hobCuts));
+      const fixtures=(surface.sections||[]).flatMap((section,index)=>Object.entries(section.fixtures||{})
+        .filter(([,row])=>row.confirmed&&FC.drawingSurfaces.fitsFixture(row,section,countertop?.pieces[index])).map(([kind])=>kind));
+      const sinkCuts=fixtures.filter(kind=>kind==='sink').length;
+      addFacts(total,'appliance_cut',Math.max(n(work.sinkCuts),sinkCuts)+Math.max(n(work.hobCuts),fixtures.length-sinkCuts));
       addFacts(total,'sink',n(work.sinks));
       return;
     }

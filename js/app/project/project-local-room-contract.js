@@ -5,10 +5,10 @@
  const fail=code=>{throw Object.assign(Error(code),{code});};
  const clone=x=>JSON.parse(JSON.stringify(x));
  const key=f=>JSON.stringify([Number(f.width),Number(f.height),f.material||'laminat',f.color||'',f.frontMaterialSource?.part||'']);
- function compare(actual,expected){
+ function match(actual,expected){
   const counts=new Map();for(const f of expected)counts.set(key(f),(counts.get(key(f))||0)+1);
-  for(const f of actual){const k=key(f),n=counts.get(k)||0;if(!n)fail('EXPORT_INVALID_GEOMETRY');counts.set(k,n-1);}
-  if([...counts.values()].some(n=>n!==0))fail('EXPORT_INVALID_GEOMETRY');
+  for(const f of actual){const k=key(f),n=counts.get(k)||0;if(!n)return false;counts.set(k,n-1);}
+  return [...counts.values()].every(n=>n===0);
  }
  function validate(room){
   const fronts=FC.cabinetFronts,hardware=FC.frontHardware,cutlist=FC.cabinetCutlist;
@@ -32,8 +32,10 @@
    const copy=clone(cab);
    if(!cab.setId){
     const expected=fronts.previewFrontsForCabinet(room,copy);
-    for(const f of expected)if(!(Number(f.width)>0&&Number(f.height)>0))fail('EXPORT_INVALID_GEOMETRY');
-    compare(room.fronts.filter(f=>f.cabId===cab.id),expected);
+    const saved=room.fronts.filter(f=>f.cabId===cab.id);
+    if(saved.some(f=>!(Number(f.width)>0&&Number(f.height)>0)))fail('EXPORT_INVALID_GEOMETRY');
+    if(!match(saved,expected)&&!(cab.type==='stojąca'&&match(saved,fronts.previewFrontsForCabinet(room,copy,{legacyHeight:true}))))
+      fail('EXPORT_INVALID_GEOMETRY');
     const native=hardware.getCabinetFrontPartsForLocalDraft(room,clone(cab));
     if(expected.length)add(native,cab.id);
    }
@@ -43,7 +45,7 @@
    if(![1,2].includes(Number(set.frontCount))||!Number.isSafeInteger(Number(set.number))||Number(set.number)<=0)fail('EXPORT_INVALID_GEOMETRY');
    const expected=hardware.deriveSetFrontsFromRecord(room,set.id);
    if(!expected.length)fail('EXPORT_INVALID_GEOMETRY');
-   compare(room.fronts.filter(f=>f.setId===set.id),expected);
+   if(!match(room.fronts.filter(f=>f.setId===set.id),expected))fail('EXPORT_INVALID_GEOMETRY');
    setRoles.set(set.id,new Set(expected.map(f=>f.groupRoleId)));
   }
   if(room.production!==undefined&&(!room.production||typeof room.production!=='object'||Array.isArray(room.production)))fail('EXPORT_INVALID_FIELD');

@@ -1,5 +1,12 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## Rysunek, wykończenia i dokumenty — 03.12.2026
+
+- **USTALONE** — utrata podparcia i kolizja blatu mają być widoczne w RYSUNKU. Zlew oraz płyta pokazują położenie urządzenia, a oddzielne potwierdzenie dolicza wycięcie do wyceny jeden raz. Naddatki pozostają przypisane do krawędzi i powiększają formatki przed docinką.
+- **WDROŻONE** — odbicie jest osobną właściwością położenia szafki obok obrotu. Narożnik L ma rzeczywisty obrys oraz dwie krawędzie frontu i ten obrys jest używany przy kolizjach. RYSUNEK odróżnia uchwyt klienta, HEXA GTV i korytko. Elewacje złożonych na miejscu zestawów A/C/D pokazują wspólne fronty. Wpisywane wartości pozostają przy zmianie widoku do zatwierdzenia albo anulowania.
+- **WYKOŃCZENIA** — boczna blenda ma wysokość ściany. Górna blenda i cokół biorą długości zaznaczonych ciągów szafek. Bok zakańczający stoi prostopadle do ściany. Przy blendach L ROZRYS liczy jedną listwę o szerokości blendy + 60 mm na mocowanie + 50 mm zapasu, z okleiną na czterech krawędziach. Naddatek na długości blendy bocznej ustawia się osobno na krawędzi. WYCENA odczytuje większą formatkę i metry okleiny w ramach cennika korpusowego.
+- **PDF** — RYSUNEK drukuje rzut, elewacje i tabelę położeń. WYCENA drukuje wycenę wstępną oraz ofertę z danych zapisanej wersji. Umowa wykonania i montażu oraz karta gwarancyjna mają formularze do uzupełnienia warunków przy wystawieniu. Zakres, terminy i okres gwarancji pochodzą z danych wybranego dokumentu i wpisów wystawcy.
+
 ## Naddatek do docinki — 02.12.2026
 
 - **USTALONE** — długość i położenie po montażu opisuje RYSUNEK. Osobne wartości w milimetrach wskazują krawędzie do docinki. ROZRYS i nowa WYCENA używają wymiaru przed docinką, również wtedy, gdy potrzeba dodatkowej sztuki materiału.
