@@ -863,9 +863,9 @@
     return rows;
   }
 
-  function collectElementLines(selectionOverride){
+  function collectElementLines(selectionOverride, pricedAggregate){
     const normalizedSelection = selectionApi.normalizeQuoteSelection(selectionOverride);
-    const aggregate = source.getSelectedAggregate(normalizedSelection);
+    const aggregate = pricedAggregate || source.getSelectedAggregate(normalizedSelection);
     const scope = normalizedSelection.materialScope;
     const materialsOrdered = source.getScopedMaterials(aggregate, normalizedSelection);
     const rows = new Map();
@@ -874,12 +874,18 @@
       const selectedParts = FC.rozrysScope && typeof FC.rozrysScope.getGroupPartsForScope === 'function'
         ? FC.rozrysScope.getGroupPartsForScope(group, scope)
         : ((group && group.parts) || []);
+      let drawingMaterialLabel;
       (Array.isArray(selectedParts) ? selectedParts : []).forEach((part)=>{
         const qty = Math.max(0, Number(part && part.qty != null ? part.qty : 1) || 0);
         if(!(qty > 0)) return;
         const width = Math.max(0, Math.round(Number(part && part.w) || 0));
         const height = Math.max(0, Math.round(Number(part && part.h) || 0));
         const name = String(part && part.name || 'Element').trim() || 'Element';
+        if(part.drawingSource && drawingMaterialLabel === undefined){
+          const item = catalog.materialPriceLookup(material);
+          drawingMaterialLabel = item ? FC.drawingMaterials.label(item) : material;
+        }
+        const materialLabel = part.drawingSource ? drawingMaterialLabel : material;
         const key = `${material}||${name}||${width}||${height}`;
         const prev = rows.get(key) || {
           key: utils.slug(key),
@@ -890,7 +896,7 @@
           unit:'szt.',
           unitPrice:0,
           total:0,
-          materialLabel:String(material || '').trim(),
+          materialLabel:String(materialLabel || '').trim(),
           width,
           height,
           rooms:(aggregate && Array.isArray(aggregate.selectedRooms) ? aggregate.selectedRooms : []).map(source.roomLabel).join(', '),

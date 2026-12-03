@@ -23,14 +23,7 @@
   }
   function getRegister(snapshot){
     const snap = snapshot && typeof snapshot === 'object' ? snapshot : {};
-    if(snap.calculationRegister && snap.calculationRegister.lines) return snap.calculationRegister;
-    if(snap.lines && snap.lines.calculationRegister) return snap.lines.calculationRegister;
-    try{
-      if(FC.quoteCalculationRegister && typeof FC.quoteCalculationRegister.buildRegister === 'function'){
-        return FC.quoteCalculationRegister.buildRegister(snap.lines || {}, snap.commercial || {});
-      }
-    }catch(_){ }
-    return { lines:[], totals:(snap.totals || {}), warnings:[] };
+    return FC.quoteCalculationRegister.getRegister(snap);
   }
   function grouped(rows, keyFn){
     const map = new Map();
@@ -175,13 +168,16 @@
     const item = h('div', { class:'quote-detail-line' });
     const main = h('div', { class:'quote-detail-line__main' });
     const name = h('div', { class:'quote-detail-line__name' });
-    name.appendChild(h('span', { text:text(row && row.name) || 'Pozycja' }));
+    name.appendChild(h('span', { text:text(FC.quoteCalculationRegister.displayLineName(row)) || 'Pozycja' }));
     if(row && row.starterPrice) name.appendChild(h('span', { class:'quote-detail-chip quote-detail-chip--warning', text:'Cena startowa' }));
     addInfoButton(name, row && row.name, displayCalculation(row));
     main.appendChild(name);
     const meta = [text(row && row.sourceLabel), text(row && row.rooms), text(row && row.note)].filter(Boolean).join(' • ');
     if(meta) main.appendChild(h('div', { class:'quote-detail-line__meta', text:meta }));
-    appendFactRows(main,[{label:'Wyliczenie',value:displayCalculation(row)}]);
+    appendFactRows(main,[
+      {label:'Trasa',value:FC.quoteCalculationRegister.logisticsRoute(row)},
+      {label:'Wyliczenie',value:displayCalculation(row)},
+    ]);
     const price = h('div', { class:'quote-detail-line__price' });
     price.appendChild(h('div', { class:'quote-detail-line__qty', text:roundText(row && row.quantity)+(row && row.unit?' '+text(row.unit):'') }));
     price.appendChild(h('div', { class:'quote-detail-line__total', text:money(row && row.total) }));
@@ -190,6 +186,7 @@
     return item;
   }
   function sectionTitle(section){
+    if(section === 'logistics') return 'Logistyka';
     const labels = FC.quoteCalculationRegister && FC.quoteCalculationRegister.SECTION_LABELS || {};
     return labels[section] || section || 'Szczegóły';
   }
@@ -359,9 +356,8 @@
     const totals = register && register.totals || {};
     const grand = num(totals.grand != null ? totals.grand : totals.subtotal);
     const ranking = lines.filter((row)=> num(row && row.total) > 0).sort((a,b)=> num(b.total) - num(a.total)).slice(0, 20);
-    const summaryRows = [
-      ['Materiały', totals.materials], ['Akcesoria', totals.accessories], ['Projekt i przygotowanie', totals.project], ['Robocizna szafek', totals.labor], ['Wnoszenie mebli', totals.carrying], ['Usługi dodatkowe', totals.quoteRates], ['Transport', totals.transport], ['Montaż AGD', totals.services], ['Rabat', -num(totals.discount)]
-    ].map(([label, value])=>({ name:label, quantity:1, unit:'', unitPrice:num(value), total:num(value), calculation:'Udział działu w sumie oferty.', note:pct(Math.abs(num(value)), grand || totals.subtotal) + ' wartości oferty' }));
+    const summaryRows = [...FC.quoteCalculationRegister.costSections(register),['Rabat',-num(totals.discount)]]
+      .map(([label, value])=>({ name:label, quantity:1, unit:'', unitPrice:num(value), total:num(value), calculation:'Udział działu w sumie oferty.', note:pct(Math.abs(num(value)), grand || totals.subtotal) + ' wartości oferty' }));
     renderGroup(container, 'Podział kosztów', summaryRows, grand, { open:true });
     appendFactRows(container,[{label:'Zaokrąglenia i sumowanie',value:FC.quoteCalculationRegister.roundingExplanation(register,commercial)}]);
     renderGroup(container, 'Co kosztuje najwięcej', ranking.map((row, index)=> Object.assign({}, row, { name:`${index + 1}. ${row.name}` })), ranking.reduce((sum, row)=> sum + num(row && row.total), 0), { open:false, emptyText:'Brak dodatnich pozycji kosztowych.' });
@@ -371,20 +367,26 @@
     const lines = Array.isArray(register && register.lines) ? register.lines : [];
     const out = [];
     lines.forEach((row)=>{
-      if(current !== 'total' && text(row && row.section) !== current) return;
+      if(current !== 'total' && !matchesSection(row,current)) return;
       (Array.isArray(row && row.warnings) ? row.warnings : []).forEach((msg)=>{
         if(text(msg)) out.push({ section:text(row.section), sectionLabel:text(row.sectionLabel), message:text(msg) });
       });
     });
     (Array.isArray(register && register.warnings) ? register.warnings : []).forEach((row)=>{
       const rowSection = text(row && row.section);
-      if(current !== 'total' && rowSection && rowSection !== current) return;
+      if(current === 'logistics' && !['transport','carrying'].includes(rowSection)) return;
+      if(current !== 'total' && current !== 'logistics' && rowSection && rowSection !== current) return;
       if(current !== 'total' && !rowSection) return;
       const label = current === 'total' && text(row && row.sectionLabel) ? text(row.sectionLabel) + ': ' : '';
       if(text(row && row.message)) out.push({ section:rowSection, sectionLabel:text(row && row.sectionLabel), message:label + text(row.message) });
     });
     const seen = new Set();
     return out.filter((row)=>{ const key = text(row.section) + '|' + text(row.message); if(!text(row.message) || seen.has(key)) return false; seen.add(key); return true; });
+  }
+  function matchesSection(row,section){
+    const logistics=FC.quoteCalculationRegister.logisticsGroup(row);
+    if(section==='logistics') return !!logistics;
+    return row.section===section && (section!=='quoteRates'||!logistics);
   }
   function renderWarnings(container, register, section){
     const warnings = collectSectionWarnings(register, section);
@@ -454,7 +456,8 @@
     if(subtitle) subtitle.textContent = 'Audyt wewnętrzny — pozycje zapisane w rejestrze wyliczeń tej oferty.';
     renderWarnings(body, register, current);
     if(current === 'total') renderTotal(body, register, snapshot && snapshot.commercial);
-    else renderRows(body, lines.filter((row)=> row.section === current), current === 'labor' ? laborCabinetGroupLabel : 'subsection');
+    else renderRows(body, lines.filter((row)=> matchesSection(row,current)), current === 'logistics'
+      ? FC.quoteCalculationRegister.logisticsGroup : (current === 'labor' ? laborCabinetGroupLabel : 'subsection'));
     body.scrollTop = 0;
     overlay.style.display = 'flex';
     // Przy pierwszym otwarciu zostawiamy body na początku modala.

@@ -3,6 +3,8 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
+  "js/app/wycena/wycena-tab-preview.js":"20261204_quote_logistics_documents_v1",
+  "js/app/quote/quote-pdf.js":"20261204_quote_logistics_documents_v1",
   "js/app/cabinet/oven-module-view.js":"20261201_cabinet_patterns_v1",
   "js/app/ui/data-settings-cabinet-appearance-view.js":"20261201_appliance_sketches_v1",
   "js/app/ui/cabinet-appearance-svg.js":"20261203_drawing_install_docs_v1",
@@ -152,7 +154,7 @@ const versions = Object.freeze({
   "js/app/ui/storage-recovery-panel.js": "20261103_android_globals_recovery_v1",
   "js/app/ui/info-box.js": "20261025_storage_recovery_repair_v1",
 
-  "js/app/wycena/wycena-summary-details-modal.js": "20261024_session_quota_exact_v1",
+  "js/app/wycena/wycena-summary-details-modal.js": "20261204_quote_logistics_documents_v1",
   "js/app/ui/session-diagnostics.js": "20261102_global_diagnostics_v1",
   "js/app/ui/session-diagnostics-readonly.js": "20261128_receive_diagnostics_v1",
   "js/app/pricing/labor-catalog-definitions.js": "20261129_realization_pricing_v1",
@@ -169,7 +171,7 @@ const versions = Object.freeze({
   "js/app/cabinet/cabinet-derived-facts.js": "20261129_surface_materials_v1",
   "js/app/cabinet/cabinet-modal-draft.js": "20261123_drawer_construction_v1",
   "js/app/cabinet/cabinet-modal-labor.js":"20261111_quote_final_corrections_v1",
-  "js/app/quote/quote-calculation-register.js": "20261106_work_plan_v1",
+  "js/app/quote/quote-calculation-register.js": "20261204_quote_logistics_documents_v1",
   "js/app/quote/quote-snapshot.js": "20261129_realization_pricing_v1",
   "js/app/quote/quote-client-offer-model.js":"20261129_realization_pricing_v1",
   "js/app/quote/quote-client-preview.js":"20261129_realization_pricing_v1",
@@ -178,10 +180,10 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-core-catalog.js":"20261108_material_catalog_authority_v1",
   "js/app/wycena/wycena-core-source.js": "20261129_surface_materials_v1",
   "js/app/wycena/wycena-core-material-plan.js":"20261203_drawing_install_docs_v1",
-  "js/app/wycena/wycena-core-offer.js":"20261111_automation_ci_repair_v1",
-  "js/app/wycena/wycena-core-lines.js":"20261129_realization_pricing_v2",
+  "js/app/wycena/wycena-core-offer.js":"20261204_quote_logistics_documents_v1",
+  "js/app/wycena/wycena-core-lines.js":"20261204_quote_logistics_documents_v1",
   "js/app/wycena/wycena-core-labor.js":"20261129_realization_pricing_v1",
-  "js/app/wycena/wycena-core.js":"20261129_realization_pricing_v2",
+  "js/app/wycena/wycena-core.js":"20261204_quote_logistics_documents_v1",
   "js/app/quote/quote-snapshot-store.js":"20261129_realization_pricing_v1",
   "js/app/wycena/wycena-tab-selection-version.js":"20260628_drawer_systems_materials_v1",
   "js/app/wycena/wycena-diagnostics.js":"20261019_project_context",

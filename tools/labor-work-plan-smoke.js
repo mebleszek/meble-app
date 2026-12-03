@@ -248,7 +248,7 @@ test('full-length stock compares both shelf directions without rotating locked c
  const line=f.wycenaCoreMaterialPlan.buildMaterialLine(item.name,rows,item,{plan});
  assert.equal(line.qty,2);assert.equal(line.unit,'szt.');assert.equal(line.total,820);
 });
-test('a drawing without an explicit countertop inherits a stocked decor through cutting and piece pricing',()=>{
+test('a drawing without an explicit countertop inherits a stocked decor through cutting, piece pricing and PDF',()=>{
  const r=setup(),f=r.FC;
  for(const file of ['ui/drawing-materials','project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine','wycena/wycena-core-material-plan'])r.load('js/app/'+file+'.js');
  const stock={id:'m_worktop_d4225_ov',name:'Dąb Artisan',materialType:'blat',sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:533,priceUnit:'piece',hasGrain:true};
@@ -264,6 +264,17 @@ test('a drawing without an explicit countertop inherits a stocked decor through 
  const plan=f.rozrysEngine.computePlan(state,parts);
  const line=f.wycenaCoreMaterialPlan.buildMaterialLine(stock.name,parts,stock,{plan});
  assert.equal(line.qty,1);assert.equal(line.total,533);
+ f.wycenaCoreSelection.normalizeQuoteSelection=selection=>selection;
+ f.wycenaCoreSource.getScopedMaterials=aggregate=>aggregate.materials;
+ f.wycenaCoreCatalog.materialPriceLookup=item;
+ r.load('js/app/rozrys/rozrys-scope.js');
+ r.load('js/app/quote/quote-pdf.js');
+ const aggregate={selectedRooms:['kuchnia'],materials:[stock.name],groups:{[stock.name]:{allParts:parts,corpusParts:parts,frontParts:[]}}};
+ const elements=f.wycenaCoreLines.collectElementLines({materialScope:{includeCorpus:true,includeFronts:true}},aggregate);
+ assert.equal(elements[0].materialLabel,line.name);
+ const html=f.quotePdf.buildPrintHtml({lines:{materials:[line],elements},totals:{grand:533}});
+ assert.match(html,/Blat — Dąb Artisan • 38 mm/);
+ assert.doesNotMatch(html,/Dekor do potwierdzenia/);
  f.catalogSelectors.getSheetMaterials=()=>[];
  assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
 });

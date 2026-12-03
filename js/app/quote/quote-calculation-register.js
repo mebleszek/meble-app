@@ -335,6 +335,48 @@
   function totalBy(lines, section){
     return round2((Array.isArray(lines) ? lines : []).filter((row)=> row.section === section).reduce((sum, row)=> sum + num(row.total), 0));
   }
+
+  function logisticsGroup(row){
+    if(row.section === 'transport'){
+      return row.sourceRole === 'transport-travel-time' || row.quantitySource === 'transport.duration_hours'
+        ? 'Czas dojazdu' : 'Przebieg i opłaty za przejazd';
+    }
+    if(row.section === 'carrying') return 'Wnoszenie mebli';
+    if(row.section === 'quoteRates' && [row.laborDefinitionId,row.sourceId,row.sourceRole].some(id=>id==='labor_delivery_loading'||id==='delivery-loading')){
+      return 'Załadunek i rozładunek';
+    }
+    return '';
+  }
+
+  function displayLineName(row){
+    if(row.sourceId==='labor_daily_break'){
+      const stage={workshop:'warsztat',assembly:'montaż'}[row.workStage];
+      if(stage) return row.name+' — '+stage;
+    }
+    return row.name;
+  }
+
+  function logisticsRoute(row){
+    if(row.section!=='transport'||!(num(row.trips)>0)||!['h','km'].includes(row.unit))return '';
+    const scale=row.unit==='h'?60:1, unit=row.unit==='h'?'min':'km';
+    const total=num(row.quantity)*scale;
+    const perTrip=Number((total/num(row.trips)).toFixed(4));
+    return `Kursy: ${row.trips} × ${exactNumber(perTrip)} ${unit} = ${exactNumber(Number(total.toFixed(4)))} ${unit}`;
+  }
+
+  function costSections(register, totals=register?.totals || {}){
+    const loading = round2((register?.lines || []).filter(row=>logisticsGroup(row)==='Załadunek i rozładunek')
+      .reduce((sum,row)=>sum+num(row.total),0));
+    return [
+      [SECTION_LABELS.materials,num(totals.materials),'materials'],
+      [SECTION_LABELS.accessories,num(totals.accessories),'accessories'],
+      [SECTION_LABELS.project,num(totals.project),'project'],
+      [SECTION_LABELS.labor,num(totals.labor),'labor'],
+      ['Logistyka',round2(num(totals.transport)+num(totals.carrying)+loading),'logistics'],
+      [SECTION_LABELS.quoteRates,round2(num(totals.quoteRates)-loading),'quoteRates'],
+      [SECTION_LABELS.services,num(totals.services),'services'],
+    ];
+  }
   function collectWarnings(lines){
     const out = [];
     (Array.isArray(lines) ? lines : []).forEach((row)=>{
@@ -435,12 +477,19 @@
     };
   }
 
+  function getRegister(snapshot){
+    const snap=snapshot||{};
+    if(Array.isArray(snap.calculationRegister?.lines)) return snap.calculationRegister;
+    if(Array.isArray(snap.lines?.calculationRegister?.lines)) return snap.lines.calculationRegister;
+    return buildRegister(snap.lines||{},snap.commercial||{});
+  }
+
   FC.quoteCalculationRegister = {
     REGISTER_SCHEMA,
     SECTION_LABELS:clone(SECTION_LABELS),
     buildRegister,
     normalizeRegister,
-    normalizeRegisterLine,
-    describeCalculation, exactNumber, timeText, roundingExplanation,
+    normalizeRegisterLine,getRegister,
+    describeCalculation, exactNumber, timeText, roundingExplanation, logisticsGroup, logisticsRoute, displayLineName, costSections,
   };
 })();

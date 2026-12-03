@@ -144,7 +144,7 @@
     // before the later revision-pin await or any offer write.
     const collectRemaining = ()=>{
     sectionStart = perfNow();
-    const elementLines = deps.lines.collectElementLines(normalizedSelection);
+    const elementLines = deps.lines.collectElementLines(normalizedSelection,aggregate);
     let accessoryCatalog;
     const accessoryLines = deps.lines.collectAccessories(selectedRooms,rows=>{accessoryCatalog=rows;});
     const agdLines = deps.lines.collectBuiltInAppliances(selectedRooms);
