@@ -10,6 +10,7 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
    port.postMessage({complete,version:hash,activationProtocol:protocol});port.close();return;
   }
   assert.equal(message.type,'ACTIVATE_STATIC_SHELL');assert.equal(message.version,hash);activation++;
+  assert.equal(message.progress,true);
   const proof={protocol:1,version:hash,nonce:message.nonce};
   port.onmessage=({data})=>{
    assert.equal(data.nonce,message.nonce);assert.equal(data.version,hash);assert.equal(data.confirm,true);
@@ -18,6 +19,10 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
    reg.waiting=null;reg.active=navigator.serviceWorker.controller=worker;
    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
   };
+  port.postMessage({...proof,status:'verifying',verified:0,total:3});
+  port.postMessage({...proof,status:'verifying',verified:1,total:3});
+  port.postMessage({...proof,status:'verifying',verified:2,total:3});
+  port.postMessage({...proof,status:'verifying',verified:3,total:3});
   port.postMessage({...proof,status:'prepared'});
  }});
  const reg={waiting:confirmed?null:worker,scope:root+(scope?'foreign/':''),addEventListener(){},async update(){}};
@@ -45,7 +50,7 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
  const f=await fixture();
  const [status,update,,progress]=f.nodes[0].children;
  const applied=update.click();
- assert.equal(progress.hidden,false);assert.equal(progress.value,undefined);
+ assert.equal(progress.hidden,true,'No animated bar before the worker reports a measured total');
  await applied;
  assert.equal(progress.value,1);
  assert.equal(f.activation,1);assert.equal(f.reloads,1);
