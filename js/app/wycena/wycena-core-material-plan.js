@@ -332,6 +332,13 @@
       qty=partCount(selectedParts)>0?1:0;
       note='Zakup całej sztuki według cennika.';
     }else qty=partCount(selectedParts);
+    const area=Number(priceItem?.sheetWidthMm)*Number(priceItem?.sheetHeightMm)/1e6;
+    let purchaseQty=originalUnit===priceUnit?qty:null;
+    if(originalUnit==='m2'&&billedAreaM2>0)purchaseQty=billedAreaM2;
+    if(originalUnit==='sheet'&&priceUnit!=='sheet'&&billedAreaM2>0&&area>0)purchaseQty=billedAreaM2/area;
+    if(whole&&originalUnit==='sheet')purchaseQty=sheetCount;
+    if(whole&&originalUnit==='mb')purchaseQty=sheetCount*Math.max(priceItem.sheetWidthMm,priceItem.sheetHeightMm)/1000;
+    const purchase=priceItem?.purchasePrice;
     return {
       key:utils.slug(material),
       type:'material',
@@ -340,6 +347,7 @@
       unit:unitLabel(priceUnit),
       unitPrice,
       total:round(qty * unitPrice, 2),
+      ...(purchaseQty!==null && purchase!=null && purchase!=='' && Number.isFinite(Number(purchase)) ? {purchaseGrossTotal:round(purchaseQty*Number(purchase),2)} : {}),
       priceUnit,billingIncrement,materialId:String(priceItem?.id||''),billedAreaM2,equivalentSheets,
       ...(sheetMaterial && mode ? {realization:{mode,parts,sheets:sheetCount,hdf:priceItem.materialType==='hdf',thickness:Number(priceItem.thicknessMm)||0}} : {}),
       pricingMode:priceUnit,

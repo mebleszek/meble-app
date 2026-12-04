@@ -115,7 +115,12 @@ test('CLOUD-SYNC-1 01: native RAW stores A -> immutable Firestore -> independent
     'settings/program-defaults-store', 'settings/business-costs-store', 'settings/company-profile-store', 'material/magazyn']) r.load('js/app/' + name + '.js');
   r.FC.catalogStore.savePriceList('materials', model().materials);
   r.FC.programDefaults.write(model().programDefaults); r.FC.companyProfile.write(model().company);
-  r.FC.businessCosts.write(model().businessCosts); r.FC.magazyn.upsertSheet(model().stock[0]);
+  const costs=model().businessCosts;
+  costs.rows[0].billingPeriod='yearly';
+  costs.finance={year:2026,crew:2,vat:'23',margin:'20',overheadConfirmed:true,months:[{period:'2026-12',payroll:'8500',overhead:'7000',complete:false}],
+    workers:[{name:'Monter',cost:'8500',payMode:'parts',grossPay:'7000',employerCharges:'1500',otherPay:'0',fte:'100',absence:'208',productive:'80'}]};
+  costs.jobs=['a','b'].map(id=>({id,investorId:'synthetic-owner-project',rooms:['kitchen'],sales:[],purchases:[],days:[{date:'2026-12-01',hours:'8',people:1,team:[{name:'Monter',hourly:50}]}]}));
+  r.FC.businessCosts.write(costs); r.FC.magazyn.upsertSheet(model().stock[0]);
   const c = r.FC.globalDataContract, expected = clone(c.capture(r.storage, Object.keys(c.schemas)).model);
   const before = [...r.rows], n = r.calls.length, bBefore = [...b.r.rows];
   const sent = await publish(sync, a); assert.equal(sent.ok, true, JSON.stringify(sent)); assert.equal(sent.independentlyVerified, true);

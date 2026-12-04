@@ -44,6 +44,17 @@
   const zone=shape(fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvMode bodyPcvCustomColor',string));
   const preference=(v,p)=>{if(v===null)return;const s=v?.kind==='system'?{kind:choice('system'),systemKey:id}:{kind:choice('box'),runnerType:id,manufacturer:id,runnerSeries:id};shape(s,Object.keys(s))(v,p);};
   const updated=shape({updatedAt:date});
+  const decimal=(v,p)=>{if(v==='')return;if(typeof v==='number'){nonnegative(v,p);return;}string(v,p);if(!/^\d+(?:[.,]\d+)?$/.test(v))fail('GLOBAL_VALUE_INVALID',p);};
+  const worker=shape({name:string,payMode:choice('total','parts'),...fields('cost fte absence productive grossPay employerCharges otherPay',decimal)},['name','cost','fte','absence','productive']);
+  const finance=shape({year:integer,crew:integer,margin:decimal,vat:decimal,buyVat:decimal,deduction:decimal,overheadConfirmed:boolean,workers:list(worker),months:list(shape({period:string,payroll:decimal,overhead:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
+  const job=shape({id,investorId:id,rooms:list(id),...fields('name type closed',string),
+    ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop',decimal),
+    ...fields('workshopConfirmed purchasesConfirmed datesConfirmed revenueConfirmed planConfirmed frozen',boolean),
+    purchases:list(shape({name:string,kind:choice('material','other'),extra:boolean,...fields('plan actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
+    sales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
+    actualSales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
+    days:list(shape({date:string,hours:decimal,people:decimal,team:list(shape({name:string,hourly:nonnegative},['name','hourly']))},['date','hours','people']))},
+    ['id','investorId','rooms','sales','purchases','days']);
   const schemas={
     materials:material,hardware,
     manufacturers:string,categories:string,
@@ -55,7 +66,7 @@
     stock:shape({id,material:id,width:positive,height:positive,qty:integer},['id','material','width','height','qty']),
     programDefaults:(v,p)=>{if(v?.version===1){shape({version:choice(1),materials:shape(fields('bodyColor frontMaterial frontColor backMaterial',string)),hardware:shape(fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string))},['version','materials','hardware'])(v,p);return;}shape({version:choice(2),general:shape(fields('finishStandard blendStandard countertopMaterialId',string)),zones:shape({lower:zone,middle:zone,upper:zone},['lower','middle','upper']),hardware:shape({...fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string),drawerPreference:preference})},['version','general','zones','hardware'])(v,p);},
     company:shape({company:shape(fields('displayName legalName ownerName nip regon addressLine postalCode city country phone email website notes',string)),transport:shape({provider:string,profile:string,billingMode:choice('one_way','round_trip'),roundingKm:nonnegative,minimumBillableKm:nonnegative,...fields('minimumTravelMin roundingTravelMin fuelLitersPer100Km fuelPricePerLiter vehicleCostMultiplier',nonnegative),attribution:string}),meta:updated},['company','transport']),
-    businessCosts:shape({rows:list(shape({id,...fields('category name amountNet paymentDay note',string),vatRate:nonnegative,billingPeriod:choice('monthly'),active:boolean},['id','name'])),meta:updated},['rows'])
+    businessCosts:shape({rows:list(shape({id,...fields('category name amountNet paymentDay note',string),vatRate:nonnegative,billingPeriod:choice('monthly','quarterly','halfYear','yearly'),active:boolean,deductible:decimal,allocation:choice('firm','job','payroll'),costType:choice('fixed','variable')},['id','name'])),meta:updated,finance,jobs:list(job)},['rows'])
   };
   const single=new Set(['hardwareSettings','programDefaults','company','businessCosts']);
   const dictionary=new Set(['manufacturers','categories']);
@@ -81,6 +92,7 @@
       const rows=single.has(d)?[model[d]]:model[d];if(!Array.isArray(rows))fail('GLOBAL_VALUE_INVALID',d);
       const ids=new Set();for(const row of rows){schemas[d](row,d);const key=single.has(d)?'singleton':dictionary.has(d)?row:row.id;id(key,d);if(ids.has(key))fail('GLOBAL_DUPLICATE_ID',d);ids.add(key);}
     }
+    if(model.businessCosts?.jobs){const ids=model.businessCosts.jobs.map(x=>x.id);if(new Set(ids).size!==ids.length)fail('GLOBAL_DUPLICATE_ID','businessCosts.jobs');}
     const requireDomain=d=>{if(!Object.hasOwn(model,d))fail('GLOBAL_DEPENDENCY_MISSING',d);return model[d];};
     const reference=(d,key,field='id')=>{if(key&&!requireDomain(d).some(r=>(typeof r==='string'?r:r[field])===key))fail('GLOBAL_REFERENCE_MISSING',d);};
     for(const row of model.hardware||[]){
@@ -148,8 +160,11 @@
     id(ownerUid);const diagnostic=validate(model),directory={},records=[];let total=0;
     for(const d of Object.keys(model).sort()){
       directory[d]=[];
-      for(const value of single.has(d)?[model[d]]:model[d]){
-        const recordId=single.has(d)?'singleton':dictionary.has(d)?value:value.id;
+      // Keep old singleton bytes intact. Changed jobs are separate immutable records.
+      const splitJobs=d==='businessCosts' && model[d].jobs?.length;
+      const entries=splitJobs?[{...model[d],jobs:[]},...model[d].jobs]:single.has(d)?[model[d]]:model[d];
+      for(const [index,value] of entries.entries()){
+        const recordId=splitJobs && index>0?'job:'+value.id:single.has(d)?'singleton':dictionary.has(d)?value:value.id;
         const envelope={version:1,ownerUid,domain:d,recordId,value},bytes=encode(envelope);
         if(bytes.length>MAX_RECORD_BYTES)fail('GLOBAL_RECORD_TOO_LARGE',d);total+=bytes.length;
         const hash=await sha(bytes);records.push({ownerUid,version:1,domain:d,recordId,hash,json:canonical(envelope),byteLength:bytes.length});directory[d].push({id:recordId,hash});
@@ -163,7 +178,7 @@
     const model={},byHash=new Map();for(const r of records){if(byHash.has(r.hash))fail('GLOBAL_DUPLICATE_ID');byHash.set(r.hash,r);}
     let count=0,total=0;
     for(const [d,entries]of Object.entries(directory)){
-      if(!Object.hasOwn(schemas,d)||!Array.isArray(entries)||(single.has(d)&&entries.length!==1))fail('GLOBAL_DIRECTORY_INVALID');
+      if(!Object.hasOwn(schemas,d)||!Array.isArray(entries)||(single.has(d)&&d!=='businessCosts'&&entries.length!==1))fail('GLOBAL_DIRECTORY_INVALID');
       const values=[];for(const ref of entries){shape({id,hash:hashValue},['id','hash'])(ref,'directory');const r=byHash.get(ref.hash);if(!r)fail('GLOBAL_RECORD_MISSING');
         shape({ownerUid:id,version:choice(1),domain:string,recordId:id,hash:hashValue,json:(v,p)=>{if(typeof v!=='string')fail('GLOBAL_VALUE_INVALID',p);},byteLength:integer},['ownerUid','version','domain','recordId','hash','json','byteLength'])(r,'record');
         if(r.ownerUid!==ownerUid||r.domain!==d||r.recordId!==ref.id)fail('GLOBAL_OWNER_INVALID');
@@ -173,7 +188,11 @@
         let e;try{e=JSON.parse(r.json);}catch(_){fail('GLOBAL_RECORD_INVALID');}
         shape({version:choice(1),ownerUid:id,domain:string,recordId:id,value:()=>{}},['version','ownerUid','domain','recordId','value'])(e,'record');
         if(canonical(e)!==r.json||e.ownerUid!==ownerUid||e.domain!==d||e.recordId!==ref.id)fail('GLOBAL_OWNER_INVALID');values.push(e.value);count++;
-      }model[d]=single.has(d)?values[0]:values;
+      }
+      if(d==='businessCosts'&&entries.length>1){
+        if(entries[0].id!=='singleton'||!Array.isArray(values[0]?.jobs)||values[0].jobs.length)fail('GLOBAL_DIRECTORY_INVALID');
+        model[d]={...values[0],jobs:values.slice(1)};
+      }else model[d]=single.has(d)?values[0]:values;
     }
     if(count!==records.length||total>MAX_TOTAL_BYTES)fail('GLOBAL_DIRECTORY_INVALID');const diagnostic=validate(model);
     const packed=await pack(ownerUid,model);if(packed.directoryJson!==canonical(directory))fail('GLOBAL_DIRECTORY_INVALID');return {model:clone(model),...diagnostic};

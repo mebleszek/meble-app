@@ -55,6 +55,8 @@
       unit: String(row.unit || ''),
       unitPrice: Math.max(0, num(row.unitPrice, 0)),
       total: Math.max(0, num(row.total, 0)),
+      ...(Number.isFinite(row.purchaseGrossTotal)?{purchaseGrossTotal:row.purchaseGrossTotal}:{}),
+      ...(Number.isFinite(row.purchaseVat)?{purchaseVat:row.purchaseVat}:{}),
       priceUnit: String(row.priceUnit || '').trim(),
       pricingMode: String(row.pricingMode || '').trim(),
       starterPrice: row.starterPrice === true && !editedAt,
@@ -326,7 +328,12 @@
     const totals = computeTotals((calculationRegister && calculationRegister.totals) || src.totals || {}, lines, commercial);
     const materialScope = normalizeMaterialScope(src.materialScope || (src.selection && src.selection.materialScope) || (src.scope && src.scope.materialScope));
     const scopeMode = materialScopeMode(materialScope);
+    const costs=FC.businessCosts?.read(), config=costs?.finance;
+    const rates=config && FC.companyFinance?.calculate(costs);
+    const financeBasis=rates ? {labor:rates.labor??'',shared:rates.shared??'',crew:config.crew,
+      vat:config.vat,buyVat:config.buyVat??'',deduction:config.deduction??''} : null;
     const snapshot = {
+      ...(financeBasis?{financeBasis}:{}),
       version: SNAPSHOT_STORAGE_VERSION,
       generatedAt,
       ...(src.schedule ? {schedule:clone(src.schedule)} : {}),

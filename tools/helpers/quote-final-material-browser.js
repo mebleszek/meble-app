@@ -32,6 +32,24 @@ module.exports=async({browser,tap,fill,until})=>{
  const history=await evaluate('JSON.stringify(window.FC.quoteSnapshotStore.readAll())');
  const blocked=await evaluate(`(async()=>{const f=window.FC,read=f.workQuantityFacts.getCabinetFact;f.workQuantityFacts.getCabinetFact=(room,cab,code)=>code==='leg.count'?null:read(room,cab,code);try{const data=await f.wycenaCore.collectQuoteData({selection:{selectedRooms:[f.investors.readAll()[0].rooms[0].id]}});await f.applicationWrite.project(()=>f.quoteSnapshotStore.save(f.quoteSnapshot.buildSnapshot(data)));return {saved:true};}catch(error){return {code:error.code,message:error.message};}finally{f.workQuantityFacts.getCabinetFact=read;}})()`);
  assert.equal(blocked.code,'labor_automation_incomplete');assert.match(blocked.message,/nóż/i);assert.equal(await evaluate('JSON.stringify(window.FC.quoteSnapshotStore.readAll())'),history);
+ // Exercise the private panel using a synthetic snapshot without publishing a quote.
+ const privateState=await evaluate(`(async()=>{
+   const f=window.FC,q={id:'finance-preview-fixture',investor:{id:'finance-owner'},scope:{selectedRooms:['room']},totals:{grand:24600},
+     financeBasis:{crew:2,vat:23,buyVat:23,deduction:100,labor:40,shared:20},
+     schedule:{status:'READY',workshop:{totalMinutes:1200},assembly:{totalMinutes:1440},helperHours:0},
+     lines:{materials:[{name:'Blat',qty:1,purchaseGrossTotal:6150}]}};
+   const box=document.createElement('div');document.body.appendChild(box);
+   try{
+     const show=()=>f.wycenaTabPreview.renderPreview(box,q,{},{
+       h:f.dataSettingsDom.h,getMaterialScopeLabel:()=>'',money:f.businessCosts.formatMoney,canAcceptSnapshot:()=>false});
+     show();const panel=box.querySelector('.finance-private'),hidden=!panel.open&&!panel.querySelector('p').textContent;
+     const toggled=new Promise(resolve=>panel.addEventListener('toggle',resolve,{once:true}));
+     panel.querySelector('summary').click();await toggled;
+     const revealed=panel.querySelector('p').textContent.includes(f.businessCosts.formatMoney(10920));
+     box.replaceChildren();show();return [hidden,revealed,!box.querySelector('.finance-private').open];
+   }finally{box.remove();}
+ })()`);
+ assert.deepEqual(privateState,[true,true,true]);
  console.log('PASS genuine LOCAL-FIRST: derived material price saved only after confirmation; unavailable automatic source refuses new snapshot and preserves native history');
  console.log('PASS native material modes: visibility, retained markup/manual price, 299 + 50% = 448.50 (+149.50), switch/cancel without catalog save');
 };

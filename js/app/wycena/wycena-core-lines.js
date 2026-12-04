@@ -378,6 +378,13 @@
     }).sort((a, b)=> (Number(a && a.price) || 0) - (Number(b && b.price) || 0));
     return rows.length ? { item:rows[0] } : { item:null, warning:'Nie znaleziono osobnego prowadnika zgodnego z producentem, systemem, typem i formą prowadnika.' };
   }
+  function setPurchaseCost(row,item){
+    const gross=item.purchasePriceGross;
+    if(gross==null || gross==='' || !Number.isFinite(Number(gross)))return;
+    row.purchaseGrossTotal=row.qty*Number(gross);
+    if(Number.isFinite(item.vatRate))row.purchaseVat=item.vatRate;
+  }
+
   function addAccessoryMapRow(rows, cfg){
     const item = cfg && cfg.item;
     if(!item) return null;
@@ -403,6 +410,7 @@
     };
     prev.qty += qty;
     prev.rooms.add(rl);
+    setPurchaseCost(prev,item);
     prev.name = hardwareItemLabel(item);
     prev.unit = text(item.hardwareUnit) || prev.unit || 'szt.';
     prev.unitPrice = Number(item.price) || prev.unitPrice || 0;
@@ -649,6 +657,7 @@
         prev.qty += qty;
         prev.rooms.add(rl);
         if(priceItem){
+          setPurchaseCost(prev,priceItem);
           prev.name = hardwareItemLabel(priceItem);
           prev.unit = text(priceItem.hardwareUnit) || prev.unit || 'szt.';
           prev.unitPrice = Number(priceItem.price) || prev.unitPrice || 0;

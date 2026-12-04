@@ -52,4 +52,5 @@ assert(sources.includes("code:'transport.distance_km'") && defs.includes("id:'tr
 assert(offer.includes('buildTransportRateLine') && offer.includes('transport.distance_km') && offer.includes('sourceType:\'transport\''), 'WYCENA nie ma automatycznej linii transportu z inwestora');
 assert(!read('js/app/ui/data-settings-company-view.js').includes("h('select'") && !read('js/app/ui/data-settings-business-costs-view.js').includes("h('select'"), 'Nowe widoki nie mogą używać natywnych selectów');
 
+require('./helpers/company-finance-cases.js')();
 console.log('Company/transport/business costs smoke: OK');

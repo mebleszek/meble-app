@@ -275,6 +275,8 @@
       addBool(out, 'starterPrice', src.starterPrice === true);
       addText(out, 'priceUserEditedAt', src.priceUserEditedAt || src.userEditedAt);
     }
+    if(Number.isFinite(src.purchaseGrossTotal))out.purchaseGrossTotal=src.purchaseGrossTotal;
+    if(Number.isFinite(src.purchaseVat))out.purchaseVat=src.purchaseVat;
     addText(out, 'rooms', src.rooms);
     addText(out, 'note', src.note);
     addText(out, 'source', src.source);
@@ -521,6 +523,8 @@
       materialLabel:compactText(src.materialLabel || ''),
     };
     Object.assign(out,workPlanMeta(src));
+    if(Number.isFinite(src.purchaseGrossTotal))out.purchaseGrossTotal=src.purchaseGrossTotal;
+    if(Number.isFinite(src.purchaseVat))out.purchaseVat=src.purchaseVat;
     if(src.cabinetNumber != null) out.cabinetNumber = roundFingerprintNumber(src.cabinetNumber);
     if(src.cabinetId != null) out.cabinetId = compactText(src.cabinetId || '');
     if(src.roomId != null) out.roomId = compactText(src.roomId || '');
@@ -556,6 +560,7 @@
     const totals = snap.totals && typeof snap.totals === 'object' ? snap.totals : {};
     const lines = snap.lines && typeof snap.lines === 'object' ? snap.lines : {};
     return {
+      ...(snap.financeBasis ? {financeBasis:stableCanonical(snap.financeBasis)} : {}),
       ...(snap.schedule ? {schedule:stableCanonical(snap.schedule)} : {}),
       projectId: compactText(snap.project && snap.project.id || ''),
       investorId: compactText(snap.investor && snap.investor.id || snap.project && snap.project.investorId || ''),
@@ -644,6 +649,7 @@
     const calculationRegister = compactCalculationRegister(src.calculationRegister || rawLines.calculationRegister, rawLines, commercial);
     const out = {
       version: SNAPSHOT_STORAGE_VERSION,
+      ...(src.financeBasis ? {financeBasis:clone(src.financeBasis)} : {}),
       ...(src.schedule ? {schedule:clone(src.schedule)} : {}),
       id: String(src.id || uid()),
       generatedAt: Number(src.generatedAt) > 0 ? Number(src.generatedAt) : Date.now(),
