@@ -11,6 +11,29 @@ module.exports=function testOwnerFinance(){
   window.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
   vm.runInNewContext(fs.readFileSync('js/app/settings/business-costs-store.js','utf8'),{window});
   const store=window.FC.businessCosts;
+  const starting=store.read();
+  const expected=[
+    ['cost_01','4000',null],['cost_02','','1200'],['cost_03','','1500'],
+    ['cost_04','','100'],['cost_06','','200'],['cost_07','','100']
+  ];
+  function checkFactory(costs){
+    const populated=costs.rows.filter(row=>row.amountNet || row.amountGrossBudget);
+    assert.deepEqual(Array.from(populated,row=>[row.id,row.amountNet,row.amountGrossBudget??null]),expected);
+    assert.ok(populated.every(row=>row.billingPeriod==='monthly' && row.active));
+    assert.equal(populated[0].vatRate,0);
+    assert.equal(store.monthlyTotals(costs).gross,7100);
+    assert.equal(store.monthlyTotals(costs).netIncomplete,true);
+    assert.equal(f.calculate(costs).overhead,7100);
+  }
+  checkFactory(starting);
+  starting.rows[1].amountGrossBudget='1250';
+  starting.rows[3].amountGrossBudget='';
+  assert.ok(store.write(starting));
+  assert.equal(store.monthlyTotals(store.read()).gross,7050);
+  assert.equal(store.read().rows[3].amountGrossBudget,'');
+  checkFactory(store.normalizeCosts(store.DEFAULT_BUSINESS_COSTS));
+  checkFactory(store.reset());
+  checkFactory(store.read());
   const split=store.read();
   const monthly=[1100,210,320,43,null,54,65];
   for(const [index,amount] of monthly.entries()){

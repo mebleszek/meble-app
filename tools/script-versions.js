@@ -6,7 +6,7 @@ const versions = Object.freeze({
   "js/app/settings/company-finance.js":"20261204_gross_budget_v1",
   "js/app/ui/company-finance-view.js":"20261204_company_finance_v1",
   "js/app/ui/finance-jobs-view.js":"20261204_gross_budget_v1",
-  "js/app/settings/business-costs-store.js":"20261204_gross_budget_v1",
+  "js/app/settings/business-costs-store.js":"20261204_factory_costs_v1",
   "js/app/wycena/wycena-tab-preview.js":"20261204_company_finance_v1",
   "js/app/cabinet/oven-module-view.js":"20261201_cabinet_patterns_v1",
   "js/app/ui/data-settings-cabinet-appearance-view.js":"20261201_appliance_sketches_v1",

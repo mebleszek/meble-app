@@ -67,7 +67,7 @@ function validateCodeRuntime(s,model){
  if(!equal(f.programDefaults.normalizeProgramDefaults(model.programDefaults),model.programDefaults))throw Error('CODE_FACTORY_DEFAULTS_UNSTABLE');
  const profile=f.companyProfile.normalizeProfile(model.company);delete profile.transport.apiKey;
  if(!equal(profile,model.company)||Object.values(profile.company).some(Boolean))throw Error('CODE_FACTORY_COMPANY_NOT_NEUTRAL');
- if(!equal(f.businessCosts.normalizeCosts(model.businessCosts),model.businessCosts)||f.businessCosts.monthlyTotals(model.businessCosts).filled!==0)throw Error('CODE_FACTORY_COSTS_NOT_NEUTRAL');
+ if(!equal(f.businessCosts.normalizeCosts(f.businessCosts.DEFAULT_BUSINESS_COSTS),model.businessCosts))throw Error('CODE_FACTORY_COSTS_NOT_DEFAULTS');
  const hourly=model.labor.filter(row=>l.isHourlyRateDefinition(row));
  for(const row of hourly)if(!l.validateRateProfile(row,hourly,{oldCode:row.rateCode}).ok)throw Error('CODE_FACTORY_RATE_INVALID');
  for(const row of [...model.labor,...model.workshopServices])if(!equal(l.normalizeDefinition(row),row))throw Error('CODE_FACTORY_LABOR_UNSTABLE');

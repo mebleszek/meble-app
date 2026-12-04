@@ -31,7 +31,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   const ref=clone(m);ref.hardware[0].supplierId='synthetic-absent';assert.throws(()=>c.validateBundle(ref),e=>e.code==='GLOBAL_REFERENCE_MISSING');
  });
  test('neutral company survives runtime read/normalize without foreign identity; defaults/stock/costs contain no invented owner data',()=>{
-  assert.equal(Object.values(m.company.company).some(Boolean),false);assert.deepEqual(m.stock,[]);assert.ok(m.businessCosts.rows.every(r=>r.amountNet===''));assert.equal(s.FC.businessCosts.monthlyTotals(m.businessCosts).filled,0);
+  assert.equal(Object.values(m.company.company).some(Boolean),false);assert.deepEqual(m.stock,[]);assert.deepEqual(clone(s.FC.businessCosts.monthlyTotals(m.businessCosts)),{net:4000,gross:7100,filled:6,rows:16,netIncomplete:true});
   const before=JSON.stringify(m.company),normalized=s.FC.companyProfile.normalizeProfile(m.company);delete normalized.transport.apiKey;assert.equal(JSON.stringify(clone(normalized)),before);
   // A synthetic storage reader only, with a real program module. No WRITE.
   const isolated={};isolated.window=isolated;isolated.localStorage={getItem:()=>JSON.stringify(m.company),setItem(){throw Error('Forbidden WRITE');}};vm.createContext(isolated);vm.runInContext(fs.readFileSync('js/app/settings/company-profile-store.js','utf8'),isolated);

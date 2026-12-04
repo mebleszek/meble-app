@@ -9,13 +9,13 @@
   const STORAGE_KEY = (FC.constants && FC.constants.STORAGE_KEYS && FC.constants.STORAGE_KEYS.businessCosts) || 'fc_business_costs_v1';
 
   const DEFAULT_ROWS = Object.freeze([
-    ['Lokal', 'Czynsz / najem lokalu'],
-    ['Media', 'Prąd'],
-    ['Media', 'Ogrzewanie / gaz'],
-    ['Media', 'Woda i kanalizacja'],
+    ['Lokal', 'Czynsz / najem lokalu', {amountNet:'4000', vatRate:0}],
+    ['Media', 'Prąd', {amountGrossBudget:'1200'}],
+    ['Media', 'Ogrzewanie / gaz', {amountGrossBudget:'1500'}],
+    ['Media', 'Woda i kanalizacja', {amountGrossBudget:'100'}],
     ['Media', 'Odpady / wywóz śmieci'],
-    ['Administracja', 'Księgowa / biuro rachunkowe'],
-    ['Bezpieczeństwo', 'Ochrona / monitoring / alarm'],
+    ['Administracja', 'Księgowa / biuro rachunkowe', {amountGrossBudget:'200'}],
+    ['Bezpieczeństwo', 'Ochrona / monitoring / alarm', {amountGrossBudget:'100'}],
     ['Bezpieczeństwo', 'Ubezpieczenie firmy / lokalu'],
     ['Finanse', 'Bank / terminal / opłaty płatnicze'],
     ['Łączność', 'Telefon i internet'],
@@ -28,12 +28,13 @@
   ]);
 
   const DEFAULT_BUSINESS_COSTS = Object.freeze({
-    rows:DEFAULT_ROWS.map((row, index)=>({
+    rows:DEFAULT_ROWS.map(([category, name, amounts], index)=>({
       id:'cost_' + String(index + 1).padStart(2, '0'),
-      category:row[0],
-      name:row[1],
+      category,
+      name,
       amountNet:'',
       vatRate:23,
+      ...amounts,
       billingPeriod:'monthly',
       paymentDay:'',
       note:'',
