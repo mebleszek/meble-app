@@ -25,7 +25,9 @@
   }
 
   function rowTitle(row){
-    const amount = row.amountNet ? (' • ' + row.amountNet + ' zł netto') : '';
+    const gross=row.amountGrossBudget!=null;
+    const value=gross?row.amountGrossBudget:row.amountNet;
+    const amount = value ? (' • ' + value + (gross?' zł do zapłaty':' zł netto')) : '';
     return (row.name || 'Koszt firmy') + amount;
   }
 
@@ -44,8 +46,18 @@
     const grid = h('div', { class:'data-settings-cost-grid' });
     grid.appendChild(makeInput('Nazwa kosztu', row.name, (val)=>{ row.name = text(val); refresh(); }));
     grid.appendChild(makeInput('Kategoria', row.category, (val)=>{ row.category = text(val); refresh(); }));
-    grid.appendChild(makeInput('Kwota netto za okres (zł)', row.amountNet, (val)=>{ row.amountNet = val; refresh(); }, { inputmode:'decimal' }));
-    grid.appendChild(makeInput('VAT %', row.vatRate, (val)=>{ row.vatRate = val; refresh(); }, { inputmode:'decimal' }));
+    const budget=h('input',{type:'checkbox'});
+    budget.checked=row.amountGrossBudget!=null;
+    grid.appendChild(h('label',{class:'data-settings-form-field'},[h('span',{text:'Planuj według kwoty do zapłaty, bez odliczania VAT'}),budget]));
+    budget.addEventListener('change',()=>{
+      if(budget.checked)row.amountGrossBudget='';
+      else delete row.amountGrossBudget;
+      refresh(true);
+    });
+    const amountKey=budget.checked?'amountGrossBudget':'amountNet';
+    const amountLabel=budget.checked?'Kwota do zapłaty za okres (zł)':'Kwota netto za okres (zł)';
+    grid.appendChild(makeInput(amountLabel,row[amountKey],val=>{row[amountKey]=val;refresh();},{inputmode:'decimal'}));
+    if(!budget.checked)grid.appendChild(makeInput('VAT %', row.vatRate, (val)=>{ row.vatRate = val; refresh(); }, { inputmode:'decimal' }));
     grid.appendChild(makeInput('Dzień płatności', row.paymentDay, (val)=>{ row.paymentDay = text(val); refresh(); }, { inputmode:'numeric' }));
     grid.appendChild(makeInput('Notatka', row.note, (val)=>{ row.note = text(val); refresh(); }, { multiline:true }));
     const view=FC.financeView;
@@ -53,7 +65,7 @@
     row.costType ??= 'fixed'; row.allocation ??= 'firm';
     view.choices(grid,'Charakter kosztu',row,'costType',[['fixed','Stały'],['variable','Zmienny']],refresh);
     view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['job','Osobno przy zleceniu'],['payroll','Uwzględniony w koszcie pracownika']],refresh);
-    view.field(grid,'Odliczana część VAT (%)',row,'deductible',{max:100});
+    if(!budget.checked)view.field(grid,'Odliczana część VAT (%)',row,'deductible',{max:100});
     card.appendChild(grid);
     return card;
   }
