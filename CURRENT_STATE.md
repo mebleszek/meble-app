@@ -1,5 +1,9 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 04.12.2026 — koszty startowe i przywracanie listy
+
+PR #196 umożliwił zapis kwot na koncie. Fabryczna lista nadal zawierała puste pola. Poprawka definiuje w kodzie sześć edytowalnych pozycji miesięcznych. Pierwszy odczyt bez danych i przywrócenie listy korzystają z tych samych definicji. Wczytanie zapisanego profilu zachowuje własne kwoty i celowo puste pola. Czynsz ma VAT 0, pięć pozostałych pozycji rozlicza kwotę do zapłaty. Test regresji wykazał przed zmianą zero wypełnionych pozycji zamiast sześciu. Po poprawce testy potwierdziły 7 100 zł przy pierwszym odczycie i przywróceniu, a także zachowanie późniejszych zmian. Kontrole katalogów 9/9, planu odbudowy 6/6 i kontraktów globalnych 14/14 przeszły. Testy na danych izolowanych, bez resetu konta produkcyjnego.
+
 ## 04.12.2026 — osobne kwoty do zapłaty w Kosztach firmy
 
 Każda pozycja w ustawieniach firmy może korzystać z kwoty do zapłaty za wskazany okres. Ten wariant planowania uwzględnia pełny wydatek bez zakładania stawki lub odliczenia VAT. Podsumowanie wskazuje, że netto wymaga ustalenia. Wcześniejsze pozycje netto nadal korzystają z własnej stawki i odliczenia. Dane warsztatu należą do profilu firmy. Kontrola celowana obejmuje sześć osobnych kwot, ponowny odczyt, zmianę jednej pozycji i sumę kosztów wspólnych. Wersja robocza, bez potwierdzonego zapisu kwot na koncie właściciela.
