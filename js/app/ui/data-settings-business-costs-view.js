@@ -33,7 +33,7 @@
     const card = h('div', { class:'data-settings-cost-row' });
     const head = h('div', { class:'data-settings-cost-row__head' });
     const active = h('button', { type:'button', class:'btn btn-sm ' + (row.active ? 'btn-success' : 'btn-primary'), text:row.active ? 'Aktywny' : 'Wyłączony' });
-    active.addEventListener('click', ()=>{ row.active = !row.active; refresh(); });
+    active.addEventListener('click', ()=>{ row.active = !row.active; refresh(true); });
     const remove = h('button', { type:'button', class:'btn btn-sm btn-danger', text:'Usuń' });
     remove.addEventListener('click', ()=>{ draft.rows = draft.rows.filter((item)=> item.id !== row.id); refresh(true); });
     head.appendChild(h('strong', { text:rowTitle(row) }));
@@ -44,10 +44,16 @@
     const grid = h('div', { class:'data-settings-cost-grid' });
     grid.appendChild(makeInput('Nazwa kosztu', row.name, (val)=>{ row.name = text(val); refresh(); }));
     grid.appendChild(makeInput('Kategoria', row.category, (val)=>{ row.category = text(val); refresh(); }));
-    grid.appendChild(makeInput('Kwota netto miesięcznie', row.amountNet, (val)=>{ row.amountNet = val; refresh(); }, { inputmode:'decimal' }));
+    grid.appendChild(makeInput('Kwota netto za okres (zł)', row.amountNet, (val)=>{ row.amountNet = val; refresh(); }, { inputmode:'decimal' }));
     grid.appendChild(makeInput('VAT %', row.vatRate, (val)=>{ row.vatRate = val; refresh(); }, { inputmode:'decimal' }));
     grid.appendChild(makeInput('Dzień płatności', row.paymentDay, (val)=>{ row.paymentDay = text(val); refresh(); }, { inputmode:'numeric' }));
     grid.appendChild(makeInput('Notatka', row.note, (val)=>{ row.note = text(val); refresh(); }, { multiline:true }));
+    const view=FC.financeView;
+    view.choices(grid,'Okres',row,'billingPeriod',Object.entries({monthly:'Miesiąc',quarterly:'Kwartał',halfYear:'Półrocze',yearly:'Rok'}),refresh);
+    row.costType ??= 'fixed'; row.allocation ??= 'firm';
+    view.choices(grid,'Charakter kosztu',row,'costType',[['fixed','Stały'],['variable','Zmienny']],refresh);
+    view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['job','Osobno przy zleceniu'],['payroll','Uwzględniony w koszcie pracownika']],refresh);
+    view.field(grid,'Odliczana część VAT (%)',row,'deductible',{max:100});
     card.appendChild(grid);
     return card;
   }
@@ -62,55 +68,86 @@
     return Array.from(map.entries());
   }
 
-  function render(scroll){
+  function render(scroll,openRates){
     if(!(scroll && h && FC.businessCosts)) return;
     let draft = FC.businessCosts.normalizeCosts(FC.businessCosts.read());
-    scroll.innerHTML = '';
+    const source=JSON.stringify(draft);
+    draft.finance ??= FC.companyFinance.options();
+    draft.jobs ??= [];
+    let pristine;
+    function draw(){
+      const open=Array.from(scroll.querySelectorAll('details[open]')).map(el=>el.querySelector('summary')?.textContent);
+      const top=scroll.scrollTop;
+      scroll.innerHTML = '';
 
-    const card = h('section', { class:'data-settings-card data-settings-costs-card' });
-    const titleRow = h('div', { class:'data-settings-card-title-row' }, [h('h3', { text:'Koszty firmy' })]);
-    const msg = 'Tu wpisujesz koszty stałe i pomocnicze firmy: lokal, media, księgowa, ochrona, samochód, narzędzia, programy i inne. Na tym etapie program zapisuje i sumuje koszty; automatyczny narzut do WYCENY powinien być osobnym krokiem.';
-    if(FC.helpRegistry && typeof FC.helpRegistry.createTrigger === 'function') titleRow.appendChild(FC.helpRegistry.createTrigger({ key:'dataSettings.businessCosts.card', title:'Koszty firmy', message:msg, scope:'dataSettings', className:'info-trigger data-settings-card-info', stop:false }));
-    card.appendChild(titleRow);
+      const card = h('section', { class:'data-settings-card data-settings-costs-card' });
+      const titleRow = h('div', { class:'data-settings-card-title-row' }, [h('h3', { text:'Koszty firmy' })]);
+      const msg = 'Koszty wspólne, zatrudnienie i realizacje stolarni. Sugerowane stawki są kwotami brutto.';
+      if(FC.helpRegistry && typeof FC.helpRegistry.createTrigger === 'function') titleRow.appendChild(FC.helpRegistry.createTrigger({ key:'dataSettings.businessCosts.card', title:'Koszty firmy', message:msg, scope:'dataSettings', className:'info-trigger data-settings-card-info', stop:false }));
+      card.appendChild(titleRow);
 
-    const summary = h('div', { class:'data-settings-defaults-summary muted', text:FC.businessCosts.buildSummary(draft) });
-    card.appendChild(summary);
+      const summary = h('div', { class:'data-settings-defaults-summary muted', text:FC.businessCosts.buildSummary(draft) });
+      card.appendChild(summary);
 
-    const stack = h('div', { class:'data-settings-cost-stack' });
-    function refresh(full){
-      draft = FC.businessCosts.normalizeCosts(draft);
-      summary.textContent = FC.businessCosts.buildSummary(draft);
-      if(full) render(scroll);
+
+      function refresh(full){
+
+        summary.textContent = FC.businessCosts.buildSummary(draft);
+        if(full) draw();
+      }
+
+      const addRow = h('button', { type:'button', class:'btn btn-primary', text:'Dodaj koszt' });
+      addRow.addEventListener('click', ()=>{ draft.rows.push(FC.businessCosts.createBlankRow()); draw(); });
+      card.appendChild(addRow);
+      FC.financeView.button(card,'Dodaj składki właściciela',()=>{
+        draft.rows.push({...FC.businessCosts.createBlankRow(),category:'Właściciel',name:'Składki właściciela',vatRate:0});
+        draw();
+      });
+
+      groupRows(draft.rows).forEach(([category, rows])=>{
+        const body = h('div', { class:'data-settings-cost-group' });
+        rows.forEach((row)=> body.appendChild(renderRow(row, draft, refresh)));
+        card.appendChild(dom.makeAccordion ? dom.makeAccordion(category, [body], { open:false, sub:String(rows.length) }) : body);
+      });
+
+      FC.financeView.renderModel(card,draft,draw,openRates && (async()=>{
+        if(JSON.stringify(draft)!==pristine && !await dom.ask({title:'Otworzyć cennik?',message:'Niezapisana symulacja zostanie zamknięta. Stawki odczytają ostatnie zapisane koszty.'}))return;
+        openRates();
+      }));
+      FC.financeJobsView.render(card,draft,draw);
+      const actions = h('div', { class:'data-settings-actions data-settings-defaults-actions' });
+      const resetBtn = h('button', { type:'button', class:'btn btn-danger', text:'Przywróć listę' });
+      const cancelBtn = h('button', { type:'button', class:'btn btn-primary', text:'Anuluj zmiany' });
+      const saveBtn = h('button', { type:'button', class:'btn btn-success', text:'Zapisz' });
+      resetBtn.addEventListener('click', ()=>{ draft.rows = FC.businessCosts.normalizeCosts(FC.businessCosts.DEFAULT_BUSINESS_COSTS).rows; draw(); });
+      cancelBtn.addEventListener('click', ()=> render(scroll,openRates));
+      saveBtn.addEventListener('click',async()=>{
+        if(![...card.querySelectorAll('input')].every(input=>input.reportValidity?.()!==false)) return;
+        saveBtn.disabled=true;
+        try{
+          const error=FC.financeJobsView.validate(draft);
+          if(error) throw Error(error);
+          const save=()=>{
+            if(JSON.stringify(FC.businessCosts.read())!==source) throw Error('Koszty zmieniły się podczas edycji. Otwórz ponownie aktualne dane.');
+            FC.financeJobsView.checkNew(draft,JSON.parse(source));
+            if(!FC.businessCosts.write(draft)) throw Error('Nie potwierdzono zapisu.');
+            return true;
+          };
+          await (FC.applicationWrite ? FC.applicationWrite.globals(save) : save());
+          render(scroll,openRates);dom.info?.('Zapisano','Dane finansowe zostały zapisane.');
+        }catch(error){dom.info?.('Nie zapisano',String(error.message||error));}
+        finally{saveBtn.disabled=false;}
+      });
+      actions.appendChild(resetBtn);
+      actions.appendChild(cancelBtn);
+      actions.appendChild(saveBtn);
+      card.appendChild(actions);
+      scroll.appendChild(card);
+      for(const el of card.querySelectorAll('details'))if(open.includes(el.querySelector('summary')?.textContent))el.open=true;
+      scroll.scrollTop=top;
+      pristine??=JSON.stringify(draft);
     }
-
-    const addRow = h('button', { type:'button', class:'btn btn-primary', text:'Dodaj koszt' });
-    addRow.addEventListener('click', ()=>{ draft.rows.push(FC.businessCosts.createBlankRow()); render(scroll); });
-    card.appendChild(addRow);
-
-    groupRows(draft.rows).forEach(([category, rows])=>{
-      const body = h('div', { class:'data-settings-cost-group' });
-      rows.forEach((row)=> body.appendChild(renderRow(row, draft, refresh)));
-      card.appendChild(dom.makeAccordion ? dom.makeAccordion(category, [body], { open:false, sub:String(rows.length) }) : body);
-    });
-
-    const actions = h('div', { class:'data-settings-actions data-settings-defaults-actions' });
-    const resetBtn = h('button', { type:'button', class:'btn btn-danger', text:'Przywróć listę' });
-    const cancelBtn = h('button', { type:'button', class:'btn btn-primary', text:'Anuluj zmiany' });
-    const saveBtn = h('button', { type:'button', class:'btn btn-success', text:'Zapisz' });
-    resetBtn.addEventListener('click', ()=>{ draft = FC.businessCosts.normalizeCosts(FC.businessCosts.DEFAULT_BUSINESS_COSTS); render(scroll); });
-    cancelBtn.addEventListener('click', ()=> render(scroll));
-    saveBtn.addEventListener('click', (FC.applicationWrite?.handler||((fn)=>fn))(()=>{
-      const saved = FC.businessCosts.write(draft);
-      if(!saved){ if(dom.info) dom.info('Nie zapisano danych', 'Zmiany pozostały w formularzu. Spróbuj ponownie.'); return; }
-      draft = saved;
-      summary.textContent = FC.businessCosts.buildSummary(draft);
-      if(dom.info) dom.info('Zapisano', 'Koszty firmy zostały zapisane.');
-    }));
-    actions.appendChild(resetBtn);
-    actions.appendChild(cancelBtn);
-    actions.appendChild(saveBtn);
-    card.appendChild(actions);
-    scroll.appendChild(card);
+    draw();
   }
 
   FC.dataSettingsBusinessCostsView = { render };

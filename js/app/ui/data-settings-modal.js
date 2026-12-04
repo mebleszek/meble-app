@@ -85,7 +85,7 @@
       else if(view === 'cabinetAppearance') FC.dataSettingsCabinetAppearanceView.render(scroll);
       else if(view === 'workSources' && FC.dataSettingsWorkSourcesView) FC.dataSettingsWorkSourcesView.render(scroll);
       else if(view === 'company' && FC.dataSettingsCompanyView) FC.dataSettingsCompanyView.render(scroll);
-      else if(view === 'businessCosts' && FC.dataSettingsBusinessCostsView) FC.dataSettingsBusinessCostsView.render(scroll);
+      else if(view === 'businessCosts' && FC.dataSettingsBusinessCostsView) FC.dataSettingsBusinessCostsView.render(scroll,()=>setView('hourlyRates'));
       else if(view === 'hourlyRates' && FC.dataSettingsHourlyRatesView) FC.dataSettingsHourlyRatesView.render(scroll);
       else FC.dataSettingsMenuView.render(scroll, setView);
     }

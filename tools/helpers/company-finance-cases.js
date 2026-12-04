@@ -1,0 +1,49 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+
+module.exports=function testOwnerFinance(){
+  const window={FC:{}};
+  vm.runInNewContext(fs.readFileSync('js/app/settings/company-finance.js','utf8'),{window});
+  const f=window.FC.companyFinance;
+  const near=(a,b)=>{assert.equal(typeof a,'number');assert.ok(Math.abs(a-b)<0.00001,a+' != '+b);};
+  assert.equal(f.annualHours(2026),2008);
+  assert.equal(f.annualHours(2025),1992);
+  assert.equal(f.annualHours(2024),null);
+  const annual={name:'Polisa',category:'Warsztat',active:true,amountNet:'2400',vatRate:0,billingPeriod:'yearly'};
+  const costs={rows:[annual,{...annual,allocation:'job'},{...annual,allocation:'payroll'}],finance:{
+    ...f.options(2026),overheadConfirmed:true,vat:'23',margin:'20',
+    workers:[{name:'Monter',cost:'7000',fte:'100',absence:'208',productive:'80'}]
+  }};
+  const rates=f.calculate(costs);
+  assert.equal(f.workerCost({payMode:'parts',cost:9000,grossPay:6000,employerCharges:1000,otherPay:0}),7000);
+  assert.equal(f.workerCost({payMode:'parts',grossPay:6000}),null);
+  near(rates.hours,120);near(rates.paidHours,2008/12);near(rates.overhead,200);near(rates.floor,60);near(rates.target,92.25);
+  assert.equal(f.calculate({...costs,finance:{...costs.finance,overheadConfirmed:false}}).target,null);
+  assert.equal(f.purchase('',23,100),null);near(f.purchase(123,23,50),111.5);near(f.purchase(123,23,0),123);
+  const quote={id:'a',scope:{selectedRooms:['k']},investor:{id:'i'},commercial:{versionName:'Kuchnia'},totals:{grand:24600},
+    financeBasis:{crew:2,labor:40,shared:20,vat:23,buyVat:23,deduction:100},
+    schedule:{status:'READY',workshop:{totalMinutes:1200},assembly:{totalMinutes:1440},helperHours:0},
+    lines:{materials:[{name:'Blat',qty:1,purchaseGrossTotal:6150,total:7900}]}};
+  const job=f.fromQuote(quote);assert.equal(job.purchases[0].plan,6150);
+  assert.equal(f.result(job).profit,null);
+  job.planConfirmed=true;const plan=f.result(job);
+  near(plan.revenue,20000);near(plan.materials,5000);near(plan.hours,68);near(plan.profit,10920);
+  Object.assign(job,{frozen:true,workshopConfirmed:true,purchasesConfirmed:true,revenueConfirmed:true,datesConfirmed:true,closed:'2026-12-10',actualWorkshop:'20'});
+  job.days=['01','02','03','04','07','08'].map(day=>({date:'2026-12-'+day,people:'2',hours:'8'}));
+  job.purchases[0].actual='6150';const done=f.result(job,true);
+  near(done.assembly,96);near(done.profit,8040);assert.equal(done.confirmed,true);
+  assert.equal(f.result(job).profit,10920);
+  const month={period:'2026-12',payroll:'10000',overhead:'8000',complete:true};
+  near(f.monthResult([job],month),-3000);near(f.monthResult([],month),-18000);
+  assert.equal(f.monthResult([job],{...month,complete:false}),null);
+  job.days[0].team=[{name:'Monter',hourly:50},{name:'Pomocnik',hourly:25}];
+  near(f.result(job,true).profit,8080);delete job.days[0].team;
+  job.purchases[0].actual='';assert.equal(f.result(job,true).confirmed,false);
+  job.days.push({...job.days[0]});assert.equal(f.result(job,true).profit,null);
+  const old=f.fromQuote({...quote,financeBasis:undefined});assert.equal(old.labor,'');assert.equal(f.result(old).profit,null);
+  const mixed={...job,sales:[{gross:10800,vat:8},{gross:13800,vat:0}]};
+  near(f.result(mixed).revenue,23800);mixed.sales[0].gross=100;assert.equal(f.result(mixed).profit,null);
+  console.log('Owner finance: calendar, capacity, gross rates, mixed VAT, incomplete inputs, frozen plan and actual dated crew days OK');
+};

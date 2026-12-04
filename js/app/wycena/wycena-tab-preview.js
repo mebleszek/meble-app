@@ -252,6 +252,23 @@
     // Główny widok WYCENY ma pozostać skrótem dla klienta/użytkownika: tylko metadane, podsumowanie i historia.
     // Szczegóły materiałów, akcesoriów i robocizny są dostępne wyłącznie przez klikalne linie podsumowania i modal audytu.
     renderCommercialSection(card, currentQuote, ctx, d);
+    if(currentQuote.id && !isUnsavedStorageQuote(currentQuote) && !currentQuote.meta?.offlineUnconfirmed){
+      const privateView=h('details',{class:'quote-section finance-private'});
+      privateView.appendChild(h('summary',{class:'btn btn-primary',text:'Widok wewnętrzny'}));
+      const info=h('p',{});privateView.appendChild(info);
+      privateView.addEventListener('toggle',()=>{
+        info.textContent='';
+        if(!privateView.open)return;
+        const costs=FC.businessCosts.read();
+        const job=costs.jobs?.find(j=>j.id===currentQuote.id&&j.investorId===currentQuote.investor?.id);
+        const basis=job||FC.companyFinance.fromQuote(currentQuote);
+        const estimate=!job&&!!currentQuote.financeBasis;
+        const plan=FC.companyFinance.result(estimate?{...basis,planConfirmed:true}:basis);
+        info.textContent=plan.profit===null?'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.':
+          'Przewidywany wynik właściciela przed podatkiem dochodowym: '+FC.businessCosts.formatMoney(plan.profit)+(estimate?' • szacunek z oferty, przed potwierdzeniem zakupów i usług zewnętrznych.':'');
+      });
+      card.appendChild(privateView);
+    }
     diagRender('preview:render-end', { quote:summarizeQuote(currentQuote, d), materialLines:0, accessoryLines:0, roomLabels, detailsHidden:true });
   }
 

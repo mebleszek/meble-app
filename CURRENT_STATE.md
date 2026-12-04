@@ -1,5 +1,15 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 04.12.2026 — rozbudowa Kosztów firmy i rozliczenia realizacji
+
+Po uzgodnieniu perspektywy właściciela i stawek brutto właściciel dał zgodę „do dzieła”. Pakiet na gałęzi `feat/finanse-stolarni` od `0f8911ba53e82c1dd9c448cf23fe9887872b2a94`. Etap implementacji i testów celowanych.
+
+- Trybik → Koszty firmy zachowuje dotychczasowe wiersze. Obsługuje koszty okresowe i własne kategorie, rozdział wydatków wspólnych, bezpośrednich i ujętych w płacach, składki właściciela oraz zespół. Pełny koszt pracownika pochodzi z listy płac lub sumy wynagrodzenia brutto i obciążeń. Osobogodziny produktywne wynikają z rocznego nominału, nieobecności i produktywności.
+- Próg i cel brutto uwzględniają wielkość ekipy, VAT sprzedaży i marżę od sprzedaży netto. Wstawienie sugestii do roboczego formularza cennika wymaga późniejszego zapisu. Cennik i ceny historyczne mają dotychczasowe źródła.
+- Wewnętrzny wynik w WYCENIE jest domyślnie zwinięty i wyłączony z wydruku. Nowe oferty z założeniami firmy zapamiętują podstawę kalkulacji. Historyczne braki wymagają ręcznego uzupełnienia w rozliczeniu. Oferta pozostaje źródłem tylko do odczytu. Do zestawień wchodzą potwierdzone zakończone realizacje z zatwierdzonym planem oraz zaakceptowaną ofertą. Koszty wspólne przypisywane są według godzin. W osobnym rozliczeniu miesiąca zakończenia uwzględnia się cały koszt płac i firmy, również podczas przestoju. Właściciel może dopisać podatek dochodowy po rozliczeniu.
+- Przykład kontrolny: oferta 24 600 zł brutto, zakup 6150 zł brutto, VAT 23% w pełni odliczalny, 20 godzin warsztatu i 3 dni montażu po 8 godzin dla dwóch osób. Przy łącznym koszcie 60 zł/osoboh wynik planu wynosi 10 920 zł. Sześć faktycznych dni montażu daje 8040 zł przed podatkiem. Historyczny plan dalej wskazuje 10 920 zł.
+- Weryfikacja komponentów na Windows w Chrome i Edge obejmuje zatwierdzenie planu, zapis kosztów, prywatny podgląd, ponowne wejście i tryb druku na danych syntetycznych. Test emulatora Firestore sprawdza przeniesienie rozliczeń z domeną kosztów przez niezależne sesje. Kalendarium przyjmuje zwykły pięciodniowy tydzień, pełny etat 8 h oraz reguły świąt według art. 130 KP obowiązujące od 2025 r. Kwoty podatkowe i obciążenia pracodawcy wprowadza właściciel.
+
 ## Przełączanie wersji i postęp w Chrome — 03.12.2026
 
 - **USTALONE** — Chrome ma przełączyć się na najnowszy sprawdzony pakiet. Pasek pokazuje procent i liczbę plików na podstawie pomiaru workera.

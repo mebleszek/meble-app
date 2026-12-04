@@ -47,7 +47,7 @@
     return { system, own };
   }
 
-  function renderRow(row, draft, actions){
+  function renderRow(row, draft, actions, suggestion){
     const card = h('div', { class:'data-settings-cost-row data-settings-hourly-rate-row' });
     const head = h('div', { class:'data-settings-cost-row__head' });
     const title = h('strong', { text:rateTitle(row) });
@@ -80,7 +80,18 @@
       row.rateType = clean;
       syncHeader();
     }, { readonly:existing, placeholder:'np. workshop albo painter', hint:existing ? 'Kod już istniejącej stawki jest zablokowany, żeby nie rozpiąć czynności w cenniku.' : 'Małe litery, cyfry i podkreślenia. Po zapisaniu kod zostanie zablokowany.' }));
-    grid.appendChild(makeInput('Kwota PLN/h', row.price, (val)=>{ row.price = val; syncHeader(); }, { inputmode:'decimal' }));
+    const priceField=makeInput('Kwota PLN/h', row.price, (val)=>{ row.price = val; syncHeader(); }, { inputmode:'decimal' });
+    grid.appendChild(priceField);
+    const key=codeOf(row);
+    if(suggestion && ['assembly','workshop'].includes(key)){
+      const target=suggestion.target, count=key==='assembly'?suggestion.crew:1;
+      if(target!==null && count>0){
+        const suggested=(Math.ceil((target*count-1e-9)*100)/100).toFixed(2);
+        FC.financeView.button(grid,'Wstaw sugestię '+suggested+' zł brutto/h',()=>{
+          const input=priceField.querySelector('input');input.value=suggested;input.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+      }
+    }
     grid.appendChild(makeInput('Notatka', row.note, (val)=>{ row.note = text(val); if(actions && actions.summary) actions.summary(); }, { multiline:true }));
     card.appendChild(grid);
     return card;
@@ -88,6 +99,8 @@
 
   function render(scroll){
     if(!(scroll && h && FC.hourlyRatesSettings)) return;
+    const costs=FC.businessCosts?.read();
+    const suggestion=costs?.finance?{target:FC.companyFinance.calculate(costs).target,crew:costs.finance.crew}:null;
     const readDraft=()=>({rows:FC.hourlyRatesSettings.read(),breakRule:FC.hourlyRatesSettings.readBreak()});
     const signature=()=>JSON.stringify(FC.catalogStore.getPriceList('quoteRates'));
     let draft=readDraft(),baseline=JSON.stringify(draft),source=signature();
@@ -115,11 +128,11 @@
 
       const groups = splitRows(draft.rows);
       const systemBody = h('div', { class:'data-settings-cost-group' });
-      groups.system.forEach((row)=> systemBody.appendChild(renderRow(row, draft, actionsApi)));
+      groups.system.forEach((row)=> systemBody.appendChild(renderRow(row, draft, actionsApi, suggestion)));
       card.appendChild(dom.makeAccordion ? dom.makeAccordion('Stawki systemowe', [systemBody], { open:true, sub:String(groups.system.length), infoMessage:'Systemowe stawki można edytować kwotą i nazwą przyjazną. Kodu technicznego nie zmieniamy.' }) : systemBody);
 
       const ownBody = h('div', { class:'data-settings-cost-group' });
-      groups.own.forEach((row)=> ownBody.appendChild(renderRow(row, draft, actionsApi)));
+      groups.own.forEach((row)=> ownBody.appendChild(renderRow(row, draft, actionsApi, suggestion)));
       if(!groups.own.length) ownBody.appendChild(h('div', { class:'muted', text:'Brak własnych stawek. Dodaj własną, jeśli potrzebujesz np. lakiernika albo programisty CNC.' }));
       card.appendChild(dom.makeAccordion ? dom.makeAccordion('Własne stawki', [ownBody], { open:!!groups.own.length, sub:String(groups.own.length), infoMessage:'Własna stawka po zapisie dostaje stały kod techniczny. Żeby przestała pojawiać się przy nowych czynnościach, ustaw ją jako wyłączoną.' }) : ownBody);
 

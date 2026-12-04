@@ -283,3 +283,15 @@ textarea.data-settings-form-control{min-height:90px;resize:vertical;}
   min-width: 0;
   width: 100%;
 }
+
+.finance-job-result {
+  margin-block: 1rem;
+  padding-inline-start: .85rem;
+  border-inline-start: 3px solid currentColor;
+}
+.finance-job-result p:first-child strong, .finance-private p {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.data-settings-costs-card meter { width: 100%; }
+@media print { .finance-private { display:none !important; } }

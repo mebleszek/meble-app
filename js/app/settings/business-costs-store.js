@@ -60,7 +60,10 @@
       name:text(src.name) || 'Koszt firmy',
       amountNet:src.amountNet === '' || src.amountNet == null ? '' : String(src.amountNet),
       vatRate:Math.max(0, number(src.vatRate, 23)),
-      billingPeriod:'monthly',
+      billingPeriod:['quarterly','halfYear','yearly'].includes(src.billingPeriod)?src.billingPeriod:'monthly',
+      ...(src.deductible!==undefined?{deductible:src.deductible}:{}),
+      ...(src.allocation?{allocation:src.allocation}:{}),
+      ...(src.costType?{costType:src.costType}:{}),
       paymentDay:text(src.paymentDay),
       note:text(src.note),
       active:src.active !== false
@@ -69,9 +72,11 @@
 
   function normalizeCosts(input){
     const src = input && typeof input === 'object' ? input : {};
-    const rows = Array.isArray(src.rows) && src.rows.length ? src.rows : DEFAULT_BUSINESS_COSTS.rows;
+    const rows = Array.isArray(src.rows) ? src.rows : DEFAULT_BUSINESS_COSTS.rows;
     return {
       rows:rows.map(normalizeRow),
+      ...(src.finance?{finance:deepClone(src.finance)}:{}),
+      ...(src.jobs?{jobs:deepClone(src.jobs)}:{}),
       meta:{ updatedAt:text(src.meta && src.meta.updatedAt) }
     };
   }
@@ -108,7 +113,7 @@
     const data = normalizeCosts(input || read());
     return data.rows.reduce((acc, row)=>{
       if(!row.active) return acc;
-      const net = money(row.amountNet);
+      const net = number(row.amountNet,0) / ({monthly:1,quarterly:3,halfYear:6,yearly:12}[row.billingPeriod]);
       if(net <= 0) return acc;
       const gross = money(net * (1 + number(row.vatRate, 0) / 100));
       acc.net = money(acc.net + net);

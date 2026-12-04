@@ -1,5 +1,9 @@
 # ROADMAP — plan rozwoju Meble-App
 
+## Analiza finansowa stolarni — uzgodnienie 04.12.2026
+
+Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozliczenie planu oraz wykonania przyjętych ofert. W WYCENIE przewidywany wynik otwierany na życzenie. Zatwierdzanie cen odbywa się w Stawkach i przerwach. Stan przygotowania pakietu i przypadek liczbowy opisuje CURRENT_STATE.
+
 > **Jak czytać:** `ROADMAP.md` przechowuje plan, zależności i decyzje przyszłe. **Aktualny stan wykonania, zaliczone CI/Pages, blokery i jeden następny ruch są wyłącznie w [CURRENT_STATE.md](CURRENT_STATE.md)**. Nie aktualizować obu plików równoległymi kopiami statusów. Starsze sekcje poniżej są historią planowania i nie anulują późniejszych wydań.
 
 ## Dostawa i pojemność pojazdu — decyzja właściciela 07.11.2026
