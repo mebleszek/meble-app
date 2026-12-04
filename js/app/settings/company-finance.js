@@ -47,10 +47,18 @@
     let hours=0, paidHours=0, payroll=0, overhead=0;
     const categories=new Map(), types={fixed:0,variable:0};
     for(const row of costs.rows){
-      if(!row.active || ['job','payroll'].includes(row.allocation) || row.amountNet==='') continue;
-      const net=value(row.amountNet), vat=percent(row.vatRate), deductible=percent(row.deductible);
-      if(net===null || vat===null || (vat>0 && deductible===null)){gaps.push('VAT lub kwota: '+row.name);continue;}
-      const monthly=net*(1+vat/100*(1-(deductible||0)/100))/periods[row.billingPeriod];
+      if(!row.active || ['job','payroll'].includes(row.allocation)) continue;
+      let expense;
+      if(row.amountGrossBudget!=null){
+        if(row.amountGrossBudget==='')continue;
+        expense=value(row.amountGrossBudget);
+      }else{
+        if(row.amountNet==='')continue;
+        const net=value(row.amountNet), vat=percent(row.vatRate), deductible=percent(row.deductible);
+        expense=net===null || vat===null || (vat>0 && deductible===null)?null:net*(1+vat/100*(1-(deductible||0)/100));
+      }
+      if(expense===null){gaps.push('VAT lub kwota: '+row.name);continue;}
+      const monthly=expense/periods[row.billingPeriod];
       types[row.costType==='variable'?'variable':'fixed']+=monthly;
       overhead+=monthly;categories.set(row.category,(categories.get(row.category)||0)+monthly);
     }

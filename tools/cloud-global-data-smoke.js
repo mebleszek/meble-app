@@ -25,7 +25,9 @@ function model(){return {
 };}
 const tests=[],test=(n,f)=>tests.push([n,f]),code=c=>e=>e.code===c;
 test('All 14 domains roundtrip exactly; stable identities, order, references and hashes survive',async()=>{
- const r=runtime(),c=r.FC.globalDataContract,m=model(),before=JSON.stringify(m),p=await c.pack('synthetic-owner',m);
+ const r=runtime(),c=r.FC.globalDataContract,m=model();
+ m.businessCosts.rows.push({id:'cost2',name:'Synthetic electricity budget',amountGrossBudget:'210'});
+ const before=JSON.stringify(m),p=await c.pack('synthetic-owner',m);
  const out=await c.unpack('synthetic-owner',p.directory,p.records);assert.deepEqual(clone(out.model),m);assert.equal(JSON.stringify(m),before);assert.equal((await c.pack('synthetic-owner',clone(m))).directoryHash,p.directoryHash);
  const other=await c.pack('synthetic-other',m);assert.notEqual(other.directoryHash,p.directoryHash);assert.deepEqual(r.calls,[]);
 });

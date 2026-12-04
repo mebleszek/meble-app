@@ -1,5 +1,9 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 04.12.2026 — osobne kwoty do zapłaty w Kosztach firmy
+
+Każda pozycja w ustawieniach firmy może korzystać z kwoty do zapłaty za wskazany okres. Ten wariant planowania uwzględnia pełny wydatek bez zakładania stawki lub odliczenia VAT. Podsumowanie wskazuje, że netto wymaga ustalenia. Wcześniejsze pozycje netto nadal korzystają z własnej stawki i odliczenia. Dane warsztatu należą do profilu firmy. Kontrola celowana obejmuje sześć osobnych kwot, ponowny odczyt, zmianę jednej pozycji i sumę kosztów wspólnych. Wersja robocza, bez potwierdzonego zapisu kwot na koncie właściciela.
+
 ## 04.12.2026 — rozbudowa Kosztów firmy i rozliczenia realizacji
 
 Po uzgodnieniu perspektywy właściciela i stawek brutto właściciel dał zgodę „do dzieła”. Pakiet na gałęzi `feat/finanse-stolarni` od `0f8911ba53e82c1dd9c448cf23fe9887872b2a94`. Etap implementacji i testów celowanych.

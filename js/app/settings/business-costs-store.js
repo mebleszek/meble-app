@@ -59,6 +59,7 @@
       category:text(src.category) || 'Inne',
       name:text(src.name) || 'Koszt firmy',
       amountNet:src.amountNet === '' || src.amountNet == null ? '' : String(src.amountNet),
+      ...(src.amountGrossBudget!=null?{amountGrossBudget:String(src.amountGrossBudget)}:{}),
       vatRate:Math.max(0, number(src.vatRate, 23)),
       billingPeriod:['quarterly','halfYear','yearly'].includes(src.billingPeriod)?src.billingPeriod:'monthly',
       ...(src.deductible!==undefined?{deductible:src.deductible}:{}),
@@ -113,7 +114,17 @@
     const data = normalizeCosts(input || read());
     return data.rows.reduce((acc, row)=>{
       if(!row.active) return acc;
-      const net = number(row.amountNet,0) / ({monthly:1,quarterly:3,halfYear:6,yearly:12}[row.billingPeriod]);
+      const months = {monthly:1,quarterly:3,halfYear:6,yearly:12}[row.billingPeriod];
+      if(row.amountGrossBudget!=null){
+        const gross = number(row.amountGrossBudget,0);
+        if(gross>0){
+          acc.gross=money(acc.gross+gross/months);
+          acc.filled++;
+          acc.netIncomplete=true;
+        }
+        return acc;
+      }
+      const net = number(row.amountNet,0) / months;
       if(net <= 0) return acc;
       const gross = money(net * (1 + number(row.vatRate, 0) / 100));
       acc.net = money(acc.net + net);
@@ -130,6 +141,7 @@
 
   function buildSummary(input){
     const totals = monthlyTotals(input || read());
+    if(totals.netIncomplete)return `${totals.filled}/${totals.rows} kosztów uzupełnionych • miesięcznie do zapłaty ${formatMoney(totals.gross)} • netto do ustalenia`;
     return `${totals.filled}/${totals.rows} kosztów uzupełnionych • netto miesięcznie ${formatMoney(totals.net)} • brutto ${formatMoney(totals.gross)}`;
   }
 

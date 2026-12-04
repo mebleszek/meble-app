@@ -7,6 +7,27 @@ module.exports=function testOwnerFinance(){
   const window={FC:{}};
   vm.runInNewContext(fs.readFileSync('js/app/settings/company-finance.js','utf8'),{window});
   const f=window.FC.companyFinance;
+  const saved=new Map();
+  window.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
+  vm.runInNewContext(fs.readFileSync('js/app/settings/business-costs-store.js','utf8'),{window});
+  const store=window.FC.businessCosts;
+  const split=store.read();
+  const monthly=[1100,210,320,43,null,54,65];
+  for(const [index,amount] of monthly.entries()){
+    if(amount===null)continue;
+    if(index===0)Object.assign(split.rows[index],{amountNet:String(amount),vatRate:0});
+    else split.rows[index].amountGrossBudget=String(amount);
+  }
+  assert.ok(store.write(split));
+  const edited=store.read();
+  assert.equal(store.monthlyTotals(edited).filled,6);
+  assert.equal(store.monthlyTotals(edited).gross,1792);
+  assert.equal(f.calculate(edited).overhead,1792);
+  edited.rows[1].amountGrossBudget='240';
+  assert.ok(store.write(edited));
+  assert.equal(store.monthlyTotals(store.read()).gross,1822);
+  assert.equal(f.calculate(store.read()).overhead,1822);
+  assert.equal(store.read().rows[2].amountGrossBudget,'320');
   const near=(a,b)=>{assert.equal(typeof a,'number');assert.ok(Math.abs(a-b)<0.00001,a+' != '+b);};
   assert.equal(f.annualHours(2026),2008);
   assert.equal(f.annualHours(2025),1992);

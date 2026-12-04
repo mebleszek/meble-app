@@ -116,8 +116,9 @@
     const s=draft.finance;
     if(!f.annualHours(s.year)||!Number.isInteger(s.crew)||s.crew<1)return 'Sprawdź rok i liczebność ekipy.';
     for(const row of draft.rows){
-      if(row.amountNet!=='' && f.value(row.amountNet)===null)return 'Sprawdź kwotę kosztu: '+row.name;
-      if(f.percent(row.vatRate)===null)return 'Sprawdź VAT kosztu: '+row.name;
+      const amount=row.amountGrossBudget??row.amountNet;
+      if(amount!=='' && f.value(amount)===null)return 'Sprawdź kwotę kosztu: '+row.name;
+      if(row.amountGrossBudget==null && f.percent(row.vatRate)===null)return 'Sprawdź VAT kosztu: '+row.name;
     }
     if(f.value(s.margin)>=100)return 'Marża musi być mniejsza niż 100%.';
     const periods=(s.months||[]).map(m=>m.period);
