@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — lokalny start zaufanego profilu przy wyczerpanym limicie Firestore
+
+Zaufany profil otwiera istniejący obraz IndexedDB po potwierdzeniu właściciela, profilu i lokalnego pakietu aplikacji. Sprawdzanie dostępu do chmury zaczyna się po uruchomieniu interfejsu. W czasie wyczerpania limitu pasek aplikacji pokazuje tryb lokalny, a przerwy między kolejnymi próbami połączenia rosną do pięciu minut. Ponowna autoryzacja w chmurze poprzedza odbiór i potwierdzanie zapisów z trwałej kolejki. Nadal obowiązuje istniejące grupowanie zapisów projektów.
+
+Pokój z potwierdzoną własną blokadą można edytować. Przy braku blokady aplikacja pokazuje zapisany rzut i listę szafek w podglądzie, bez uruchamiania edycji. RYSUNEK zostaje odtworzony po przeładowaniu także wtedy, gdy komputer ma internet, a aplikacja pracuje lokalnie. Podczas pierwszego udanego startu profil bez zaufania podpowiada jednorazowe przygotowanie urządzenia. Wylogowanie oraz potwierdzona odmowa dostępu lub inny właściciel cofają dostęp lokalny. Nowy profil potrzebuje pierwszego potwierdzenia online.
+
+**Odbiór Chrome na Windows, Auth i Firestore DEMO.** Przy działającym internecie wymuszono odpowiedź `resource-exhausted` na próbie potwierdzenia uprawnień. Zaufany profil otworzył Kuchnię przed próbą chmurową, bez okna Google. Zapis dwóch ścian i położenia szafki przeżył odświeżenie. Po przywróceniu dostępu i upływie zwykłego czasu grupowania serwer potwierdził tę samą operację bez ręcznej synchronizacji. „Wyjdź” zwolniło własną blokadę, a wylogowanie zablokowało ponowny start lokalny. Test w Chrome i Edge potwierdził podgląd offline pokoju bez blokady, identyczną lokalną treść i kolejkę przed i po podglądzie oraz późniejsze wejście do edycji online. Testy celowane objęły także obce konto, odmowę dostępu, odtworzenie widoku i izolację wycen. Wynik przeglądarkowy 2/2 PASS w DEMO.
+
 ## 05.12.2026 — powrót do zapisanego RYSUNKU po odświeżeniu offline
 
 Po zapisie i odświeżeniu karty z otwartym RYSUNKIEM odtworzenie widoku rozpoczynało etap edycji przed weryfikacją lokalnego obrazu. Ochrona aktywnej edycji zatrzymywała start z `LF_ACTIVE_RAM_PROTECTED`. Aplikacja odtwarza teraz zapisany widok po uruchomieniu lokalnego obrazu, gdy zgadzają się pokój, inwestor i potwierdzona własna blokada. Używa zwykłego wejścia do pokoju. Zapis oczekujący pozostaje w kolejce do potwierdzenia po powrocie sieci.

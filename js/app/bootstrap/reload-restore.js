@@ -84,12 +84,14 @@
       if(!(snapshot && snapshot.uiState && typeof snapshot.uiState === 'object')) return null;
       clear();
       const state = snapshot.uiState;
-      if(root.FC.applicationRegistry?.id==='p0b-rooms-v1' && root.navigator?.onLine===false
-        && root.__FC_MAIN_ACCESS__?.isLoading?.()===true && state.entry==='app' && state.activeTab==='rysunek'
+      const localStart=root.FC.applicationStartup?.prefersLocalStart?.()===true;
+      if(root.FC.applicationRegistry?.id==='p0b-rooms-v1'
+        && (localStart || root.navigator?.onLine===false && state.activeTab==='rysunek')
+        && root.__FC_MAIN_ACCESS__?.isLoading?.()===true && state.entry==='app'
         && root.localStorage.getItem('fc_edit_session_v1')===null){
         // A saved room view is restored only once its local editor is proved.
         // Let business boot keep the neutral view from the verified image.
-        if(root.performance?.getEntriesByType?.('navigation')[0]?.type==='reload') offlineDrawingView = state;
+        if(state.activeTab==='rysunek' && root.performance?.getEntriesByType?.('navigation')[0]?.type==='reload') offlineDrawingView = state;
         return null;
       }
       pendingSnapshot = snapshot;

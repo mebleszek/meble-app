@@ -25,7 +25,14 @@ export function installApplicationWriteBoundary({window:w,authority,ensureEditor
    if(!navigation.has(action))return operation();
    return reserve(async()=>{
     const scope=w.localStorage.getItem('fc_current_project_id_v1');
-    if(action==='open-room'){const target=registry==='p0b-rooms-v1'?context.element?.getAttribute?.('data-room'):undefined;try{await ensureEditor(target,{reopen:true});}catch(error){error.recoveryScope=target;error.recoveryRoomId=context.element?.getAttribute?.('data-room');throw error;}}
+    if(action==='open-room'){
+     const target=registry==='p0b-rooms-v1'?context.element?.getAttribute?.('data-room'):undefined;
+     try{await ensureEditor(target,{reopen:true});}
+     catch(error){
+      if(error.code==='LF_OFFLINE_EDITOR_REQUIRED'&&target&&fc.roomProjectPicker?.preview(target))return false;
+      error.recoveryScope=target;error.recoveryRoomId=context.element?.getAttribute?.('data-room');throw error;
+     }
+    }
     const exit=action==='back-investors'||action==='open-investors-list';
     const result=await authority.transaction('auto',operation,exit?{exitScope:scope}:undefined);
     if(exit)await onExit(scope);

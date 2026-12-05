@@ -77,7 +77,7 @@ const versions = Object.freeze({
 "js/app/project/room-quote-sources.js":"20261126_offline_quote_v1",
 "js/app/project/room-quote-acceptance.js":"20261122_quote_removal_v1",
 "js/app/project/room-project-store.js":"20261118_room_boundary_v1",
-"js/app/investor/room-project-picker.js":"20261122_device_names_v1",
+"js/app/investor/room-project-picker.js":"20261205_trusted_local_start_v1",
   "js/app/investor/session.js":"20261113_project_exit_v1",
   "js/app/wycena/wycena-labor-picker.js":"20261115_e1_durable_settings_v1",
   "js/app/project/project-local-room-contract.js":"20261203_drawing_install_docs_v1",
@@ -151,7 +151,7 @@ const versions = Object.freeze({
   "js/app/ui/session-navigation.js": "20261031_historical_owner_v1",
   "js/app/project/project-bridge.js": "20261114_cabinet_drafts_v1",
   "js/app/project/project-pcv-policy.js": "20261031_historical_owner_v1",
-  "js/app/bootstrap/reload-restore.js": "20261205_offline_drawing_reload_v1",
+  "js/app/bootstrap/reload-restore.js":"20261205_trusted_local_start_v1",
   "js/app/investor/investor-project-runtime.js": "20261118_room_quote_v1",
   "js/app/investor/investor-project-patches.js": "20261118_room_quote_v1",
   "js/app/shared/backup-archive-idb.js": "20261025_archive_lifecycle_v1",
@@ -205,8 +205,8 @@ const authVersions=Object.freeze({
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
   "js/app/cloud/offline-shell.js": "20261205_startup_workspace_v1",
   "js/app/cloud/local-access-profile.js": "20261103_android_globals_recovery_v1",
-  "js/app/cloud/application-bootstrap.js": "20261205_startup_workspace_v1",
-  "js/main-login.js": "20261205_startup_workspace_v1"
+  "js/app/cloud/application-bootstrap.js":"20261205_trusted_local_start_v1",
+  "js/main-login.js":"20261205_trusted_local_start_v1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);
