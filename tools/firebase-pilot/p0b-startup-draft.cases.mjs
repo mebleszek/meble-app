@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as f from 'firebase/firestore';
 import {nativeFixtureState} from './p0b-fixture-baseline.mjs';
+import {waitForApplicationIdle} from './quote-ui-actions.mjs';
 
 export async function startupDraftCase(c){
  const {t,phone,computer,iid,pid,wardrobeId,pin,image,rows,until,saveProject,showList,openRoom,addCabinet,login,restartProbe,db,ownerUid,globalBefore,artifacts}=c;
@@ -10,7 +11,14 @@ export async function startupDraftCase(c){
  assert.equal(JSON.parse(draft).active,true);assert.equal(JSON.parse(rows(original).fc_projects_v1).find(row=>row.id===pid).projectData[pid].cabinets[0].width,77);
  assert.equal(native.raw.fc_sheet_materials_v1,null,'Desktop native originals stay empty; verified IDB catalogs are present');assert.ok(rows(original).fc_sheet_materials_v1);
  const before=(await f.getDoc(editorRef)).data();
- await saveProject(computer.page);await showList(computer.page);
+ // The peer has just received the other room. Finish that read before the
+ // manual sync publishes our revision, so its double-read sees one head.
+ await waitForApplicationIdle(computer.page);
+ await saveProject(computer.page,{flush:false});
+ await waitForApplicationIdle(computer.page);
+ const publishedKitchen=await computer.page.evaluate(()=>window.FC.applicationStartup.synchronize());
+ assert.equal(publishedKitchen.ok,true,publishedKitchen.code);
+ await showList(computer.page);
  await computer.page.locator('[data-action="open-investor"][data-inv-id="'+iid+'"]').click();
  await computer.page.waitForFunction(()=>window.uiState.entry==='rooms'&&!window.FC.applicationStartup.inspect().transactionPending);
  await openRoom(computer,pid);const panel=computer.page.locator('.panel-box').filter({hasText:'Odzyskaj projekt'});await panel.waitFor();

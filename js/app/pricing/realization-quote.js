@@ -214,6 +214,11 @@
       addFacts(totals,'tools_in',1+floor);
       addFacts(totals,'tools_out',1+floor);
     }
+    // Mapesil AC 310 ml: 25 metres of a triangular 5 × 5 mm bead per cartridge.
+    // Share opened cartridges over the selected rooms of this installation.
+    if(services?.assembly!==false && materialScope?.includeCorpus!==false && materialScope?.kind!=='material' && totals.silicone>0){
+      accessories.silicone=Math.ceil(round(totals.silicone)/25);
+    }
     const bought=accessoryRows(accessories,accessoryCatalog);
     countOrders(totals,materialLines,[...accessoryLines,...bought]);
     const defs=new Map((stock||[]).map(def=>[def.id,FC.laborCatalog.normalizeDefinition(def)]));
