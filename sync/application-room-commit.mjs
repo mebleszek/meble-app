@@ -7,10 +7,14 @@ export async function prepareApplicationRooms({fc,store,getSync,application,reco
  const confirmed=g.replica?.base&&!g.replica.dirty&&g.operations.every(op=>op.phase==='verified');
  for(const record of records){
   fc.roomProjectModel.validate(record);
-  if(getSync()?.channel(record.id)?.kind!=='project')fail('LF_PROJECT_CHANNEL_REQUIRED');
+  const sync=getSync();
+  if(sync&&sync.channel(record.id)?.kind!=='project')fail('LF_PROJECT_CHANNEL_REQUIRED');
   const local=await store.snapshot(record.id),editor=local.replica?.editor;
   if(!editor?.active||editor.deviceId!==store.deviceId)fail('LF_EDITOR_REQUIRED');
-  const pinned=local.replica&&JSON.parse(local.replica.json).globals;
+  const previous=JSON.parse(local.replica.json),source=previous.document?.payload?.project;
+  if(!sync&&(!local.replica.base||source?.id!==record.id||source?.investorId!==record.investorId||
+   editor.projectId!==record.id||editor.investorId!==record.investorId))fail('LF_LOCAL_PROJECT_NOT_READY');
+  const pinned=previous.globals;
   const catalogs=confirmed?{head:g.replica.base,model:JSON.parse(g.replica.json)}:pinned;
   if(!catalogs)fail('LF_GLOBAL_DEPENDENCIES_UNCONFIRMED');
   const built=await fc.businessProjectContract.build({getItem:key=>application.rows[key]??null},record.id);

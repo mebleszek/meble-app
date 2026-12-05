@@ -1,24 +1,32 @@
 import {safeError} from './local-first-values.mjs';
-export function installManualSync({window:w,getSync,boundary,assertAccess}){
+export function installManualSync({window:w,getSync,boundary,assertAccess,reconnect,cloudAvailable=()=>true}){
  const button=w.document.getElementById('main-sync');if(!button)return {close(){}};
  let active=true,pending=null;
- const state=value=>{if(!active)return;button.dataset.syncState=value;button.setAttribute('aria-busy',String(value==='busy'));button.disabled=value==='busy';};
- state('idle');button.disabled=!getSync();
- const reset=()=>{if(!pending){state('idle');button.disabled=!getSync();}};
+ const state=value=>{
+  if(!active)return;
+  button.dataset.syncState=value;
+  button.title=value==='offline'?'Praca na kopii lokalnej. Zapisy czekają na potwierdzenie w chmurze.':'';
+  button.setAttribute('aria-busy',String(value==='busy'));button.disabled=value==='busy';
+ };
+ const enabled=()=>!!getSync()||!!reconnect&&w.navigator.onLine!==false;
+ const reset=()=>{if(!pending){state(cloudAvailable()?'idle':'offline');button.disabled=!enabled();}};
+ reset();
  async function run(){
   if(pending)return pending;
   pending=(async()=>{
    state('busy');
    try{
     await boundary.whenIdle();assertAccess();
+    if(reconnect)await reconnect();
     const sync=getSync();if(!sync)throw Error('LF_SYNC_NOT_READY');
-    const result=await sync.flush();assertAccess();if(!active)return;
+    const result=await sync.flush({refreshRegistry:true});assertAccess();if(!active)return;
     if(result.ok!==true)throw Object.assign(Error(result.code||'LF_SYNC_UNCONFIRMED'),result);
     state('success');
    }catch(error){if(!active)return;state('error');w.FC.infoBox?.open({title:'Synchronizacja wstrzymana',message:'Zachowano dane. '+safeError(error).code,okOnly:true});}
   })().finally(()=>{pending=null;});return pending;
  }
  button.addEventListener('click',run);
- w.addEventListener('offline',reset);w.addEventListener('meble-sync-unconfirmed',reset);
- return {reset,close(){active=false;button.removeEventListener('click',run);w.removeEventListener('offline',reset);w.removeEventListener('meble-sync-unconfirmed',reset);button.disabled=true;button.dataset.syncState='idle';}};
+ for(const event of ['offline','online','meble-sync-unconfirmed'])w.addEventListener(event,reset);
+ return {reset,observe(value){if(!pending&&!cloudAvailable())reset();else if(!pending&&value.ok&&button.dataset.syncState==='offline')reset();},
+  close(){active=false;button.removeEventListener('click',run);for(const event of ['offline','online','meble-sync-unconfirmed'])w.removeEventListener(event,reset);button.disabled=true;button.title='';button.dataset.syncState='idle';}};
 }

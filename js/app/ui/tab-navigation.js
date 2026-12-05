@@ -62,6 +62,8 @@
 
   function setActiveTab(tabName){
     const name = String(tabName || '');
+    const loading=['magazyn','rozrys','wycena'].includes(name)&&window.FC.businessFeatures?.prepare();
+    if(loading)return loading.then(()=>setActiveTab(name));
     if(['pokoje','wycena','rozrys'].includes(name)){
       const nav = window.FC && window.FC.sessionNavigation;
       if(nav && typeof nav.requestTransition === 'function'){

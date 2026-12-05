@@ -180,7 +180,10 @@
     },
 
     'open-furniture-hub': ({event}) => openModeHub('furnitureProjects'),
-    'open-workshop-hub': ({event}) => openModeHub('workshopServices'),
+    'open-workshop-hub': () => {
+      const loading=FC.businessFeatures?.prepare();
+      return loading?loading.then(()=>openModeHub('workshopServices')):openModeHub('workshopServices');
+    },
     'open-data-settings': ({event}) => {
       try{ if(window.FC && FC.dataSettingsModal && typeof FC.dataSettingsModal.open === 'function') return !!FC.dataSettingsModal.open(); }catch(_){ }
       return true;

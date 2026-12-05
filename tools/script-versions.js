@@ -26,7 +26,7 @@ const versions = Object.freeze({
   "js/app/ui/drawing-mobile.js":"20261129_surface_materials_v1",
   "js/app/ui/drawing-editor-controls.js":"20261205_drawing_layers_v1",
   "js/app/ui/drawing-surface-controls.js":"20261203_blend_cut_dimensions_v1",
-  "js/tabs/drawing-editor.js":"20261203_drawing_install_docs_v1",
+  "js/tabs/drawing-editor.js":"20261205_startup_workspace_v1",
   "js/tabs/rysunek.js":"20261127_drawing_mobile_v1",
   "js/app/catalog/hardware-technical-read-snapshot.js":"20261125_quote_preparation_v1",
   "js/app/cabinet/cabinet-modal-standing.js":"20261125_quote_preparation_v1",
@@ -62,7 +62,7 @@ const versions = Object.freeze({
   "js/app/cabinet/cabinet-modal.js":"20261201_cabinet_patterns_v1",
   "js/app/cabinet/cabinet-drawer-requirements.js":"20261123_drawer_construction_v1",
   "js/app/project/project-pcv-overrides.js":"20261202_cut_allowance_v1",
-  "js/app/ui/tab-navigation.js":"20261121_tab_commit_v1",
+  "js/app/ui/tab-navigation.js":"20261205_startup_workspace_v1",
   "js/app/project/project-status-snapshot-flow.js":"20261118_quote_lifecycle_v1",
   "js/app/quote/quote-snapshot-selection.js":"20261118_quote_lifecycle_v1",
   "js/app/investor/investor-rooms.js":"20261118_room_quote_v1",
@@ -138,7 +138,7 @@ const versions = Object.freeze({
   "js/app/ui/data-settings-company-view.js":"20261116_p0b_company_save_v2",
   "js/app/ui/data-settings-defaults-view.js":"20261202_countertop_defaults_v1",
   "js/core/actions.js":"20261118_room_quote_v1",
- "js/app/cloud/offline-update.js":"20261205_verified_progress_v1",
+ "js/app/cloud/offline-update.js":"20261205_startup_workspace_v1",
   "js/app/shared/data-backup-snapshot-apply.js":"20261031_investor_delete_v2",
   "js/app/investor/investor-actions.js": "20261118_room_quote_v1",
   "js/app/investor/investor-ui.js": "20261122_device_names_v1",
@@ -147,7 +147,7 @@ const versions = Object.freeze({
   "js/app/investor/investor-ui-render.js": "20261118_room_quote_v1",
   "js/app/investor/investors-store.js": "20261111_investor_transport_create_fix_v1",
   "js/app/investor/investors-local-repository.js": "20261115_e1_durable_settings_v1",
-  "js/app/ui/actions-register.js":"20261121_tab_await_v1",
+  "js/app/ui/actions-register.js":"20261205_startup_workspace_v1",
   "js/app/ui/session-navigation.js": "20261031_historical_owner_v1",
   "js/app/project/project-bridge.js": "20261114_cabinet_drafts_v1",
   "js/app/project/project-pcv-policy.js": "20261031_historical_owner_v1",
@@ -198,15 +198,15 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-tab-shell.js":"20261203_drawing_install_docs_v1"
 });
 const authVersions=Object.freeze({
-  "js/app/cloud/main-business-loader.js":"20261122_startup_asset_wait_v1",
+  "js/app/cloud/main-business-loader.js":"20261205_startup_workspace_v1",
   "js/app/cloud/application-release.js":"20261121_p0b_signed_release_v1",
   "js/app/cloud/application-sync-actions.js":"20261118_room_quote_v1",
   "js/app/cloud/auth-access-gate.js": "20261113_incremental_access_v3",
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
-  "js/app/cloud/offline-shell.js": "20261114_first_offline_install_v1",
+  "js/app/cloud/offline-shell.js": "20261205_startup_workspace_v1",
   "js/app/cloud/local-access-profile.js": "20261103_android_globals_recovery_v1",
-  "js/app/cloud/application-bootstrap.js": "20261128_receive_diagnostics_v1",
-  "js/main-login.js": "20261122_desktop_reconnect_v1"
+  "js/app/cloud/application-bootstrap.js": "20261205_startup_workspace_v1",
+  "js/main-login.js": "20261205_startup_workspace_v1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

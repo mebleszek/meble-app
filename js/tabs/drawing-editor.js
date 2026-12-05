@@ -5,17 +5,19 @@
   const blank = () => ({version:1,walls:[],placements:[],obstacles:[]});
   const title = cab => cab.name || [cab.type,cab.subType,Math.round(Number(cab.width)*10)+' mm'].filter(Boolean).join(' · ');
   const clamp = (value,min,max)=>Math.max(min,Math.min(max,value));
-  let releaseEditor;
+  let releaseEditor,activeForm;
 
   function unmount(){
     releaseEditor?.();
     releaseEditor = null;
+    activeForm = null;
   }
 
   function render(host,roomId){
     unmount();
     const {node,button,field,submitBar,wallField,toolbar,wallForm,submitWall,setLayer,viewTabs} = FC.drawingEditorControls;
     const forms = FC.drawingEditorControls.formMemory();
+    activeForm = forms;
     const surfaceUI = FC.drawingSurfaceControls, surfaces = FC.drawingSurfaces;
     const storage = FC.drawingStorage, G = FC.drawingGeometry, owner = storage.scope(roomId);
     const renderer = FC.drawingCanvas, mobile = FC.drawingMobile, media = root.matchMedia('(max-width: 760px)');
@@ -588,5 +590,5 @@
     }
     draw();
   }
-  FC.drawingEditor = {render,unmount};
+  FC.drawingEditor = {render,unmount,hasPendingForm:()=>activeForm?.dirty()===true};
 })(window);

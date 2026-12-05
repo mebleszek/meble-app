@@ -51,6 +51,11 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
  assert.equal(notice.hidden,true);assert.equal(postponed.activation,0);
  const f=await fixture();
  const [status,update,,progress]=f.nodes[0].children;
+ f.window.FC.offlineUpdate.workspaceChanged(false);
+ assert.equal(f.nodes[0].hidden,true);
+ await update.click();assert.equal(f.activation,0,'Only Start may activate a waiting update');
+ f.window.FC.offlineUpdate.workspaceChanged(true);
+ assert.equal(f.nodes[0].hidden,false,'Returning to Start shows the verified waiting version');
  const applied=update.click();
  assert.equal(progress.hidden,true,'No animated bar before the worker reports a measured total');
  await applied;

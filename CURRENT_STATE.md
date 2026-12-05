@@ -1,5 +1,21 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — uruchamianie, odczyty Firestore i lokalna praca podczas limitu
+
+Pakiet roboczy łączy warstwy RYSUNKU z szybszym uruchamianiem i ograniczeniem odczytów. Przy odbiorze katalogu klient wykorzystuje lokalne rekordy z potwierdzonej rewizji, gdy zgadza się ich hash. Rewizja, właściciel, katalog i wynikowy komplet rekordów nadal przechodzą walidację, a publikacja wymaga pełnej kontroli z serwera. Odbiór kartotek współdzieli trwające zapytanie i rozpatruje kolejne zmiany według identyfikatorów kartotek. Niepewność, pierwsze uruchomienie i odzyskanie połączenia wymagają pełnego odczytu rejestru.
+
+Kontrolowany start sprawdza plik wejściowy. Instalacja, aktualizacja i nadawanie zaufania sprawdzają komplet plików. Service Worker nadal weryfikuje bajty każdego serwowanego zasobu. MAGAZYN i elementy obliczeniowe ROZRYSU oraz układ jego wydruku rozgrzewają się po uruchomieniu, trzema plikami na porcję. Pierwsze wejście przyspiesza to samo ładowanie. Wstecz przechodzi w obrębie aplikacji i zachowuje decyzję zapisu z „Wyjdź”. Odświeżenie działającej karty może przywrócić sesję po ponownej weryfikacji tego samego konta i profilu, w granicach pierwotnych pięciu minut bezczynności.
+
+Gotową aktualizację można uruchomić przyciskiem na ekranie Start. Niezatwierdzony formularz RYSUNKU wstrzymuje Wstecz i uruchamia ochronę przeglądarki przed przeładowaniem. Po fizycznym przeładowaniu odtwarzane są zatwierdzone szkice edycji z pamięci trwałej.
+
+Przy wyczerpaniu limitu zaufana instalacja korzysta z istniejącej kopii z potwierdzonym katalogiem. Zapis własnego pokoju korzysta ze zweryfikowanej tożsamości lokalnej blokady, pozostaje w kolejce i czeka na potwierdzenie serwera. Wstępna wycena offline ma osobny lokalny zapis. Brak własnej blokady wciąż blokuje edycję wspólnego pokoju.
+
+Osobny edytowalny szkic pokoju bez blokady pozostaje otwarty. Bieżące przechowywanie szkicu edycji korzysta z tego samego lokalnego obrazu co projekt. Taka sesja nie daje izolacji koniecznej do bezpiecznego stosowania kopii po powrocie synchronizacji.
+
+**Pomiary lokalne.** W emulatorze Firestore odczyt tej samej nowej rewizji po zmianie jednej pozycji wymagał 84 żądań odczytu dokumentu przy pełnym pobraniu oraz trzech przy ponownym użyciu zweryfikowanych rekordów. Próba syntetyczna Windows z testowym Auth mierzyła czas od kliknięcia logowania do gotowego Startu. Chrome pierwszy start 2,69 → 1,82 s, po odświeżeniu 1,91 → 1,77 s. Edge pierwszy start 2,40 → 2,08 s, po odświeżeniu 1,93 → 2,04 s. To pojedyncze próby. W tej samej wersji sprawdzenie pliku wejściowego trwało 4 ms w obu przeglądarkach, pełny odczyt pakietu 1,12 s w Chrome i 1,28 s w Edge. MAGAZYN dołączył sam po około 0,09–0,26 s od gotowego Startu. Dane nie obejmują rzeczywistego zużycia dziennej kwoty produkcyjnej.
+
+**Odbiór lokalny Windows.** Chrome 158.0.8127.89 i Edge 158.0.4370.61 w osobnych profilach z emulatorami Auth i Firestore. PASS dla niezależnych blokad, zapisu offline z restartem i potwierdzeniem po powrocie sieci, wstępnej wyceny offline oraz otwartej historii ofert z zachowaniem wcześniejszych kwot i zaznaczenia. Przypadek oferty potwierdził też powrót z odświeżenia bez okna Google oraz Wstecz w tej samej stronie. Po dodaniu ochrony formularza testy RYSUNKU przeszły 13/13 w Chrome. Test aktualizatora potwierdził, że przycisk działa po powrocie na Start. Pełny CI, wydanie i odbiór projektu Martiki pozostają otwarte.
+
 ## 05.12.2026 — warstwy widoku RYSUNKU
 
 Menu Widok pozwala niezależnie ukryć moduły, panele oraz cokoły, blendy i boki. Blendy dowolne, boczne i podsufitowe, cokoły, boki obce i zakańczające dzielą warstwę. Na elewacji część wspólnego frontu zestawu znika razem z modułem, do którego należy. Filtry działają także po przejściu między rzutem a elewacją i dotyczą obrazu w edytorze.

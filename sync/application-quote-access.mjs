@@ -1,6 +1,6 @@
 import {copy,equal,fail} from './local-first-values.mjs';
 import {quoteWarning} from './application-quote-warning.mjs';
-export function createQuoteAccess({window:w,store,protocol,getSync,assertAccess,releases,reservations,assertLocalAccess=assertAccess}){
+export function createQuoteAccess({window:w,store,protocol,getSync,assertAccess,releases,reservations,assertLocalAccess=assertAccess,offline=()=>w.navigator.onLine===false}){
  const fc=w.FC;let closed=false,busy=false,prompt=null;
  const access=()=>{if(closed)fail('LF_CLOSED');assertAccess();};
  const localAccess=()=>{if(closed)fail('LF_CLOSED');assertLocalAccess();};
@@ -20,14 +20,14 @@ export function createQuoteAccess({window:w,store,protocol,getSync,assertAccess,
  async function run({selection:readSelection,generate,assertCurrent,beforeRun}){
   if(busy)fail('LF_APPLICATION_BUSY');busy=true;
   try{
-   if(w.navigator.onLine===false){
+   if(offline()){
     localAccess();assertCurrent();if(!fc.sessionNavigation.canCalculate())return false;
     const selection=copy(readSelection()),iid=fc.investors.getCurrentId(),image=await store.readApplication();
     if(!image)fail('LF_OFFLINE_QUOTE_CONTEXT_CHANGED');
     const witness=fc.roomQuoteSources.revision(selection.selectedRooms);
     const check=()=>{
      localAccess();assertCurrent();
-     if(w.navigator.onLine!==false||fc.investors.getCurrentId()!==iid||!equal(readSelection(),selection)
+     if(!offline()||fc.investors.getCurrentId()!==iid||!equal(readSelection(),selection)
       ||!fc.sessionNavigation.canCalculate())fail('LF_OFFLINE_QUOTE_CONTEXT_CHANGED');
      fc.roomQuoteSources.assertRevision(selection.selectedRooms,witness);
     };

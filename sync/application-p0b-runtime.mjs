@@ -26,13 +26,13 @@ function roomBeingLeft(before,after,previousRooms,nextRooms){
  return previous;
 }
 
-export async function createP0BRuntime({window:w,writer,reader,store,getAuthority,getSync,getGlobals,backupKeys,onError,onRoomExit=()=>{},quoteReservationCandidate=false}){
+export async function createP0BRuntime({window:w,writer,reader,store,getAuthority,getSync,getGlobals,backupKeys,onError,onRoomExit=()=>{},cloudOnline=()=>w.navigator.onLine!==false,offlineQuote,quoteReservationCandidate=false}){
  let closed=false;
  const fc=w.FC,presence=applicationPresence(fc),protocol=writer?createP0BProtocol(p0bConnection(writer),store.deviceId,()=>{if(closed)fail('LF_CLOSED');},{quoteReservationCandidate}):null,remoteReader=reader?p0bConnection(reader):null,remoteWriter=writer?p0bConnection(writer):null;
  const lostEditors=new Map();
  const preferredRooms=new Map();const remembered=await store.readApplication();if(remembered){const ui=JSON.parse(remembered.rows.fc_ui_v1||'{}');if(remembered.rows.fc_current_project_id_v1&&(ui.roomType||ui.lastRoomType))preferredRooms.set(remembered.rows.fc_current_project_id_v1,ui.roomType||ui.lastRoomType);}
  const contactScopes=new Map(),projectOwners=new Map(),heartbeats=new Map();let working=null,deletionJournal=null,deletionAdapter=null,deletionPending=false,deletionGeneration=0,recoveryOffered=false;
- const online=()=>!!protocol&&!closed&&w.navigator.onLine!==false;
+ const online=()=>!!protocol&&!closed&&cloudOnline();
  const assertAccess=()=>{w.__FC_MAIN_ACCESS__.assert();writer?.assertAccess();reader?.assertAccess();if(closed)fail('LF_CLOSED');};
  const label=()=>fc.localDeviceLabel?.display?.()||fc.localDeviceLabel?.read()||'';
  const contactScope=async iid=>{const scope='p0b_contact_'+await digest(id(iid));contactScopes.set(scope,iid);return scope;};
@@ -48,19 +48,32 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
  const quotes=writer?createApplicationQuoteLedger({fc,store,writer,reader,getSync,reservationAuthority:protocol.reservations,
   sourceChannel:(pid,iid)=>getSync()?.channel(pid)||project({id:pid,investorId:iid})}):null;
  const releases=protocol?createQuoteRelease({store,protocol,assertAccess,label}):null;
- const quoteAccess=createQuoteAccess({window:w,store,protocol,getSync,assertAccess,releases,reservations,assertLocalAccess(){
+ const quoteAccess=createQuoteAccess({window:w,store,protocol,getSync,assertAccess,releases,reservations,offline:offlineQuote,assertLocalAccess(){
   if(closed)fail('LF_CLOSED');w.__FC_MAIN_ACCESS__.assert();
  }});
+ const investorReads=new Map();let wakeRegistry;
+ function readInvestor(iid){
+  if(!investorReads.has(iid))investorReads.set(iid,protocol.investor(iid).finally(()=>investorReads.delete(iid)));
+  return investorReads.get(iid);
+ }
  async function contactChannel(iid){
   const scope=await contactScope(iid);
   const head=async record=>({generation:record.contactRevision,investorId:iid,hash:await digest(record.contact)});
   async function read(){
-   assertAccess();const record=await protocol.investor(iid);
+   assertAccess();const record=await readInvestor(iid);assertAccess();
    if(!record)fail('LF_P0B_CONTACT_NOT_FOUND');if(record.deletionId)fail('LF_P0B_INVESTOR_DELETED');
    return {head:await head(record),value:{kind:'p0b-contact',investorId:iid,contact:record.contact}};
   }
   return {scope,kind:'contact',guard:assertAccess,read,
-   watch:notify=>reader.firestore.onSnapshot(reader.firestore.doc(reader.db,'users',store.ownerUid,'p0bRoomInvestors',iid),notify,notify),
+   watch(notify){
+    const f=reader.firestore,ref=f.doc(reader.db,'users',store.ownerUid,'p0bRoomInvestors',iid);
+    return f.onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
+     if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
+     const row=snapshot.data();
+     if(!row||row.bulkId||row.deletionId||Object.keys(row.projects||{}).some(pid=>!getSync()?.channel(pid)))wakeRegistry?.({ids:[iid]});
+     notify();
+    },notify);
+   },
    async prepare(value,base){
     if(value.kind!=='p0b-contact'||value.investorId!==iid)fail('LF_APPLICATION_SCOPE_REFUSED');
     encodeP0BContact(value.contact,iid);
@@ -72,8 +85,13 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
    }
   };
  }
- async function list(known){
-  assertAccess();const records=await protocol.listInvestors(),found=[];
+ async function list(known,changed){
+  assertAccess();
+  const observed=changed&&await Promise.all(changed.map(readInvestor));
+  // A missing investor may reflect a changed query boundary. Reconfirm the
+  // complete registry rather than treating a missing document as a tombstone.
+  const records=observed?.every(Boolean)?observed:await protocol.listInvestors(),found=[];
+  assertAccess();
   for(const record of records){
    if(record.deletionId){await receiveDeleted([record]);continue;}
    const scope=await contactScope(record.investorId);
@@ -83,7 +101,28 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
   }
   return found;
  }
- const discovery={list,watch:notify=>reader.firestore.onSnapshot(reader.firestore.query(reader.firestore.collection(reader.db,'users',store.ownerUid,'p0bRoomInvestors'),reader.firestore.limit(100)),notify,notify)};
+ const discovery={list,watch(notify){
+  let confirmed=false;const signatures=new Map();
+  wakeRegistry=notify;
+  const f=reader.firestore,query=f.query(f.collection(reader.db,'users',store.ownerUid,'p0bRoomInvestors'),f.limit(100));
+  const stop=f.onSnapshot(query,{includeMetadataChanges:true},snapshot=>{
+   if(snapshot.metadata.fromCache){confirmed=false;signatures.clear();return;}
+   if(snapshot.metadata.hasPendingWrites)return;
+   const changes=snapshot.docChanges();
+   const full=!confirmed||changes.some(change=>change.type==='removed');
+   if(full)signatures.clear();
+   const ids=[];
+   for(const doc of full?snapshot.docs:changes.map(change=>change.doc)){
+    const row=doc.data();
+    const signature=JSON.stringify([row.ownerUid,row.investorId,row.schemaVersion,row.contactRevision,row.bulkId,row.deletionId,Object.keys(row.projects||{}).sort()]);
+    if(row.bulkId||signatures.get(doc.id)!==signature)ids.push(doc.id);
+    signatures.set(doc.id,signature);
+   }
+   if(full){confirmed=true;notify();}
+   else if(ids.length)notify({ids});
+  },()=>notify());
+  return ()=>{wakeRegistry=undefined;stop();};
+ }};
  async function projectRows(rows,ch,remote){
   if(ch.kind==='quote')return quotes.projectRows(rows,ch,remote);
   if(ch.kind==='contact'){

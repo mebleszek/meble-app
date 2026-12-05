@@ -26,7 +26,10 @@ export async function createApplicationConnections({window:w,authSession,lease,r
   verifier=trustedContext.verifier||(trustedContext.verifier=fc.cloudAccessVerifier.create(session,{sdk:sdk.firestore}));
   await new Promise((resolve,reject)=>{
    gate=fc.authAccessGate.create(session,{verifyAccess:verifier.verify,watchAccess:verifier.watch,
-    onAuthorized:value=>{currentLease=value;resolve();},onState:state=>{if(state.denied===true||state.status==='revoked')localAccess.deny?.();if(['error','revoked','unapproved','unauthenticated'].includes(state.status))reject(Error('LF_APPLICATION_ACCESS_UNCONFIRMED'));}});trustedContext.gate=gate;
+    onAuthorized:value=>{currentLease=value;resolve();},onState:state=>{if(state.denied===true||state.status==='revoked')localAccess.deny?.();if(['error','revoked','unapproved','unauthenticated'].includes(state.status)){
+     const code=state.errorDiagnostic?.code==='resource-exhausted'?'resource-exhausted':'LF_APPLICATION_ACCESS_UNCONFIRMED';
+     reject(Object.assign(Error(code),{code}));
+    }}});trustedContext.gate=gate;
   });
  }
  // The initial UI/SDK may outlive its first proof. Renew on the same admitted
@@ -47,9 +50,10 @@ export async function createApplicationConnections({window:w,authSession,lease,r
   };
  }
  const listen=f.onSnapshot;
- if(typeof listen==='function')f.onSnapshot=(target,onNext,onError)=>{
+ if(typeof listen==='function')f.onSnapshot=(target,options,onNext,onError)=>{
   quota?.assert();
-  return listen(target,onNext,error=>{quota?.record(error);onError?.(error);});
+  const failed=receive=>error=>{quota?.record(error);receive?.(error);};
+  return typeof options==='function'?listen(target,options,failed(onNext)):listen(target,options,onNext,failed(onError));
  };
  const dbFor=app=>{const db=f.getFirestore(app);if(ctx.target==='emulator'&&db._settings.host!=='127.0.0.1:18080')f.connectFirestoreEmulator(db,'127.0.0.1',18080);return db;};
  const writerDb=dbFor(ctx.app),name='meble-sync-reader-'+crypto.randomUUID();

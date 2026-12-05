@@ -31,21 +31,25 @@
       return snap.exists()?headOf(snap.data()):null;
     }
     function validateBase(head){if(head===null)return;headOf({...head,updatedAt:{toMillis:()=>1}});}
-    async function fetchRecords(directory){
-      const refs=Object.values(directory).flat().map(r=>recordRef(r.hash));
+    async function fetchRecords(directory,reusableRecords=[]){
+      const reused=new Map(reusableRecords.map(record=>[record.hash,record]));
+      const entries=Object.values(directory).flat();
       // Immutable records need server reads, not mutable-data transactions:
       // each hash, the frozen directory and the final head are verified.
       // Refuse total size while reading, before retaining an oversized bundle.
       const records=[];let total=0;
-      for(let offset=0;offset<refs.length;offset+=32){
+      for(let offset=0;offset<entries.length;offset+=32){
         check();
-        const batch=await Promise.allSettled(refs.slice(offset,offset+32).map(async ref=>{
-          check();const snap=fresh(await f.getDocFromServer(ref));check();return snap;
+        const batch=await Promise.allSettled(entries.slice(offset,offset+32).map(async ({hash})=>{
+          const known=reused.get(hash);
+          if(known&&known.ownerUid===bound.uid)return known;
+          check();const snap=fresh(await f.getDocFromServer(recordRef(hash)));check();
+          if(!snap.exists())c.fail('GLOBAL_RECORD_MISSING');
+          return snap.data();
         }));
         const refused=batch.find(result=>result.status==='rejected');if(refused)throw refused.reason;
-        const snaps=batch.map(result=>result.value);check();
-        if(snaps.some(s=>!s.exists()))c.fail('GLOBAL_RECORD_MISSING');
-        for(const snap of snaps){const r=snap.data();
+        check();
+        for(const {value:r} of batch){
           if(typeof r.json!=='string'||!Number.isSafeInteger(r.byteLength)||r.byteLength<1||r.byteLength>c.MAX_RECORD_BYTES)c.fail('GLOBAL_RECORD_INVALID');
           const bytes=new TextEncoder().encode(r.json).length;
           if(bytes!==r.byteLength)c.fail('GLOBAL_INTEGRITY_INVALID');total+=bytes;
@@ -67,11 +71,11 @@
         validateDirectory(directory,head.recordCount);
         return {rev,directory};
     }
-    async function read(){
+    async function read({reusableRecords}={}){
       try{
         const head=await remoteHead();if(!head)c.fail('GLOBAL_NOT_FOUND');
         const {rev,directory}=await readRevision(head);
-        const records=await fetchRecords(directory),result=await c.unpack(bound.uid,directory,records);c.validateBundle(result.model);check();
+        const records=await fetchRecords(directory,reusableRecords),result=await c.unpack(bound.uid,directory,records);c.validateBundle(result.model);check();
         if(!equal(await remoteHead(),head))c.fail('GLOBAL_READ_CONFLICT');
         return {ok:true,head,...result,parent:{generation:rev.baseGeneration,revisionId:rev.baseRevisionId,directoryHash:rev.baseDirectoryHash}};
       }catch(e){return error(e);}

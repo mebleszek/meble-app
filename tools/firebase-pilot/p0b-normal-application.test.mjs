@@ -97,6 +97,15 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    await configure(phone);await phone.page.reload();
    if(accessResume||presenceReconnect)await phone.page.evaluate(async()=>{await window.FC.offlineShell.prepare();await indexedDB.databases();});
    await login(phone);
+   if(quoteVariants){
+    assert.equal(await phone.page.evaluate(()=>window.popupCalls),0,'Reloading an active tab reuses its verified SDK account without another popup');
+    const origin=await phone.page.evaluate(()=>performance.timeOrigin);
+    await phone.page.locator('#openFurnitureProjectsBtn').click();
+    await phone.page.waitForFunction(()=>window.uiState?.entry==='modeHub'&&!window.FC.applicationStartup.inspect().transactionPending);
+    await phone.page.evaluate(()=>history.back());
+    await phone.page.waitForFunction(()=>window.uiState?.entry==='home'&&!window.FC.applicationStartup.inspect().transactionPending);
+    assert.equal(await phone.page.evaluate(()=>performance.timeOrigin),origin,'Back returned to Start within the same document');
+   }
    const initial=await image(phone);
    assert.deepEqual(JSON.parse(rows(initial).fc_investors_v1),[]);
    assert.deepEqual(JSON.parse(rows(initial).fc_projects_v1),[]);

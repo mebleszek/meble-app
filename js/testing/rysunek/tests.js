@@ -32,6 +32,13 @@
           H.assert(cabinet.style.display==='none'&&lower.getAttribute('aria-pressed')==='false','Warstwa dolnych szafek się nie ukryła');
           lower.click();
           H.assert(cabinet.style.display===''&&lower.getAttribute('aria-pressed')==='true','Warstwa nie wróciła');
+          list.querySelector('[data-drawing-action="wall-form"][data-value="edit"]').click();
+          const length = list.querySelector('[data-drawing-form="wall"] input[name="length"]');
+          H.assert(!FC.drawingEditor.hasPendingForm(),'Czysty formularz nie powinien blokować Wstecz');
+          length.value = String(Number(length.value)+100);
+          H.assert(FC.drawingEditor.hasPendingForm(),'Wstecz i odświeżenie muszą chronić wpisany wymiar');
+          list.querySelector('[data-drawing-action="cancel-form"]').click();
+          H.assert(!FC.drawingEditor.hasPendingForm(),'Anulowany formularz nadal blokuje przejście');
           H.assert(JSON.stringify(root.projectData)===before,'Render zmienił dane');
         }finally{root.projectData=previous;}
       }),

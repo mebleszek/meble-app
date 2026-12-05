@@ -17,6 +17,13 @@ export function createGlobalChannel({writer,reader,ownerUid,contract,factory,sto
   const outbound=factory.fromConnection({...writer,createGlobalStagingConnection,assertAccess(){guard();writer.assertAccess();}}),inbound=factory.fromConnection({...reader,assertAccess(){guard();reader.assertAccess();}});
   const revisions=new Map();
   const key=pin=>pin.revisionId+':'+pin.directoryHash;
+  async function reusableRecords(){
+    const snapshot=await store?.snapshot?.('globals'),replica=snapshot?.replica;
+    if(!replica?.base||replica.dirty||snapshot.operations.some(op=>op.phase!=='verified'))return [];
+    if(await digest(replica.json)!==replica.hash)return [];
+    const packed=await contract.pack(ownerUid,JSON.parse(replica.json));
+    return packed.directoryHash===replica.base.directoryHash&&packed.records.length===replica.base.recordCount?packed.records:[];
+  }
   function remember(pin,request){
     const id=key(pin);
     const pending=Promise.resolve().then(request).catch(error=>{if(revisions.get(id)===pending)revisions.delete(id);throw error;});
@@ -40,7 +47,7 @@ export function createGlobalChannel({writer,reader,ownerUid,contract,factory,sto
           const packed=await contract.pack(ownerUid,value);
           if(packed.directoryHash===pin.directoryHash&&packed.records.length===head.recordCount)return {head,value};
         }
-        return load();
+        return load(await reusableRecords());
       }));
       guard();
       return copy(cached);
@@ -54,7 +61,7 @@ export function createGlobalChannel({writer,reader,ownerUid,contract,factory,sto
       return prepared;
     },
     async readHead(){guard();const r=await inbound.readHead();if(!r.ok)fail(r.code);guard();return r.head;},
-    async read(){guard();const r=await inbound.read();if(!r.ok)fail(r.code);
+    async read(){guard();const records=await reusableRecords();guard();const r=await inbound.read({reusableRecords:records});if(!r.ok)fail(r.code);
       const packed=await contract.pack(ownerUid,r.model);guard();
       if(packed.directoryHash!==r.head.directoryHash||packed.records.length!==r.head.recordCount)fail('LF_REMOTE_INTEGRITY');
       if(!revisions.has(key(r.head)))remember(r.head,()=>copy({head:r.head,value:r.model}));
@@ -268,7 +275,8 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
   catch(e){closed=true;for(const stop of unsubscribe)stop();throw e;}
   eventTarget.addEventListener('online',schedule);schedule();
   eventTarget.addEventListener('pageshow',schedule);
-  eventTarget.document?.addEventListener('visibilitychange',schedule);
+  const onVisible=()=>{if(!eventTarget.document.hidden)schedule();};
+  eventTarget.document?.addEventListener('visibilitychange',onVisible);
   return Object.freeze({notify:schedule,flush,channel:scope=>byScope.get(scope),
     register(channel){assertOpen();if(!channel||byScope.has(channel.scope)||!['project','contact','quote'].includes(channel.kind))fail('LF_CHANNEL_CONFLICT');channel.guard();
       const stop=typeof channel.watch==='function'?channel.watch(()=>schedule(channel.scope)):()=>{};
@@ -353,7 +361,7 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     close(){
       if(closing)return closing;
       closed=true;clearTimeout(retryTimer);clock.clearTimeout(batchTimer);eventTarget.removeEventListener('online',schedule);
-      eventTarget.removeEventListener('pageshow',schedule);eventTarget.document?.removeEventListener('visibilitychange',schedule);
+      eventTarget.removeEventListener('pageshow',schedule);eventTarget.document?.removeEventListener('visibilitychange',onVisible);
       for(const stop of unsubscribe)stop();
       closing=Promise.resolve(running).then(()=>{
         if(ownsChannels)return Promise.all([...byScope.values()].map(channel=>channel.close?.()));

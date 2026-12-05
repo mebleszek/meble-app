@@ -261,8 +261,9 @@ test('Deterministic Rules CAS denial is classified by fresh authorized head, nev
 test('Catalog larger than one bounded read batch roundtrips independently without losing order or records',async()=>{
  const a=await client(),b=await client();await grant(a.uid);const m=model();
  for(let i=0;i<65;i++)m.materials.push({id:'synthetic-material-'+i,name:'Synthetic material '+i,materialType:'laminat',price:i+1,priceUnit:'sheet'});
- const initial=await publish(a,m);let reading=0,peakReads=0,recordReads=0;
+ const initial=await publish(a,m);let reading=0,peakReads=0,recordReads=0,totalReads=0;
  const readSdk={...f,async getDocFromServer(target){
+  totalReads++;
   if(!target.path.includes('/globalRecords/'))return f.getDocFromServer(target);
   recordReads++;reading++;peakReads=Math.max(peakReads,reading);
   try{return await f.getDocFromServer(target);}finally{reading--;}
@@ -280,7 +281,17 @@ test('Catalog larger than one bounded read batch roundtrips independently withou
  const globals=a.r.FC.firebaseGlobalTransport.fromConnection({...a.connection,firestore:measured,createGlobalStagingConnection:async()=>({...await a.connection.createGlobalStagingConnection(),firestore:measured})});
  const publication=await publish({...a,globals},changed,initial.head);
  assert.equal(smallRecordReads,1,'Only the changed record needs staging; confirmed immutable base records still receive full final verification');
- assert.deepEqual((await b.globals.read()).model,changed);
+ recordReads=totalReads=0;
+ const full=await reader.read(),fullReads=totalReads,fullRecordReads=recordReads;
+ assert.deepEqual(full.model,changed);
+ const previous=await b.r.FC.globalDataContract.pack(b.uid,out.model);
+ recordReads=totalReads=0;
+ const incremental=await reader.read({reusableRecords:previous.records});
+ assert.deepEqual(incremental,full);
+ assert.equal(fullRecordReads,initial.head.recordCount);
+ assert.equal(recordReads,1);
+ assert.equal(totalReads,fullReads-fullRecordReads+1);
+ console.log('Catalog server document reads: '+fullReads+' full → '+totalReads+' after one changed record');
  const next=clone(changed);next.materials[0].price+=1;
  const pending=await globals.prepare({model:next,expectedHead:publication.head});assert.ok(pending.ok);
  const packed=await a.r.FC.globalDataContract.pack(a.uid,changed),reused=packed.records.find(row=>row.domain==='materials'&&row.recordId==='synthetic-material-0');

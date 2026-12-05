@@ -19,7 +19,7 @@ export async function prepareApplicationBoot({window:w,name,ownerUid,release:dep
  const release=await exclusiveApplication(w);let store;
  try{
   const verifyFence=()=>deployment?applicationWriterFence(w):verifyExclusiveClient(w);
-  if(deployment){await w.FC.offlineShell.prepare();await applicationWriterFence(w,{claim:true});}else await verifyFence();w.__FC_MAIN_ACCESS__.assert();
+  if(deployment){await w.FC.offlineShell.prepare({startup:true});await applicationWriterFence(w,{claim:true});}else await verifyFence();w.__FC_MAIN_ACCESS__.assert();
   const keys=applicationKeys(w.FC),managed=new Set(keys),proto=w.Storage.prototype,ls=w.localStorage;
   const original={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:proto.key,length:Object.getOwnPropertyDescriptor(proto,'length')};
   const readNative=key=>original.get.call(ls,key),source=Object.fromEntries(keys.map(k=>[k,readNative(k)]));

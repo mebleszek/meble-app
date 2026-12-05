@@ -119,6 +119,7 @@
  }
  function diagnosticState(value){
   const failure=value.receiveFailure;
+  if((value.code==='resource-exhausted'||failure?.providerCode==='resource-exhausted')&&lastContext?.localAccess?.mode==='trusted'&&boot?.restored)delayQuotaRetry();
   if(!firstReceiveFailure&&value.ok===false&&receiveChannels.has(failure?.channel)&&receivePhases.has(failure?.phase)){
    firstReceiveFailure=Object.freeze({stage:diagnosticStage(stage),code:errorCode(value),channel:failure.channel,phase:failure.phase,
     providerCode:providerCodes.has(failure.providerCode)?failure.providerCode:null});
@@ -133,6 +134,12 @@
  function setStage(value){stage=value;if(value==='initial-project-revisions'&&transferStatus==='not-started')transferStatus='checking';}
  const note=error=>{recordFailure(error);lastLocation=String(error?.stack||'').match(/\/(?:sync|js\/app\/cloud)\/[a-z0-9/-]+\.(?:mjs|js):[0-9]+/)?.[0]||null;lastError=/^(?:(?:LF_|GLOBAL_|AUTH_|LOCAL_)[A-Z0-9_]+|auth\/[a-z-]+)$/.test(error?.code||error?.message||'')?(error.code||error.message):'LF_STARTUP_UNCONFIRMED';};
  let release=null,configuring=null,recoveryQuiescent=false,resetPending=false,clientUpdating=false;
+ let quotaOfflineUntil=0,quotaRetry;
+ function delayQuotaRetry(){
+  if(quotaRetry)return;
+  quotaOfflineUntil=Math.max(Date.now()+35000,connectionsActive?.writer?.quota?.deadline()||0);
+  quotaRetry=setTimeout(()=>{quotaRetry=null;if(!document.hidden)reconnect();},quotaOfflineUntil-Date.now()+100);
+ }
  async function deployment(){if(release||configuration)return;const slot=window.FC_APPLICATION_RELEASE;if(!slot?.envelope&&!slot?.trustedKeySha256)return;const {verifyApplicationRelease,assertApplicationRelease}=await import('../../../sync/application-release.mjs');release=await verifyApplicationRelease({...slot,origin:new URL('./',document.baseURI).href});const p0b=assertApplicationRelease(release).protocol===3,firstCatalogSync=!p0b&&slot.firstCatalogSync===true;configuration={name:'meble-local-first-v1',localOnly:p0b?false:!firstCatalogSync,firstCatalogSync};}
  function connect(input){return configuration.connections?configuration.connections({...input,release}):import('../../../sync/application-connections.mjs').then(m=>m.createApplicationConnections({window,...input,release,sdk:configuration.sdk}));}
  function demo(){if(!['127.0.0.1','localhost'].includes(location.hostname))throw Error('LF_PRODUCTION_ACTIVATION_REQUIRED');}
@@ -157,11 +164,24 @@
    recoveryQuiescent=false;stage='opening-runtime';starting=(async()=>{
     for(const file of ['global-data-contract','cloud-pilot-contract','firebase-global-transport'])await import('./'+file+'.js');
     if(!boot?.localOnly&&navigator.onLine===false&&context.renewLease)throw Error('AUTH_ACCESS_UNCONFIRMED');
-    stage=boot?.localOnly?'binding-runtime':'authorizing-cloud';const connections=boot?.localOnly||navigator.onLine===false?{}:await connect(context);stage='binding-runtime';
+    const allowQuotaOffline=boot?.restored===true&&!boot.localOnly&&context.localAccess?.mode==='trusted';
+    stage=boot?.localOnly?'binding-runtime':'authorizing-cloud';let connections={};
+    if(!boot?.localOnly&&navigator.onLine!==false){
+     try{connections=await connect(context);}
+     catch(error){
+      if(!allowQuotaOffline||(error.code||error.message)!=='resource-exhausted'||runtime)throw error;
+      context.localAccess.assert();note(error);delayQuotaRetry();
+     }
+    }
+    stage='binding-runtime';
     connectionsActive=connections;
     if(runtime){if(boot?.localOnly)await runtime.resume({localOwnerUid:ownerUid});else if(navigator.onLine!==false)await runtime.resume(connections);boundLease=context.lease;return runtime;}
     const {startApplicationRuntime}=await import('../../../sync/application-runtime.mjs');
-    runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:setStage,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},...connections});
+    runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:setStage,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline,quotaStartup:quotaOfflineUntil>Date.now(),
+     reconnectCloud:allowQuotaOffline?()=>{
+      if(Date.now()<quotaOfflineUntil)throw Object.assign(Error('resource-exhausted'),{code:'resource-exhausted'});
+      return fc.applicationStartup.refresh();
+     }:undefined,...connections});
     boundLease=context.lease;return runtime;
    })().then(value=>{stage='ready';return value;}).catch(async error=>{
     note(error);
@@ -232,12 +252,17 @@
   async refresh(context=lastContext){
    if(!configuration||!runtime||!context||boot?.localOnly||clientUpdating)return;if(refreshing)return refreshing;
    refreshing=(async()=>{try{
-    window.__FC_MAIN_ACCESS__.assert();
+    window.__FC_MAIN_ACCESS__.assert();context.localAccess?.assert();lastContext=context;
     stage='reconnect-auth';const next=await connect(context);window.__FC_MAIN_ACCESS__.assert();stage='reconnect-runtime';const old=connectionsActive;try{await runtime.resume(next);}finally{connectionsActive=next;await old?.retire?.();}boundLease=context.lease;lastError=null;stage='ready';
-   }catch(error){note(error);throw error;}})().finally(()=>{refreshing=null;});return refreshing;
+    clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;
+   }catch(error){if((error.code||error.message)==='resource-exhausted')delayQuotaRetry();note(error);throw error;}})().finally(()=>{refreshing=null;});return refreshing;
   },
-  close(){runtime?.close();void connectionsActive?.logout?.();}
+  close(){clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;runtime?.close();void connectionsActive?.logout?.();}
  };
- const reconnect=()=>{if(runtime&&runtime.status().state!=='locked'&&navigator.onLine!==false&&window.__FC_MAIN_ACCESS__?.isValid())void fc.applicationStartup.refresh().catch(()=>{});};
+ const reconnect=()=>{
+  if(!runtime||runtime.status().state==='locked'||navigator.onLine===false||Date.now()<quotaOfflineUntil||!window.__FC_MAIN_ACCESS__?.isValid())return;
+  try{if(runtime.status().state==='active'){connectionsActive.writer.assertAccess();return;}}catch(_){}
+  void fc.applicationStartup.refresh().catch(()=>{});
+ };
  window.addEventListener('online',reconnect);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconnect();});
 })();
