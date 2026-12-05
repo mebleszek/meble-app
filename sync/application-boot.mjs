@@ -11,10 +11,11 @@ import {assertApplicationRelease,applicationP0BMode,prepareApplicationMigration}
 import {applicationWriterFence} from './application-writer-fence.mjs';
 import {digest,equal,fail} from './local-first-values.mjs';
 export function prepareEmulatorApplicationBoot(options){return prepareApplicationBoot(options);}
-export async function prepareApplicationBoot({window:w,name,ownerUid,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false}){
+export async function prepareApplicationBoot({window:w,name,ownerUid,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,existingCopyOnly=false}){
  if(deployment)assertApplicationRelease(deployment,{ownerUid,name,window:w});
  else if(!['127.0.0.1','localhost'].includes(w.location.hostname)||!/^meble-lf-test-/.test(name))fail('LF_PRODUCTION_MIGRATION_NOT_APPROVED');
  const p0bEnabled=applicationP0BMode({release:deployment,window:w,name,ownerUid,p0bDemo,localOnly});
+ if(existingCopyOnly&&(localOnly||firstCatalogSync||!w.localStorage.getItem(INSTALL_KEY)))fail('LOCAL_ACCESS_UNCONFIRMED');
  if(p0bEnabled)w.FC.applicationRegistry=Object.freeze({id:P0B_REGISTRY});
  const release=await exclusiveApplication(w);let store;
  try{
