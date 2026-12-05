@@ -4,12 +4,22 @@
  const FC=window.FC=window.FC||{},marker='meble-pending-update-v1',protocol=1;
  const validVersion=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
  let started=false;
- const rpc=(worker,message)=>new Promise(resolve=>{
+ const rpc=(worker,message,onProgress)=>new Promise(resolve=>{
   const c=new MessageChannel();
   const finish=value=>{clearTimeout(timer);c.port1.close();resolve(value);};
-  const timer=setTimeout(()=>finish(null),5000);
-  c.port1.onmessage=e=>finish(e.data);
-  try{worker.postMessage(message,[c.port2]);}catch(_){finish(null);}
+  let timer,last;
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>finish(null),onProgress?30000:5000);};
+  c.port1.onmessage=({data})=>{
+   if(data?.type!=='STATIC_SHELL_VERIFY_PROGRESS'){
+    finish(last&&(data?.version!==last.version||(data.complete===true&&last.verified!==last.total))?null:data);return;
+   }
+   if(!onProgress||!validVersion(data.version)||!Number.isSafeInteger(data.total)||data.total<1||
+      !Number.isSafeInteger(data.verified)||data.verified<1||data.verified>data.total||
+      (last&&(last.version!==data.version||last.total!==data.total||last.verified>=data.verified)))return;
+   last=data;arm();onProgress(data);
+  };
+  arm();
+  try{worker.postMessage(onProgress?{...message,progress:true}:message,[c.port2]);}catch(_){finish(null);}
  });
  function activate({worker,version,registration,service},assertReady,showVerification,showSwitch){
   return new Promise((resolve,reject)=>{
@@ -50,8 +60,8 @@
       clearTimeout(timer);
       // After authorizing the switch, an absent reply is no proof of refusal.
       // Keep the application paused and observe the actual controller.
-      showSwitch('Pliki sprawdzone. Przełączanie wersji…',verification?.total);
-      timer=setTimeout(()=>showSwitch('Pliki sprawdzone. Oczekiwanie na przełączenie…',verification?.total),12000);
+      showSwitch('Pliki sprawdzone. Przełączanie wersji…');
+      timer=setTimeout(()=>showSwitch('Pliki sprawdzone. Oczekiwanie na przełączenie…'),12000);
       channel.port1.postMessage({nonce,version,confirm:true});
      }catch(error){stop(error.code||error.message);}
     }
@@ -65,8 +75,8 @@
   if(started||!service||!window.isSecureContext)return;
   started=true;
   const root=new URL('./',document.baseURI),script=new URL('offline-worker.js',root);
-  let registration,checking=false,installing=false,candidate=null,dismissed=null,confirmed=false,hideTimer;
-  const watched=new WeakSet();
+  let registration,checking=false,checkAgain=false,installing=false,candidate=null,dismissed=null,confirmed=false,hideTimer;
+  const watched=new WeakSet(),inspecting=new WeakSet();
   const notice=document.createElement('aside');notice.id='offline-update-notice';notice.hidden=true;
   const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const update=document.createElement('button');update.type='button';update.className='btn';update.textContent='Aktualizuj';
@@ -77,12 +87,13 @@
    clearTimeout(hideTimer);progress.hidden=true;
    status.textContent=message;notice.hidden=false;update.hidden=later.hidden=!actions;
   };
-  const showProgress=(message,done,total)=>{
-   show(message,false);
-   progress.max=total;progress.value=done;progress.hidden=false;
+  const showFiles=(title,done,total)=>{
+   clearTimeout(hideTimer);
+   const label=title+' · '+Math.floor(100*done/total)+'% · '+done+' / '+total+' plików';
+   status.textContent=label;progress.max=total;progress.value=done;
+   progress.setAttribute('aria-valuetext',label);
+   progress.hidden=false;notice.hidden=false;update.hidden=later.hidden=true;
   };
-  const showFiles=(title,done,total,value=done,max=total)=>
-   showProgress(title+' · '+Math.floor(100*value/max)+'% · '+done+' / '+total+' plików',value,max);
   const busyMessage='Zakończ edycję i wybierz „Wyjdź”, a potem spróbuj ponownie.';
   const messages={
    OTHER_TAB:'Zamknij pozostałe karty Meble-App w tym profilu i spróbuj ponownie.',
@@ -114,8 +125,8 @@
      window.sessionStorage.setItem(marker,target.version);marked=true;
      await activate({...target,registration,service},assertReady,
       (done,total)=>showFiles('Sprawdzanie pakietu',done,total),
-      (message,total=1)=>showProgress(message,total,total));
-     showProgress('Otwieranie nowej wersji…',1,1);
+      message=>show(message,false));
+     show('Otwieranie nowej wersji…',false);
      const leaving=new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}));
      reloading=true;
      try{window.location.reload();}
@@ -131,8 +142,17 @@
   });
   async function inspect(){
    const worker=registration?.waiting;
-   if(installing||registration?.installing||!worker||worker.scriptURL!==script.href||registration.scope!==root.href)return;
-   const result=await rpc(worker,{type:'VERIFY_STATIC_SHELL',activation:true});
+   if(installing||registration?.installing||!worker||worker.scriptURL!==script.href||registration.scope!==root.href||
+      inspecting.has(worker)||candidate?.worker===worker)return;
+   inspecting.add(worker);
+   let displayedProgress=false;
+   const result=await rpc(worker,{type:'VERIFY_STATIC_SHELL',activation:true},data=>{
+    if(!installing&&!candidate&&registration.waiting===worker&&!registration.installing&&dismissed!==data.version){
+     displayedProgress=true;showFiles('Sprawdzanie gotowej aktualizacji',data.verified,data.total);
+    }
+   });
+   inspecting.delete(worker);
+   if(displayedProgress&&!installing&&!candidate&&!registration.installing&&(!registration.waiting||registration.waiting===worker))notice.hidden=true;
    if(installing||registration.installing||result?.complete!==true||!validVersion(result.version)||registration.waiting!==worker)return;
    const previous=candidate?.version;
    candidate={worker,version:result.version,protocol:result.activationProtocol};
@@ -145,10 +165,17 @@
    try{
     const expected=window.sessionStorage.getItem(marker),active=service.controller;
     if(!validVersion(expected)||active?.scriptURL!==script.href)return;
-    const result=await rpc(active,{type:'VERIFY_STATIC_SHELL'});
+    const canShow=()=>!candidate&&!installing&&!registration?.waiting&&!registration?.installing&&active===service.controller;
+    let displayedProgress=false;
+    const result=await rpc(active,{type:'VERIFY_STATIC_SHELL'},data=>{
+     if(data.version===expected&&canShow()){
+      displayedProgress=true;showFiles('Sprawdzanie uruchomionej wersji',data.verified,data.total);
+     }
+    });
+    if(displayedProgress&&canShow())notice.hidden=true;
     if(result?.complete!==true||result.version!==expected||active!==service.controller)return;
     window.sessionStorage.removeItem(marker);confirmed=true;
-    if(!candidate&&(notice.hidden||progress.hidden)){
+    if(canShow()){
      show('Aplikacja zaktualizowana.',false);
      hideTimer=setTimeout(()=>{notice.hidden=true;},5000);
     }
@@ -183,13 +210,14 @@
     previous=data;shown=true;
     const done=phase==='install'?processed:verified;
     const title=phase==='install'?'Przygotowywanie plików':'Weryfikacja pobranych plików';
-    showFiles(title,done,total,processed+verified,2*total);
+    showFiles(title,done,total);
    };
    try{worker.postMessage({type:'OBSERVE_STATIC_SHELL_INSTALL'},[channel.port2]);}
    catch(_){channel.port1.close();}
   }
   async function check(){
-   if(checking||installing||navigator.onLine===false)return;
+   if(installing||navigator.onLine===false)return;
+   if(checking){checkAgain=true;return;}
    checking=true;
    try{
     if(!registration){
@@ -198,7 +226,10 @@
     }
     await registration.update();await inspect();
    }catch(_){/* Offline/failed install keeps the previous verified shell. */}
-   finally{checking=false;}
+   finally{
+    checking=false;
+    if(checkAgain){checkAgain=false;void check();}
+   }
   }
   window.addEventListener('online',check);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void check();});

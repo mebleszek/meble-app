@@ -109,6 +109,25 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   scope.FC.catalogStore.adoptVerified(m);assert.deepEqual(clone(scope.FC.catalogStore.getSheetMaterials()),m.materials);assert.deepEqual(clone(scope.FC.catalogStore.getQuoteRates()),m.labor);assert.deepEqual(clone(scope.FC.catalogStore.getAccessories()),m.hardware);
   assert.equal(Object.values(scope.FC.companyProfile.read().company).some(Boolean),false);assert.equal(JSON.stringify(rows),before);
  });
+ test('factory purchase units reach existing untouched materials; explicit prices and supplier edits survive',async()=>{
+  const {planPricingFactoryAdditions:plan}=await import('../sync/pricing-factory-additions.mjs');
+  const current=clone(m),material=id=>current.materials.find(row=>row.id===id);
+  for(const [id,unit,cost] of [['m4','m2',9.65],['m5','mb',6.2],['m7','mb',6.2]]){
+   assert.equal(material(id).priceUnit,unit);assert.equal(material(id).purchasePrice,cost);
+   delete material(id).purchasePrice;
+  }
+  Object.assign(material('m4'),{manufacturer:'Start',note:'Cena startowa za m² pleców.'});
+  material('m7').purchasePrice=0;
+  for(const [id,cost] of [['strip',19.8],['profile',8.74]]){
+   const row=current.hardware.find(row=>row.id==='hw_realization_'+id);
+   assert.equal(row.hardwareUnit,'mb');assert.equal(row.purchasePriceGross,cost);
+   row.note='Private supplier offer';
+  }
+  const result=plan({current,candidate:m,contract:c}).model;
+  assert.deepEqual(result.hardware,current.hardware);
+  assert.deepEqual(result.materials.filter(row=>['m4','m5','m7'].includes(row.id)).map(row=>row.purchasePrice),[9.65,6.2,0]);
+  assert.equal(plan({current:result,candidate:m,contract:c}),null);
+ });
  test('approved pricing additions preserve every existing row and private/zero price; repeated update is a no-op',async()=>{
   const {planPricingFactoryAdditions:plan,matchesApprovedPricingAdditions:matches}=await import('../sync/pricing-factory-additions.mjs');
   const old=clone(m),newLabor=new Set(['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate','pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms','pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust','pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);

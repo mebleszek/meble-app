@@ -1,7 +1,7 @@
 import {copy,equal,fail} from './local-first-values.mjs';
 
 // Owner23.11.2026: append missing approved pricing entries after updating.
-// Existing rows (including zero/private prices and inactive rows) always win.
+// Preserve private settings; only exact prior factory defaults may be revised.
 const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate',
  'pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms',
  'pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust',
@@ -62,7 +62,6 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
   const id=row.category+'\0'+row.key;
   if(!added.technicalParams?.includes(id))(added.technicalParams??=[]).push(id);
  }
- c.validateBundle(model);
  // Verify the additive promise independently of the ID matching above.
  for(const domain of Object.keys(current)){
   if(!Array.isArray(current[domain])){if(!equal(model[domain],current[domain]))fail('LF_FACTORY_EXISTING_CHANGED');continue;}
@@ -74,5 +73,30 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
   }
   if(!equal(prefix,current[domain]))fail('LF_FACTORY_EXISTING_CHANGED');
  }
+ // Replace only the exact published starter rows. Manual values (including
+ // zero), custom supplier rows, names, notes and deletion remain authoritative.
+ for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']]]){
+  for(const id of ids){
+   const index=current[domain].findIndex(row=>row.id===id);
+   const fresh=candidate[domain].find(row=>row.id===id);
+   if(index<0||!fresh)continue;
+   const existing=current[domain][index],previous=copy(fresh);
+   if(domain==='materials'){
+    delete previous.purchasePrice;
+    if(existing.priceUserEditedAt==='')previous.priceUserEditedAt='';
+    if(id==='m4'){previous.manufacturer='Start';previous.note='Cena startowa za m² pleców.';}
+   }else{
+    const symbol=id==='hw_realization_strip'?'REALIZATION-STRIP':'REALIZATION-PROFILE';
+    Object.assign(previous,{symbol,manufacturer:'',supplierId:'local',priceSource:'Hurtownia lokalna',note:'',
+     supplierPrices:[{supplierId:'local',catalogPriceNet:24.39,catalogPriceGross:30,enteredPriceType:'gross',priceDate:'2026-11-29',priceStatus:'current',useForQuote:true}],
+     catalogPriceNet:24.39,catalogPriceGross:30,purchasePriceNet:24.39,purchasePriceGross:30,purchasePrice:30,
+     quotePriceNet:29.27,quotePriceGross:36,price:36,marginGross:6,effectiveMarkupPercent:20,priceUpdatedAt:'2026-11-29'});
+   }
+   if(!equal(existing,previous)||equal(existing,fresh))continue;
+   model[domain][index]=copy(fresh);
+   (added[domain]??=[]).push(id);
+  }
+ }
+ c.validateBundle(model);
  return Object.keys(added).length?{model,added}:null;
 }

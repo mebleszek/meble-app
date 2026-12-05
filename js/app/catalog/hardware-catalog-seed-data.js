@@ -352,19 +352,25 @@
     technicalParams:{rola_kompletu:{value:'prowadnik'},system_kompatybilnosci:{value:'CLIP top'},typ_prowadnika:{value:'standardowy'},forma_prowadnika:{value:'krzyżowy'}},
     note:'Jedna sztuka prowadnika; nie dodawać do zawiasu sprzedawanego jako komplet z prowadnikiem. Źródło: https://bivert.pl/blum-clip-prowadnik-krzyzakowy-0-mm-stal-wkret,3,2432,12693'}));
   ACCESSORY_SEEDS.push(...window.FC.hardwareSupportCatalog.seeds.concat(window.FC.hardwareLiftCatalog.seeds,window.FC.hardwareCargoCatalog.seeds).map(seed));
-  for(const [id,name,unit,base] of [
+  for(const [id,name,unit,base,product] of [
     ['glue','Klej montażowy do paneli','szt.',35],
     ['supply','Zasilacz LED','szt.',60],
     ['switch','Włącznik LED na korpus','szt.',30],
     ['front_switch','Włącznik LED na front','szt.',30],
     ['integrated_switch','Zintegrowany włącznik LED na fronty','szt.',30],
-    ['strip','Taśma LED','mb',30],
-    ['profile','Profil aluminiowy LED','mb',30],
+    ['strip','Taśma LED','mb',19.80,{
+      manufacturer:'Design Light',symbol:'R-COB-480-8-40K-02',priceUpdatedAt:'2026-12-05',
+      note:'COB 12 V, 4000 K, 1220 lm/m, 8 mm. Cena referencyjna brutto 99 zł za rolkę 5 m. https://designlight.pl/tasmy-led-cob-12v-dc/tasma-cob-480-ledm-ip20-128wm'
+    }],
+    ['profile','Profil aluminiowy LED','mb',8.74,{
+      symbol:'LINEM-OP-2M-W',supplierId:'mago',priceUpdatedAt:'2026-12-05',
+      note:'LINE aluminium, mleczny klosz, do taśm do 10 mm. Cena referencyjna brutto 17,48 zł za 2 m. https://magolodz.pl/profile-led-oslonki-led/5023-profil-do-tasm-led-line-2m-z-kloszem-mlecznym-5900652144976.html'
+    }],
   ])ACCESSORY_SEEDS.push(seed({
     id:'hw_realization_'+id,name,symbol:'REALIZATION-'+id.toUpperCase(),
     hardwareCategory:id==='glue'?'Drobnica':'LED / elektryka',hardwareUnit:unit,
     supplierId:'local',quoteBase:'purchaseGross',
-    catalogPriceGross:base,purchasePriceGross:base,priceUpdatedAt:'2026-11-29',
+    catalogPriceGross:base,purchasePriceGross:base,priceUpdatedAt:'2026-11-29',...product,
   }));
   window.FC.hardwareCatalogSeedData = {
     VERSION:'hardware_catalog_seed_v1',

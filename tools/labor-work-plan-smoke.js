@@ -157,7 +157,7 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  const r=setup(),f=r.FC;
  r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
  f.catalogStore={getHardwareSettings:()=>({defaultMarkupPercent:20})};
- f.catalogSelectors.getAccessories=()=>['strip','profile','supply','switch'].map(id=>({id:'hw_realization_'+id,name:id,purchasePriceGross:id==='supply'?60:30,hardwareUnit:'szt.'}));
+ f.catalogSelectors.getAccessories=()=>['strip','profile','supply','switch'].map(id=>({id:'hw_realization_'+id,name:id,purchasePriceGross:{strip:19.80,profile:8.74,supply:60,switch:30}[id],vatRate:23,hardwareUnit:['strip','profile'].includes(id)?'mb':'szt.'}));
  const panel={kind:'led',sections:[{wallId:1,length:1600,height:600,cabinetIds:[]},{wallId:2,length:800,height:600,cabinetIds:[]}],
    work:{lighting:{enabled:true,supply:true,switch:'toggle'}}};
  r.project.kuchnia.drawing2d={surfaces:[panel]};
@@ -174,6 +174,9 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  assert.equal(row('led_panel').qty,2);assert.equal(row('led_profile').qty,2);assert.equal(row('led_prep_panel').qty,2);
  near(row('tools_in').hours*60,40);near(row('tools_out').hours*60,40);
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_strip').qty,2.4);
+ const strip=extra.bought.find(x=>x.key==='hw_realization_strip');
+ assert.deepEqual([strip.purchaseGrossTotal,strip.purchaseVat,strip.total],[47.52,23,57.02]);
+ assert.equal(extra.bought.find(x=>x.key==='hw_realization_profile').purchaseGrossTotal,20.98);
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_supply').total,72);
  const collections=r.collections();collections.quoteRates=extra.work;
  collections.labor=[{rateType:'assembly',hours:12,total:3000}];

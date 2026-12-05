@@ -171,6 +171,9 @@
       if(!item || item.active===false || item.status==='inactive')throw Error('LF_REALIZATION_ACCESSORY_REQUIRED');
       const unitPrice=round(n(item.purchasePriceGross)*(1+markup/100));
       return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,unitPrice,total:round(qty*unitPrice),
+        ...(item.purchasePriceGross!=null && item.purchasePriceGross!=='' && Number.isFinite(Number(item.purchasePriceGross))
+          ? {purchaseGrossTotal:round(qty*Number(item.purchasePriceGross))} : {}),
+        ...(Number.isFinite(item.vatRate)?{purchaseVat:item.vatRate}:{}),
         note:'Katalog akcesoriów • narzut '+markup+'%'};
     });
   }
