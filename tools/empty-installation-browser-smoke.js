@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// Real Chromium + real IndexedDB, mobile viewport, disposable profile. Every
-// application-origin request is intercepted locally before navigation, no LIVE.
+// Real Chromium + real IndexedDB, mobile viewport, disposable profile.
+// Page requests are intercepted locally. Keep the canonical URL for the
+// readonly diagnostics, but exercise the Service Worker in its own suite.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {startBrowser}=require('./helpers/chromium-runtime');
 const {waitForGesturePoint,observeGesture}=require('./helpers/browser-test-readiness');
@@ -61,7 +62,11 @@ async function main(){
     const {send,evaluate,settle}=await client(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
     await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:path.join(dir,'downloads')});
     await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1,mobile:true});await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
-    await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+installAuthInputDiagnostics.toString()+')();'});
+    await send('Network.setBypassServiceWorker',{bypass:true});
+    await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      Object.defineProperty(navigator,'serviceWorker',{value:undefined});
+      (${installAuthInputDiagnostics.toString()})();
+    `});
     const until=async(expression,label)=>{for(let n=0;n<400;n++){if(await evaluate(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Timeout '+label+' '+JSON.stringify(await evaluate('({auth:document.body?.dataset.authState,business:document.body?.dataset.businessState,input:window.__AUTH_INPUT_DIAGNOSTICS__?.(),gesture:window.__EMPTY_TAP__?.snapshot(),investor:(()=>{const fc=window.FC,s=fc?.investorEditorState?.state;return {editing:s?.isEditing,dirty:s?.dirty,missingFields:s?.draft?fc?.investorActions?._debug.requiredFieldErrors(s.draft).length:null,confirmation:!!document.querySelector(".confirm-box"),validationNotice:!!document.querySelector(".info-box")};})()})')));};
     const login=async()=>{
       const p=await evaluate('(()=>{const b=document.getElementById("auth-google").getBoundingClientRect();return{x:b.x+b.width/2,y:b.y+b.height/2};})()');
