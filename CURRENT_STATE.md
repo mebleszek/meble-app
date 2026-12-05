@@ -1,5 +1,9 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — usuwanie pojedynczej oferty
+
+Po usunięciu wskazanej oferty historia lokalna zachowuje treść i kolejność wszystkich pozostałych rekordów. Wcześniej usuwanie korzystało z listy posortowanej na potrzeby ekranu i przenosiło tę kolejność do zapisu, co mogło wywołać `LF_QUOTE_OWNER_CHANGED`. Test sztucznych danych odtworzył zmianę kolejności, a po poprawce potwierdził zachowanie obu obcych ofert i drugiego wariantu własnej oferty. Nadal obowiązują walidacja właściciela, kontrola stanu edycji i zatwierdzenie transakcji.
+
 ## 05.12.2026 — silikon do blatów
 
 Cennik zawiera już czynność „Silikonowanie wykończeniowe”, 30 minut ekipy montażowej za metr. Dla wpisanego metrażu spoiny zakup silikonów jest zaokrąglany do pełnych kartuszy łącznie dla wybranych pomieszczeń. W kalkulacji przyjęto 25 mb z kartusza dla narożnej spoiny 5 × 5 mm zgodnie z [tabelą zużycia Mapei](https://cdnmedia.mapei.com/docs/librariesprovider24/products-documents/1_00401_mapesil-ac_pl-pl_6c120088f00c4a719a928d86b53f594c.pdf). Fabryczny dostawca to Castorama. Wybrany [Mapesil AC 114 antracyt, 310 ml](https://www.castorama.pl/silikon-mapei-mapesil-ac-114-antracyt-310-ml/8022452010200_CAPL.prd) ma cenę startową zakupu 54,98 zł brutto za sztukę. Kilka kolorów miało tę samą najwyższą cenę kartusza u tego sprzedawcy.
