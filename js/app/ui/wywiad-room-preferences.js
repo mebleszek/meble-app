@@ -230,7 +230,7 @@
     const note = h('div', { class:'wywiad-room-inline-form__note muted xs', text:'Strefy pokoju mają pierwszeństwo przed globalnymi domyślnymi z trybiku. Istniejące szafki nie są zmieniane w tym etapie.' });
     form.appendChild(note);
 
-    const bulkBtn = h('button', { type:'button', class:'btn wywiad-room-inline-form__bulk', text:'Zastosuj do istniejących szafek' });
+    const bulkBtn = h('button', { type:'button', class:'btn wywiad-room-inline-form__bulk', text:'Zastosuj do istniejących szafek i elementów wykończenia' });
     bulkBtn.addEventListener('click', ()=>{
       try{
         if(ns.wywiadRoomPreferencesBulk && typeof ns.wywiadRoomPreferencesBulk.open === 'function') ns.wywiadRoomPreferencesBulk.open(room);
@@ -284,11 +284,7 @@
     zoneKeys.forEach((zoneKey)=> form.appendChild(buildZoneCard(zoneKey, draft, refreshers, refreshAll)));
 
     form.appendChild(createSaveFooter('Preferencje materiałów i kolorów', [], ()=>{
-      const nextApi = getApi();
-      if(!nextApi.validatePcvPreferences(draft)) return;
-      const result = nextApi && typeof nextApi.setRoomPreferencesConfirmed === 'function' && nextApi.setRoomPreferencesConfirmed(room, draft);
-      if(!(result && result.ok === true)) return;
-      renderSummary(room);
+      saveDraft(room, draft, ()=>renderSummary(room));
     }));
     refreshAll();
     return form;
@@ -296,6 +292,14 @@
 
   function buildInlineForm(room, draft){
     return buildPreferencesContent(room, draft);
+  }
+
+  function saveDraft(room, draft, onSaved){
+    const api = getApi();
+    if(!api.validatePcvPreferences(draft)) return;
+    const next = api.normalizeRoomPreferences(draft);
+    if(JSON.stringify(next)===JSON.stringify(api.getRoomPreferences(room))) return onSaved();
+    return api.runRoomDraft(room, ()=>api.setRoomPreferencesConfirmed(room, next), onSaved);
   }
 
   function buildForm(room, draft){
@@ -313,13 +317,11 @@
     exitBtn.addEventListener('click', ()=> close());
     const saveBtn = h('button', { type:'button', class:'btn btn-success', text:'Zapisz' });
     saveBtn.addEventListener('click', ()=>{
-      const api = getApi();
-      if(!api.validatePcvPreferences(draft)) return;
-      const result = api && typeof api.setRoomPreferencesConfirmed === 'function' && api.setRoomPreferencesConfirmed(room, draft);
-      if(!(result && result.ok === true)) return;
-      renderSummary(room);
-      try{ if(typeof renderCabinets === 'function') renderCabinets(); }catch(_){ }
-      close();
+      saveDraft(room, draft, ()=>{
+        renderSummary(room);
+        try{ if(typeof renderCabinets === 'function') renderCabinets(); }catch(_){ }
+        close();
+      });
     });
     footer.appendChild(exitBtn);
     footer.appendChild(saveBtn);

@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — preferencje stref i dekory wykończeń
+
+Zapis materiałów w WYWIADZIE oraz zbiorcze zastosowanie do istniejących elementów przechodzą przez transakcję roboczą LOCAL-FIRST. Poprzedni formularz uruchamiał zapis sesji poza transakcją, co dawało `SESSION_STORAGE_WRITE_FAILED`. Regresja wykazała brak transakcji na poprzedniej wersji i potwierdziła zapis po poprawce. Podgląd zmian pozostaje otwarty przy odmowie.
+
+Zbiorczy podgląd obejmuje dekor frontu strefy dla elementów wykończenia. Cokół należy do dołu, blenda podsufitowa do góry. Blendy i boki zakańczające od podłogi do sufitu pobierają dekor dolny. Krótsze elementy korzystają ze strefy przypisanej szafki lub wysokości odcinka. Brak zgodnej płyty tej samej grubości i sprzeczne strefy w elemencie z jednym materiałem zostawiają dotychczasowe przypisanie z informacją w podglądzie. Wymiary, położenie i naddatki pozostają zapisane. Testy obejmują zmianę według stref, odmowę zapisu i ponowne zatwierdzenie na danych syntetycznych.
+
 ## 05.12.2026 — usuwanie pojedynczej oferty
 
 Po usunięciu wskazanej oferty historia lokalna zachowuje treść i kolejność wszystkich pozostałych rekordów. Wcześniej usuwanie korzystało z listy posortowanej na potrzeby ekranu i przenosiło tę kolejność do zapisu, co mogło wywołać `LF_QUOTE_OWNER_CHANGED`. Test sztucznych danych odtworzył zmianę kolejności, a po poprawce potwierdził zachowanie obu obcych ofert i drugiego wariantu własnej oferty. Nadal obowiązują walidacja właściciela, kontrola stanu edycji i zatwierdzenie transakcji.

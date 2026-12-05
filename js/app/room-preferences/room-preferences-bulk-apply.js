@@ -176,6 +176,14 @@
     try{ if(ns.wywiadRoomPreferences && typeof ns.wywiadRoomPreferences.renderSummary === 'function'){ ns.wywiadRoomPreferences.renderSummary(); } }catch(_){ }
   }
 
+  function applyFinishes(roomData, changes){
+    const byId = new Map(changes.map(change=>[change.id,change.materialId]));
+    for(const surface of roomData.drawing2d?.surfaces || []){
+      if(byId.has(surface.id)) surface.materialId=byId.get(surface.id);
+    }
+    return byId.size;
+  }
+
   function apply(room, selection){
     const normalized = normalizeSelection(selection);
     const plan = buildPlan(room, normalized);
@@ -196,6 +204,7 @@
         applySetRecordMaterials(room, roomData, normalized, counters);
         applyPlainCabinetFronts(room, roomData, normalized, counters);
         applySourceFronts(room, roomData, normalized, counters);
+        if(plan.finishChanges?.length) counters.finish = applyFinishes(roomData, plan.finishChanges);
       });
       if(result.ok !== true){
         if(mutated) api.syncSharedProjectData(baseline);
@@ -210,8 +219,9 @@
       try{ api.notifyRoomSaveFailure(); }catch(_){ }
       return { ok:false, plan, message:'Zmian nie zapisano. Spróbuj ponownie.' };
     }
-    renderAfterSave();
-    return { ok:true, plan:buildPlan(room, normalized), changed:counters, message:'Zastosowano preferencje do istniejących szafek.' };
+    if(ns.applicationWrite) ns.applicationWrite.afterCommit(renderAfterSave);
+    else renderAfterSave();
+    return { ok:true, plan:buildPlan(room, normalized), changed:counters, message:'Zastosowano preferencje do wybranych elementów.' };
   }
 
   ns.roomPreferencesBulkApply = { apply, buildPlan };

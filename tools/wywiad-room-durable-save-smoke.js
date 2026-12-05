@@ -53,11 +53,11 @@ function runtime(){
       setChoiceLaunchValue(b,label){ b.textContent = label; },
       async openRozrysChoiceOverlay(){ return ui.picks.length ? ui.picks.shift() : ui.choice; },
     },
-    project:{ save(){ throw new Error('Unconfirmed save forbidden'); }, saveConfirmed(next){
+    project:{ save(){ throw new Error('Unconfirmed save forbidden'); }, saveConfirmed(next, options){
       ui.saves++; ui.order.push('save');
       assert.equal(s.FC.session.active, true); assert.equal(s.FC.session.durable, true);
       assert.notEqual(storage.getItem(SESSION), null);
-      if(ui.beforeSave) ui.beforeSave(next);
+      if(ui.beforeSave) ui.beforeSave(next, options);
       if(ui.saveMode === 'throw') throw new Error('Central save exception');
       if(ui.saveMode === 'fail') return { ok:false, project:clone(next) };
       storage.setItem(PROJECTS, centralRaw(next));
@@ -84,7 +84,7 @@ function runtime(){
   FC.cabinetFronts.generateFrontsForCabinet = (...args)=> { ui.generated++; return generate(...args); };
   const apply = (options = selection)=> FC.roomPreferencesBulkApply.apply('kuchnia',
     vm.runInContext('(' + raw(options) + ')',s));
-  return { s, FC, storage, ui, cancel, apply };
+  return { s, FC, storage, ui, cancel, apply, load };
 }
 function settingsForm(r){
   const host = r.s.document.createElement('div'); host.id = 'roomSettingsSummary'; r.s.document.body.appendChild(host);
@@ -249,6 +249,112 @@ test('17 RETRY settings and bulk after failed begin / save', ()=>{
     assert.equal(r.FC.session.durable,true); assert.equal(r.storage.getItem(PROJECTS),centralRaw(r.s.projectData));
     if(f) assert.equal(r.s.projectData.kuchnia.settings.roomHeight,285);
   }
+});
+
+test('Materials forms use a project draft and only close after confirmation', async()=>{
+  for(const label of ['Zapisz zmiany','Zapisz']){
+    const r=runtime(),callbacks=[];
+    let write=null;
+    r.storage.fail.add(SESSION);
+    r.FC.projectStore={getCurrentProjectId:()=> 'A'};
+    r.FC.investors={getCurrentId:()=> 'investor-A'};
+    r.FC.applicationWrite={
+      draftHandler(fn){ return ()=>{ write=fn; }; },
+      afterCommit(fn){ callbacks.push(fn); }
+    };
+    r.ui.beforeSave=(_next,options)=>assert.equal(options.draft,true);
+    r.FC.wywiadRoomPreferences.open();
+    const panel=r.ui.panel.contentNode;
+    r.ui.choice='Confirmed material';
+    await choose(panel.querySelector('.wywiad-zone-card--lower button'));
+    button(panel,label).click();
+    assert.ok(write,'The materials form must enter the write boundary before attempting storage');
+    assert.equal(r.storage.getItem(SESSION),null);
+    r.storage.fail.clear();
+    r.s.uiState.roomType='gard';
+    assert.throws(write,{code:'LF_ROOM_PREFERENCES_CONTEXT_CHANGED'});
+    r.s.uiState.roomType='kuchnia';
+    assert.equal(write().ok,true);
+    assert.equal(r.ui.closes,0);
+    assert.equal(r.FC.roomPreferences.getRoomPreferences('kuchnia').zones.lower.bodyColor,'Confirmed material');
+    callbacks.forEach(fn=>fn());
+    assert.equal(r.ui.closes,label==='Zapisz'?1:0);
+  }
+});
+
+test('Bulk finish decor follows the selected zone and retains mounting geometry', ()=>{
+  const r=runtime(),room=r.s.projectData.kuchnia;
+  room.preferences.zones.upper={frontMaterial:'laminat',frontColor:'Kaszmir'};
+  room.preferences.zones.middle={frontMaterial:'laminat',frontColor:'Moduł'};
+  room.preferences.zones.lower.frontColor='Szary';
+  const rows=['Szary','Moduł','Kaszmir'].map((name,i)=>({
+    name,id:['grey','middle','cashmere'][i],materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18
+  }));
+  r.FC.catalogStore.getSheetMaterials=()=>[...rows,{...rows[2],id:'cashmere-thin',thicknessMm:16}];
+  r.load('js/app/catalog/catalog-selectors.js');
+  r.load('js/app/ui/drawing-materials.js');
+  room.cabinets.push({id:'hanging',type:'wisząca'});
+  const surface=(id,kind,elevation,height,anchors=[],depth=18)=>({id,kind,materialId:'old',
+    sections:[{wallId:'A',along:100,inset:30,length:400,elevation,height,depth,cabinetIds:anchors,cutAllowance:{end:30}}]});
+  room.drawing2d={walls:[{id:'A',height:2600}],surfaces:[
+    surface('plinth','plinth',0,100),surface('soffit','top-filler',2300,300),
+    surface('floor-ceiling','side-filler',0,2600,['hanging']),surface('lower-filler','filler',0,700),
+    surface('upper-filler','filler',1600,900),surface('mid-side','closing-side',900,500),
+    surface('upper-side','closing-side',1200,500,['hanging']),surface('tall-side','closing-side',0,2600),
+    surface('thick','closing-side',0,700,[],25),surface('worktop','countertop',860,38),
+    {...surface('mixed','closing-side',0,700),sections:[
+      ...surface('low','closing-side',0,700).sections,...surface('high','closing-side',1600,600).sections
+    ]}
+  ]};
+  r.storage.setItem(PROJECTS,centralRaw(r.s.projectData));
+  const before=clone(room.drawing2d.surfaces);
+  const lower=r.apply({zones:{lower:true},fields:{finish:true}});
+  assert.equal(lower.ok,true,raw(lower)); assert.equal(lower.changed.finish,4);
+  const rest=r.apply({zones:{middle:true,upper:true},fields:{finish:true}});
+  assert.equal(rest.ok,true); assert.equal(rest.changed.finish,4);
+  const fresh=r.s.projectData.kuchnia.drawing2d.surfaces;
+  assert.deepEqual(fresh.map(row=>row.materialId),['grey','cashmere','grey','grey','cashmere','middle','cashmere','grey','old','old','old']);
+  assert.deepEqual(fresh.map(row=>row.sections),before.map(row=>row.sections));
+  assert.equal(r.storage.getItem(PROJECTS),centralRaw(r.s.projectData));
+});
+
+test('Bulk modal waits for the application draft transaction and keeps a refused preview', async()=>{
+  const { installApplicationWriteBoundary } = await import('../sync/application-write-boundary.mjs');
+  const r=runtime();
+  r.FC.projectStore={getCurrentProjectId:()=> 'A'};
+  r.FC.investors={getCurrentId:()=> 'investor-A'};
+  let reject;
+  const wait = new Promise((_,refuse)=>{ reject=refuse; });
+  let refuseFirst = true;
+  installApplicationWriteBoundary({
+    window:r.s, registry:'p0b-rooms-v1',
+    authority:{async transaction(kind,run){
+      assert.equal(kind,'cabinet-draft');
+      if(refuseFirst) await wait;
+      return run();
+    }}
+  });
+  r.ui.beforeSave=(_next,options)=>assert.equal(options.draft,true);
+  r.FC.wywiadRoomPreferencesBulk.open('kuchnia');
+  const panel=r.ui.panel.contentNode;
+  const apply=button(panel,'Zastosuj');
+  apply.click();
+  assert.equal(r.ui.begin,0);
+  assert.equal(r.ui.closes,0);
+  const refused=r.FC.applicationWrite.whenIdle();
+  reject(Object.assign(Error('LF_REMOTE_UNCONFIRMED'),{code:'LF_REMOTE_UNCONFIRMED'}));
+  await refused;
+  await Promise.resolve();
+  assert.equal(r.ui.begin,0);
+  assert.equal(r.ui.closes,0);
+  assert.ok(r.ui.messages.some(row=>row.message?.includes('LF_REMOTE_UNCONFIRMED')));
+  refuseFirst=false;
+  apply.click();
+  assert.equal(r.ui.closes,0);
+  await r.FC.applicationWrite.whenIdle();
+  assert.equal(r.ui.closes,1);
+  assert.equal(r.ui.saves,1);
+  assert.equal(r.s.projectData.kuchnia.cabinets[0].bodyColor,'New body');
 });
 (async()=>{
   for(const [name,fn] of tests){ await fn(); console.log('PASS ' + name); }
