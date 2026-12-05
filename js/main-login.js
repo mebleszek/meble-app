@@ -105,6 +105,7 @@
     document.body.classList.toggle('app-authorized',visible);
     document.documentElement.classList.toggle('auth-blocked',!visible);
     shell.hidden=visible;el('main-auth-bar').hidden=!visible;trustControls();
+    if(visible&&localSession.mode()==='desktop')el('main-trust-status').textContent='Na własnym urządzeniu wybierz „Zaufany”, aby przygotować pracę lokalną.';
     el('auth-theme').disabled=visible;
     for(const style of styles)style.disabled=!visible;
     for(const node of businessNodes)node.inert=!visible;
@@ -130,6 +131,9 @@
     const detail=(first?'Pierwszy błąd: '+first.stage+' / '+first.code+(code!==first.code?'; '+code:''):code)+aliasDetail;
     const globals=FC.globalDataDiagnostics?.format?.(diagnostic?.globalConsistency)||(diagnostic?.globalConsistency?'DANE GLOBALNE: BLOCKED / DIAG_READ_BLOCKED':'');
     const access=state.errorDiagnostic&&FC.cloudAccessVerifier?.sanitizeDiagnostic?.(state.errorDiagnostic);
+    if(state.status==='error'&&access?.code==='resource-exhausted'&&!localSession.isValid()){
+      el('auth-status').textContent='Limit synchronizacji został wyczerpany. Ten profil nie ma potwierdzonego dostępu lokalnego. Spróbuj, gdy dostęp do chmury wróci.';
+    }
     const accessText=access?'\nDiagnostyka dostępu v1: faza='+access.phase+'; typ='+access.type+'; kod='+access.code+'; sieć='+(navigator.onLine===false?'offline':navigator.onLine===true?'online':'unknown')
       +(access.observedAt?'; czas='+access.observedAt:'')
       +(typeof access.cooldown==='boolean'?'; cooldown='+access.cooldown:'')
@@ -244,6 +248,7 @@
       startupStage='starting-local-first';
       await FC.applicationStartup?.start(syncContext(initialIdentity?()=>renewStartupLease(initialIdentity,localEpoch):null));
       assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);FC.businessFeatures?.warm();
+      FC.applicationStartup?.connectAfterLocalStart?.();
     }catch(error){starting=false;throw error;}
   }
   function cloudBlocked(){lease=null;trustControls();}
@@ -406,10 +411,14 @@
   window.addEventListener('online',()=>{if(!localSession.isValid()&&!auth&&!fatal)void initialize();});
   for(const type of ['pointerdown','pointermove','keydown','input','wheel','touchstart'])window.addEventListener(type,event=>localSession.activity(event),{capture:true,passive:true});
   (async()=>{
-    try{
-      const capability=await trust.restore();
-      if(capability){localSession.trusted(capability);await loadBusiness(capability,null,true);return;}
-    }catch(error){if(FC.applicationStartup?.canRecoverGlobals?.()){failure(error);return;}localSession.lock('DEVICE_TRUST_UNCONFIRMED');}
+    let capability;
+    try{capability=await trust.restore();}
+    catch(_){localSession.lock('DEVICE_TRUST_UNCONFIRMED');}
+    if(capability){
+      try{localSession.trusted(capability);await loadBusiness(capability,null,true);}
+      catch(error){failure(error);}
+      return;
+    }
     await initialize();
   })();
 })();

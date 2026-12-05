@@ -103,15 +103,17 @@ function drawingRestoreCases(){
  const uiState={entry:'app',activeTab:'rysunek',roomType:'room-a',currentInvestorId:'owner-a'};
  const rows={fc_ui_v1:JSON.stringify(uiState),fc_current_project_id_v1:'room-a',fc_current_investor_v1:'owner-a',fc_edit_session_v1:null};
  const source=fs.readFileSync('js/app/bootstrap/reload-restore.js','utf8');
- function load({draft=null,online=false,type='reload',view=uiState}={}){
+ function load({draft=null,online=false,localStart=false,type='reload',view=uiState}={}){
   const storage=new Map([['fc_p0b_rooms_reload_restore_v1',JSON.stringify({uiState:view})]]);
   const sessionStorage={getItem:key=>storage.get(key)??null,removeItem:key=>storage.delete(key)};
-  const w={FC:{applicationRegistry:{id:'p0b-rooms-v1'}},navigator:{onLine:online},
+  const w={FC:{applicationRegistry:{id:'p0b-rooms-v1'},applicationStartup:{prefersLocalStart:()=>localStart}},navigator:{onLine:online},
    localStorage:{getItem:()=>draft},__FC_MAIN_ACCESS__:{isLoading:()=>true},performance:{getEntriesByType:()=>[{type}]}};
   new Function('window','sessionStorage',source)(w,sessionStorage);
   return w.FC.reloadRestore;
  }
  const ready=load();assert.equal(ready.applySnapshot(),null);assert.equal(ready.takeOfflineDrawing(rows),'room-a');assert.equal(ready.takeOfflineDrawing(rows),null);
+ const trusted=load({online:true,localStart:true});assert.equal(trusted.applySnapshot(),null);assert.equal(trusted.takeOfflineDrawing(rows),'room-a');
+ const otherTab=load({online:true,localStart:true,view:{...uiState,activeTab:'wywiad'}});assert.equal(otherTab.applySnapshot(),null);assert.equal(otherTab.takeOfflineDrawing(rows),null);
  for(const patch of [{fc_current_investor_v1:'owner-b'},{fc_current_project_id_v1:'room-b'},{fc_edit_session_v1:'{}'},{fc_ui_v1:'{'}]){
   const candidate=load();assert.equal(candidate.applySnapshot(),null);assert.equal(candidate.takeOfflineDrawing({...rows,...patch}),null);
  }

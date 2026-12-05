@@ -21,7 +21,9 @@ export async function createApplicationConnections({window:w,authSession,lease,r
   ownWriter=true;
   const app=sdk.app.getApp('meble-sync-trusted-writer-v1'),auth=sdk.auth.getAuth(app);
   if(options?.auth.currentUser)await sdk.auth.updateCurrentUser(auth,options.auth.currentUser);
-  if(auth.currentUser?.uid!==localAccess.ownerUid)fail('LF_SYNC_AUTH_OWNER_MISMATCH');
+  const signedInUid=auth.currentUser?.uid;
+  if(!signedInUid)fail('LF_APPLICATION_AUTH_REQUIRED');
+  if(signedInUid!==localAccess.ownerUid){localAccess.deny?.();fail('LF_SYNC_AUTH_OWNER_MISMATCH');}
   trustedContext.gate?.close();
   verifier=trustedContext.verifier||(trustedContext.verifier=fc.cloudAccessVerifier.create(session,{sdk:sdk.firestore}));
   await new Promise((resolve,reject)=>{

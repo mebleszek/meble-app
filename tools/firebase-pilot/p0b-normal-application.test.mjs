@@ -36,7 +36,10 @@ async function saveProject(page,{flush=true}={}){
  assert.match(await notice.innerText(),/Projekt zapisany/);await notice.locator('.is-success').click();
  await page.waitForFunction(()=>!window.FC.applicationStartup.inspect().transactionPending);
  // Existing P0-B regressions explicitly synchronize; P1 cases observe batching.
- if(flush)assert.equal((await page.evaluate(()=>window.FC.applicationStartup.synchronize())).ok,true);
+ if(flush){
+  const result=await page.evaluate(()=>window.FC.applicationStartup.synchronize());
+  assert.equal(result.ok,true,`Project fixture sync failed: ${JSON.stringify(result)}`);
+ }
 }
 async function showList(page){
  await waitForApplicationIdle(page);
@@ -221,15 +224,13 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    if(p1==='reservation'){await roomReservationCase({t,phone,computer,iid,pid,wardrobeId,db,ownerUid,until,image,rows,globalBefore,saveProject,addCabinet});return;}
    if(p1==='tab-save'){await tabSaveCase({t,phone,computer,iid,pid,wardrobeId,until,image,rows,openRoom,addCabinet,restartProbe,artifacts});return;}
    if(p1){await batchingCase({t,phone,computer,iid,pid,wardrobeId,db,ownerUid,until,image,rows,showList,openRoom,addCabinet,saveProject,restartProbe,globalBefore},{idle:p1==='idle',quoteOnly:p1==='quote',offlineQuote:p1==='offline-quote'});return;}
-   if(quoteRemoval==='combined'||quoteAcceptanceRace){
-    // Keep the independent UI Saves parallel. During fixture setup each full
-    // sync reads the other room, so finish the two sync commands in order.
-    await Promise.all([saveProject(page,{flush:false}),saveProject(computer.page,{flush:false})]);
-    for(const peer of [page,computer.page]){
-     const result=await peer.evaluate(()=>window.FC.applicationStartup.synchronize());
-     assert.equal(result.ok,true,`Quote fixture sync failed: ${JSON.stringify(result)}`);
-    }
-   }else await Promise.all([saveProject(page),saveProject(computer.page)]);
+   // Keep the two independent UI Saves parallel. Each full sync also reads
+   // the other room, so fixture setup confirms publications in sequence.
+   await Promise.all([saveProject(page,{flush:false}),saveProject(computer.page,{flush:false})]);
+   for(const peer of [page,computer.page]){
+    const result=await peer.evaluate(()=>window.FC.applicationStartup.synchronize());
+    assert.equal(result.ok,true,`Quote fixture sync failed: ${JSON.stringify(result)}`);
+   }
    await until(async()=>{const state=await image(phone);return state.outbox.filter(row=>row.scope===pid).every(row=>row.phase==='verified');});
    assert.equal((await image(phone)).outbox.filter(row=>row.scope===pid).length,beforeCabinet.outbox.filter(row=>row.scope===pid).length+1);
    await until(async()=>{const state=await image(computer);return state.outbox.filter(row=>row.scope===wardrobeId).every(row=>row.phase==='verified');});

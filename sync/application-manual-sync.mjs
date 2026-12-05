@@ -1,12 +1,15 @@
 import {safeError} from './local-first-values.mjs';
 export function installManualSync({window:w,getSync,boundary,assertAccess,reconnect,cloudAvailable=()=>true}){
  const button=w.document.getElementById('main-sync');if(!button)return {close(){}};
+ const localStatus=w.document.getElementById('main-local-sync-status');
  let active=true,pending=null;
  const state=value=>{
   if(!active)return;
   button.dataset.syncState=value;
   button.title=value==='offline'?'Praca na kopii lokalnej. Zapisy czekają na potwierdzenie w chmurze.':'';
   button.setAttribute('aria-busy',String(value==='busy'));button.disabled=value==='busy';
+  const text=cloudAvailable()?'':'Tryb lokalny · synchronizacja wstrzymana';
+  if(localStatus&&localStatus.textContent!==text)localStatus.textContent=text;
  };
  const enabled=()=>!!getSync()||!!reconnect&&w.navigator.onLine!==false;
  const reset=()=>{if(!pending){state(cloudAvailable()?'idle':'offline');button.disabled=!enabled();}};
@@ -28,5 +31,5 @@ export function installManualSync({window:w,getSync,boundary,assertAccess,reconn
  button.addEventListener('click',run);
  for(const event of ['offline','online','meble-sync-unconfirmed'])w.addEventListener(event,reset);
  return {reset,observe(value){if(!pending&&!cloudAvailable())reset();else if(!pending&&value.ok&&button.dataset.syncState==='offline')reset();},
-  close(){active=false;button.removeEventListener('click',run);for(const event of ['offline','online','meble-sync-unconfirmed'])w.removeEventListener(event,reset);button.disabled=true;button.title='';button.dataset.syncState='idle';}};
+  close(){active=false;button.removeEventListener('click',run);for(const event of ['offline','online','meble-sync-unconfirmed'])w.removeEventListener(event,reset);if(localStatus)localStatus.textContent='';button.disabled=true;button.title='';button.dataset.syncState='idle';}};
 }

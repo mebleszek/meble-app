@@ -42,7 +42,8 @@ async function main(){
  assert.equal(api.createSession({timer:()=>0,cancel(){}}).isValid(),false);
  console.log('PASS desktop: trusted activity only, exact five-minute limit, sleep/clock rollback, no activity resurrection or restart grant');
  const source=fs.readFileSync('js/main-login.js','utf8');
- assert.match(source,/sessionOnly:true/);assert.match(source,/if\(capability\)\{localSession\.trusted/);
+ assert.match(source,/sessionOnly:true/);
+ assert.match(source,/if\(capability\)\{\s*try\{localSession\.trusted\(capability\);await loadBusiness\(capability,null,true\);\}/);
  assert.equal(/sessionStorage\.(setItem|getItem)/.test(source),false);
  assert.equal(/session\.(commit|cancel)\(/.test(source),false);
  console.log('PASS integration boundaries: ephemeral Auth, no sessionStorage admission, Save/Cancel untouched');
