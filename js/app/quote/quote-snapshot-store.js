@@ -884,8 +884,10 @@
     const key = String(id || '');
     if(!key) return false;
     const beforeRaw = rawSnapshotStorage();
-    const list = readAll();
-    const next = list.filter((row)=> String(row && row.id || '') !== key);
+    const roomLedger = FC.applicationWrite?.registry === 'p0b-rooms-v1';
+    const list = roomLedger ? JSON.parse(beforeRaw ?? '[]') : readAll();
+    if(!Array.isArray(list)) throw Object.assign(Error('LF_QUOTE_HISTORY_INVALID'),{code:'LF_QUOTE_HISTORY_INVALID'});
+    const next = list.filter((row)=> snapshotId(row) !== key);
     recordStoreEvent('remove:before', {
       id:key,
       beforeBytes:bytes(beforeRaw),
@@ -897,7 +899,9 @@
       recordStoreEvent('remove:noop', { id:key, count:list.length });
       return false;
     }
-    writeAll(next);
+    // The room ledger commits a single removal and protects the stored order of other owners.
+    if(roomLedger) writeSnapshotRowsStrict(next, 'remove');
+    else writeAll(next);
     cleanupRemovedSnapshotReferences(key);
     const afterRaw = rawSnapshotStorage();
     const afterRows = readAll();
