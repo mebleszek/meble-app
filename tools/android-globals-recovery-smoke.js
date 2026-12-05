@@ -31,6 +31,7 @@ async function fatal(stall=false){let failed=false,opened=0,releaseReadonly;cons
  const {createLocalDeviceLabel}=await import('../sync/local-device-label.mjs');
  const {applicationP0BMode}=await import('../sync/application-release.mjs');
  const {installManualSync}=await import('../sync/application-manual-sync.mjs');
+ const {installApplicationHistory}=await import('../sync/application-history.mjs');
  for(const closeFails of [false,true]){
   let finish,settled=false,ready=false;const stops=[],original=Object.assign(Error('PRIVATE_ORIGINAL'),{code:'GLOBAL_ALIAS_CONFLICT'}),rows={fc_projects_v1:'[]'};
   const closing=new Promise((resolve,reject)=>{finish=()=>closeFails?reject(Error('PRIVATE_CLOSE')):resolve();});
@@ -45,7 +46,7 @@ async function fatal(stall=false){let failed=false,opened=0,releaseReadonly;cons
  console.log('PASS real runtime waits for synchronization cleanup; failed cleanup preserves original globals error and refuses recovery readiness');
  {
   let beforeTransaction,finish,checks=0;const rows={fc_projects_v1:'[]'},authority={ensureFactoryCatalogs:async()=>({applied:false}),status:()=>({transactionPending:false,incomingPending:false}),close(){}};
-  const deps={applicationP0BMode,installManualSync,createLocalDeviceLabel,createApplicationHandover,installLocalInvestorDeletion:()=>({close(){}}),fail:code=>{throw Object.assign(Error(code),{code});},applicationKeys:()=>[],applicationInstallation:async()=>({binding:{},confirm(){},release(){}}),
+  const deps={applicationP0BMode,installManualSync,installApplicationHistory,createLocalDeviceLabel,createApplicationHandover,installLocalInvestorDeletion:()=>({close(){}}),fail:code=>{throw Object.assign(Error(code),{code});},applicationKeys:()=>[],applicationInstallation:async()=>({binding:{},confirm(){},release(){}}),
    openLocalFirstStore:async()=>({p0bRegistry:async()=>null,deviceId:'read-lock-device',readApplication:async()=>({rows}),close(){}}),createApplicationCommitter:()=>({}),verifyExclusiveClient:async()=>{checks++;},
    installOfflineEmulatorApplicationAuthority:async options=>{beforeTransaction=options.beforeTransaction;return authority;},
    installApplicationWriteBoundary:()=>({run(){},busy:()=>false,close(){}}),createApplicationActionBinding:()=>({})};

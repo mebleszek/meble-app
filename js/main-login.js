@@ -27,11 +27,13 @@
     startupObservation=setTimeout(update,30000);
   }
   const nativeGet=Storage.prototype.getItem,nativeSet=Storage.prototype.setItem,nativeRemove=Storage.prototype.removeItem;
+  const reloadKey='meble-desktop-reload-v1';
+  function clearReload(){try{nativeRemove.call(sessionStorage,reloadKey);}catch(_){}}
   let recoveryBinding=null,recoveryGate=null,recoveryGrant=null,recoverySurface=null;
   function closeRecovery(){recoveryGate?.close();recoveryGate=null;recoveryGrant=null;recoveryBinding=null;recoverySurface?.dispatchEvent(new Event('meble-rescue-revoke'));recoverySurface?.remove();recoverySurface=null;}
   const trust=FC.localDeviceAccess.createTrust();
   const localSession=FC.localDeviceAccess.createSession({onLock(code){
-    closeRecovery();
+    clearReload();closeRecovery();
     FC.applicationSyncActions?.close();FC.applicationStartup?.revokeCloud();
     gate?.close();gate=null;interaction=null;block();render({status:'unauthenticated',code});
   }});
@@ -92,7 +94,7 @@
   for(const name of ['getItem','setItem','removeItem']){
     const original=Storage.prototype[name];
     Storage.prototype[name]=function(key,...args){
-      if((profile.isAccessKey(String(key))||String(key)===trust.key)&&name!=='getItem')throw Error('LOCAL_ACCESS_PROTECTED');
+      if((profile.isAccessKey(String(key))||String(key)===trust.key||String(key)===reloadKey)&&name!=='getItem')throw Error('LOCAL_ACCESS_PROTECTED');
       if(profile.businessKey(key))assert();
       return original.call(this,key,...args);
     };
@@ -171,7 +173,7 @@
     }
     return context;
   }
-  async function loadBusiness(grant,intent,restoring=false){
+  async function loadBusiness(grant,intent,restoring=false,reload=null){
     if(fatal)throw Object.assign(Error(),{code:'AUTH_RELOAD_REQUIRED'});
     if(starting)return;
     const initialIdentity=restoring?null:auth.identity();
@@ -194,7 +196,7 @@
           const identity=auth.identity();
           if(identity.uid!==intent.uid||identity.epoch!==intent.epoch)throw Object.assign(Error(),{code:'LOCAL_ACCESS_UNCONFIRMED'});
           await profile.admitExisting(grant.uid,intent.ticket,intent);
-        }else if(restoring)await profile.resume(grant.uid,grant.profileAttemptId);
+        }else if(restoring||reload)await profile.resume(grant.uid,reload?.attemptId||grant.profileAttemptId);
         else await profile.confirm(grant.uid);
       });}
       finally{clearTimeout(timer);}
@@ -216,7 +218,7 @@
     try{
       startupStage='preparing-source';
       await FC.applicationStartup?.beforeBusiness(syncContext());
-      if(started){await FC.applicationStartup?.start(syncContext());showBusiness(true);return;}
+      if(started){await FC.applicationStartup?.start(syncContext());showBusiness(true);FC.businessFeatures?.warm();return;}
       const template=el('business-template'),fragment=template.content.cloneNode(true);
       const manifest=Array.from(fragment.querySelectorAll('script[src]'),node=>({src:node.getAttribute('src'),group:node.getAttribute('data-load-group')}));
       fragment.querySelectorAll('script').forEach(node=>node.remove());
@@ -241,7 +243,7 @@
       assert();if(window.__APP_STARTED__!==true)throw Error('AUTH_STARTUP_UNCONFIRMED');
       startupStage='starting-local-first';
       await FC.applicationStartup?.start(syncContext(initialIdentity?()=>renewStartupLease(initialIdentity,localEpoch):null));
-      assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);
+      assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);FC.businessFeatures?.warm();
     }catch(error){starting=false;throw error;}
   }
   function cloudBlocked(){lease=null;trustControls();}
@@ -284,26 +286,34 @@
       }catch(error){creating=false;finish(error);}
     });
   }
-  function observe(intent=null){
+  function observe(intent=null,reload=null){
     gate?.close();
     gate=FC.authAccessGate.create(auth,{verifyAccess:access.verify,watchAccess:access.watch,onBlocked:cloudBlocked,
       onState:cloudState,onAuthorized:async grant=>{
         lease=grant;trustControls();
         // A consent is single-use and bound to the exact Auth identity/epoch.
         // This new gate obtains a fresh server proof through the common verifier.
-        const once=intent;intent=null;
-        try{await loadBusiness(grant,once);}catch(error){failure(error);}
+        const once=intent,resume=reload;intent=null;reload=null;
+        try{await loadBusiness(grant,once,false,resume);}catch(error){failure(error);}
       }});
   }
   async function initialize(){
     if(initializing||auth)return;if(navigator.onLine===false){render({status:'unauthenticated'});return;}initializing=true;render({status:'checking'});
     try{
-      auth=await FC.cloudAuth.create({...window.FC_AUTH_TEST_OPTIONS,sessionOnly:true});
+      auth=await FC.cloudAuth.create({...window.FC_AUTH_TEST_OPTIONS,sessionOnly:true,resumeTab:true});
       access=FC.cloudAccessVerifier.create(auth,{sdk:window.FC_AUTH_TEST_OPTIONS?.sdk?.firestore});
       auth.subscribe(value=>{if(value.status==='authenticated'&&localSession.isValid()&&value.uid!==localSession.identity().uid){
         localSession.lock('AUTH_ACCOUNT_CHANGED');void trust.revoke().catch(()=>{});
       }});
-      render({status:'unauthenticated'});
+      let saved=null;try{saved=JSON.parse(nativeGet.call(sessionStorage,reloadKey));}catch(_){}
+      clearReload();
+      const current=auth.state();
+      if(saved&&window.performance?.getEntriesByType?.('navigation')[0]?.type==='reload'&&
+       current.status==='authenticated'&&current.uid===saved.uid&&typeof saved.attemptId==='string'&&
+       Number.isFinite(saved.lastActivity)&&saved.lastActivity<=Date.now()&&Date.now()-saved.lastActivity<300000){
+        const identity=auth.identity();
+        localSession.desktop(identity.uid,saved.lastActivity);interaction=identity;observe(null,saved);
+      }else render({status:'unauthenticated'});
     }
     catch(error){render(FC.cloudAuth?.errorState(error)||{status:'error',code:'AUTH_SDK_UNAVAILABLE'});}finally{initializing=false;}
   }
@@ -375,7 +385,20 @@
   });
   window.addEventListener('storage',event=>{if(event.key===trust.key&&event.newValue==='revoked')localSession.lock('LOCAL_MANUAL_LOGOUT');
     else if(event.key===null||event.key===trust.key||profile.isAccessKey(event.key)){if(!isValid())localSession.lock('LOCAL_ACCESS_CHANGED');}});
-  window.addEventListener('beforeunload',event=>{if(blocked&&window.FC?.session?.active){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{
+    const unsaved=FC.session?.isDirty?.()||FC.investorEditorState?.hasUiLock?.()||FC.drawingEditor?.hasPendingForm?.()||
+      FC.priceModal?.isItemDirty?.()||FC.applicationStartup?.inspect().transactionPending||
+      document.getElementById('cabinetModal')?.style.display==='block';
+    if(unsaved||blocked&&FC.session?.active){event.preventDefault();event.returnValue='';}
+  });
+  window.addEventListener('pagehide',()=>{
+    clearReload();
+    try{
+      if(!started||!isValid()||localSession.mode()!=='desktop')return;
+      const binding=profile.binding(),lastActivity=localSession.lastActivity();
+      if(lastActivity!==null)nativeSet.call(sessionStorage,reloadKey,JSON.stringify({...binding,lastActivity}));
+    }catch(_){}
+  });
   // Backgrounding is not logout. In-memory desktop sessions fail closed when
   // restored from bfcache; all ordinary activity first checks the 5-minute bound.
   window.addEventListener('pageshow',event=>{if(event.persisted&&localSession.mode()==='desktop')localSession.lock('LOCAL_SESSION_RESTORED');else localSession.isValid();});

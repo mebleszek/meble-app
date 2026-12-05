@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// Real Chromium + real IndexedDB, mobile viewport, disposable profile. Every
-// application-origin request is intercepted locally before navigation, no LIVE.
+// Real Chromium + real IndexedDB, mobile viewport, disposable profile.
+// Page requests are intercepted locally. Keep the canonical URL for the
+// readonly diagnostics, but exercise the Service Worker in its own suite.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {startBrowser}=require('./helpers/chromium-runtime');
 const {waitForGesturePoint,observeGesture}=require('./helpers/browser-test-readiness');
@@ -61,12 +62,33 @@ async function main(){
     const {send,evaluate,settle}=await client(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
     await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:path.join(dir,'downloads')});
     await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1,mobile:true});await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
-    await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+installAuthInputDiagnostics.toString()+')();'});
+    await send('Network.setBypassServiceWorker',{bypass:true});
+    await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      Object.defineProperty(navigator,'serviceWorker',{value:undefined});
+      (${installAuthInputDiagnostics.toString()})();
+    `});
     const until=async(expression,label)=>{for(let n=0;n<400;n++){if(await evaluate(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Timeout '+label+' '+JSON.stringify(await evaluate('({auth:document.body?.dataset.authState,business:document.body?.dataset.businessState,input:window.__AUTH_INPUT_DIAGNOSTICS__?.(),gesture:window.__EMPTY_TAP__?.snapshot(),investor:(()=>{const fc=window.FC,s=fc?.investorEditorState?.state;return {editing:s?.isEditing,dirty:s?.dirty,missingFields:s?.draft?fc?.investorActions?._debug.requiredFieldErrors(s.draft).length:null,confirmation:!!document.querySelector(".confirm-box"),validationNotice:!!document.querySelector(".info-box")};})()})')));};
     const login=async()=>{
       const p=await evaluate('(()=>{const b=document.getElementById("auth-google").getBoundingClientRect();return{x:b.x+b.width/2,y:b.y+b.height/2};})()');
       await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});
       await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
+    };
+    const ready='document.body?.dataset.businessState==="ready"&&window.__FC_MAIN_ACCESS__?.isValid()&&!!window.FC?.sessionNavigation';
+    const reloadActiveDocument=async label=>{
+      await settle();
+      const token=await evaluate('window.__emptyDocumentToken=crypto.randomUUID()');
+      await send('Page.reload',{ignoreCache:true});
+      await until(`window.__emptyDocumentToken!==${JSON.stringify(token)}&&${ready}`,label);
+      assert.equal(await evaluate('performance.getEntriesByType("navigation")[0].type'),'reload');
+    };
+    const openFromAddress=async label=>{
+      await settle();
+      const token=await evaluate('window.__emptyDocumentToken=crypto.randomUUID()');
+      await send('Page.navigate',{url:ORIGIN+PREFIX+'index.html?visit='+token});
+      await until(`window.__emptyDocumentToken!==${JSON.stringify(token)}&&document.body?.dataset.authState==="unauthenticated"`,label+' requires login');
+      assert.equal(await evaluate('window.__FC_MAIN_ACCESS__.isValid()'),false);
+      await login();
+      await until(ready,label+' ready');
     };
     await send('Page.navigate',{url:ORIGIN+PREFIX+'index.html'});
     await until('document.body?.dataset.authState==="unauthenticated"','desktop requires conscious login');
@@ -88,9 +110,12 @@ async function main(){
     await tap('#closePriceModal');await until('getComputedStyle(document.getElementById("priceModal")).display==="none"','catalog actually closed');
     assert.equal(await evaluate('__FC_MAIN_ACCESS__.isValid()'),true,'Catalog gesture must not log out the local session: '+JSON.stringify(await evaluate('__AUTH_INPUT_DIAGNOSTICS__()')));
     assert.equal(await evaluate('JSON.stringify([localStorage.getItem("fc_projects_v1"),localStorage.getItem("fc_investors_v1"),localStorage.getItem("fc_edit_session_v1")])'),emptyRaw,'Empty menu/catalog do not create owners or sessions');
-    await tap('[data-action="close-mode-hub"]');await settle();const oldDocument=await evaluate('window.__emptyDocumentToken=crypto.randomUUID()');await send('Page.reload',{ignoreCache:true});await until('document.body?.dataset.authState==="unauthenticated"','desktop restart needs fresh login');await login();await until(`window.__emptyDocumentToken!==${JSON.stringify(oldDocument)}&&document.body?.dataset.businessState==="ready"&&!!window.FC?.sessionNavigation`,'empty restart');
+    await tap('[data-action="close-mode-hub"]');
+    await reloadActiveDocument('empty same-tab reload resumes authorization');
+    assert.equal(await evaluate('window.FC.sessionNavigation.needsClosure()'),false);
+    await openFromAddress('empty app opened from address');
     assert.equal(await evaluate('window.FC.sessionNavigation.needsClosure()'),false);await tap('#openFurnitureProjectsBtn');await until('uiState.entry==="modeHub"','furniture hub after restart');
-    console.log('PASS empty profile -> real Auth gate/business startup -> furniture hub/catalog -> restart, no fictitious owner');
+    console.log('PASS empty profile, furniture hub/catalog, same-tab reload and fresh navigation requiring login, no fictitious owner');
     await tap('#modeHubRoot [data-action="new-investor"]');await until('!!document.getElementById("invName")','first investor draft');
     for(const[id,value]of Object.entries({invName:'Synthetic First Owner',invPhone:'123456789',invCity:'Test City',invEmail:'first@example.invalid',invAddress:'Synthetic address 1',invNotes:'Synthetic browser fixture'}))await fill('#'+id,value);
     await evaluate(`(()=>{const el=document.getElementById('invSource');el.value=[...el.options].find(o=>o.value)?.value;el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -132,11 +157,11 @@ async function main(){
       assert.equal(await evaluate('window.FC.projectStore.getCurrentRecord().investorId'),id);
       await tap('#sessionCancel');await until('uiState.entry==="investorsList"','exit actual investor');
     }
-    await settle();await send('Page.reload',{ignoreCache:true});await until('document.body?.dataset.authState==="unauthenticated"','two-investor restart login');await login();await until('document.body?.dataset.businessState==="ready"','two-investor restart ready');
+    await reloadActiveDocument('two-investor reload resumes authorization');
     await evaluate('window.FC.views.openInvestorsList()');
     for(const id of ownerIds){await tap('[data-action="open-investor"][data-inv-id="'+id+'"]');await until('document.getElementById("investorView").style.display==="block"&&uiState.currentInvestorId==='+JSON.stringify(id)+'&&projectData.meta.assignedInvestorId==='+JSON.stringify(id),'restart investor owner');await tap('#sessionCancel');await until('uiState.entry==="investorsList"','restart exit');}
     console.log('PASS native two-investor room/data isolation, logout/reauthentication and full document restart');
-    await require('./helpers/historical-investor-browser').exerciseHistoricalInvestors({evaluate,tap,until,settle,send,login,fill});
+    await require('./helpers/historical-investor-browser').exerciseHistoricalInvestors({evaluate,tap,until,reloadActiveDocument,openFromAddress,login,fill});
     await require('./helpers/investor-list-delete-browser').exerciseListDeletion({evaluate,tap,until,settle,send,login});
     await settle();assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
 

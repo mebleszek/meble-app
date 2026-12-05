@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {compareRoomRevisions} from '../../sync/local-first-room-conflict.mjs';
+import {prepareApplicationRooms} from '../../sync/application-room-commit.mjs';
 const require=createRequire(import.meta.url),{ready}=require('../investor-list-delete-smoke.js'),{loadSmokeFiles}=require('../app-dev-smoke.js');
 test('P0-B room boundary: only independently changed heads with local work need a choice',()=>{
  const projectId='kitchen',head=(generation,marker)=>({projectId,generation,currentRevisionId:marker.repeat(32)});
@@ -49,4 +50,25 @@ test('P0-B room boundary: quote input joins detached rooms without creating an a
  assert.throws(()=>model.quoteSource('K',['room-wardrobe'],[kitchen,removed]),{code:'LF_QUOTE_ROOM_SCOPE_REQUIRED'});
  assert.throws(()=>model.quoteSource('K',['room-kitchen','foreign-room'],records),{code:'LF_QUOTE_ROOM_SCOPE_REQUIRED'});
  assert.throws(()=>model.quoteSource('K',['room-kitchen','room-kitchen'],records),{code:'LF_QUOTE_ROOM_SCOPE_REQUIRED'});
+});
+
+test('P0-B room boundary: restart offline keeps writes limited to the previously confirmed editor and room',async()=>{
+ const room={id:'kitchen',investorId:'investor',meta:{roomProject:{}}};
+ const editor={active:true,deviceId:'own',projectId:room.id,investorId:room.investorId,epoch:1};
+ const globals={head:{generation:1},model:{materials:[]}};
+ const payload={project:room};
+ const replica={version:3,base:{generation:1},editor,json:JSON.stringify({document:{payload},globals})};
+ const build=async()=>({document:{payload}});
+ const store={deviceId:'own',snapshot:async scope=>scope==='globals'?{}:{replica}};
+ const fc={roomProjectModel:{validate:()=>true},businessProjectContract:{build,dependencies:()=>[]},globalDataContract:{validateBundle(){}}};
+ const args={fc,store,getSync:()=>null,application:{rows:{fc_current_project_id_v1:room.id}},records:[room],declaredScopes:[room.id]};
+ const [operation]=await prepareApplicationRooms(args);
+ assert.equal(operation.scope,room.id);assert.equal(operation.expectedVersion,3);
+ assert.deepEqual(operation.editor,editor);assert.deepEqual(operation.value.globals,globals);
+ replica.editor={...editor,deviceId:'another'};
+ await assert.rejects(prepareApplicationRooms(args),{code:'LF_EDITOR_REQUIRED'});
+ replica.editor=editor;replica.base=null;
+ await assert.rejects(prepareApplicationRooms(args),{code:'LF_LOCAL_PROJECT_NOT_READY'});
+ replica.base={generation:1};replica.json=JSON.stringify({document:{payload:{project:{...room,investorId:'other'}}},globals});
+ await assert.rejects(prepareApplicationRooms(args),{code:'LF_LOCAL_PROJECT_NOT_READY'});
 });

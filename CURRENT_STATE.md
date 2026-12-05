@@ -1,5 +1,31 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — uruchamianie, odczyty Firestore i lokalna praca podczas limitu
+
+Pakiet roboczy łączy warstwy RYSUNKU z szybszym uruchamianiem i ograniczeniem odczytów. Przy odbiorze katalogu klient wykorzystuje lokalne rekordy z potwierdzonej rewizji, gdy zgadza się ich hash. Rewizja, właściciel, katalog i wynikowy komplet rekordów nadal przechodzą walidację, a publikacja wymaga pełnej kontroli z serwera. Odbiór kartotek współdzieli trwające zapytanie i rozpatruje kolejne zmiany według identyfikatorów kartotek. Niepewność, pierwsze uruchomienie i odzyskanie połączenia wymagają pełnego odczytu rejestru.
+
+Kontrolowany start sprawdza plik wejściowy. Instalacja, aktualizacja i nadawanie zaufania sprawdzają komplet plików. Service Worker nadal weryfikuje bajty każdego serwowanego zasobu. MAGAZYN i elementy obliczeniowe ROZRYSU oraz układ jego wydruku rozgrzewają się po uruchomieniu, trzema plikami na porcję. Pierwsze wejście przyspiesza to samo ładowanie. Wstecz przechodzi w obrębie aplikacji i zachowuje decyzję zapisu z „Wyjdź”. Odświeżenie działającej karty może przywrócić sesję po ponownej weryfikacji tego samego konta i profilu, w granicach pierwotnych pięciu minut bezczynności.
+
+Gotową aktualizację można uruchomić przyciskiem na ekranie Start. Niezatwierdzony formularz RYSUNKU wstrzymuje Wstecz i uruchamia ochronę przeglądarki przed przeładowaniem. Po fizycznym przeładowaniu odtwarzane są zatwierdzone szkice edycji z pamięci trwałej.
+
+Przy wyczerpaniu limitu zaufana instalacja korzysta z istniejącej kopii z potwierdzonym katalogiem. Zapis własnego pokoju korzysta ze zweryfikowanej tożsamości lokalnej blokady, pozostaje w kolejce i czeka na potwierdzenie serwera. Wstępna wycena offline ma osobny lokalny zapis. Brak własnej blokady wciąż blokuje edycję wspólnego pokoju.
+
+Osobny edytowalny szkic pokoju bez blokady pozostaje otwarty. Bieżące przechowywanie szkicu edycji korzysta z tego samego lokalnego obrazu co projekt. Taka sesja nie daje izolacji koniecznej do bezpiecznego stosowania kopii po powrocie synchronizacji.
+
+**Pomiary lokalne.** W emulatorze Firestore odczyt tej samej nowej rewizji po zmianie jednej pozycji wymagał 84 żądań odczytu dokumentu przy pełnym pobraniu oraz trzech przy ponownym użyciu zweryfikowanych rekordów. Próba syntetyczna Windows z testowym Auth mierzyła czas od kliknięcia logowania do gotowego Startu. Chrome pierwszy start 2,69 → 1,82 s, po odświeżeniu 1,91 → 1,77 s. Edge pierwszy start 2,40 → 2,08 s, po odświeżeniu 1,93 → 2,04 s. To pojedyncze próby. W tej samej wersji sprawdzenie pliku wejściowego trwało 4 ms w obu przeglądarkach, pełny odczyt pakietu 1,12 s w Chrome i 1,28 s w Edge. MAGAZYN dołączył sam po około 0,09–0,26 s od gotowego Startu. Dane nie obejmują rzeczywistego zużycia dziennej kwoty produkcyjnej.
+
+**Odbiór lokalny Windows.** Chrome 158.0.8127.89 i Edge 158.0.4370.61 w osobnych profilach z emulatorami Auth i Firestore. PASS dla niezależnych blokad, zapisu offline z restartem i potwierdzeniem po powrocie sieci, wstępnej wyceny offline oraz otwartej historii ofert z zachowaniem wcześniejszych kwot i zaznaczenia. Przypadek oferty potwierdził też powrót z odświeżenia bez okna Google oraz Wstecz w tej samej stronie. Po dodaniu ochrony formularza testy RYSUNKU przeszły 13/13 w Chrome. Test aktualizatora potwierdził, że przycisk działa po powrocie na Start. Pełny CI, wydanie i odbiór projektu Martiki pozostają otwarte.
+
+**Naprawa kontroli PR #202.** Pierwszy Preflight (#1456, HEAD `4c1311ad5df45c36072ca3a3d0e32917f1362698`) zatrzymał wydanie na czterech testach. Dwie izolowane atrapy runtime uzupełniono o rzeczywisty moduł historii i brakującą metodę zdarzeń. Test pustej instalacji rozróżnia odświeżenie działającej karty od wejścia przez nową nawigację, która wymaga zalogowania. Zachowano kontrole trwałości i izolacji inwestorów. Przydział CI wymaga wszystkich 73 przypadków P0-B, w tym wznowienia pracy offline wyłącznie na wcześniej potwierdzonym pokoju. Celowana powtórka przeszła w Chrome na Windows z jednorazową obsługą procesu przeglądarki zamiast linuksowego nadzoru. Przeszły też diagnostyka (10/10), odzyskiwanie (7/7), kontrola przydziału i granice pokoju (4/4). Zmiany dotyczą testów i dokumentacji. Wynik pełnego CI dla poprawionego pakietu wymaga oddzielnej weryfikacji.
+
+Preflight #1457 (HEAD `e2217313068742e06d6996beac67082396740d98`) potwierdził testy diagnostyki, odzyskiwania i przydziału. Test pustej instalacji wykonał odświeżenie i świeże wejście, jednak późniejszy dokument znalazł się pod kontrolą publicznego Service Workera, spoza podstawionego pakietu. Fixture zachowuje adres wymagany przez diagnostykę sesji i jawnie wyłącza rejestrację oraz użycie Service Workera w tym syntetycznym profilu. Osobne kontrole aktualizacji i offline nadal używają rzeczywistego workera.
+
+## 05.12.2026 — warstwy widoku RYSUNKU
+
+Menu Widok pozwala niezależnie ukryć moduły, panele oraz cokoły, blendy i boki. Blendy dowolne, boczne i podsufitowe, cokoły, boki obce i zakańczające dzielą warstwę. Na elewacji część wspólnego frontu zestawu znika razem z modułem, do którego należy. Filtry działają także po przejściu między rzutem a elewacją i dotyczą obrazu w edytorze.
+
+W Chrome na syntetycznym projekcie test przed zmianą wykazał brak osobnej warstwy wykończeń i niewidoczny bez przewijania przełącznik modułów przy obszarze 360 × 640 px. Po zmianie wszystkie przełączniki zmieściły się w menu, a zestaw RYSUNEK przeszedł 13/13, w tym sprawdzenie zestawu ze wspólnym frontem i niezmienności danych projektu.
+
 ## 05.12.2026 — preferencje stref i dekory wykończeń
 
 Zapis materiałów w WYWIADZIE oraz zbiorcze zastosowanie do istniejących elementów przechodzą przez transakcję roboczą LOCAL-FIRST. Poprzedni formularz uruchamiał zapis sesji poza transakcją, co dawało `SESSION_STORAGE_WRITE_FAILED`. Regresja wykazała brak transakcji na poprzedniej wersji i potwierdziła zapis po poprawce. Podgląd zmian pozostaje otwarty przy odmowie.

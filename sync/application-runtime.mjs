@@ -1,6 +1,7 @@
 // Normal-startup composition of the released LOCAL-FIRST components; inert import.
 import {resumeRoomBootRecovery} from './application-room-boot-recovery.mjs';
 import {installManualSync} from './application-manual-sync.mjs';
+import {installApplicationHistory} from './application-history.mjs';
 import {createP0BRuntime} from './application-p0b-runtime.mjs';
 import {completeMissingApplicationGlobals,emptyInstallationRows} from './application-initial-state.mjs';
 import {openLocalFirstStore} from './local-first-idb.mjs';
@@ -17,7 +18,7 @@ import {assertApplicationRelease,applicationP0BMode} from './application-release
 import {installLocalInvestorDeletion} from './application-investor-delete.mjs';
 import {copy,equal,assertEmulator,fail,safeError} from './local-first-values.mjs';
 export function startNormalEmulatorApplication(options){return startApplicationRuntime(options);}
-export async function startApplicationRuntime({window:w,writer,reader,name,ownerUid,boot,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,quoteReservationCandidate=false,emulatorCatalogWitness,onStage=()=>{},onDiagnostic=()=>{},onFailureQuiescent=()=>{}}){
+export async function startApplicationRuntime({window:w,writer,reader,name,ownerUid,boot,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,quoteReservationCandidate=false,emulatorCatalogWitness,allowQuotaOffline=false,quotaStartup=false,reconnectCloud,onStage=()=>{},onDiagnostic=()=>{},onFailureQuiescent=()=>{}}){
  const fc=w.FC,p0bEnabled=applicationP0BMode({release:deployment,window:w,name,ownerUid,p0bDemo,localOnly});
  if(quoteReservationCandidate&&(!p0bEnabled||!/^meble-lf-test-/.test(name)
   ||!['127.0.0.1','localhost'].includes(w.location.hostname)||writer&&writer.db.app.options.projectId!=='demo-meble-app'))
@@ -30,8 +31,11 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
  w.__FC_MAIN_ACCESS__.assert();
  const keys=applicationKeys(fc);
  onStage('checking-installation');const installation=await applicationInstallation({window:w,ownerUid,name,keys,sourceRead:boot?.readNative,heldRelease:boot?.release,release:deployment,migration:boot?.migration,p0bDemo:p0bEnabled});
- let store,sync,authority,boundary,deletion,p0b,manualSync,closed=false,authorityReady=false,incomingBlocked=false,recoveryReading=false,updateChecking=false;const states=[];let wakeHandovers=()=>{},wakeReceives=()=>{},stopPanelWake=()=>{};
- const state=(value,error)=>{try{onDiagnostic({ok:value.ok===true,code:error?.code||error?.message||value.code,
+ let store,sync,authority,boundary,deletion,p0b,manualSync,navigation,closed=false,authorityReady=false,incomingBlocked=false,recoveryReading=false,updateChecking=false;const states=[];let wakeHandovers=()=>{},wakeReceives=()=>{},stopPanelWake=()=>{};
+ const cloudOnline=()=>!!writer&&!closed&&w.navigator.onLine!==false&&!(allowQuotaOffline&&writer.quota?.deadline()>Date.now());
+ const offlineQuote=()=>w.navigator.onLine===false||allowQuotaOffline&&!cloudOnline();
+ const quotaFailure=result=>[result.code,result.reason,result.receiveFailure?.providerCode].includes('resource-exhausted');
+ const state=(value,error)=>{manualSync?.observe?.(value);try{onDiagnostic({ok:value.ok===true,code:error?.code||error?.message||value.code,
   projectTransferBlocked:value.scope==='project-transfer-blocked',...(value.receiveFailure?{receiveFailure:value.receiveFailure}:{})});}catch(_){}
  if(['LF_ACTIVE_FORM_PROTECTED','LF_ACTIVE_RAM_PROTECTED'].includes(value.code)||value.reason==='LF_P0B_DELETION_RECOVERY_REQUIRED')incomingBlocked=true;states.push(copy(value));if(states.length>12)states.shift();if(value.ok)wakeHandovers();else if(p0b&&['LF_EDITOR_CONFLICT','LF_P0B_EDITOR_CONFLICT','LF_ACK_UNRESOLVED'].includes(value.code))void p0b.canRecover(value).then(ok=>{if(ok&&w.document.body.dataset.businessState==='ready')return p0b.offerRecovery();}).catch(()=>{});};
  try{
@@ -39,9 +43,15 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
   if(!p0bEnabled&&await store.p0bRegistry())fail('LF_P0B_REGISTRY_REQUIRED');
   if(p0bEnabled){if(boot?.p0bDemo!==true)fail('LF_P0B_REGISTRY_REQUIRED');await store.exclusive(async()=>{if(deployment&&!await store.readApplication())await store.initializeApplication(installation.rows);await store.enterP0BRegistry(boot.p0bSource);});}
   const c=fc.globalDataContract,p=fc.businessProjectContract;
+  async function requireVerifiedCatalog(){
+   const snapshot=await store.snapshot('globals');
+   if(!boot?.restored||!snapshot.replica?.base||snapshot.replica.dirty||snapshot.operations.some(op=>op.phase!=='verified'))fail('LF_GLOBAL_DEPENDENCIES_UNCONFIRMED');
+   c.validateBundle(JSON.parse(snapshot.replica.json));
+  }
+  if(quotaStartup)await requireVerifiedCatalog();
   const emptyP0BGlobals=p0bEnabled&&Object.values(c.sources).flat().every(key=>boot.p0bSource?.[key]==null)&&boot.p0bSource?.fc_materials_v1==null;
   let globals=writer?createGlobalChannel({writer,reader,ownerUid,contract:c,factory:fc.firebaseGlobalTransport,store}):null;
-  if(p0bEnabled)p0b=await createP0BRuntime({window:w,writer,reader,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
+  if(p0bEnabled)p0b=await createP0BRuntime({window:w,writer,reader,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,cloudOnline,offlineQuote,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
   const channel=record=>p0b?p0b.project(record):createProjectChannel({writer,reader,ownerUid,deviceId:store.deviceId,projectId:record.id,investorId:record.investorId,
    pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals});
   const channels=[globals];
@@ -66,7 +76,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    incoming:next=>authority.incoming(next),refresh:()=>authority.refresh(),assertIdle:idle}):null;
   const local=createApplicationCommitter({store,globalContract:c,projectContract:p,localOnly,summarizeLocal:fc.projectModel?.summarizeProjectData,channel:scope=>JSON.parse(rows.fc_projects_v1||'[]').some(p=>p.id===scope)?{kind:'project'}:null});
   const verifiedEditors=new Map();
-  const handovers=createApplicationHandover({store,getSync:()=>sync,online:()=>!closed&&w.navigator.onLine!==false,onError:error=>state(safeError(error),error)});
+  const handovers=createApplicationHandover({store,getSync:()=>sync,online:cloudOnline,onError:error=>state(safeError(error),error)});
   async function ensureEditor(scope=w.localStorage.getItem('fc_current_project_id_v1'),{reopen=false}={}){
    if(!scope)fail('LF_PROJECT_CHANNEL_REQUIRED');
    if(p0b){const record=JSON.parse((await store.readApplication()).rows.fc_projects_v1||'[]').find(row=>row.id===scope);if(!record||record.investorId!==w.localStorage.getItem('fc_current_investor_v1'))fail('LF_APPLICATION_SCOPE_REFUSED');fc.roomProjectModel.validate(record);if(record.meta.roomProject.removed)fail('LF_ROOM_PROJECT_REMOVED');
@@ -79,7 +89,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    await handovers.pending(scope);
    const snap=await store.snapshot(scope), editor=snap.replica?.editor;
    const request=await store.pendingHandover(scope);
-   const online=sync&&w.navigator.onLine!==false;
+   const online=sync&&cloudOnline();
    if(editor?.handoverPending||request&&!reopen)fail('LF_HANDOVER_UNCERTAIN');
    if(request){
     if(online)await sync.recoverEditor(scope);
@@ -180,7 +190,8 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
   });authorityReady=true;
    const result=await sync.flush({forceProjects:false});
    // A project journal must remain accessible for local recovery.
-   if(!result.ok&&result.code!=='LF_PROJECT_OPERATION_PENDING'
+   if(!result.ok&&allowQuotaOffline&&quotaFailure(result)){await requireVerifiedCatalog();state(result);}
+   else if(!result.ok&&result.code!=='LF_PROJECT_OPERATION_PENDING'
     &&!(result.code==='LF_ACTIVE_RAM_PROTECTED'&&await authority.canResumeProtectedDraft({initial:true}))&&!await p0b?.canRecover(result))fail(result.code);
   }else authorityReady=true;
   if(!localOnly)onStage('initial-project-revisions');
@@ -227,11 +238,13 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    fc.localDeviceLabel=createLocalDeviceLabel({storage:w.localStorage,deviceId:store.deviceId,navigator:w.navigator,assertAccess(){
     if(closed)fail('LF_CLOSED');w.__FC_MAIN_ACCESS__.assert();
    }});
-   boundary=installApplicationWriteBoundary({window:w,authority,ensureEditor,localOnly,registry:p0bEnabled?'p0b-rooms-v1':undefined,onExit:deferHandover,preflightAcceptance:p0b?.preflightAcceptance,
-    onNavigation:()=>p0b?.reservationsViewChanged?.()});
-   manualSync=installManualSync({window:w,getSync:()=>sync,boundary,assertAccess:()=>{if(closed)fail('LF_CLOSED');w.__FC_MAIN_ACCESS__.assert();}});
+   boundary=installApplicationWriteBoundary({window:w,authority,ensureEditor,localOnly,registry:p0bEnabled?'p0b-rooms-v1':undefined,onExit:deferHandover,preflightAcceptance:p0bEnabled?scopes=>p0b.preflightAcceptance(scopes):undefined,
+    offlineQuote,onNavigation:()=>{p0b?.reservationsViewChanged?.();navigation?.update();}});
+   navigation=installApplicationHistory(w);
+   manualSync=installManualSync({window:w,getSync:()=>sync,boundary,assertAccess:()=>{if(closed)fail('LF_CLOSED');w.__FC_MAIN_ACCESS__.assert();},
+    cloudAvailable:()=>localOnly||cloudOnline(),reconnect:reconnectCloud&&(()=>{if(!cloudOnline()&&w.navigator.onLine!==false)return reconnectCloud();})});
    if(localOnly)deletion=installLocalInvestorDeletion({window:w,store,authority,boundary});
-   fc.applicationSyncActions.install(createApplicationActionBinding({window:w,authority,onExit:deferHandover,onClose:()=>{closed=true;sync?.close();deletion?.close();p0b?.close();manualSync?.close();boundary.close();}}));
+   fc.applicationSyncActions.install(createApplicationActionBinding({window:w,authority,onExit:deferHandover,onClose:()=>{closed=true;sync?.close();deletion?.close();p0b?.close();manualSync?.close();navigation?.close();boundary.close();}}));
    await p0b?.bind();
   };await bind();
   onStage('factory-catalog-additions');
@@ -267,14 +280,14 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
     if(closed||recoveryReading||updateChecking||authority.status().transactionPending||authority.status().incomingPending)fail('LF_APPLICATION_BUSY');
     recoveryReading=true;try{return await operation();}finally{recoveryReading=false;}
    },
-   status:()=>({state:closed?'locked':localOnly?'local-only':sync?'active':'offline',...(localOnly?{cloudConfirmed:false,writeCode:authority.status().lastCode}:{}),sourcePreserved:true,projectRecords:JSON.parse(authority.rows().fc_projects_v1||'[]').length,projectChannels:JSON.parse(authority.rows().fc_projects_v1||'[]').filter(p=>!!sync?.channel(p.id)).length,transactionPending:authority.status().transactionPending||boundary?.busy()===true,incomingPending:authority.status().incomingPending,states:copy(states)}),
+   status:()=>({state:closed?'locked':localOnly?'local-only':cloudOnline()?'active':'offline',...(!cloudOnline()?{cloudConfirmed:false,writeCode:authority.status().lastCode}:{}),sourcePreserved:true,projectRecords:JSON.parse(authority.rows().fc_projects_v1||'[]').length,projectChannels:JSON.parse(authority.rows().fc_projects_v1||'[]').filter(p=>!!sync?.channel(p.id)).length,transactionPending:authority.status().transactionPending||boundary?.busy()===true,incomingPending:authority.status().incomingPending,states:copy(states)}),
    async resume(next){
     if(localOnly){if(next?.localOwnerUid!==ownerUid||next.writer||next.reader)fail('LF_LOCAL_SYNC_NOT_AUTHORIZED');w.__FC_MAIN_ACCESS__.assert();const wasClosed=closed;authority.resume(ownerUid);closed=false;if(wasClosed)await bind();return;}
     if(assertApplicationConnection(next.writer).uid!==ownerUid||assertApplicationConnection(next.reader).uid!==ownerUid)fail('LF_APPLICATION_OWNER_CHANGED');
     if(p0bEnabled){assertP0BConnection(next.writer);assertP0BConnection(next.reader);}
     const wasClosed=closed;await sync?.close();p0b?.close();verifiedEditors.clear();writer=next.writer;reader=next.reader;authority.resume(ownerUid);closed=false;if(authority.status().incomingPending)await authority.refresh();
     globals=createGlobalChannel({writer,reader,ownerUid,contract:c,factory:fc.firebaseGlobalTransport,store});
-    if(p0bEnabled)p0b=await createP0BRuntime({window:w,writer,reader,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
+    if(p0bEnabled)p0b=await createP0BRuntime({window:w,writer,reader,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,cloudOnline,offlineQuote,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
     const channels=[globals,...JSON.parse(authority.rows().fc_projects_v1||'[]').map(channel)];
     sync=createApplicationReplication({store,channels,globalContract:c,projectContract:p,summarizeLocal:fc.projectModel?.summarizeProjectData,eventTarget:w,quota:writer.quota,ownsChannels:true,online:()=>!closed&&w.navigator.onLine!==false,onState:state,
      projectRows:p0b?.projectRows,discovery:p0b?.discovery||createEmulatorProjectDiscovery({writer,reader,ownerUid,deviceId:store.deviceId,pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals}),
@@ -287,11 +300,11 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
      &&!(result.code==='LF_ACTIVE_RAM_PROTECTED'&&await authority.canResumeProtectedDraft())&&!await p0b?.canRecover(result)){state(result);fail(result.code);}
     await handovers.resume(projectScopes());if(p0b)void p0b.offerRecovery();
    },
-   close(){closed=true;sync?.close();deletion?.close();p0b?.close();manualSync?.close();boundary.close();authority.close();w.removeEventListener('online',reconnected);w.removeEventListener('meble-sync-authorized',authorized);w.removeEventListener('meble-sync-unconfirmed',unconfirmed);w.removeEventListener('click',wakeReceive,true);stopPanelWake();},
-   async dispose(){closed=true;stopPanelWake();await sync?.close();deletion?.close();p0b?.close();manualSync?.close();boundary?.close();authority?.close();store.close();await installation.release();}});
+   close(){closed=true;sync?.close();deletion?.close();p0b?.close();manualSync?.close();navigation?.close();boundary.close();authority.close();w.removeEventListener('online',reconnected);w.removeEventListener('meble-sync-authorized',authorized);w.removeEventListener('meble-sync-unconfirmed',unconfirmed);w.removeEventListener('click',wakeReceive,true);stopPanelWake();},
+   async dispose(){closed=true;stopPanelWake();await sync?.close();deletion?.close();p0b?.close();manualSync?.close();navigation?.close();boundary?.close();authority?.close();store.close();await installation.release();}});
  }catch(error){
    closed=true;stopPanelWake();let quiet=true;try{await sync?.close();}catch(_){quiet=false;}
-  for(const stop of [()=>p0b?.close(),()=>deletion?.close(),()=>manualSync?.close(),()=>boundary?.close(),()=>authority?.close(),()=>store?.close(),()=>installation.release()])try{await stop();}catch(_){quiet=false;}
+  for(const stop of [()=>p0b?.close(),()=>deletion?.close(),()=>manualSync?.close(),()=>navigation?.close(),()=>boundary?.close(),()=>authority?.close(),()=>store?.close(),()=>installation.release()])try{await stop();}catch(_){quiet=false;}
   if(quiet)onFailureQuiescent();throw error;
  }
 }

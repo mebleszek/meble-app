@@ -3,7 +3,7 @@
  'use strict';
  const FC=window.FC=window.FC||{},marker='meble-pending-update-v1',protocol=1;
  const validVersion=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
- let started=false;
+ let started=false,onStart=true,restoreCandidate=()=>{};
  const rpc=(worker,message,onProgress)=>new Promise(resolve=>{
   const c=new MessageChannel();
   const finish=value=>{clearTimeout(timer);c.port1.close();resolve(value);};
@@ -85,7 +85,7 @@
   notice.append(status,update,later,progress);document.body.appendChild(notice);
   const show=(message,actions=true)=>{
    clearTimeout(hideTimer);progress.hidden=true;
-   status.textContent=message;notice.hidden=false;update.hidden=later.hidden=!actions;
+   status.textContent=message;notice.hidden=actions&&!onStart;update.hidden=later.hidden=!actions;
   };
   const showFiles=(title,done,total)=>{
    clearTimeout(hideTimer);
@@ -104,9 +104,14 @@
    INSTALL_UNCONFIRMED:'Instalator nie potwierdził aktualizacji. Spróbuj ponownie.',
    UPDATE_APP_BUSY:busyMessage,UPDATE_LOGIN_REQUIRED:'Otwórz aplikację i zaloguj się, aby bezpiecznie zainstalować aktualizację.',APP_BUSY:busyMessage,LF_ACTIVE_RAM_PROTECTED:busyMessage,LF_ACTIVE_FORM_PROTECTED:busyMessage
   };
+  restoreCandidate=()=>{
+   if(installing||!candidate||candidate.version===dismissed)return;
+   if(!onStart&&!update.hidden)notice.hidden=true;
+   else if(onStart&&notice.hidden)show('Nowa wersja gotowa.');
+  };
   later.addEventListener('click',()=>{dismissed=candidate?.version;notice.hidden=true;});
   update.addEventListener('click',async()=>{
-   if(installing||!candidate)return;
+   if(!onStart||installing||!candidate)return;
    if(navigator.onLine===false){show(messages.OFFLINE);return;}
    const target=candidate;
    if(target.protocol!==protocol||typeof FC.applicationStartup?.prepareClientUpdate!=='function'){
@@ -235,6 +240,6 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void check();});
   await Promise.all([confirmInstalled(),check()]);
  }
- FC.offlineUpdate={start};
+ FC.offlineUpdate={start,workspaceChanged(atStart){if(onStart!==atStart){onStart=atStart;restoreCandidate();}}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void start(),{once:true});else void start();
 })();

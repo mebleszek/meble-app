@@ -61,18 +61,45 @@
     }
     Node.prototype.appendChild=function(node){return intercepted(this,node,null);};
     Node.prototype.insertBefore=function(node,before){return intercepted(this,node,before);};
+    async function batch(manifest,width=8,onExecuted=()=>{}){
+      // Bounded parallel fetch; evaluation stays in manifest order.
+      let cursor=0;
+      await Promise.all(Array.from({length:width},async()=>{while(cursor<manifest.length){const entry=manifest[cursor++];await code(entry.src);}}));
+      for(const entry of manifest){
+        assertAccess();const script=document.createElement('script');script.src=entry.src;script.async=false;
+        script.setAttribute('data-load-group',entry.group);document.head.appendChild(script);await tasks.get(script);
+        // Resume interrupted local deletion before a business initializer can
+        // observe a partial multi-key state.
+        if(entry.src.split('?')[0]==='js/app/investor/investor-deletion.js')await FC.investorDeletion.resumePending();
+        onExecuted();
+      }
+    }
+    function background(manifest){
+      let pending,urgent=false,index=0;
+      const yieldToUi=()=>new Promise(resolve=>setTimeout(resolve,0));
+      function prepare(prioritize=true){
+        if(prioritize)urgent=true;
+        if(index===manifest.length)return;
+        return pending||=(async()=>{
+          while(index<manifest.length){
+            if(!urgent)await yieldToUi();
+            await batch(manifest.slice(index,index+3),3,()=>{index++;});
+          }
+        })().finally(()=>{pending=null;});
+      }
+      return {prepare,warm:()=>{setTimeout(()=>{if(!aborted)void prepare(false)?.catch(onFailure);},0);}};
+    }
     return {
       async start(manifest){
-        // Bounded parallel fetch; evaluation stays in the exact manifest order.
-        let cursor=0;
-        await Promise.all(Array.from({length:8},async()=>{while(cursor<manifest.length){const entry=manifest[cursor++];await code(entry.src);}}));
-        for(const entry of manifest){
-          assertAccess();const script=document.createElement('script');script.src=entry.src;script.async=false;
-          script.setAttribute('data-load-group',entry.group);document.head.appendChild(script);await tasks.get(script);
-          // Finish an authorized interrupted local deletion before any project,
-          // recovery or default initializer can observe a partial multi-key state.
-          if(entry.src.split('?')[0]==='js/app/investor/investor-deletion.js')await FC.investorDeletion.resumePending();
-        }
+        let view,restored;try{
+          view=JSON.parse(window.localStorage.getItem('fc_ui_v1')||'null');
+          const restoreKey=FC.applicationRegistry?.id==='p0b-rooms-v1'?'fc_p0b_rooms_reload_restore_v1':'fc_reload_restore_v1';
+          restored=JSON.parse(window.sessionStorage.getItem(restoreKey)||'null')?.uiState;
+        }catch(_){}
+        const needsFeatures=[restored,view].some(state=>['magazyn','rozrys','wycena'].includes(state?.activeTab)||state?.workMode==='workshopServices');
+        const supplemental=entry=>!needsFeatures&&(entry.group==='optimizer-and-stock'||entry.src.split('?')[0]==='js/app/rozrys/rozrys-print-layout.js');
+        FC.businessFeatures=background(manifest.filter(supplemental));
+        await batch(manifest.filter(entry=>!supplemental(entry)));
       },
       abort(){aborted=true;controller.abort();}
     };

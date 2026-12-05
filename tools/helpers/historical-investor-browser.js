@@ -2,7 +2,7 @@
 // Disposable mobile Chromium profile owned by empty-installation-browser-smoke.
 // Historical RAW is seeded only in this synthetic fixture, never owner storage.
 const assert=require('node:assert/strict');
-async function exerciseHistoricalInvestors({evaluate,tap,until,settle,send,login,fill}){
+async function exerciseHistoricalInvestors({evaluate,tap,until,reloadActiveDocument,openFromAddress,login,fill}){
   await evaluate(`(()=>{
     const fc=window.FC;if(fc.session.active||uiState.entry!=='investorsList')throw Error('Historical fixture requires closed context');
     const rows=JSON.parse(localStorage.getItem('fc_projects_v1'));
@@ -32,8 +32,7 @@ async function exerciseHistoricalInvestors({evaluate,tap,until,settle,send,login
       await login();await until('__FC_MAIN_ACCESS__.isValid()','historical reauthentication');
     }
     if(phase==='document-restart'){
-      await settle();await send('Page.reload',{ignoreCache:true});await until('document.body?.dataset.authState==="unauthenticated"','historical restart requires login');
-      await login();await until('document.body?.dataset.businessState==="ready"','historical restart business ready');
+      await reloadActiveDocument('historical document reload resumes authorization');
     }
     if(await evaluate('uiState.entry!=="investorsList"')){
       await tap('#openFurnitureProjectsBtn');await until('uiState.entry==="modeHub"','restart furniture hub');
@@ -54,9 +53,9 @@ async function exerciseHistoricalInvestors({evaluate,tap,until,settle,send,login
     }
   }
   console.log('PASS native historical/new investor Open, one activation, unchanged RAW, Exit/reopen, logout/reauth and document restart');
-  await exerciseLegacyMetadataOwners({evaluate,tap,until,settle,send,login,fill});
+  await exerciseLegacyMetadataOwners({evaluate,tap,until,openFromAddress,login,fill});
 }
-async function exerciseLegacyMetadataOwners({evaluate,tap,until,settle,send,login,fill}){
+async function exerciseLegacyMetadataOwners({evaluate,tap,until,openFromAddress,login,fill}){
   const oldIds=await evaluate('window.FC.investors.readAll().map(inv=>inv.id)');assert.equal(oldIds.length,2);
   // Create a real third investor through the existing form/confirmation. Then
   // seed the exact pre-metadata shape only in this disposable test profile.
@@ -71,7 +70,7 @@ async function exerciseLegacyMetadataOwners({evaluate,tap,until,settle,send,logi
   for(const phase of ['legacy-first-open','legacy-logout','legacy-restart']){
     if(phase==='legacy-logout'){await tap('#main-signout');await until('!__FC_MAIN_ACCESS__.isValid()','legacy logout');await login();await until('__FC_MAIN_ACCESS__.isValid()','legacy login');}
     if(phase==='legacy-restart'){
-      await settle();await send('Page.reload',{ignoreCache:true});await until('document.body?.dataset.authState==="unauthenticated"','legacy cold document login');await login();await until('document.body?.dataset.businessState==="ready"','legacy document ready');
+      await openFromAddress('legacy app opened from address');
       if(await evaluate('uiState.entry!=="investorsList"')){await tap('#openFurnitureProjectsBtn');await until('uiState.entry==="modeHub"','legacy hub');await tap('#modeHubRoot [data-action="open-investors-list"]');await until('uiState.entry==="investorsList"','legacy list');}
     }
     for(const id of ids){

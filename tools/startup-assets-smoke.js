@@ -50,6 +50,20 @@ async function scriptCases(){
  waiting.splice(0).reverse().forEach(fn=>fn());await flush();waiting.splice(0).reverse().forEach(fn=>fn());await many;
  assert.equal(peak,8);assert.deepEqual(ordered.w.evalLog,Array.from({length:11},(_,i)=>i));
  console.log('PASS eight fetches maximum and exact manifest execution order');
+ const requests=[];
+ const warmed=fixture(async url=>{const name=new URL(url).pathname.split('/').at(-1);requests.push(name);return new Response('window.evalLog.push('+JSON.stringify(name)+')');});
+ await warmed.loader.start([...manifest,
+  {src:'js/one.js',group:'optimizer-and-stock'},{src:'js/two.js',group:'optimizer-and-stock'},
+  {src:'js/app/rozrys/rozrys-print-layout.js',group:'rozrys-shared'},{src:'js/three.js',group:'optimizer-and-stock'}]);
+ assert.deepEqual(requests,['held.js'],'No optional scripts compete with Start');
+ warmed.w.FC.businessFeatures.warm();
+ await warmed.advance(0);await warmed.advance(0);
+ const firstEntry=warmed.w.FC.businessFeatures.prepare();
+ assert.equal(warmed.w.FC.businessFeatures.prepare(),firstEntry,'First entry shares the running background load');
+ await warmed.advance(0);await firstEntry;
+ assert.deepEqual(warmed.w.evalLog,['held.js','one.js','two.js','rozrys-print-layout.js','three.js']);
+ assert.equal(requests.length,5,'No duplicate supplemental fetch');
+ console.log('PASS background warm-up starts without a click and early navigation shares the same ordered load');
 }
 async function styleCases(){
  for(const succeeds of [false,true]){

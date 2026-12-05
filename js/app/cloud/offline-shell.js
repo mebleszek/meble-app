@@ -27,25 +27,34 @@
       inspect();
     });
   }
-  FC.offlineShell={async prepare(){
+  FC.offlineShell={async prepare({startup=false}={}){
     if(!navigator.serviceWorker||!window.isSecureContext)throw Error('OFFLINE_SHELL_UNAVAILABLE');
     const script=new URL('offline-worker.js',document.baseURI),scope=new URL('./',document.baseURI);
-    let existing=null;
-    if(navigator.onLine===false){existing=await navigator.serviceWorker.getRegistration(scope.href);if(!existing?.active)throw Error('OFFLINE_SHELL_UNCONFIRMED');}
+    let existing=await navigator.serviceWorker.getRegistration?.(scope.href);
+    if(navigator.onLine===false){if(!existing?.active)throw Error('OFFLINE_SHELL_UNCONFIRMED');}
     else{
-      const registered=await navigator.serviceWorker.register(script,{scope:scope.pathname,updateViaCache:'none'});
+      const registered=existing||await navigator.serviceWorker.register(script,{scope:scope.pathname,updateViaCache:'none'});
       if(registered&&registered.scope!==scope.href)throw Error('OFFLINE_SHELL_UNCONFIRMED');
+      existing=registered;
       if(registered&&!registered.active){
         await firstActivation(registered,script);
-        existing=registered;
       }
     }
     let deadline;const registration=existing||await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('OFFLINE_SHELL_UNCONFIRMED')),30000);})]).finally(()=>clearTimeout(deadline)),worker=registration.active;
     if(!worker||registration.scope!==scope.href||worker.scriptURL!==script.href)throw Error('OFFLINE_SHELL_UNCONFIRMED');
+    // Installation verifies the entire package before activation. On a
+    // controlled startup check the entry point; fetch still verifies every
+    // served file. Trust enrollment and update verification stay exhaustive.
+    const controlledStartup=startup&&navigator.serviceWorker.controller===worker&&worker.state==='activated';
     return new Promise((resolve,reject)=>{
       const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject(Error('OFFLINE_SHELL_UNCONFIRMED'));},30000);
-      channel.port1.onmessage=event=>{clearTimeout(timer);channel.port1.close();event.data?.complete===true&&/^[a-f0-9]{64}$/.test(event.data.version||'')?resolve(event.data):reject(Error('OFFLINE_SHELL_INCOMPLETE'));};
-      worker.postMessage({type:'VERIFY_STATIC_SHELL'},[channel.port2]);
+      channel.port1.onmessage=event=>{
+        clearTimeout(timer);channel.port1.close();
+        const valid=controlledStartup?event.data?.ready===true&&navigator.serviceWorker.controller===worker:event.data?.complete===true;
+        if(valid&&/^[a-f0-9]{64}$/.test(event.data.version||''))resolve(event.data);
+        else reject(Error('OFFLINE_SHELL_INCOMPLETE'));
+      };
+      worker.postMessage({type:controlledStartup?'CHECK_ACTIVE_STATIC_SHELL':'VERIFY_STATIC_SHELL'},[channel.port2]);
     });
   }};
 })();

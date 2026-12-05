@@ -57,7 +57,13 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
  // Only these scenarios may spend more than the normal deadline reading them;
  // successful server reads must keep the unchanged no-progress watchdog alive.
  const startupTimeout=currentFactoryCatalogs?150000:60000;
- async function login(d){await d.page.evaluate(()=>window.normalReleaseReady);await d.page.evaluate(()=>{window.normalStartupWait=null;});await d.page.click('#auth-google');try{await d.page.waitForFunction(startupReady,{idleMs:30000},{timeout:startupTimeout});}catch(error){throw Error('Login phase '+JSON.stringify(await d.page.evaluate(()=>({state:document.body.dataset,phase:window.FC.applicationStartup?.inspect(),connectionError:window.normalConnectionError,rpc:window.normalRpcTimeline,pendingRpc:window.normalPendingRpc,sdkErrors:window.normalSdkErrors,held:window.normalHeldRead===true}))));}
+ async function login(d){
+  await d.page.evaluate(()=>window.normalReleaseReady);
+  await d.page.evaluate(()=>{window.normalStartupWait=null;});
+  const google=d.page.locator('#auth-google:enabled:visible');
+  await google.or(d.page.locator('body[data-business-state="ready"],body[data-auth-state="error"]')).first().waitFor({state:'visible',timeout:startupTimeout});
+  if(await google.isVisible())await google.click();
+  try{await d.page.waitForFunction(startupReady,{idleMs:30000},{timeout:startupTimeout});}catch(error){throw Error('Login phase '+JSON.stringify(await d.page.evaluate(()=>({state:document.body.dataset,phase:window.FC.applicationStartup?.inspect(),connectionError:window.normalConnectionError,rpc:window.normalRpcTimeline,pendingRpc:window.normalPendingRpc,sdkErrors:window.normalSdkErrors,held:window.normalHeldRead===true}))));}
   if(await d.page.evaluate(()=>document.body.dataset.authState==='error')){
    const evidence=await d.page.evaluate(async name=>{
     const status={state:{...document.body.dataset},error:document.getElementById('auth-error')?.textContent};

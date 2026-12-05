@@ -20,12 +20,12 @@ function connectionSdk(w,trustedUid='synthetic-phone-owner'){
  };
  return sdk;
 }
-function startup(w,connect){
+function startup(w,connect,{restored=false}={}){
  const calls={connections:0,runtime:0,resumes:0,context:null,authorized:false};w.location.hostname='localhost';
  const source=fs.readFileSync('js/app/cloud/application-bootstrap.js','utf8').replace(/\bimport\(/g,'loadModule(');
  new Function('window','document','localStorage','location','navigator','loadModule',source)(w,w.document,w.localStorage,w.location,w.navigator,async file=>{
-  if(file==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({})};
-  if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async()=>{calls.runtime++;return {status:()=>({state:'active'}),async resume(){calls.resumes++;}};}};
+  if(file==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({restored})};
+  if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async options=>{calls.runtime++;calls.localFallback=options.quotaStartup&&!options.writer;return {status:()=>({state:options.writer?'active':'offline'}),close(){},async resume(){calls.resumes++;}};}};
   if(['./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
   throw Error('UNEXPECTED_STARTUP_MODULE');
  });
@@ -127,8 +127,23 @@ async function main(){
  }finally{trusted.close();}
  let foreignCalls;const foreign=world(phone.shared,null,{realAuth:true,beforeMain(w){const sdk=connectionSdk(w,'foreign-owner');foreignCalls=startup(w,input=>connect({window:w,...input,sdk}));}});
  try{await until(()=>foreign.w.FC.applicationStartup.diagnostics().firstError);assert.equal(foreign.w.FC.applicationStartup.diagnostics().firstError.code,'LF_SYNC_AUTH_OWNER_MISMATCH');assert.equal(foreign.ready(),false);assert.equal(foreignCalls.runtime,0);assert.equal(foreign.logins,0);}
- finally{phone.close();foreign.close();}
+ finally{foreign.close();}
  console.log('PASS trusted cold phone has no main Auth/lease, obtains its own current same-owner cloud grant, preserves offline/local policy');
+ for(const [restored,code,allowed]of [[true,'resource-exhausted',true],[false,'resource-exhausted',false],[true,'permission-denied',false]]){
+  let localCalls;
+  const limited=world(phone.shared,null,{realAuth:true,beforeMain(w){
+   localCalls=startup(w,async()=>{throw Object.assign(Error(code),{code});},{restored});
+  }});
+  try{
+   await until(()=>limited.w.FC.applicationStartup.diagnostics().firstError);
+   assert.equal(limited.w.FC.applicationStartup.diagnostics().firstError.code,code);
+   if(allowed){await until(()=>limited.ready());assert.equal(localCalls.localFallback,true);}
+   else{assert.equal(localCalls.runtime,0);assert.equal(limited.ready(),false);}
+   assert.equal(limited.logins,0);
+  }finally{limited.w.FC.applicationStartup.close();limited.close();}
+ }
+ phone.close();
+ console.log('PASS quota permits only a restored trusted installation to start locally; access denial and a new installation still refuse');
 }
 if(require.main===module)main().catch(error=>{console.error(error.stack);process.exitCode=1;});
 module.exports={connectionSdk,main};
