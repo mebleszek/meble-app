@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 06.12.2026 — zwykła sesja lokalna przy niedostępnej synchronizacji
+
+Zwykłe logowanie Google dopuszcza dostęp lokalny podczas tymczasowego braku odpowiedzi Firestore lub wyczerpania jego limitu. Wymaga tego samego konta, istniejącego potwierdzonego profilu i zweryfikowanej kopii lokalnej. „Zaufany” nadal zmienia zasady podtrzymania sesji. Zwykła sesja zachowuje limit pięciu minut bezczynności. Potwierdzona odmowa chmurowa blokuje także kolejne próby lokalne tego konta, aż serwer ponownie potwierdzi dostęp. Nowy profil potrzebuje pierwszego potwierdzenia online.
+
+Tryb lokalny zachowuje dotychczasowe zasady blokad pokoi. Można zapisać zmiany we własnym, wcześniej potwierdzonym pokoju. Zapis czeka na ponowne potwierdzenie dostępu i tej samej operacji w Firestore. Testy celowane objęły nowe i obce konto, bezczynność, odmowę po poprzednim potwierdzeniu i zwykły powrót z odświeżenia. Lokalny Preflight przeszedł 807/807 kontroli składni oraz kontrole zależności, pamięci i kolejności ładowania.
+
+**Windows, Chrome 158.0.8127.89, syntetyczny profil z emulatorami Auth i Firestore.** Po uruchomieniu profilu online ponowne logowanie Google przy wymuszonym resource-exhausted otworzyło kopię z wyłączonym „Zaufany”. Dwie ściany i położenie szafki zapisano lokalnie. Odświeżenie wróciło do RYSUNKU z tymi samymi danymi i tą samą pozycją w kolejce. Po powrocie synchronizacji ta pozycja uzyskała potwierdzenie automatycznie. „Wyjdź” zwolniło własną blokadę, a wylogowanie zakończyło dostęp. Wynik 1/1 PASS. Pierwszą próbę przerwała błędna asercja testowa, która wymagała aktywnego formularza po zapisie. RYSUNEK i oczekujący zapis były widoczne.
+
 ## 05.12.2026 — lokalny start zaufanego profilu przy wyczerpanym limicie Firestore
 
 Zaufany profil otwiera istniejący obraz IndexedDB po potwierdzeniu właściciela, profilu i lokalnego pakietu aplikacji. Sprawdzanie dostępu do chmury zaczyna się po uruchomieniu interfejsu. W czasie wyczerpania limitu pasek aplikacji pokazuje tryb lokalny, a przerwy między kolejnymi próbami połączenia rosną do pięciu minut. Ponowna autoryzacja w chmurze poprzedza odbiór i potwierdzanie zapisów z trwałej kolejki. Nadal obowiązuje istniejące grupowanie zapisów projektów.

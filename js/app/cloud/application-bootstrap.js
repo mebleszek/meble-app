@@ -119,7 +119,7 @@
  }
  function diagnosticState(value){
   const failure=value.receiveFailure;
-  if((value.code==='resource-exhausted'||failure?.providerCode==='resource-exhausted')&&trustedLocal())delayQuotaRetry();
+  if((value.code==='resource-exhausted'||failure?.providerCode==='resource-exhausted')&&localAccessReady())delayQuotaRetry();
   if(!firstReceiveFailure&&value.ok===false&&receiveChannels.has(failure?.channel)&&receivePhases.has(failure?.phase)){
    firstReceiveFailure=Object.freeze({stage:diagnosticStage(stage),code:errorCode(value),channel:failure.channel,phase:failure.phase,
     providerCode:providerCodes.has(failure.providerCode)?failure.providerCode:null});
@@ -134,8 +134,10 @@
  function setStage(value){stage=value;if(value==='initial-project-revisions'&&transferStatus==='not-started')transferStatus='checking';}
  const note=error=>{recordFailure(error);lastLocation=String(error?.stack||'').match(/\/(?:sync|js\/app\/cloud)\/[a-z0-9/-]+\.(?:mjs|js):[0-9]+/)?.[0]||null;lastError=/^(?:(?:LF_|GLOBAL_|AUTH_|LOCAL_)[A-Z0-9_]+|auth\/[a-z-]+)$/.test(error?.code||error?.message||'')?(error.code||error.message):'LF_STARTUP_UNCONFIRMED';};
  let release=null,configuring=null,recoveryQuiescent=false,resetPending=false,clientUpdating=false;
- const trustedLocal=()=>lastContext?.localAccess?.mode==='trusted'&&(boot?.restored||!!runtime);
- const prefersLocalStart=context=>boot?.restored===true&&!boot.localOnly&&!configuration?.firstCatalogSync&&context?.localAccess?.mode==='trusted';
+ const canResumeCopy=()=>!!configuration&&!boot?.localOnly&&!configuration.firstCatalogSync&&(boot?.restored===true||!!runtime);
+ const localAccessReady=()=>canResumeCopy()&&['trusted','desktop'].includes(lastContext?.localAccess?.mode);
+ const prefersLocalStart=context=>canResumeCopy()&&(context?.localAccess?.mode==='trusted'||context?.localAccess?.existingCopyOnly===true);
+ const temporaryCloudFailure=error=>['resource-exhausted','unavailable','deadline-exceeded'].includes(error?.code||error?.message);
  let quotaOfflineUntil=0,quotaRetry,quotaDelay=0;
  function delayQuotaRetry(){
   if(quotaRetry)return;
@@ -153,12 +155,16 @@
    const {ownerUid}=context;lastContext=context;
    if(configuring)await configuring;await deployment();
    if(localStorage.getItem('meble_application_authority_v1')&&!configuration)throw Error('LF_APPLICATION_RUNTIME_REQUIRED');
-   if(!configuration||runtime||boot)return;
+   if(context.localAccess?.existingCopyOnly&&!configuration)throw Object.assign(Error('LOCAL_ACCESS_UNCONFIRMED'),{code:'LOCAL_ACCESS_UNCONFIRMED'});
+   if(!configuration||runtime||boot){
+    if(context.localAccess?.existingCopyOnly&&!canResumeCopy())throw Object.assign(Error('LOCAL_ACCESS_UNCONFIRMED'),{code:'LOCAL_ACCESS_UNCONFIRMED'});
+    return;
+   }
    stage='preparing-source';
    if(configuration.localOnly===true)await import('../project/project-export-contract.js');
    await import('./global-data-contract.js');
    const {prepareApplicationBoot}=await import('../../../sync/application-boot.mjs');
-   try{boot=await prepareApplicationBoot({window,ownerUid,name:configuration.name,release,localOnly:configuration.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true});stage='source-ready';}catch(error){if((error.code||error.message)==='LF_LOCAL_RESET_INTERRUPTED'){resetPending=true;recoveryQuiescent=true;}note(error);throw error;}
+   try{boot=await prepareApplicationBoot({window,ownerUid,name:configuration.name,release,localOnly:configuration.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,existingCopyOnly:context.localAccess?.existingCopyOnly===true});stage='source-ready';}catch(error){if((error.code||error.message)==='LF_LOCAL_RESET_INTERRUPTED'){resetPending=true;recoveryQuiescent=true;}note(error);throw error;}
   },
   async start(context){
    const {ownerUid,authSession,lease}=context;lastContext=context;
@@ -166,17 +172,27 @@
    if(!release)demo();if(['active','local-only'].includes(runtime?.status().state)){if(!boot?.localOnly&&context.lease!==boundLease)await fc.applicationStartup.refresh(context);return runtime;}if(starting)return starting;
    recoveryQuiescent=false;stage='opening-runtime';starting=(async()=>{
     for(const file of ['global-data-contract','cloud-pilot-contract','firebase-global-transport'])await import('./'+file+'.js');
-    if(!boot?.localOnly&&navigator.onLine===false&&context.renewLease)throw Error('AUTH_ACCESS_UNCONFIRMED');
-    const allowQuotaOffline=prefersLocalStart(context);
+    let allowQuotaOffline=prefersLocalStart(context);
+    if(!boot?.localOnly&&navigator.onLine===false&&context.renewLease&&!allowQuotaOffline)throw Error('AUTH_ACCESS_UNCONFIRMED');
     let connections={};
     if(!boot?.localOnly&&!allowQuotaOffline&&navigator.onLine!==false){
-     stage='authorizing-cloud';connections=await connect(context);
+     stage='authorizing-cloud';
+     try{connections=await connect(context);}
+     catch(error){
+      if(!localAccessReady()||!temporaryCloudFailure(error))throw error;
+      context.localAccess.assert();note(error);delayQuotaRetry();allowQuotaOffline=true;
+     }
     }
     stage='binding-runtime';
     connectionsActive=connections;
-    if(runtime){if(boot?.localOnly)await runtime.resume({localOwnerUid:ownerUid});else if(navigator.onLine!==false)await runtime.resume(connections);boundLease=context.lease;return runtime;}
+    if(runtime){
+     if(boot?.localOnly)await runtime.resume({localOwnerUid:ownerUid});
+     else if(allowQuotaOffline)await runtime.resumeSavedCopy(ownerUid);
+     else if(navigator.onLine!==false)await runtime.resume(connections);
+     boundLease=context.lease;return runtime;
+    }
     const {startApplicationRuntime}=await import('../../../sync/application-runtime.mjs');
-    runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:setStage,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:trustedLocal,
+    runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:setStage,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:localAccessReady,
      reconnectCloud:()=>{
       if(Date.now()<quotaOfflineUntil)throw Object.assign(Error('resource-exhausted'),{code:'resource-exhausted'});
       return fc.applicationStartup.refresh();
@@ -220,7 +236,7 @@
   },
   hasLocalFirst(){return !!configuration&&!!boot;},
   prefersLocalStart(){return prefersLocalStart(lastContext);},
-  connectAfterLocalStart(){if(prefersLocalStart(lastContext)&&!document.hidden)reconnect();},
+  connectAfterLocalStart(){if(runtime?.status().state==='offline'&&localAccessReady()&&!document.hidden)reconnect();},
   errorCode,
   recordFailure(error,at){recordFailure(error,at==='starting-local-first'?stage:at);},
   inspectGlobalConsistency,
@@ -256,7 +272,7 @@
     window.__FC_MAIN_ACCESS__.assert();context.localAccess?.assert();lastContext=context;
     stage='reconnect-auth';const next=await connect(context);window.__FC_MAIN_ACCESS__.assert();stage='reconnect-runtime';const old=connectionsActive;try{await runtime.resume(next);}finally{connectionsActive=next;await old?.retire?.();}boundLease=context.lease;lastError=null;stage='ready';
     clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;quotaDelay=0;
-   }catch(error){if((error.code||error.message)==='resource-exhausted')delayQuotaRetry();note(error);throw error;}})().finally(()=>{refreshing=null;});return refreshing;
+   }catch(error){if(temporaryCloudFailure(error)&&localAccessReady())delayQuotaRetry();note(error);throw error;}})().finally(()=>{refreshing=null;});return refreshing;
   },
   close(){clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;quotaDelay=0;runtime?.close();void connectionsActive?.logout?.();}
  };

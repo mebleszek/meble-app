@@ -204,9 +204,9 @@ const authVersions=Object.freeze({
   "js/app/cloud/auth-access-gate.js": "20261113_incremental_access_v3",
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
   "js/app/cloud/offline-shell.js": "20261205_startup_workspace_v1",
-  "js/app/cloud/local-access-profile.js": "20261103_android_globals_recovery_v1",
-  "js/app/cloud/application-bootstrap.js":"20261205_trusted_local_start_v1",
-  "js/main-login.js":"20261205_trusted_local_start_v1"
+  "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
+  "js/app/cloud/application-bootstrap.js":"20261206_ordinary_local_session_v1",
+  "js/main-login.js":"20261206_ordinary_local_session_v1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

@@ -1,7 +1,7 @@
 // Local access receipt. Existing data requires a separate, explicit admission.
 (function(){
   'use strict';
-  const FC=window.FC=window.FC||{},KEY='meble_access_profile_v1',PENDING='meble_access_profile_pending_v1';
+  const FC=window.FC=window.FC||{},KEY='meble_access_profile_v1',PENDING='meble_access_profile_pending_v1',DENIAL='meble_access_profile_cloud_denial_v1:';
   const legacy=new Set(['hardwareCategories','hardwareSettings','hardwareSuppliers','hardwareTechnicalParams','hardwareTypes']);
   const businessKey=key=>String(key).startsWith('fc_')||legacy.has(String(key));
   const attemptPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -125,6 +125,9 @@
       if(value?.state!=='active'||legacy.pending||legacy.value?.version===1)fail('LOCAL_DATA_UNCLAIMED');
       if(legacy.value&&legacy.value.attemptId!==value.attemptId)fail('LOCAL_ACCESS_UNCONFIRMED');
     }
+    function assertNotDenied(uid){
+      if(get.call(local,DENIAL+uid)!==null)fail('LOCAL_ACCESS_UNCONFIRMED');
+    }
     function accept(value,epoch){verified={...value,epoch};}
     async function bind(uid,check,verify){
       const proposedId=window.crypto?.randomUUID?.();
@@ -157,14 +160,31 @@
         // Recovery never creates a DB, activates a reservation or restores the
         // revoked business admission. Only the already-open owner DB is read.
         if(!database)fail('LOCAL_ACCESS_UNCONFIRMED');
+        assertNotDenied(uid);
         const check=operation(uid),current=await transact(uid,check,'readonly',()=>{});check();
         validateActive(uid,current);if(current.attemptId!==attemptId)fail('LOCAL_ACCESS_UNCONFIRMED');
         return true;
       },
       async resume(uid,attemptId){
+        assertNotDenied(uid);
         verified=null;const check=operation(uid),current=await transact(uid,check,'readonly',()=>{});check();
         validateActive(uid,current);
+        assertNotDenied(uid);
         if(current.attemptId!==attemptId)fail('LOCAL_ACCESS_UNCONFIRMED');accept(current,check());
+      },
+      async resumeExisting(uid,attemptId){
+        const saved=receipt(uid);
+        if(saved.pending||!saved.value?.attemptId||attemptId&&saved.value.attemptId!==attemptId)fail('LOCAL_ACCESS_UNCONFIRMED');
+        await this.resume(uid,saved.value.attemptId);
+      },
+      denyCloud(uid){
+        if(typeof uid!=='string'||!uid)return;
+        revoke();set.call(local,DENIAL+uid,'denied');
+        if(get.call(local,DENIAL+uid)!=='denied')fail('LOCAL_ACCESS_UNCONFIRMED');
+      },
+      confirmCloud(uid){
+        if(get.call(local,DENIAL+uid)!==null)remove.call(local,DENIAL+uid);
+        assertNotDenied(uid);
       },
       async confirm(uid){
         verified=null;
@@ -200,12 +220,13 @@
       },
       assert(uid){
         const epoch=authorize(uid);
+        assertNotDenied(uid);
         if(!verified||verified.uid!==uid||verified.epoch!==epoch)fail('LOCAL_ACCESS_UNCONFIRMED');
         const legacy=receipt(uid);
         if(legacy.pending||legacy.value?.version===1||(legacy.value&&legacy.value.attemptId!==verified.attemptId))fail('LOCAL_ACCESS_UNCONFIRMED');
       },
       revoke,
-      key:KEY,pendingKey:PENDING,isAccessKey:key=>key===KEY||key===PENDING,businessKey
+      key:KEY,pendingKey:PENDING,isAccessKey:key=>key===KEY||key===PENDING||String(key).startsWith(DENIAL),businessKey
     };
   }
   FC.localAccessProfile={create,DATABASE,STORE,OWNER};

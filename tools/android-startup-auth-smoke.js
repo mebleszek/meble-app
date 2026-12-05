@@ -156,6 +156,46 @@ async function main(){
   assert.equal(foreign.ready(),false);assert.equal(foreignCalls.runtime,1);assert.equal(foreignCalls.resumes,0);assert.equal(foreign.logins,0);
  }finally{foreign.close();otherDevice.close();}
  console.log('PASS trusted profile opens locally before cloud; quota stays local, fresh installs and confirmed denial or other account cannot obtain access');
+ const known=desktop(connect);await begin(known);known.release();await until(()=>known.ready());
+ const cached=known.shared;known.close();
+ function withQuota(shared,{restored=true,denied=false}={}){
+  let observed;
+  const session=world(shared,null,{realAuth:true,beforeMain(w){
+   w.FC.cloudAccessVerifier.create=()=>({
+    async verify(){
+     if(denied)return {ok:false,denied:true};
+     throw Object.assign(Error('resource-exhausted'),{name:'FirebaseError',code:'resource-exhausted'});
+    },
+    watch(){return ()=>{};}
+   });
+   observed=startup(w,input=>connect({window:w,...input,sdk:connectionSdk(w)}),{restored});
+  }});
+  return {...session,calls:observed};
+ }
+ const offlineDesktop=withQuota(cached);
+ try{
+  await offlineDesktop.login();
+  assert.equal(offlineDesktop.w.popupCalls,1);
+  assert.equal(offlineDesktop.nodes['main-trust-phone'].checked,false);
+  assert.equal(offlineDesktop.calls.localFallback,true);
+  assert.equal(offlineDesktop.calls.resumes,0);
+  offlineDesktop.advance(300000);assert.equal(offlineDesktop.ready(),false,'Ordinary local admission expires at the existing inactivity boundary');
+ }finally{offlineDesktop.close();}
+ const refused=withQuota(cached,{denied:true});
+ try{
+  await until(()=>refused.nodes['auth-google']?.disabled===false);
+  refused.input('click','auth-google');await until(()=>[...cached.rows.keys()].some(key=>key.startsWith('meble_access_profile_cloud_denial_v1:')));
+  assert.equal(refused.ready(),false);assert.equal(refused.calls.runtime,0);
+ }finally{refused.close();}
+ for(const shared of [cached,{}]){
+  const later=withQuota(shared);
+  try{
+   await until(()=>later.nodes['auth-google']?.disabled===false);later.input('click','auth-google');
+   await until(()=>later.diagnostics().authState==='error');
+   assert.equal(later.ready(),false);assert.equal(later.calls.runtime,0);
+  }finally{later.close();}
+ }
+ console.log('PASS a fresh Google login opens a same-owner saved copy without trust during quota; normal inactivity, durable denial and unprepared profiles still refuse');
 }
 if(require.main===module)main().catch(error=>{console.error(error.stack);process.exitCode=1;});
 module.exports={connectionSdk,main};

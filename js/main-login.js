@@ -28,6 +28,7 @@
   }
   const nativeGet=Storage.prototype.getItem,nativeSet=Storage.prototype.setItem,nativeRemove=Storage.prototype.removeItem;
   const reloadKey='meble-desktop-reload-v1';
+  const canWorkLocally=new Set(['resource-exhausted','unavailable','deadline-exceeded']);
   function clearReload(){try{nativeRemove.call(sessionStorage,reloadKey);}catch(_){}}
   let recoveryBinding=null,recoveryGate=null,recoveryGrant=null,recoverySurface=null;
   function closeRecovery(){recoveryGate?.close();recoveryGate=null;recoveryGrant=null;recoveryBinding=null;recoverySurface?.dispatchEvent(new Event('meble-rescue-revoke'));recoverySurface?.remove();recoverySurface=null;}
@@ -55,6 +56,10 @@
     try{profile.assert(localSession.identity().uid);return true;}catch(_){return false;}
   }
   function assert(){if(!isValid())throw Error('AUTH_ACCESS_REVOKED');}
+  function denyLocal(uid){
+    try{profile.denyCloud(uid);}
+    finally{localSession.lock('AUTH_ACCESS_REVOKED');void trust.revoke().catch(()=>{});}
+  }
   Object.defineProperty(window,'__FC_MAIN_ACCESS__',{value:Object.freeze({assert,isValid,isLoading:()=>starting&&!started}),writable:false,configurable:false});
   function recoveryAssert(ownerUid=recoveryBinding?.uid){
     const b=recoveryBinding;if(!fatal||!blocked||started||starting||!b||b.uid!==ownerUid)throw Error('RESCUE_AUTH_OR_BUSY');
@@ -105,7 +110,7 @@
     document.body.classList.toggle('app-authorized',visible);
     document.documentElement.classList.toggle('auth-blocked',!visible);
     shell.hidden=visible;el('main-auth-bar').hidden=!visible;trustControls();
-    if(visible&&localSession.mode()==='desktop')el('main-trust-status').textContent='Na własnym urządzeniu wybierz „Zaufany”, aby przygotować pracę lokalną.';
+    if(visible&&localSession.mode()==='desktop')el('main-trust-status').textContent='Na własnym urządzeniu możesz wybrać „Zaufany”, aby nie logować się ponownie po przerwie.';
     el('auth-theme').disabled=visible;
     for(const style of styles)style.disabled=!visible;
     for(const node of businessNodes)node.inert=!visible;
@@ -158,12 +163,12 @@
       :error?.code==='LOCAL_ACCESS_OTHER_ACCOUNT'?'Dane tej przeglądarki są dostępne dla innego konta. Użyj właściwego konta lub osobnego profilu przeglądarki.'
       :'Nie udało się bezpiecznie uruchomić aplikacji. Zachowano dane i niezakończoną edycję. Nie odświeżaj strony z niezapisanym formularzem.'});
   }
-  function syncContext(renewLease){
+  function syncContext(renewLease,existingCopyOnly=false){
     const ownerUid=localSession.identity().uid;
-    const context={ownerUid,authSession:auth,lease,localAccess:{ownerUid,mode:localSession.mode(),
+    const context={ownerUid,authSession:auth,lease,localAccess:{ownerUid,mode:localSession.mode(),existingCopyOnly,
       firebaseConfig:window.FC_AUTH_TEST_OPTIONS?.firebaseConfig,target:window.FC_AUTH_TEST_OPTIONS?.target,
       emulator:window.FC_AUTH_TEST_OPTIONS?.emulator,
-      deny(){void trust.revoke();localSession.lock('AUTH_ACCESS_REVOKED');},
+      deny(){denyLocal(ownerUid);},
       assert(){localSession.assert(ownerUid);profile.assert(ownerUid);assert();}}};
     if(renewLease||context.localAccess.mode==='desktop'){
       const identity=auth.identity(),localEpoch=localSession.identity().epoch;let pending,initial=renewLease;
@@ -177,7 +182,7 @@
     }
     return context;
   }
-  async function loadBusiness(grant,intent,restoring=false,reload=null){
+  async function loadBusiness(grant,intent,restoring=false,reload=null,existingCopyOnly=false){
     if(fatal)throw Object.assign(Error(),{code:'AUTH_RELOAD_REQUIRED'});
     if(starting)return;
     const initialIdentity=restoring?null:auth.identity();
@@ -196,18 +201,25 @@
       try{await navigator.locks.request('meble-main-access-profile-v1',{signal:pending.signal},async()=>{
         grant.assert();
         localSession.assert(grant.uid);
-        if(intent){
+        if(existingCopyOnly)await profile.resumeExisting(grant.uid,reload?.attemptId);
+        else if(intent){
+          profile.confirmCloud(grant.uid);
           const identity=auth.identity();
           if(identity.uid!==intent.uid||identity.epoch!==intent.epoch)throw Object.assign(Error(),{code:'LOCAL_ACCESS_UNCONFIRMED'});
           await profile.admitExisting(grant.uid,intent.ticket,intent);
-        }else if(restoring||reload)await profile.resume(grant.uid,reload?.attemptId||grant.profileAttemptId);
-        else await profile.confirm(grant.uid);
+        }else if(restoring||reload){
+          if(!restoring)profile.confirmCloud(grant.uid);
+          await profile.resume(grant.uid,reload?.attemptId||grant.profileAttemptId);
+        }else{
+          profile.confirmCloud(grant.uid);
+          await profile.confirm(grant.uid);
+        }
       });}
       finally{clearTimeout(timer);}
       localSession.assert(grant.uid);assert();
     }catch(error){
       if(!localSession.isValid())return;blocked=true;
-      if(error.code==='LOCAL_DATA_UNCLAIMED'&&!intent&&!restoring){
+      if(error.code==='LOCAL_DATA_UNCLAIMED'&&!intent&&!restoring&&!existingCopyOnly){
         grant.assert();const identity=auth.identity();
         const ticket=await profile.prepareAdmission(grant.uid);
         grant.assert();localSession.assert(grant.uid);
@@ -221,8 +233,8 @@
     if(!started){starting=true;startupCloudReady=false;}
     try{
       startupStage='preparing-source';
-      await FC.applicationStartup?.beforeBusiness(syncContext());
-      if(started){await FC.applicationStartup?.start(syncContext());showBusiness(true);FC.businessFeatures?.warm();return;}
+      await FC.applicationStartup?.beforeBusiness(syncContext(undefined,existingCopyOnly));
+      if(started){await FC.applicationStartup?.start(syncContext(undefined,existingCopyOnly));showBusiness(true);FC.businessFeatures?.warm();FC.applicationStartup?.connectAfterLocalStart?.();return;}
       const template=el('business-template'),fragment=template.content.cloneNode(true);
       const manifest=Array.from(fragment.querySelectorAll('script[src]'),node=>({src:node.getAttribute('src'),group:node.getAttribute('data-load-group')}));
       fragment.querySelectorAll('script').forEach(node=>node.remove());
@@ -246,18 +258,19 @@
       document.dispatchEvent(new Event('DOMContentLoaded'));
       assert();if(window.__APP_STARTED__!==true)throw Error('AUTH_STARTUP_UNCONFIRMED');
       startupStage='starting-local-first';
-      await FC.applicationStartup?.start(syncContext(initialIdentity?()=>renewStartupLease(initialIdentity,localEpoch):null));
+      await FC.applicationStartup?.start(syncContext(initialIdentity&&!existingCopyOnly?()=>renewStartupLease(initialIdentity,localEpoch):null,existingCopyOnly));
       assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);FC.businessFeatures?.warm();
       FC.applicationStartup?.connectAfterLocalStart?.();
     }catch(error){starting=false;throw error;}
   }
   function cloudBlocked(){lease=null;trustControls();}
   function cloudState(state){
-        if(state.status==='revoked'||state.denied===true){localSession.lock('AUTH_ACCESS_REVOKED');void trust.revoke().catch(()=>{});}
+        if(state.status==='revoked'||state.denied===true){denyLocal(state.uid);return;}
         if(!started&&localSession.mode()==='desktop'&&isValid()&&state.status==='error'){
           // An expired initial proof is refreshed after all SDK imports. A
           // failed proof, or expiry after that boundary, still stops startup.
           if(starting&&!startupCloudReady&&state.code==='AUTH_ACCESS_EXPIRED'){trustControls();return;}
+          if(starting&&canWorkLocally.has(state.errorDiagnostic?.code)){trustControls();return;}
           failure(Object.assign(Error(),{code:state.code||'AUTH_ACCESS_UNCONFIRMED',errorDiagnostic:state.errorDiagnostic}));return;
         }
         const previousMode=localSession.mode();
@@ -280,12 +293,15 @@
       const timer=setTimeout(()=>finish(Object.assign(Error(),{code:'AUTH_ACCESS_TIMEOUT'})),10000);
       try{
         next=FC.authAccessGate.create(auth,{verifyAccess:access.verify,watchAccess:access.watch,
-          onBlocked(){cloudBlocked();if(!creating&&!settled)finish(Object.assign(Error(),{code:'AUTH_ACCESS_REVOKED'}));},
+          onBlocked(){cloudBlocked();if(!creating&&!settled)queueMicrotask(()=>finish(Error('AUTH_ACCESS_REVOKED')));},
           onState(state){
-            if(['error','revoked','unapproved','unauthenticated'].includes(state.status))finish(Object.assign(Error(),{code:state.code||'AUTH_ACCESS_UNCONFIRMED',errorDiagnostic:state.errorDiagnostic}));
+            if(['error','revoked','unapproved','unauthenticated'].includes(state.status)){
+              const code=state.errorDiagnostic?.code||state.code||'AUTH_ACCESS_UNCONFIRMED';
+              finish(Object.assign(Error(),{code,errorDiagnostic:state.errorDiagnostic}));
+            }
             cloudState(state);
           },
-          onAuthorized(grant){if(settled)return;try{check();grant.assert();lease=grant;startupCloudReady=true;trustControls();finish(null,grant);}catch(error){finish(error);}}
+          onAuthorized(grant){if(settled)return;try{check();grant.assert();profile.confirmCloud(grant.uid);lease=grant;startupCloudReady=true;trustControls();finish(null,grant);}catch(error){finish(error);}}
         });
         creating=false;if(settled&&!lease?.isValid())next.close();else gate=next;
       }catch(error){creating=false;finish(error);}
@@ -293,8 +309,20 @@
   }
   function observe(intent=null,reload=null){
     gate?.close();
+    const expected=interaction;
     gate=FC.authAccessGate.create(auth,{verifyAccess:access.verify,watchAccess:access.watch,onBlocked:cloudBlocked,
-      onState:cloudState,onAuthorized:async grant=>{
+      onState(state){
+        if(!fatal&&!starting&&!intent&&blocked&&expected&&interaction===expected&&state.uid===expected.uid
+          &&state.status==='error'&&canWorkLocally.has(state.errorDiagnostic?.code)){
+          const localProof={uid:expected.uid,assert(){
+            const current=auth.identity();
+            if(interaction!==expected||current.uid!==expected.uid||current.epoch!==expected.epoch)throw Error('AUTH_ACCOUNT_CHANGED');
+          }};
+          void loadBusiness(localProof,null,false,reload,true).catch(error=>failure(Object.assign(error,{errorDiagnostic:state.errorDiagnostic})));
+          return;
+        }
+        cloudState(state);
+      },onAuthorized:async grant=>{
         lease=grant;trustControls();
         // A consent is single-use and bound to the exact Auth identity/epoch.
         // This new gate obtains a fresh server proof through the common verifier.
@@ -307,9 +335,16 @@
     try{
       auth=await FC.cloudAuth.create({...window.FC_AUTH_TEST_OPTIONS,sessionOnly:true,resumeTab:true});
       access=FC.cloudAccessVerifier.create(auth,{sdk:window.FC_AUTH_TEST_OPTIONS?.sdk?.firestore});
-      auth.subscribe(value=>{if(value.status==='authenticated'&&localSession.isValid()&&value.uid!==localSession.identity().uid){
-        localSession.lock('AUTH_ACCOUNT_CHANGED');void trust.revoke().catch(()=>{});
-      }});
+      auth.subscribe(value=>{
+        if(!localSession.isValid())return;
+        const owner=localSession.identity().uid;
+        if(value.status==='authenticated'&&value.uid!==owner){
+          localSession.lock('AUTH_ACCOUNT_CHANGED');void trust.revoke().catch(()=>{});
+        }else if(localSession.mode()==='desktop'&&(value.status==='unauthenticated'||
+          value.status==='authenticated'&&interaction&&value.epoch!==interaction.epoch)){
+          localSession.lock('AUTH_ACCOUNT_CHANGED');
+        }
+      });
       let saved=null;try{saved=JSON.parse(nativeGet.call(sessionStorage,reloadKey));}catch(_){}
       clearReload();
       const current=auth.state();

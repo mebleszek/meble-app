@@ -295,6 +295,13 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
     recoveryReading=true;try{return await operation();}finally{recoveryReading=false;}
    },
    status:()=>({state:closed?'locked':localOnly?'local-only':cloudOnline()?'active':'offline',...(!cloudOnline()?{cloudConfirmed:false,writeCode:authority.status().lastCode}:{}),sourcePreserved:true,projectRecords:JSON.parse(authority.rows().fc_projects_v1||'[]').length,projectChannels:JSON.parse(authority.rows().fc_projects_v1||'[]').filter(p=>!!sync?.channel(p.id)).length,transactionPending:authority.status().transactionPending||boundary?.busy()===true,incomingPending:authority.status().incomingPending,states:copy(states)}),
+   async resumeSavedCopy(uid){
+    if(uid!==ownerUid||localOnly||!closed||!allowQuotaOffline())fail('LF_APPLICATION_OWNER_CHANGED');
+    w.__FC_MAIN_ACCESS__.assert();await sync?.close();p0b?.close();w.__FC_MAIN_ACCESS__.assert();
+    writer=reader=sync=globals=null;verifiedEditors.clear();
+    if(p0bEnabled)p0b=await createP0BRuntime({window:w,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,cloudOnline,offlineQuote,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
+    w.__FC_MAIN_ACCESS__.assert();authority.resume(ownerUid);closed=false;await bind();
+   },
    async resume(next){
     if(localOnly){if(next?.localOwnerUid!==ownerUid||next.writer||next.reader)fail('LF_LOCAL_SYNC_NOT_AUTHORIZED');w.__FC_MAIN_ACCESS__.assert();const wasClosed=closed;authority.resume(ownerUid);closed=false;if(wasClosed)await bind();return;}
     if(assertApplicationConnection(next.writer).uid!==ownerUid||assertApplicationConnection(next.reader).uid!==ownerUid)fail('LF_APPLICATION_OWNER_CHANGED');
