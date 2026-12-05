@@ -1,5 +1,15 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — silikon do blatów
+
+Cennik zawiera już czynność „Silikonowanie wykończeniowe”, 30 minut ekipy montażowej za metr. Dla wpisanego metrażu spoiny zakup silikonów jest zaokrąglany do pełnych kartuszy łącznie dla wybranych pomieszczeń. W kalkulacji przyjęto 25 mb z kartusza dla narożnej spoiny 5 × 5 mm zgodnie z [tabelą zużycia Mapei](https://cdnmedia.mapei.com/docs/librariesprovider24/products-documents/1_00401_mapesil-ac_pl-pl_6c120088f00c4a719a928d86b53f594c.pdf). Fabryczny dostawca to Castorama. Wybrany [Mapesil AC 114 antracyt, 310 ml](https://www.castorama.pl/silikon-mapei-mapesil-ac-114-antracyt-310-ml/8022452010200_CAPL.prd) ma cenę startową zakupu 54,98 zł brutto za sztukę. Kilka kolorów miało tę samą najwyższą cenę kartusza u tego sprzedawcy.
+
+## 05.12.2026 — postęp aktualizacji i ceny zakupu
+
+Pasek na głównej stronie pokazuje procent i liczbę plików bieżącego etapu. Przygotowanie liczy pliki zapisane w pamięci wersji lub sprawdzone przy ponownym użyciu. Weryfikacja liczy pliki po sprawdzeniu długości i SHA-256. Po przeładowaniu ten sam licznik pokazuje kontrolę uruchomionego pakietu. Oczekiwanie na zgodę aplikacji i przełączenie wersji mają opis tekstowy. Lokalny test Chrome na Windows potwierdził pośrednie wartości procentowe, pojedyncze przeładowanie i zachowanie danych testowych.
+
+Fabryczne ceny zakupu brutto to 6,20 zł/mb dla obu obrzeży PCV, 9,65 zł/m² dla białej HDF 3 mm Swiss Krono, 8,74 zł/mb dla profilu LINE z MAGO i 19,80 zł/mb dla taśmy COB Design Light 12 V. Zakup taśmy i profilu przechodzi do nowej wyceny z VAT zakupowym i osobną ceną sprzedaży. Porównanie z katalogiem poprzedniego wydania potwierdziło aktualizację pięciu niezmienionych pozycji fabrycznych. Testy obejmują też koszt własny równy zero i prywatne ustawienia. Źródła cen referencyjnych — [HDF 2800 × 2070 mm](https://wszystkodomebli.pl/pl/p/Plyta-HDF-lakierowana-biala-3mm-28002070-Swiss-Krono/2940), [profil 2 m](https://magolodz.pl/profile-led-oslonki-led/5023-profil-do-tasm-led-line-2m-z-kloszem-mlecznym-5900652144976.html), [taśma COB 5 m](https://designlight.pl/tasmy-led-cob-12v-dc/tasma-cob-480-ledm-ip20-128wm).
+
 ## 05.12.2026 — składki właściciela w budżecie
 
 Według właściciela warsztat przeznacza na tę pozycję około 500 zł miesięcznie. Osobny edytowalny wiersz uwzględnia tę kwotę w kosztach wspólnych. Rzeczywista składka zależy od podstawy ubezpieczenia, formy opodatkowania i warunków ewentualnego zwolnienia ([ZUS](https://www.zus.pl/pl/firmy/rozliczenia-z-zus/skladki-na-ubezpieczenia)). Wcześniejszy standardowy profil bez pozycji właściciela otrzymuje propozycję do edycji. Własny wpis, zatwierdzone koszty, usunięcie propozycji i kwota zero zachowują pierwszeństwo. Test potwierdza jedno naliczenie oraz 7600 zł miesięcznie w ustawieniach fabrycznych. Podczas pierwszego CI wykryto rozbieżne wersje skryptów w dev_tests.html. Oba wejścia aplikacji używają teraz tych samych wersji.

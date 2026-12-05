@@ -20,6 +20,7 @@
     { id:'schachermayer', name:'Schachermayer Polska', defaultDiscountPercent:0, active:true },
     { id:'stolmet', name:'Stolmet', defaultDiscountPercent:0, active:true },
     { id:'mago', name:'MAGO', defaultDiscountPercent:0, active:true },
+    { id:'castorama', name:'Castorama', defaultDiscountPercent:0, active:true },
     { id:'invoice', name:'Faktura / zakup ręczny', defaultDiscountPercent:0, active:true },
     { id:'local', name:'Hurtownia lokalna', defaultDiscountPercent:0, active:true },
   ];

@@ -1,7 +1,7 @@
 import {copy,equal,fail} from './local-first-values.mjs';
 
 // Owner23.11.2026: append missing approved pricing entries after updating.
-// Existing rows (including zero/private prices and inactive rows) always win.
+// Preserve private settings; only exact prior factory defaults may be revised.
 const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate',
  'pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms',
  'pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust',
@@ -11,7 +11,7 @@ const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrate
  ||/^hw_rik_pb_0fpo18_\d+$/.test(id)
  ||/^hw_(?:bimeb|mf)_rejs_th03_\d{4}_(?:01|05)_\d{3}$/.test(id)
  ||/^hw_(?:wip_drawer_320[mkhn]\d+(?:c15)?_(?:white|grey)|bimeb_pk_p_h45_\d+_gx)$/.test(id)
- ||['hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'].includes(id);
+ ||['hw_realization_silicone','hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'].includes(id);
 const material=id=>/^m_drawer_bottom_(?:10|16)_(?:white|grey)$/.test(id);
 const support=id=>/^hw_bivert_axilo_(?:60|80|100|125|150|180|200)$/.test(id)||/^hw_bivert_camar806_(?:left|right|cover_left|cover_right)$/.test(id)||/^hw_schach_camar816_(?:left|right|cover_white)$/.test(id)||['hw_bivert_cargo_51262','hw_bivert_cargo_51264'].includes(id);
 const hinge=id=>/^hw_bivert_blum_(?:71t3550_173l6100|70t3550|71t3750|70t3750|71t7550|70t7550|173l6100)$/.test(id);
@@ -62,7 +62,6 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
   const id=row.category+'\0'+row.key;
   if(!added.technicalParams?.includes(id))(added.technicalParams??=[]).push(id);
  }
- c.validateBundle(model);
  // Verify the additive promise independently of the ID matching above.
  for(const domain of Object.keys(current)){
   if(!Array.isArray(current[domain])){if(!equal(model[domain],current[domain]))fail('LF_FACTORY_EXISTING_CHANGED');continue;}
@@ -74,5 +73,30 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
   }
   if(!equal(prefix,current[domain]))fail('LF_FACTORY_EXISTING_CHANGED');
  }
+ // Replace only the exact published starter rows. Manual values (including
+ // zero), custom supplier rows, names, notes and deletion remain authoritative.
+ for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']]]){
+  for(const id of ids){
+   const index=current[domain].findIndex(row=>row.id===id);
+   const fresh=candidate[domain].find(row=>row.id===id);
+   if(index<0||!fresh)continue;
+   const existing=current[domain][index],previous=copy(fresh);
+   if(domain==='materials'){
+    delete previous.purchasePrice;
+    if(existing.priceUserEditedAt==='')previous.priceUserEditedAt='';
+    if(id==='m4'){previous.manufacturer='Start';previous.note='Cena startowa za m² pleców.';}
+   }else{
+    const symbol=id==='hw_realization_strip'?'REALIZATION-STRIP':'REALIZATION-PROFILE';
+    Object.assign(previous,{symbol,manufacturer:'',supplierId:'local',priceSource:'Hurtownia lokalna',note:'',
+     supplierPrices:[{supplierId:'local',catalogPriceNet:24.39,catalogPriceGross:30,enteredPriceType:'gross',priceDate:'2026-11-29',priceStatus:'current',useForQuote:true}],
+     catalogPriceNet:24.39,catalogPriceGross:30,purchasePriceNet:24.39,purchasePriceGross:30,purchasePrice:30,
+     quotePriceNet:29.27,quotePriceGross:36,price:36,marginGross:6,effectiveMarkupPercent:20,priceUpdatedAt:'2026-11-29'});
+   }
+   if(!equal(existing,previous)||equal(existing,fresh))continue;
+   model[domain][index]=copy(fresh);
+   (added[domain]??=[]).push(id);
+  }
+ }
+ c.validateBundle(model);
  return Object.keys(added).length?{model,added}:null;
 }
