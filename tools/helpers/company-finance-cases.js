@@ -7,6 +7,15 @@ module.exports=function testOwnerFinance(){
   const window={FC:{}};
   vm.runInNewContext(fs.readFileSync('js/app/settings/company-finance.js','utf8'),{window});
   const f=window.FC.companyFinance;
+  const team=f.options(2026).workers;
+  assert.deepEqual(Array.from(team,w=>[w.name,w.fte,w.netHourly]),[['Monter','100','33'],['Pomocnik','100','29']]);
+  assert.equal(f.workerCost(team[0],2026),9176.19);
+  assert.equal(f.workerCost(team[1],2026),7993.24);
+  assert.equal(f.workerCost({...team[0],netHourly:'1'},2026),5790.28);
+  assert.equal(f.workerCost({...team[0],otherPay:'100'},2026),9276.19);
+  assert.equal(f.workerCost({...team[0],netHourly:''},2026),null);
+  assert.equal(f.workerCost(team[0],2027),null);
+  assert.equal(f.options(2027).workers.length,0);
   const saved=new Map();
   window.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
   vm.runInNewContext(fs.readFileSync('js/app/settings/business-costs-store.js','utf8'),{window});
@@ -87,6 +96,19 @@ module.exports=function testOwnerFinance(){
   job.purchases[0].actual='';assert.equal(f.result(job,true).confirmed,false);
   job.days.push({...job.days[0]});assert.equal(f.result(job,true).profit,null);
   const old=f.fromQuote({...quote,financeBasis:undefined});assert.equal(old.labor,'');assert.equal(f.result(old).profit,null);
+  const historical={...quote,financeBasis:undefined,totals:{grand:33280.94},
+    lines:{materials:[{name:'PCV',qty:1,total:123}],accessories:[]}};
+  const original=JSON.stringify(historical);
+  const company={...store.normalizeCosts(store.DEFAULT_BUSINESS_COSTS),finance:f.options(2026)};
+  const simulated=f.previewBudget(historical,company);
+  near(simulated.plan.revenue,33280.94/1.23);
+  near(simulated.plan.direct,68*(9176.19+7993.24)/240);near(simulated.plan.shared,68*7100/240);
+  near(simulated.plan.materials,123);
+  assert.ok(simulated.assumptions.some(x=>x.includes('PCV')));
+  assert.equal(JSON.stringify(historical),original);
+  const frozen={...historical,financeBasis:{planning:f.planningRates(company)}};
+  near(f.previewBudget(frozen,{...company,rows:[]}).plan.profit,simulated.plan.profit);
+  assert.equal(f.previewBudget({...historical,lines:{materials:[{qty:1,name:'bez ceny'}]}},company).plan.profit,null);
   const mixed={...job,sales:[{gross:10800,vat:8},{gross:13800,vat:0}]};
   near(f.result(mixed).revenue,23800);mixed.sales[0].gross=100;assert.equal(f.result(mixed).profit,null);
   console.log('Owner finance: calendar, capacity, gross rates, mixed VAT, incomplete inputs, frozen plan and actual dated crew days OK');

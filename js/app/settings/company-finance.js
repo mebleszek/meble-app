@@ -12,7 +12,11 @@
     return n !== null && n <= 100 ? n : null;
   }
   function options(year = new Date().getFullYear()) {
-    return {year, crew:2, margin:'', vat:'', buyVat:'', deduction:'', overheadConfirmed:false, workers:[]};
+    const workers=year===2026?['Monter','Pomocnik'].map((name,i)=>({
+      name, payMode:'hourlyNet', netHourly:i===0?'33':'29', otherPay:'0',
+      cost:'', fte:'100', absence:'208', productive:'80'
+    })):[];
+    return {year, crew:2, margin:'', vat:'', buyVat:'', deduction:'', overheadConfirmed:false, workers};
   }
   function annualHours(year) {
     if(!Number.isInteger(year) || year < 2025 || year > 2099) return null;
@@ -37,7 +41,22 @@
     if(!nominal || !fte || absence===null || productive===null || absence>nominal*fte/100)return null;
     return (nominal*fte/100-absence)*productive/100/12;
   }
-  function workerCost(worker){
+  // Budget for an employment contract in 2026, averaged over the year.
+  // Continuous monthly PIT estimate, one job, first tax band, no PPK or relief.
+  function wageBudget(w,year){
+    const hourly=value(w.netHourly),fte=percent(w.fte),extra=value(w.otherPay);
+    if(year!==2026 || !hourly || !fte || extra===null)return null;
+    const target=hourly*annualHours(year)*fte/100/12;
+    const social=0.0976+0.015+0.0245;
+    const afterSocial=Math.max(target/0.91,(target-330)/0.79);
+    const gross=Math.ceil(Math.max(4806*fte/100,afterSocial/(1-social))*100)/100;
+    if((gross*(1-social)-250)*12>120000)return null;
+    const cents=n=>Math.round((n+Number.EPSILON)*100)/100;
+    const charges=cents([0.0976,0.065,0.0167,0.0245,0.001].reduce((sum,r)=>sum+cents(gross*r),0));
+    return {target:cents(target),gross,charges,total:cents(gross+charges+extra)};
+  }
+  function workerCost(worker,year){
+    if(worker.payMode==='hourlyNet')return wageBudget(worker,year)?.total??null;
     if(worker.payMode!=='parts')return value(worker.cost);
     const parts=[worker.grossPay,worker.employerCharges,worker.otherPay].map(value);
     return parts.includes(null)?null:parts.reduce((sum,n)=>sum+n,0);
@@ -65,13 +84,11 @@
     if(!s.overheadConfirmed) gaps.push('potwierdzenie kosztów firmy i składek właściciela');
     if(!s.workers.length || !nominal) gaps.push('zespół i rok');
     for(const w of s.workers){
-      const cost=workerCost(w), capacity=workerHours(w,nominal);
-      if(cost===null || capacity===null){
-        gaps.push(w.name||'dane pracownika');continue;
-      }
-      paidHours+=nominal*percent(w.fte)/100/12;
-      hours+=capacity;
-      payroll+=cost;
+      const cost=workerCost(w,s.year), capacity=workerHours(w,nominal);
+      if(cost===null || capacity===null)gaps.push(w.name||'dane pracownika');
+      if(nominal && percent(w.fte)!==null)paidHours+=nominal*percent(w.fte)/100/12;
+      if(capacity!==null)hours+=capacity;
+      if(cost!==null)payroll+=cost;
     }
     if(hours<=0) gaps.push('produktywne godziny');
     const labor=gaps.length?null:payroll/hours, shared=gaps.length?null:overhead/hours;
@@ -98,6 +115,52 @@
       workshop:time('workshop'), assembly:time('assembly'), helper:schedule?(schedule.helperHours??0):'',
       purchases:buys, sales:[], actualSales:[], days:[], actualWorkshop:'', workshopConfirmed:false, purchasesConfirmed:false,
       revenueConfirmed:false, datesConfirmed:false, planConfirmed:false, type:'', closed:'', actualGross:''};
+  }
+  // A read-only budget for a quote that lacks confirmed inputs. Never store
+  // allowances based on selling prices as purchases in a settlement.
+  function planningRates(costs){
+    const settings=costs.finance||options(), factory=options(settings.year);
+    const example=!settings.workers.length && factory.workers.length>0;
+    const workers=example?factory.workers:settings.workers;
+    const rates=calculate({...costs,finance:{...settings,workers,overheadConfirmed:true}});
+    return {labor:rates.labor,shared:rates.shared,crew:settings.crew,vat:settings.vat,
+      buyVat:settings.buyVat??'',deduction:settings.deduction??'',overheadConfirmed:settings.overheadConfirmed,
+      example,hourly:workers.some(w=>w.payMode==='hourlyNet')};
+  }
+  function previewBudget(quote,costs){
+    const job=fromQuote(quote), assumptions=[];
+    const frozen=quote.financeBasis?.planning, rates=frozen||planningRates(costs);
+    if(rates.example)assumptions.push('Ekipa przykładowa: monter 33 zł/h i pomocnik 29 zł/h na rękę.');
+    if(value(job.labor)===null || value(job.shared)===null){
+      if(value(job.labor)===null)job.labor=rates.labor;
+      if(value(job.shared)===null)job.shared=rates.shared;
+      assumptions.push(frozen?'Koszt godziny według budżetu z dnia wyceny.':'Symulacja według bieżących ustawień firmy.');
+    }
+    if(!rates.overheadConfirmed)assumptions.push('Uwzględniono wpisane koszty firmy. Składki właściciela i kompletność kosztów wymagają potwierdzenia.');
+    if(rates.hourly)assumptions.push('Koszt etatów według budżetu stawek na rękę.');
+    if(value(job.crew)===null)job.crew=rates.crew;
+    if(percent(job.vat)===null){
+      job.vat=percent(rates.vat)??23;
+      assumptions.push('Założony VAT sprzedaży: '+job.vat+'%.');
+    }
+    const lines=[...(quote.lines?.materials||[]),...(quote.lines?.accessories||[])].filter(r=>r.qty>0);
+    const reserved=[];
+    let grossBudget=false;
+    for(const [i,row] of job.purchases.entries()){
+      if(value(row.plan)===null && value(lines[i].total)>0){
+        row.plan=lines[i].total;
+        reserved.push(row.name);
+      }
+      if(percent(row.vat)===null)row.vat=percent(rates.buyVat);
+      if(percent(row.deduction)===null)row.deduction=percent(rates.deduction);
+      if(percent(row.vat)===null || percent(row.deduction)===null){
+        row.deduction=0; row.vat=0; grossBudget=true;
+      }
+    }
+    if(reserved.length)assumptions.push('Rezerwa w wysokości ceny sprzedaży pozycji bez ceny zakupu: '+reserved.join(', ')+'.');
+    if(grossBudget)assumptions.push('Zakupy bez kompletu danych VAT policzono w kwocie brutto.');
+    assumptions.push('Do rozliczenia pozostają rzeczywiste wydatki, w tym dojazdy i usługi zewnętrzne, oraz podatek dochodowy.');
+    return {plan:result({...job,planConfirmed:true}),assumptions};
   }
   function result(job,actual=false) {
     const gaps=[], get=(x,label)=>{const n=value(x);if(n===null)gaps.push(label);return n??0;};
@@ -146,5 +209,5 @@
     if(!month.complete || payroll===null || overhead===null || rows.some(r=>!r.confirmed))return null;
     return rows.reduce((sum,r)=>sum+r.revenue-r.materials-r.other,0)-payroll-overhead;
   }
-  FC.companyFinance={periods,value,percent,options,annualHours,workerHours,workerCost,calculate,purchase,fromQuote,result,monthResult};
+  FC.companyFinance={periods,value,percent,options,annualHours,workerHours,wageBudget,workerCost,calculate,purchase,fromQuote,planningRates,previewBudget,result,monthResult};
 })();

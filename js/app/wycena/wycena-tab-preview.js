@@ -264,6 +264,14 @@
         const basis=job||FC.companyFinance.fromQuote(currentQuote);
         const estimate=!job&&!!currentQuote.financeBasis;
         const plan=FC.companyFinance.result(estimate?{...basis,planConfirmed:true}:basis);
+        if(!job && plan.profit===null){
+          const budget=FC.companyFinance.previewBudget(currentQuote,costs);
+          const r=budget.plan, money=FC.businessCosts.formatMoney;
+          if(r.profit!==null){
+            info.textContent='Szacunek przed niepotwierdzonymi kosztami i podatkiem: '+money(r.profit)+'. Przychód bez VAT '+money(r.revenue)+', budżet zakupów '+money(r.materials)+', zatrudnienie '+money(r.direct)+', koszty wspólne '+money(r.shared)+'. '+budget.assumptions.join(' ');
+            return;
+          }
+        }
         info.textContent=plan.profit===null?'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.':
           'Przewidywany wynik właściciela przed podatkiem dochodowym: '+FC.businessCosts.formatMoney(plan.profit)+(estimate?' • szacunek z oferty, przed potwierdzeniem zakupów i usług zewnętrznych.':'');
       });

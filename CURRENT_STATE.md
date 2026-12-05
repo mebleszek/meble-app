@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — stawki na rękę i budżet wyceny
+
+W trybiku monter i pomocnik mają edytowalne założenia 33 i 29 zł za płatną godzinę. Budżet 2026 wykorzystuje jeden pełny koszt etatu, minimum 4806 zł brutto, składki pracodawcy i roczny nominał 2008 h. Standardowy wariant zakłada PIT-2, KUP 250 zł, pierwszy próg, brak PPK i ulg. Założenia czasu do edycji to 208 godzin nieobecności i 80% produktywności. Miesięczny budżet zatrudnienia wynosi odpowiednio 9176,19 i 7993,24 zł. Indywidualne rozliczenie można wprowadzić z listy płac. Podstawa: [rozporządzenie](https://eli.gov.pl/eli/DU/2025/1242/ogl/pol), [ZUS](https://www.zus.pl/firmy/rozliczenia-z-zus/skladki-na-ubezpieczenia/spoleczne), [PIT](https://podatki.gov.pl/podatki-osobiste/pit/informacje-podstawowe/co-jest-opodatkowane/dochody-z-pracy).
+
+Wewnętrzny podgląd pokazuje szacunek również dla starszej oferty z harmonogramem. Wyjaśnia użycie bieżących parametrów, założony VAT i rezerwy na konkretne zakupy. Pełne rozliczenie nadal wymaga potwierdzonych kosztów firmy i rzeczywistych wydatków. Nowa oferta przechowuje założenia budżetu przy zapisie. Własne kwoty i skład zespołu zachowują pierwszeństwo. Testy domenowe sprawdzają oba etaty, etat minimalny, koszty tylko raz, VAT, rezerwy, zachowanie starej oferty i zamrożenie podstawy. Test formularza w osobnych profilach Chrome i Edge na Windows potwierdził edycję i ponowny odczyt obu pracowników. Test pełnego przepływu LOCAL-FIRST wymaga linuksowego środowiska CI.
+
 ## 04.12.2026 — koszty startowe i przywracanie listy
 
 PR #196 umożliwił zapis kwot na koncie. Fabryczna lista nadal zawierała puste pola. Poprawka definiuje w kodzie sześć edytowalnych pozycji miesięcznych. Pierwszy odczyt bez danych i przywrócenie listy korzystają z tych samych definicji. Wczytanie zapisanego profilu zachowuje własne kwoty i celowo puste pola. Czynsz ma VAT 0, pięć pozostałych pozycji rozlicza kwotę do zapłaty. Test regresji wykazał przed zmianą zero wypełnionych pozycji zamiast sześciu. Po poprawce testy potwierdziły 7 100 zł przy pierwszym odczycie i przywróceniu, a także zachowanie późniejszych zmian. Kontrole katalogów 9/9, planu odbudowy 6/6 i kontraktów globalnych 14/14 przeszły. Testy na danych izolowanych, bez resetu konta produkcyjnego.

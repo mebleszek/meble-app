@@ -328,10 +328,13 @@
     const totals = computeTotals((calculationRegister && calculationRegister.totals) || src.totals || {}, lines, commercial);
     const materialScope = normalizeMaterialScope(src.materialScope || (src.selection && src.selection.materialScope) || (src.scope && src.scope.materialScope));
     const scopeMode = materialScopeMode(materialScope);
-    const costs=FC.businessCosts?.read(), config=costs?.finance;
-    const rates=config && FC.companyFinance?.calculate(costs);
-    const financeBasis=rates ? {labor:rates.labor??'',shared:rates.shared??'',crew:config.crew,
-      vat:config.vat,buyVat:config.buyVat??'',deduction:config.deduction??''} : null;
+    const costs=FC.businessCosts?.read(), finance=FC.companyFinance;
+    let financeBasis=src.financeBasis?clone(src.financeBasis):null;
+    if(!financeBasis && !src.id && !src.meta?.storageSchema && costs && finance){
+      const config=costs.finance||finance.options(), rates=finance.calculate(costs);
+      financeBasis={labor:rates.labor??'',shared:rates.shared??'',crew:config.crew,
+        vat:config.vat,buyVat:config.buyVat??'',deduction:config.deduction??'',planning:finance.planningRates(costs)};
+    }
     const snapshot = {
       ...(financeBasis?{financeBasis}:{}),
       version: SNAPSHOT_STORAGE_VERSION,
