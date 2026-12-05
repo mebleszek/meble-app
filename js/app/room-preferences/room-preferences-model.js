@@ -355,7 +355,7 @@
       if(ns.session.begin() !== true) return Object.assign({ok:false}, ns.session.lastError || {});
       if(typeof applyAfterBegin === 'function') applyAfterBegin();
       const result = ns.project && typeof ns.project.saveConfirmed === 'function'
-        ? ns.project.saveConfirmed(nextProject) : null;
+        ? ns.project.saveConfirmed(nextProject, ns.applicationWrite ? {draft:true} : undefined) : null;
       if(!(result && result.ok === true && result.project && typeof result.project === 'object')){
         // The common session gate already reports an unconfirmed/partial write.
         if(!(result && (result.projectSaved || result.code === 'SESSION_UNCONFIRMED'))) notifyRoomSaveFailure();
@@ -365,6 +365,29 @@
       try{ ns.views && typeof ns.views.refreshSessionButtons === 'function' && ns.views.refreshSessionButtons(); }catch(_){ }
       return { ok:true, changed:true, project:result.project };
     }catch(_){ notifyRoomSaveFailure(); return { ok:false }; }
+  }
+
+  function runRoomDraft(room, change, onSaved){
+    const writer = ns.applicationWrite;
+    const projectId = ns.projectStore?.getCurrentProjectId?.();
+    const investorId = ns.investors?.getCurrentId?.();
+    if(!writer){
+      const result = change();
+      if(result?.ok) onSaved?.(result);
+      return result;
+    }
+    const roomBefore = JSON.stringify(getSharedProjectData()?.[room]);
+    return writer.draftHandler(()=>{
+      if(!projectId || !investorId || writer!==ns.applicationWrite
+        || projectId!==ns.projectStore.getCurrentProjectId() || investorId!==ns.investors.getCurrentId()
+        || room!==window.uiState?.roomType || roomBefore!==JSON.stringify(getSharedProjectData()?.[room])
+        || ns.session?.active && (ns.session.projectId!==projectId || ns.session.roomId && ns.session.roomId!==room)){
+        throw Object.assign(Error('LF_ROOM_PREFERENCES_CONTEXT_CHANGED'),{code:'LF_ROOM_PREFERENCES_CONTEXT_CHANGED'});
+      }
+      const result = change();
+      if(result?.ok && onSaved) writer.afterCommit(()=>onSaved(result));
+      return result;
+    })();
   }
 
   function ensureProjectRoom(room){
@@ -725,6 +748,7 @@
     getSharedProjectData,
     syncSharedProjectData,
     saveRoomProjectConfirmed,
+    runRoomDraft,
     notifyRoomSaveFailure,
     zoneKeyForCabinetType,
     openingKeyForType,

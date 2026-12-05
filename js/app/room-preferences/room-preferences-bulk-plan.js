@@ -1,12 +1,13 @@
 // js/app/room-preferences/room-preferences-bulk-plan.js
-// Etap 2A: planowanie bezpiecznego zastosowania preferencji strefowych do istniejących szafek.
+// Podgląd zastosowania preferencji strefowych do istniejących elementów.
 
 (function(){
   'use strict';
   const ns = (window.FC = window.FC || {});
 
   const ZONE_KEYS = ['lower','middle','upper'];
-  const FIELD_KEYS = ['body','front','back','opening','pcv'];
+  const FIELD_KEYS = ['body','front','finish','back','opening','pcv'];
+  const FINISH_KINDS = new Set(['plinth','top-filler','side-filler','filler','closing-side']);
   const ZONE_LABELS = {
     lower:'Strefa dolna / stojące',
     middle:'Strefa środkowa / moduły',
@@ -15,6 +16,7 @@
   const FIELD_LABELS = {
     body:'Korpus',
     front:'Fronty',
+    finish:'Blendy, cokoły i boki zakańczające',
     back:'Plecy',
     opening:'Otwieranie',
     pcv:'PCV korpusu'
@@ -126,6 +128,46 @@
     return fronts.filter((front)=> frontSourceKey(front) === zoneKey && (different(front.material, target.material) || different(front.color, target.color))).length;
   }
 
+  function finishZone(kind, section, room, cabinetsById){
+    if(kind==='plinth') return 'lower';
+    if(kind==='top-filler') return 'upper';
+    const wall = room.drawing2d.walls?.find(row=>row.id===section.wallId);
+    if(section.elevation===0 && wall?.height>0 && section.height>=wall.height) return 'lower';
+    const attached = new Set((section.cabinetIds||[]).map(id=>cabinetsById.get(String(id))).filter(Boolean)
+      .map(cab=>zoneForCabinet(cab,{setAsLower:false})));
+    if(attached.size===1) return [...attached][0];
+    const midpoint = section.elevation + section.height/2;
+    const bottom = (Number(room.settings?.bottomHeight)||90)*10;
+    const upper = bottom + (Number(room.settings?.gapHeight)||55)*10;
+    if(midpoint<bottom) return 'lower';
+    return midpoint>=upper ? 'upper' : 'middle';
+  }
+
+  function planFinishes(plan, room, cabinets){
+    if(!plan.selection.fields.finish || !room?.drawing2d?.surfaces) return;
+    const cabinetsById = new Map(cabinets.map(cab=>[String(cab.id),cab]));
+    const catalog = ns.catalogSelectors?.getSheetMaterials?.() || [];
+    for(const surface of room.drawing2d.surfaces){
+      if(!FINISH_KINDS.has(surface.kind) || !surface.sections?.length) continue;
+      const zones = new Set(surface.sections.map(section=>finishZone(surface.kind,section,room,cabinetsById)));
+      const selectedZones = [...zones].filter(zone=>plan.selection.zones[zone]);
+      if(!selectedZones.length) continue;
+      const compatible = catalog.filter(row=>ns.drawingMaterials?.accepts(surface.kind,row)
+        && row.sheetWidthMm>0 && row.sheetHeightMm>0
+        && surface.sections.every(section=>section.depth===Number(row.thicknessMm)));
+      const rows = selectedZones.map(zone=>ns.catalogSelectors?.findSheetMaterial?.(resolveZoneFront(plan.room,zone,{}).color,compatible));
+      const material = rows[0];
+      if(zones.size!==selectedZones.length || !material?.id || !rows.every(row=>row?.id===material.id)){
+        const label = ns.drawingSurfaces?.names?.[surface.kind] || surface.kind;
+        plan.notes.push(label+': zachowano dekor. Sprawdź zgodność płyty, grubość i strefy odcinków.');
+        continue;
+      }
+      if(material.id===surface.materialId) continue;
+      plan.finishChanges.push({id:surface.id,materialId:material.id});
+      addCount(plan,selectedZones[0],'finish',1);
+    }
+  }
+
   function buildPlan(room, selection){
     const normalized = normalizeSelection(selection);
     const plan = {
@@ -135,6 +177,7 @@
       total:0,
       byZone:{},
       byField:{},
+      finishChanges:[],
       notes:[],
       hasChanges:false
     };
@@ -142,7 +185,8 @@
     const fronts = getFronts(room);
     const sets = getSets(room);
 
-    if(!cabinets.length && !sets.length && !fronts.length){
+    const roomData = getRoomData(room);
+    if(!cabinets.length && !sets.length && !fronts.length && !roomData?.drawing2d?.surfaces?.length){
       plan.notes.push('Brak szafek w tym pomieszczeniu.');
       return plan;
     }
@@ -150,6 +194,7 @@
     if(!hasAnySelected(normalized.zones, ZONE_KEYS)) plan.notes.push('Wybierz przynajmniej jedną strefę.');
     if(!hasAnySelected(normalized.fields, FIELD_KEYS)) plan.notes.push('Wybierz, co zmienić.');
     if(!plan.ready) return plan;
+    planFinishes(plan,roomData,cabinets);
 
     cabinets.forEach((cab)=>{
       const zoneKey = zoneForCabinet(cab, { setAsLower:true });
