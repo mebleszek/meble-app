@@ -24,7 +24,8 @@
     ['Warsztat', 'Materiały pomocnicze i eksploatacyjne'],
     ['Transport', 'Samochód — paliwo, serwis, leasing'],
     ['Marketing', 'Reklama / wizytówki / banery'],
-    ['Podatki i opłaty', 'Podatki, opłaty urzędowe, koncesje']
+    ['Podatki i opłaty', 'Podatki, opłaty urzędowe, koncesje'],
+    ['Właściciel', 'Składki właściciela (budżet)', {id:'cost_owner_budget',amountNet:'500',vatRate:0}]
   ]);
 
   const DEFAULT_BUSINESS_COSTS = Object.freeze({
@@ -81,6 +82,20 @@
       ...(src.jobs?{jobs:deepClone(src.jobs)}:{}),
       meta:{ updatedAt:text(src.meta && src.meta.updatedAt) }
     };
+  }
+
+  function hasOwnerCost(rows){
+    return rows.some(r=>r.id==='cost_owner_budget' || /właściciel/i.test(r.category+' '+r.name) ||
+      (/zus|zdrowotn/i.test(r.name) && r.allocation!=='payroll' && !/pracown/i.test(r.name)));
+  }
+
+  // Offer the same factory row to an older, unconfirmed standard profile.
+  // This is a draft projection. The normal globals save commits the user's choice.
+  function withOwnerBudget(costs){
+    if(costs.finance?.ownerBudgetReviewed || costs.finance?.overheadConfirmed || hasOwnerCost(costs.rows) ||
+       !costs.rows.some(r=>r.id==='cost_01') || !costs.rows.some(r=>r.id==='cost_16'))return costs;
+    const owner=DEFAULT_BUSINESS_COSTS.rows.find(r=>r.id==='cost_owner_budget');
+    return {...costs,rows:[...costs.rows,normalizeRow(owner,0)]};
   }
 
   function read(){
@@ -149,7 +164,7 @@
   FC.businessCosts = {
     STORAGE_KEY,
     DEFAULT_BUSINESS_COSTS:deepClone(DEFAULT_BUSINESS_COSTS),
-    normalizeCosts,
+    normalizeCosts,withOwnerBudget,hasOwnerCost,
     read,
     write,
     reset,

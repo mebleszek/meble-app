@@ -62,6 +62,7 @@
     return parts.includes(null)?null:parts.reduce((sum,n)=>sum+n,0);
   }
   function calculate(costs) {
+    costs=FC.businessCosts?.withOwnerBudget?.(costs)||costs;
     const s=costs.finance || options(), nominal=annualHours(s.year), gaps=[];
     let hours=0, paidHours=0, payroll=0, overhead=0;
     const categories=new Map(), types={fixed:0,variable:0};
@@ -122,7 +123,8 @@
     const settings=costs.finance||options(), factory=options(settings.year);
     const example=!settings.workers.length && factory.workers.length>0;
     const workers=example?factory.workers:settings.workers;
-    const rates=calculate({...costs,finance:{...settings,workers,overheadConfirmed:true}});
+    const budget=FC.businessCosts?.withOwnerBudget?.(costs)||costs;
+    const rates=calculate({...budget,finance:{...settings,workers,overheadConfirmed:true}});
     return {labor:rates.labor,shared:rates.shared,crew:settings.crew,vat:settings.vat,
       buyVat:settings.buyVat??'',deduction:settings.deduction??'',overheadConfirmed:settings.overheadConfirmed,
       example,hourly:workers.some(w=>w.payMode==='hourlyNet')};

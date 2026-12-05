@@ -84,7 +84,9 @@
     if(!(scroll && h && FC.businessCosts)) return;
     let draft = FC.businessCosts.normalizeCosts(FC.businessCosts.read());
     const source=JSON.stringify(draft);
+    draft=FC.businessCosts.withOwnerBudget(draft);
     draft.finance ??= FC.companyFinance.options();
+    draft.finance.ownerBudgetReviewed=true;
     draft.jobs ??= [];
     let pristine;
     function draw(){
@@ -111,8 +113,8 @@
       const addRow = h('button', { type:'button', class:'btn btn-primary', text:'Dodaj koszt' });
       addRow.addEventListener('click', ()=>{ draft.rows.push(FC.businessCosts.createBlankRow()); draw(); });
       card.appendChild(addRow);
-      FC.financeView.button(card,'Dodaj składki właściciela',()=>{
-        draft.rows.push({...FC.businessCosts.createBlankRow(),category:'Właściciel',name:'Składki właściciela',vatRate:0});
+      if(!FC.businessCosts.hasOwnerCost(draft.rows))FC.financeView.button(card,'Dodaj składki właściciela',()=>{
+        draft.rows.push({...FC.businessCosts.createBlankRow(),category:'Właściciel',name:'Składki właściciela (budżet)',amountNet:'500',vatRate:0});
         draw();
       });
 

@@ -3,10 +3,10 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
-  "js/app/settings/company-finance.js":"20261205_payroll_v1",
+  "js/app/settings/company-finance.js":"20261205_owner_budget_v1",
   "js/app/ui/company-finance-view.js":"20261205_payroll_v1",
   "js/app/ui/finance-jobs-view.js":"20261205_payroll_v1",
-  "js/app/settings/business-costs-store.js":"20261204_factory_costs_v1",
+  "js/app/settings/business-costs-store.js":"20261205_owner_budget_v1",
   "js/app/wycena/wycena-tab-preview.js":"20261205_payroll_v1",
   "js/app/cabinet/oven-module-view.js":"20261201_cabinet_patterns_v1",
   "js/app/ui/data-settings-cabinet-appearance-view.js":"20261201_appliance_sketches_v1",
@@ -131,7 +131,7 @@ const versions = Object.freeze({
   "js/app/material/price-modal-hardware-manufacturers.js":"20261101_one_app_v1",
   "js/app/material/price-modal-hardware-suppliers.js":"20261101_one_app_v1",
   "js/app/shared/room-registry-modals-add-edit.js":"20261118_room_quote_v1",
-  "js/app/ui/data-settings-business-costs-view.js":"20261204_gross_budget_v1",
+  "js/app/ui/data-settings-business-costs-view.js":"20261205_owner_budget_v1",
   "js/app/ui/data-settings-company-view.js":"20261116_p0b_company_save_v2",
   "js/app/ui/data-settings-defaults-view.js":"20261202_countertop_defaults_v1",
   "js/core/actions.js":"20261118_room_quote_v1",

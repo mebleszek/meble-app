@@ -1,5 +1,9 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — składki właściciela w budżecie
+
+Według właściciela warsztat przeznacza na tę pozycję około 500 zł miesięcznie. Osobny edytowalny wiersz uwzględnia tę kwotę w kosztach wspólnych. Rzeczywista składka zależy od podstawy ubezpieczenia, formy opodatkowania i warunków ewentualnego zwolnienia ([ZUS](https://www.zus.pl/pl/firmy/rozliczenia-z-zus/skladki-na-ubezpieczenia)). Wcześniejszy standardowy profil bez pozycji właściciela otrzymuje propozycję do edycji. Własny wpis, zatwierdzone koszty, usunięcie propozycji i kwota zero zachowują pierwszeństwo. Test potwierdza jedno naliczenie oraz 7600 zł miesięcznie w ustawieniach fabrycznych. Podczas pierwszego CI wykryto rozbieżne wersje skryptów w dev_tests.html. Oba wejścia aplikacji używają teraz tych samych wersji.
+
 ## 05.12.2026 — stawki na rękę i budżet wyceny
 
 W trybiku monter i pomocnik mają edytowalne założenia 33 i 29 zł za płatną godzinę. Budżet 2026 wykorzystuje jeden pełny koszt etatu, minimum 4806 zł brutto, składki pracodawcy i roczny nominał 2008 h. Standardowy wariant zakłada PIT-2, KUP 250 zł, pierwszy próg, brak PPK i ulg. Założenia czasu do edycji to 208 godzin nieobecności i 80% produktywności. Miesięczny budżet zatrudnienia wynosi odpowiednio 9176,19 i 7993,24 zł. Indywidualne rozliczenie można wprowadzić z listy płac. Podstawa: [rozporządzenie](https://eli.gov.pl/eli/DU/2025/1242/ogl/pol), [ZUS](https://www.zus.pl/firmy/rozliczenia-z-zus/skladki-na-ubezpieczenia/spoleczne), [PIT](https://podatki.gov.pl/podatki-osobiste/pit/informacje-podstawowe/co-jest-opodatkowane/dochody-z-pracy).

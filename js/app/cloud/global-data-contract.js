@@ -46,7 +46,7 @@
   const updated=shape({updatedAt:date});
   const decimal=(v,p)=>{if(v==='')return;if(typeof v==='number'){nonnegative(v,p);return;}string(v,p);if(!/^\d+(?:[.,]\d+)?$/.test(v))fail('GLOBAL_VALUE_INVALID',p);};
   const worker=shape({name:string,payMode:choice('total','parts','hourlyNet'),...fields('cost fte absence productive grossPay employerCharges otherPay netHourly',decimal)},['name','cost','fte','absence','productive']);
-  const finance=shape({year:integer,crew:integer,margin:decimal,vat:decimal,buyVat:decimal,deduction:decimal,overheadConfirmed:boolean,workers:list(worker),months:list(shape({period:string,payroll:decimal,overhead:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
+  const finance=shape({year:integer,crew:integer,margin:decimal,vat:decimal,buyVat:decimal,deduction:decimal,overheadConfirmed:boolean,ownerBudgetReviewed:boolean,workers:list(worker),months:list(shape({period:string,payroll:decimal,overhead:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
   const job=shape({id,investorId:id,rooms:list(id),...fields('name type closed',string),
     ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop',decimal),
     ...fields('workshopConfirmed purchasesConfirmed datesConfirmed revenueConfirmed planConfirmed frozen',boolean),

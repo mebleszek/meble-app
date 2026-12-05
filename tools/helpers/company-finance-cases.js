@@ -23,22 +23,28 @@ module.exports=function testOwnerFinance(){
   const starting=store.read();
   const expected=[
     ['cost_01','4000',null],['cost_02','','1200'],['cost_03','','1500'],
-    ['cost_04','','100'],['cost_06','','200'],['cost_07','','100']
+    ['cost_04','','100'],['cost_06','','200'],['cost_07','','100'],['cost_owner_budget','500',null]
   ];
   function checkFactory(costs){
     const populated=costs.rows.filter(row=>row.amountNet || row.amountGrossBudget);
     assert.deepEqual(Array.from(populated,row=>[row.id,row.amountNet,row.amountGrossBudget??null]),expected);
     assert.ok(populated.every(row=>row.billingPeriod==='monthly' && row.active));
     assert.equal(populated[0].vatRate,0);
-    assert.equal(store.monthlyTotals(costs).gross,7100);
+    assert.equal(store.monthlyTotals(costs).gross,7600);
     assert.equal(store.monthlyTotals(costs).netIncomplete,true);
-    assert.equal(f.calculate(costs).overhead,7100);
+    assert.equal(f.calculate(costs).overhead,7600);
   }
+  const previous={...starting,rows:starting.rows.filter(r=>r.id!=='cost_owner_budget')};
+  assert.equal(store.withOwnerBudget(previous).rows.length,previous.rows.length+1);
+  assert.equal(f.calculate(previous).overhead,7600);
+  assert.equal(store.withOwnerBudget({...previous,finance:{ownerBudgetReviewed:true}}).rows.length,previous.rows.length);
+  const own={...previous,rows:[...previous.rows,{...starting.rows.at(-1),id:'custom',name:'ZUS szefa',amountNet:'499'}]};
+  assert.equal(f.calculate(own).overhead,7599);
   checkFactory(starting);
   starting.rows[1].amountGrossBudget='1250';
   starting.rows[3].amountGrossBudget='';
   assert.ok(store.write(starting));
-  assert.equal(store.monthlyTotals(store.read()).gross,7050);
+  assert.equal(store.monthlyTotals(store.read()).gross,7550);
   assert.equal(store.read().rows[3].amountGrossBudget,'');
   checkFactory(store.normalizeCosts(store.DEFAULT_BUSINESS_COSTS));
   checkFactory(store.reset());
@@ -52,13 +58,13 @@ module.exports=function testOwnerFinance(){
   }
   assert.ok(store.write(split));
   const edited=store.read();
-  assert.equal(store.monthlyTotals(edited).filled,6);
-  assert.equal(store.monthlyTotals(edited).gross,1792);
-  assert.equal(f.calculate(edited).overhead,1792);
+  assert.equal(store.monthlyTotals(edited).filled,7);
+  assert.equal(store.monthlyTotals(edited).gross,2292);
+  assert.equal(f.calculate(edited).overhead,2292);
   edited.rows[1].amountGrossBudget='240';
   assert.ok(store.write(edited));
-  assert.equal(store.monthlyTotals(store.read()).gross,1822);
-  assert.equal(f.calculate(store.read()).overhead,1822);
+  assert.equal(store.monthlyTotals(store.read()).gross,2322);
+  assert.equal(f.calculate(store.read()).overhead,2322);
   assert.equal(store.read().rows[2].amountGrossBudget,'320');
   const near=(a,b)=>{assert.equal(typeof a,'number');assert.ok(Math.abs(a-b)<0.00001,a+' != '+b);};
   assert.equal(f.annualHours(2026),2008);
@@ -102,7 +108,7 @@ module.exports=function testOwnerFinance(){
   const company={...store.normalizeCosts(store.DEFAULT_BUSINESS_COSTS),finance:f.options(2026)};
   const simulated=f.previewBudget(historical,company);
   near(simulated.plan.revenue,33280.94/1.23);
-  near(simulated.plan.direct,68*(9176.19+7993.24)/240);near(simulated.plan.shared,68*7100/240);
+  near(simulated.plan.direct,68*(9176.19+7993.24)/240);near(simulated.plan.shared,68*7600/240);
   near(simulated.plan.materials,123);
   assert.ok(simulated.assumptions.some(x=>x.includes('PCV')));
   assert.equal(JSON.stringify(historical),original);
