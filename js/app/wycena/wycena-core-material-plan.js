@@ -229,6 +229,7 @@
       type:'material',
       name: edgeItem ? String(edgeItem.name || fallbackName) : missingName,
       qty:quotedMeters,
+      ...(Number.isFinite(edgeItem?.purchasePrice) && edgeItem.priceUnit==='mb'?{purchaseGrossTotal:round(quotedMeters*edgeItem.purchasePrice,2)}:{}),
       unit:'mb',
       unitPrice,
       total:round(quotedMeters * unitPrice, 2),

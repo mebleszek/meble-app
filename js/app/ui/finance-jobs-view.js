@@ -86,7 +86,7 @@
         const roster=section(block,'Wybierz osoby na ten dzień');
         const selected=[];
         for(const w of settings.workers){
-          const capacity=f.workerHours(w,f.annualHours(settings.year)),cost=f.workerCost(w);
+          const capacity=f.workerHours(w,f.annualHours(settings.year)),cost=f.workerCost(w,settings.year);
           if(!(capacity>0) || cost===null)continue;
           const item={name:w.name,hourly:cost/capacity,checked:false};
           selected.push(item);check(roster,w.name,item,'checked');
