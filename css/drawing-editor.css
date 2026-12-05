@@ -266,6 +266,10 @@
     overflow-y: auto;
   }
   .drawing2d-menu > div strong { padding: 6px 8px 1px; font-size: .8rem; }
+  .drawing2d-layer-menu > div { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .drawing2d-layer-menu > div strong { grid-column: 1 / -1; }
+  .drawing2d-layer-menu [data-drawing-action="mode"] { grid-column: span 2; }
+  .drawing2d-layer-menu [data-drawing-action="layer"] { grid-column: span 3; }
   .drawing2d-more > div { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .drawing2d-more > div strong { grid-column: 1 / -1; }
   .drawing2d-view-tools { grid-column: 1 / -1; display: grid; grid-template-columns: 42px 44px 42px 1fr 1fr; gap: 4px; }

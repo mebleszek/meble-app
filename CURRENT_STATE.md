@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — warstwy widoku RYSUNKU
+
+Menu Widok pozwala niezależnie ukryć moduły, panele oraz cokoły, blendy i boki. Blendy dowolne, boczne i podsufitowe, cokoły, boki obce i zakańczające dzielą warstwę. Na elewacji część wspólnego frontu zestawu znika razem z modułem, do którego należy. Filtry działają także po przejściu między rzutem a elewacją i dotyczą obrazu w edytorze.
+
+W Chrome na syntetycznym projekcie test przed zmianą wykazał brak osobnej warstwy wykończeń i niewidoczny bez przewijania przełącznik modułów przy obszarze 360 × 640 px. Po zmianie wszystkie przełączniki zmieściły się w menu, a zestaw RYSUNEK przeszedł 13/13, w tym sprawdzenie zestawu ze wspólnym frontem i niezmienności danych projektu.
+
 ## 05.12.2026 — preferencje stref i dekory wykończeń
 
 Zapis materiałów w WYWIADZIE oraz zbiorcze zastosowanie do istniejących elementów przechodzą przez transakcję roboczą LOCAL-FIRST. Poprzedni formularz uruchamiał zapis sesji poza transakcją, co dawało `SESSION_STORAGE_WRITE_FAILED`. Regresja wykazała brak transakcji na poprzedniej wersji i potwierdziła zapis po poprawce. Podgląd zmian pozostaje otwarty przy odmowie.

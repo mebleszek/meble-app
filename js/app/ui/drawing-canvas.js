@@ -3,6 +3,7 @@
   const FC = root.FC = root.FC || {};
   const doc = root.document;
   const svgNS = 'http://www.w3.org/2000/svg';
+  let frontClipSequence = 0;
   const labels = root.ResizeObserver ? new root.ResizeObserver(entries=>{
     for(const {target} of entries){
       if(!target.isConnected){labels.unobserve(target);continue;}
@@ -167,20 +168,35 @@
       const square=boxes.reduce((sum,b)=>sum+(b.right-b.left)*(b.bottom-b.top),0);
       if(right-left!==width||bottom-top!==height||width*height!==square||
         boxes.some((box,index)=>boxes.slice(index+1).some(other=>FC.drawingGeometry.overlapBox(box,other))))return [];
-      return [{members,fronts,left,top,height:height-Math.max(...members.map(({cabinet})=>FC.cabinetAppearance.legsMm(cabinet,room)))}];
+      return [{members,boxes,fronts,left,top,height:height-Math.max(...members.map(({cabinet})=>FC.cabinetAppearance.legsMm(cabinet,room)))}];
     });
   }
 
   function paintShared(canvas,groups,mode){
-    for(const {members,fronts,top,height,left} of groups){
+    for(const {members,boxes,fronts,top,height,left} of groups){
+      const byLayer = new Map();
+      members.forEach(({cabinet},index)=>{
+        const layer = FC.drawingEditorControls.cabinetLayer(cabinet);
+        if(!byLayer.has(layer))byLayer.set(layer,[]);
+        byLayer.get(layer).push(boxes[index]);
+      });
+      const defs = svg('defs',{},canvas);
+      const id = 'drawing2d-shared-front-'+ ++frontClipSequence;
+      const face = svg('g',{id},defs);
       let x=left;
-      const group=svg('g',{'data-shared-front':members[0].cabinet.setId,'data-drawing-layer':'lower','pointer-events':'none'},canvas);
       for(const front of fronts){
         const width=Math.round(front.width*10);
-        const rect=svg('rect',{x,y:top,width,height,class:'drawing2d-cabinet-face'},group);
+        const rect=svg('rect',{x,y:top,width,height,class:'drawing2d-cabinet-face'},face);
         const color=surface({frontColor:front.color}).color;
         if(mode!=='outline'&&color)rect.style.setProperty('--drawing2d-fill',color);
         x+=width;
+      }
+      for(const [layer,rectangles] of byLayer){
+        const clipId = id+'-'+layer;
+        const clip = svg('clipPath',{id:clipId},defs);
+        for(const box of rectangles)svg('rect',{x:box.left,y:box.top,width:box.right-box.left,height:box.bottom-box.top},clip);
+        svg('use',{href:'#'+id,'clip-path':'url(#'+clipId+')','data-shared-front':members[0].cabinet.setId,
+          'data-drawing-layer':layer,'pointer-events':'none'},canvas);
       }
     }
   }
@@ -208,8 +224,9 @@
       const name = M.names[surface.kind], width = right-left, height = bottom-top;
       const nameAndWall = name+' · '+FC.drawingGeometry.wallName(support);
       const styleKind=M.isFittingPart(surface.kind)?'wall':surface.kind;
+      const layer=styleKind==='wall'&&surface.kind!=='wall'&&surface.kind!=='panel'?'finishes':styleKind;
       const alerts=options.warnings?.get(surface.id)||[];
-      const attributes = {'data-drawing-layer':styleKind,class:`drawing2d-surface drawing2d-surface-${styleKind}${surface.id===options.selectedSurface?' is-selected':''}${alerts.length?' has-warning':''}`};
+      const attributes = {'data-drawing-layer':layer,class:`drawing2d-surface drawing2d-surface-${styleKind}${surface.id===options.selectedSurface?' is-selected':''}${alerts.length?' has-warning':''}`};
       if(surface.preview) attributes.class += ' is-preview';
       else Object.assign(attributes,{'data-surface':surface.id,role:'button',tabindex:0,
         'aria-label':nameAndWall,'aria-pressed':surface.id===options.selectedSurface});
