@@ -265,7 +265,7 @@
   }
   function cloudBlocked(){lease=null;trustControls();}
   function cloudState(state){
-        if(state.status==='revoked'||state.denied===true){denyLocal(state.uid);return;}
+        if(state.status==='revoked'||state.denied===true)denyLocal(state.uid);
         if(!started&&localSession.mode()==='desktop'&&isValid()&&state.status==='error'){
           // An expired initial proof is refreshed after all SDK imports. A
           // failed proof, or expiry after that boundary, still stops startup.

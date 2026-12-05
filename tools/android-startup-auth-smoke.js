@@ -185,6 +185,7 @@ async function main(){
  try{
   await until(()=>refused.nodes['auth-google']?.disabled===false);
   refused.input('click','auth-google');await until(()=>[...cached.rows.keys()].some(key=>key.startsWith('meble_access_profile_cloud_denial_v1:')));
+  assert.equal(refused.diagnostics().authState,'unapproved');
   assert.equal(refused.ready(),false);assert.equal(refused.calls.runtime,0);
  }finally{refused.close();}
  for(const shared of [cached,{}]){
