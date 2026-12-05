@@ -247,6 +247,20 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    fc.applicationSyncActions.install(createApplicationActionBinding({window:w,authority,onExit:deferHandover,onClose:()=>{closed=true;sync?.close();deletion?.close();p0b?.close();manualSync?.close();navigation?.close();boundary.close();}}));
    await p0b?.bind();
   };await bind();
+  const drawingRoom=fc.reloadRestore?.takeOfflineDrawing?.(image?.rows);
+  if(drawingRoom&&p0b&&boot?.restored&&w.navigator.onLine===false){
+   const {replica}=await store.snapshot(drawingRoom),editor=replica?.editor;
+   if(replica?.base&&editor?.active&&editor.deviceId===store.deviceId&&editor.projectId===drawingRoom
+    &&editor.investorId===image.rows.fc_current_investor_v1&&!editor.handoverPending&&!await store.pendingHandover(drawingRoom)){
+    // Use the ordinary room-open transaction and its editor/context checks.
+    // A confirmed navigation changes only the UI and the new session baseline.
+    await fc.applicationLifecycle.dispatch('open-room',()=>{
+     fc.roomProjectStore.select(drawingRoom);
+     if(fc.views.openRoom(drawingRoom)===false)return false;
+     return fc.tabNavigation.setActiveTab('rysunek')!==false;
+    },{element:{getAttribute:()=>drawingRoom}});
+   }
+  }
   onStage('factory-catalog-additions');
   const catalogAdditions=await authority.ensureFactoryCatalogs();
   if(catalogAdditions.applied&&writer){const result=await sync.flush({forceProjects:false});if(!result.ok)state(result);}

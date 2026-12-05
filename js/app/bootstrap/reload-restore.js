@@ -7,6 +7,7 @@
     root.FC = root.FC || {};
     const KEY = root.FC.applicationRegistry?.id==='p0b-rooms-v1'?'fc_p0b_rooms_reload_restore_v1':'fc_reload_restore_v1';
     let pendingSnapshot = null;
+    let offlineDrawingView = null;
 
     function sessionGetRaw(key){
       try{
@@ -81,9 +82,29 @@
     function applySnapshot(){
       const snapshot = read();
       if(!(snapshot && snapshot.uiState && typeof snapshot.uiState === 'object')) return null;
-      pendingSnapshot = snapshot;
       clear();
+      const state = snapshot.uiState;
+      if(root.FC.applicationRegistry?.id==='p0b-rooms-v1' && root.navigator?.onLine===false
+        && root.__FC_MAIN_ACCESS__?.isLoading?.()===true && state.entry==='app' && state.activeTab==='rysunek'
+        && root.localStorage.getItem('fc_edit_session_v1')===null){
+        // A saved room view is restored only once its local editor is proved.
+        // Let business boot keep the neutral view from the verified image.
+        if(root.performance?.getEntriesByType?.('navigation')[0]?.type==='reload') offlineDrawingView = state;
+        return null;
+      }
+      pendingSnapshot = snapshot;
       return snapshot;
+    }
+
+    function takeOfflineDrawing(rows){
+      const requested = offlineDrawingView;
+      offlineDrawingView = null;
+      if(!requested?.roomType || !requested.currentInvestorId || rows?.fc_edit_session_v1!==null) return null;
+      let saved;
+      try{ saved = JSON.parse(rows.fc_ui_v1); }catch(_){ return null; }
+      return saved?.entry==='app' && saved.activeTab==='rysunek' && saved.roomType===requested.roomType
+        && saved.currentInvestorId===requested.currentInvestorId && rows.fc_current_project_id_v1===requested.roomType
+        && rows.fc_current_investor_v1===requested.currentInvestorId ? requested.roomType : null;
     }
 
     function restoreScroll(){
@@ -110,6 +131,7 @@
       clear,
       persist,
       applySnapshot,
+      takeOfflineDrawing,
       restoreScroll,
     });
 

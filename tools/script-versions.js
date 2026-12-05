@@ -151,7 +151,7 @@ const versions = Object.freeze({
   "js/app/ui/session-navigation.js": "20261031_historical_owner_v1",
   "js/app/project/project-bridge.js": "20261114_cabinet_drafts_v1",
   "js/app/project/project-pcv-policy.js": "20261031_historical_owner_v1",
-  "js/app/bootstrap/reload-restore.js": "20261118_room_quote_v1",
+  "js/app/bootstrap/reload-restore.js": "20261205_offline_drawing_reload_v1",
   "js/app/investor/investor-project-runtime.js": "20261118_room_quote_v1",
   "js/app/investor/investor-project-patches.js": "20261118_room_quote_v1",
   "js/app/shared/backup-archive-idb.js": "20261025_archive_lifecycle_v1",

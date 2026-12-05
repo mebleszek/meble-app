@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 05.12.2026 — powrót do zapisanego RYSUNKU po odświeżeniu offline
+
+Po zapisie i odświeżeniu karty z otwartym RYSUNKIEM odtworzenie widoku rozpoczynało etap edycji przed weryfikacją lokalnego obrazu. Ochrona aktywnej edycji zatrzymywała start z `LF_ACTIVE_RAM_PROTECTED`. Aplikacja odtwarza teraz zapisany widok po uruchomieniu lokalnego obrazu, gdy zgadzają się pokój, inwestor i potwierdzona własna blokada. Używa zwykłego wejścia do pokoju. Zapis oczekujący pozostaje w kolejce do potwierdzenia po powrocie sieci.
+
+**Odbiór Chrome na Windows, Auth i Firestore DEMO.** W układzie „TEST PR202 - Rysunek offline” zapisano offline dwie ściany i położenie szafki 600 × 820 × 500 mm. Fizyczne przeładowanie z otwartym pokojem wróciło prosto do RYSUNKU, bez okna logowania i bez utraty geometrii. Po przywróceniu sieci ta sama operacja otrzymała potwierdzenie, a „Wyjdź” zwolniło własną blokadę. Test startu sprawdza dodatkowo jednorazowe odtworzenie i odmowę przy innym inwestorze, pokoju lub zapisanym szkicu.
+
 ## 05.12.2026 — uruchamianie, odczyty Firestore i lokalna praca podczas limitu
 
 Pakiet roboczy łączy warstwy RYSUNKU z szybszym uruchamianiem i ograniczeniem odczytów. Przy odbiorze katalogu klient wykorzystuje lokalne rekordy z potwierdzonej rewizji, gdy zgadza się ich hash. Rewizja, właściciel, katalog i wynikowy komplet rekordów nadal przechodzą walidację, a publikacja wymaga pełnej kontroli z serwera. Odbiór kartotek współdzieli trwające zapytanie i rozpatruje kolejne zmiany według identyfikatorów kartotek. Niepewność, pierwsze uruchomienie i odzyskanie połączenia wymagają pełnego odczytu rejestru.

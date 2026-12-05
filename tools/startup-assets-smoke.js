@@ -99,4 +99,26 @@ async function diagnosticCases(){
  }finally{r.close();}
  console.log('PASS approved delayed stage: exactly 30 seconds, closed anonymous codes, backend remains pending, no writes/grants, stop on ready');
 }
-(async()=>{await scriptCases();await styleCases();await diagnosticCases();console.log('PASS startup asset safety');})().catch(e=>{console.error(e.stack);process.exitCode=1;});
+function drawingRestoreCases(){
+ const uiState={entry:'app',activeTab:'rysunek',roomType:'room-a',currentInvestorId:'owner-a'};
+ const rows={fc_ui_v1:JSON.stringify(uiState),fc_current_project_id_v1:'room-a',fc_current_investor_v1:'owner-a',fc_edit_session_v1:null};
+ const source=fs.readFileSync('js/app/bootstrap/reload-restore.js','utf8');
+ function load({draft=null,online=false,type='reload',view=uiState}={}){
+  const storage=new Map([['fc_p0b_rooms_reload_restore_v1',JSON.stringify({uiState:view})]]);
+  const sessionStorage={getItem:key=>storage.get(key)??null,removeItem:key=>storage.delete(key)};
+  const w={FC:{applicationRegistry:{id:'p0b-rooms-v1'}},navigator:{onLine:online},
+   localStorage:{getItem:()=>draft},__FC_MAIN_ACCESS__:{isLoading:()=>true},performance:{getEntriesByType:()=>[{type}]}};
+  new Function('window','sessionStorage',source)(w,sessionStorage);
+  return w.FC.reloadRestore;
+ }
+ const ready=load();assert.equal(ready.applySnapshot(),null);assert.equal(ready.takeOfflineDrawing(rows),'room-a');assert.equal(ready.takeOfflineDrawing(rows),null);
+ for(const patch of [{fc_current_investor_v1:'owner-b'},{fc_current_project_id_v1:'room-b'},{fc_edit_session_v1:'{}'},{fc_ui_v1:'{'}]){
+  const candidate=load();assert.equal(candidate.applySnapshot(),null);assert.equal(candidate.takeOfflineDrawing({...rows,...patch}),null);
+ }
+ const wrongDocument=load({type:'navigate'});assert.equal(wrongDocument.applySnapshot(),null);assert.equal(wrongDocument.takeOfflineDrawing(rows),null);
+ for(const options of [{draft:'{}'},{online:true},{view:{...uiState,activeTab:'wywiad'}}]){
+  const legacy=load(options);assert.ok(legacy.applySnapshot());assert.equal(legacy.takeOfflineDrawing(rows),null);
+ }
+ console.log('PASS offline drawing waits for the exact saved room and investor, only once and only after reload');
+}
+(async()=>{drawingRestoreCases();await scriptCases();await styleCases();await diagnosticCases();console.log('PASS startup asset safety');})().catch(e=>{console.error(e.stack);process.exitCode=1;});
