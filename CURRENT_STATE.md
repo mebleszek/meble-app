@@ -1,5 +1,17 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 06.12.2026 — rozliczenie w Widoku wewnętrznym WYCENY
+
+Widok pokazuje przychód netto, zakupy, zatrudnienie, udział kosztów firmy i przewidywany wynik wraz z procentem od przychodu netto. Inne koszty bezpośrednie i korekta zaokrąglenia pojawiają się w osobnych wierszach, gdy mają zastosowanie. Rozwijane „Jak to obliczono?” zawiera wzory i założenia istniejącej kalkulacji. Podgląd pozostaje zwinięty przy otwarciu, a prywatne dane są pomijane przy wydruku.
+
+Na syntetycznym przykładzie z kwotami Martiki w Chrome na Windows potwierdzono 2 898,46 zł i 10,7%, stan zwinięty, formuły, układ przy 320, 360, 575 i 1024 px oraz ukrycie w trybie drukowania. Mechanizm wyceny i zapis ofert pozostają bez zmian.
+
+## 06.12.2026 — gotowość aktualizacji w trybie lokalnym
+
+Aktualizator może skorzystać z działającego połączenia z GitHub Pages podczas braku synchronizacji Firestore, gdy zapisy są potwierdzone i jedyny oczekujący typ pracy to trwałe żądanie zwolnienia własnego pokoju zgodne z lokalną repliką i jej epoką. Wniosek o zwolnienie i blokada pozostają zapisane. Niezapisana edycja, niepotwierdzony zapis, odzyskiwanie i sprzeczna epoka nadal blokują aktualizację.
+
+W Chrome na Windows z emulatorami i wyczerpaniem limitu potwierdzono odmowę przy aktywnym pokoju, zgodę na aktualizację po „Wyjdź” i zachowanie tej samej kolejki, repliki oraz żądania zwolnienia po odświeżeniu. Kontrole aktualizatora objęły także wymaganie zgodnego pakietu i bezpieczną aktywację.
+
 ## 06.12.2026 — wskaźnik trybu lokalnego
 
 Biały napis „LOKALNY” pokazuje się po lewej stronie czarnego paska konta przez cały czas pracy na kopii lokalnej i znika po odzyskaniu synchronizacji. Usunięto stałą podpowiedź „Zaufany” pod paskiem. Komunikaty o wyniku włączenia zaufania nadal działają jako dostępny status dla czytników ekranu.

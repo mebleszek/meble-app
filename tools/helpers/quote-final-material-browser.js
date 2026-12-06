@@ -34,22 +34,50 @@ module.exports=async({browser,tap,fill,until})=>{
  assert.equal(blocked.code,'labor_automation_incomplete');assert.match(blocked.message,/nóż/i);assert.equal(await evaluate('JSON.stringify(window.FC.quoteSnapshotStore.readAll())'),history);
  // Exercise the private panel using a synthetic snapshot without publishing a quote.
  const privateState=await evaluate(`(async()=>{
-   const f=window.FC,q={id:'finance-preview-fixture',investor:{id:'finance-owner'},scope:{selectedRooms:['room']},totals:{grand:24600},
-     financeBasis:{crew:2,vat:23,buyVat:23,deduction:100,labor:40,shared:20},
-     schedule:{status:'READY',workshop:{totalMinutes:1200},assembly:{totalMinutes:1440},helperHours:0},
-     lines:{materials:[{name:'Blat',qty:1,purchaseGrossTotal:6150}]}};
+   const f=window.FC,q={id:'finance-preview-fixture',investor:{id:'finance-owner'},scope:{selectedRooms:['room']},totals:{grand:33296.83},
+     financeBasis:{crew:2,vat:23,buyVat:0,deduction:0,planning:{labor:10643.64/148.78,shared:4711.38/148.78,crew:2,vat:23,buyVat:0,deduction:0}},
+     schedule:{status:'READY',workshop:{totalMinutes:6000},assembly:{totalMinutes:1463.4},helperHours:0},
+     lines:{materials:[{name:'Blat',qty:1,purchaseGrossTotal:8817.11}]}};
+   const original=JSON.stringify(q),savedRead=f.businessCosts.read;
    const box=document.createElement('div');document.body.appendChild(box);
    try{
      const show=()=>f.wycenaTabPreview.renderPreview(box,q,{},{
        h:f.dataSettingsDom.h,getMaterialScopeLabel:()=>'',money:f.businessCosts.formatMoney,canAcceptSnapshot:()=>false});
-     show();const panel=box.querySelector('.finance-private'),hidden=!panel.open&&!panel.querySelector('p').textContent;
-     const toggled=new Promise(resolve=>panel.addEventListener('toggle',resolve,{once:true}));
-     panel.querySelector('summary').click();await toggled;
-     const revealed=panel.querySelector('p').textContent.includes(f.businessCosts.formatMoney(10920));
-     box.replaceChildren();show();return [hidden,revealed,!box.querySelector('.finance-private').open];
-   }finally{box.remove();}
+     const toggle=async panel=>{
+       const toggled=new Promise(resolve=>panel.addEventListener('toggle',resolve,{once:true}));
+       panel.querySelector('summary').click();await toggled;
+     };
+     const readRows=()=>Array.from(box.querySelectorAll('.quote-finance-statement > div'),row=>
+       [row.querySelector('dt').textContent,row.querySelector('dd').textContent]).map(row=>row.map(text=>text.replace(/\\s/g,' ')));
+     show();const panel=box.querySelector('.finance-private'),hidden=!panel.open&&!panel.querySelector('.quote-finance-breakdown').textContent;
+     await toggle(panel);
+     const rows=readRows(),share=panel.querySelector('.quote-finance-share')?.textContent;
+     const calcs=panel.querySelector('.quote-finance-calculation');
+     const detailsHidden=!calcs.open;
+     await toggle(calcs);
+     const formulas=Array.from(calcs.querySelectorAll('li'),li=>li.textContent.replace(/\\s/g,' '));
+     await toggle(panel);
+     const cleared=!panel.querySelector('.quote-finance-breakdown').textContent;
+     const unchanged=JSON.stringify(q)===original;
+     const job={...f.companyFinance.fromQuote(q),gross:100,vat:0,labor:2.004,shared:1,workshop:1,assembly:0,helper:0,planConfirmed:true,
+       purchases:[{kind:'material',plan:10.004,vat:0,deduction:0},{kind:'other',plan:5.004,vat:0,deduction:0}]};
+     f.businessCosts.read=()=>({jobs:[job]});
+     box.replaceChildren();show();const next=box.querySelector('.finance-private'),reclosed=!next.open;
+     await toggle(next);
+     return {hidden,detailsHidden,cleared,unchanged,reclosed,rows,share,formulas,rounded:readRows()};
+   }finally{f.businessCosts.read=savedRead;box.remove();}
  })()`);
- assert.deepEqual(privateState,[true,true,true]);
+ const {rows,share,formulas,rounded,...privacy}=privateState;
+ assert.deepEqual(privacy,{hidden:true,detailsHidden:true,cleared:true,unchanged:true,reclosed:true});
+ assert.deepEqual(rows.map(([label,amount])=>[label,amount.replace(/ /g,'')]),[
+   ['Przychód netto (bez VAT)','27070,59zł'],['Materiały i okucia','−8817,11zł'],['Koszt zatrudnienia','−10643,64zł'],
+   ['Udział w kosztach firmy','−4711,38zł'],['Przewidywany wynik','2898,46zł'],
+ ]);
+ assert.match(share,/10,7/);assert.match(formulas[0],/148,78 osobogodz\. × 71,54 zł\/h ≈ 10 643,64 zł/);
+ assert.match(formulas[1],/148,78 osobogodz\. × 31,67 zł\/h ≈ 4 ?711,38 zł/);
+ assert.deepEqual(rounded.filter(([label])=>['Pozostałe koszty bezpośrednie','Zaokrąglenie','Przewidywany wynik'].includes(label)),
+   [['Pozostałe koszty bezpośrednie','−5,00 zł'],['Zaokrąglenie','−0,01 zł'],['Przewidywany wynik','81,99 zł']]);
+ assert.equal(await evaluate('JSON.stringify(window.FC.quoteSnapshotStore.readAll())'),history);
  console.log('PASS genuine LOCAL-FIRST: derived material price saved only after confirmation; unavailable automatic source refuses new snapshot and preserves native history');
  console.log('PASS native material modes: visibility, retained markup/manual price, 299 + 50% = 448.50 (+149.50), switch/cancel without catalog save');
 };

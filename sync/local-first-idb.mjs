@@ -134,6 +134,26 @@ export async function openLocalFirstStore({indexedDB, locks, name, ownerUid, dev
       q.onsuccess=()=>done(q.result||null);
     });
   }
+  async function canKeepUpdateHandovers(scopes){
+    if(!scopes.every(scope=>/^[A-Za-z0-9_-]{1,128}$/.test(scope)))return false;
+    return transaction('readonly',(s,done)=>{
+      if(!scopes.length){done(true);return;}
+      let remaining=scopes.length, valid=true;
+      for(const scope of scopes){
+        const key=handoverKey(scope),request=s.control.get(key),replica=s.replicas.get(scope);
+        let pair=2;
+        const check=()=>{
+          if(--pair)return;
+          const exit=request.result,local=replica.result,editor=local?.editor;
+          valid&&=exit?.key===key&&exit.deviceId===deviceId&&Number.isSafeInteger(exit.epoch)&&exit.epoch>0&&
+            local?.dirty===false&&local.base?.ownerUid===ownerUid&&local.base.projectId===scope&&
+            editor?.active===true&&editor.handoverPending!==true&&editor.deviceId===deviceId&&editor.epoch===exit.epoch;
+          if(!--remaining)done(valid);
+        };
+        request.onsuccess=replica.onsuccess=check;
+      }
+    });
+  }
   async function retireSupersededHandover(scope,{request,replica,witness}){
     const key=handoverKey(scope);
     return transaction('readwrite',(s,done,abort)=>{
@@ -529,7 +549,7 @@ export async function openLocalFirstStore({indexedDB, locks, name, ownerUid, dev
   }
   const receiveConflictRemote=args=>checkpointRoomConflictRemote({transaction,prepareApplication,applicationChange,ownerUid,deviceId,args});
   return Object.freeze({receiveConflictRemote,...quoteReleaseStore({transaction,ownerUid,deviceId}),...offlineQuoteStore({transaction,ownerUid,deviceId}),
-    ...quoteReservationJournal({transaction,ownerUid,deviceId}),ownerUid, deviceId, instanceId, name, snapshot, wasProjectCoalesced, commitQuoteLedger:args=>writeQuoteLedger({transaction,prepareApplication,applicationChange,rememberHandover,deviceId,args}), commitRoomBatch:args=>writeRoomBatch({transaction,prepareApplication,applicationChange,rememberHandover,deviceId,args}), checkpointP0BProjects, pendingNewProjects, finishNewProject, legacyInvestor, fenceP0BTombstones, checkpointP0BTombstones, p0bRegistry, enterP0BRegistry, retired, readCatalogReplica,readApplication,updateWorkStatus,hasPendingUpdateWork,readPreservedSource, initializeApplication, checkpointApplication, pendingHandover, retireSupersededHandover, withdrawHandover, pendingProjectRecovery, stageProjectRecovery, checkpointProjectRecovery, checkpointDeletion, commit, commitContact, transition, apply, setEditor,
+    ...quoteReservationJournal({transaction,ownerUid,deviceId}),ownerUid, deviceId, instanceId, name, snapshot, wasProjectCoalesced, commitQuoteLedger:args=>writeQuoteLedger({transaction,prepareApplication,applicationChange,rememberHandover,deviceId,args}), commitRoomBatch:args=>writeRoomBatch({transaction,prepareApplication,applicationChange,rememberHandover,deviceId,args}), checkpointP0BProjects, pendingNewProjects, finishNewProject, legacyInvestor, fenceP0BTombstones, checkpointP0BTombstones, p0bRegistry, enterP0BRegistry, retired, readCatalogReplica,readApplication,updateWorkStatus,hasPendingUpdateWork,canKeepUpdateHandovers,readPreservedSource, initializeApplication, checkpointApplication, pendingHandover, retireSupersededHandover, withdrawHandover, pendingProjectRecovery, stageProjectRecovery, checkpointProjectRecovery, checkpointDeletion, commit, commitContact, transition, apply, setEditor,
     exclusive: callback => locks.request(name + ':' + instanceId, {mode: 'exclusive'}, () => {if(closed)fail('LF_STORE_CLOSED');return callback();}),
     close() { closed = true; }});
 }

@@ -289,9 +289,30 @@ textarea.data-settings-form-control{min-height:90px;resize:vertical;}
   padding-inline-start: .85rem;
   border-inline-start: 3px solid currentColor;
 }
-.finance-job-result p:first-child strong, .finance-private p {
+.finance-job-result p:first-child strong {
   font-size: 1.1rem;
   font-variant-numeric: tabular-nums;
 }
+.quote-finance-breakdown { margin-block-start: .85rem; }
+.quote-finance-breakdown h4 { margin: 0 0 .45rem; }
+.quote-finance-statement { margin: 0; font-variant-numeric: tabular-nums; }
+.quote-finance-statement > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: .6rem;
+  padding: .5rem .3rem;
+  border-bottom: 1px solid #e1e9ed;
+}
+.quote-finance-statement dd { margin: 0; text-align: right; white-space: nowrap; }
+.quote-finance-statement > div:first-child, .quote-finance-result { font-weight: 700; }
+.quote-finance-result dd { font-size: 1.2rem; }
+.quote-finance-statement > .quote-finance-result { background: #eaf5f3; color: #173d37; border-radius: .35rem; }
+.quote-finance-rounding, .quote-finance-breakdown p, .quote-finance-calculation { font-size: .9rem; }
+.quote-finance-breakdown p { margin: .55rem 0; }
+.quote-finance-share { font-weight: 600; }
+.quote-finance-calculation summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
+.quote-finance-calculation ul { margin-block: .2rem .6rem; padding-inline-start: 1.2rem; overflow-wrap: anywhere; }
+.quote-finance-calculation li + li { margin-block-start: .35rem; }
 .data-settings-costs-card meter { width: 100%; }
 @media print { .finance-private { display:none !important; } }
