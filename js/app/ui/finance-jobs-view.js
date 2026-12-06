@@ -6,7 +6,7 @@
   function quoteName(q){return q.commercial?.versionName||q.name||q.id;}
   function planFields(parent,j,draw){
     line(parent,'Cena oferty brutto',money(j.gross));
-    if(j.frozen){
+    if(j.frozen||j.basisVersion&&f.result(j).profit!==null){
       const plan=f.result(j);
       line(parent,'Planowany wynik przed podatkiem',money(plan.profit));return;
     }
@@ -24,46 +24,95 @@
     button(parent,'Podziel sprzedaż według VAT',()=>{j.sales.push({gross:'',vat:''});draw();});
     check(parent,'Plan obejmuje wszystkie zakupy i usługi bezpośrednie',j,'planConfirmed');
   }
-  function purchaseRows(parent,j,draw){
+  function purchaseRows(parent,j,draw,settings){
+    const coverage=f.invoiceCoverage(j);
     for(const row of j.purchases){
       const p=section(parent,row.name||'Zakup');
-      if(!j.frozen || row.extra){
+      const prepared=j.frozen||j.basisVersion&&f.value(row.plan)!==null;
+      if(!prepared || row.extra){
         field(p,'Nazwa zakupu',row,'name',{type:'text'});
         choices(p,'Rodzaj',row,'kind',[['material','Materiały i okucia'],['other','Usługa lub inny wydatek']]);
         if(!row.extra)field(p,'Planowana cena zakupu brutto (zł)',row,'plan');
-        field(p,'VAT zakupu (%)',row,'vat',{max:100});
+        field(p,'VAT zakupu (%)',row,'vat',{max:100}).placeholder='23';
         field(p,'Odliczana część VAT (%)',row,'deduction',{max:100});
-        button(p,'Usuń zakup',()=>{j.purchases=j.purchases.filter(x=>x!==row);draw();});
-      }else line(p,'Plan brutto',money(row.plan));
-      field(p,'Rzeczywista kwota zakupu brutto (zł)',row,'actual');
-      field(p,'Rzeczywisty VAT (%) • puste dziedziczy plan',row,'actualVat',{max:100});
-      field(p,'Rzeczywiste odliczenie (%) • puste dziedziczy plan',row,'actualDeduction',{max:100});
+        if(!coverage.covered.has(row.id))button(p,'Usuń zakup',()=>{j.purchases=j.purchases.filter(x=>x!==row);draw();});
+      }else line(p,row.source==='reserve'?'Rezerwa brutto':row.source==='manual'?'Plan wpisany ręcznie':'Plan brutto z wyceny',money(f.value(row.plan)));
+      const covered=coverage.covered.has(row.id);
+      if(covered)line(p,'Źródło kosztu','Faktura zbiorcza');
+      const source=h('p',{class:'finance-result-sources'});
+      const describe=()=>{source.textContent=covered?'':f.value(row.actual)!==null?'Z faktury':
+        row.source==='reserve'?'Rezerwa z wyceny':row.extra?'Brak wydatku':'Z planu';};
+      const actual=field(p,'Rzeczywista kwota brutto (zł) · puste zostawia plan',row,'actual',{change:()=>{
+        if(f.value(row.actual)!==null&&f.percent(row.actualDeduction)===null&&f.percent(row.deduction)===null){
+          const deduction=f.percent(settings.deduction);
+          if(deduction!==null){row.actualDeduction=deduction;actualDeduction.value=deduction;}
+        }
+        describe();
+      }});
+      const actualVat=field(p,'Rzeczywisty VAT (%)',row,'actualVat',{max:100});
+      actualVat.placeholder=String(f.percent(row.vat)??23);
+      const actualDeduction=field(p,'Wyjątek odliczenia VAT (%)',row,'actualDeduction',{max:100});
+      actualDeduction.placeholder=String(f.percent(row.deduction)??f.percent(settings.deduction)??'');
+      actual.disabled=actualVat.disabled=actualDeduction.disabled=covered;
+      describe();p.appendChild(source);
     }
-    button(parent,j.frozen?'Dodaj wydatek poza planem':'Dodaj zakup lub usługę',()=>{
-      j.purchases.push({name:'Dodatkowy wydatek',kind:'other',extra:!!j.frozen,plan:j.frozen?'0':'',actual:'',vat:'',deduction:''});draw();
+    button(parent,'Dodaj wydatek poza planem',()=>{
+      j.purchases.push({id:crypto.randomUUID(),name:'Dodatkowy wydatek',kind:'other',source:'manual',extra:true,plan:'0',actual:'',
+        vat:f.percent(settings.buyVat)??23,deduction:f.percent(settings.deduction)??''});draw();
+    });
+    for(const invoice of j.invoices||[]){
+      const detail=section(parent,invoice.name||'Faktura zbiorcza');
+      field(detail,'Nazwa lub numer faktury',invoice,'name',{type:'text'});
+      field(detail,'Kwota brutto zastępująca wybrane pozycje',invoice,'gross');
+      field(detail,'VAT tej części faktury (%)',invoice,'vat',{max:100}).placeholder='23';
+      field(detail,'Odliczenie VAT (%)',invoice,'deduction',{max:100}).placeholder=String(j.purchaseDeduction??'');
+      detail.appendChild(h('p',{class:'muted',text:'Zaznacz pozycje o tym samym rodzaju kosztu i stawce VAT. Dokument z różnymi stawkami można wpisać w częściach.'}));
+      for(const row of j.purchases.filter(row=>row.id&&!row.extra)){
+        const selected={checked:invoice.rows.includes(row.id)};
+        check(detail,row.name,selected,'checked',()=>{
+          invoice.rows=selected.checked?[...invoice.rows,row.id]:invoice.rows.filter(id=>id!==row.id);
+        });
+        const input=detail.lastElementChild.querySelector('input');
+        input.disabled=!selected.checked&&(f.value(row.actual)!==null||(j.invoices||[]).some(other=>other!==invoice&&other.rows.includes(row.id)));
+      }
+      button(detail,'Usuń fakturę zbiorczą',()=>{j.invoices=j.invoices.filter(x=>x!==invoice);draw();});
+    }
+    if(j.purchases.some(row=>!row.extra))button(parent,'Dodaj fakturę za kilka pozycji',()=>{
+      for(const row of j.purchases)if(!row.id)row.id=crypto.randomUUID();
+      (j.invoices??=[]).push({id:crypto.randomUUID(),name:'Faktura zbiorcza',rows:[],gross:'',
+        vat:f.percent(settings.buyVat)??23,deduction:f.percent(settings.deduction)??''});
+      draw();
     });
   }
   function report(parent,j){
     const planned=f.result(j),r=f.result(j,true);
     parent.textContent='';
-    line(parent,'Pozostaje właścicielowi przed podatkiem dochodowym',money(r.profit)+(r.confirmed?' • potwierdzone':' • szacunek'));
+    const hasActual=r.actualPurchases>0||r.actualWorkshop||r.actualAssembly||r.actualRevenue;
+    const label=resultLabel(r);
+    if(planned.profit!==null)FC.financeView.renderStatement(parent,planned,{assumptions:j.assumptions||[],estimated:!j.frozen||planned.reservePurchases>0||planned.estimatedTax});
+    if(hasActual&&r.profit!==null)FC.financeView.renderStatement(parent,r,{actual:true,estimated:!r.confirmed});
+    const purchases=r.actualPurchases?(r.plannedPurchases?'Zakupy częściowo z faktur':'Zakupy z faktur'):'Zakupy z wyceny';
+    line(parent,label,purchases+' · montaż '+(r.actualAssembly?'rzeczywisty':'z wyceny')+' · warsztat '+(r.actualWorkshop?'rzeczywisty':'z wyceny'));
+    if(!r.actualAssembly&&j.days.length)line(parent,'Montaż w toku','Wpisane dni '+j.days.length+' · wynik nadal według planu.');
     if(r.profit!==null && f.value(j.incomeTax)!==null)line(parent,'Po przypisanym podatku dochodowym',money(r.profit-f.value(j.incomeTax))+(r.confirmed?'':' • szacunek'));
     if(r.gaps.length)line(parent,'Brak danych',Array.from(new Set(r.gaps)).join(', '));
-    if(!r.confirmed)line(parent,'Do potwierdzenia',[!j.frozen&&'przyjęcie planu',!j.workshopConfirmed&&'warsztat',!j.datesConfirmed&&'montaż',!j.purchasesConfirmed&&'zakupy',!j.revenueConfirmed&&'przychód',!j.closed&&'zakończenie'].filter(Boolean).join(', '));
-    line(parent,'Po materiałach i okuciach',money(r.profit===null?null:r.revenue-r.materials));
-    line(parent,'Po zatrudnieniu i kosztach bezpośrednich',money(r.profit===null?null:r.revenue-r.materials-r.other-r.direct));
-    if(planned.profit!==null && r.profit!==null){
+    if(planned.profit!==null && r.profit!==null && hasActual){
       line(parent,'Odchylenie wyniku od planu',money(r.profit-planned.profit));
       line(parent,'Różnica kosztu zakupów i usług',money(r.materials+r.other-planned.materials-planned.other));
       line(parent,'Warsztat • plan / wykonanie',planned.workshop+' / '+r.workshop+' osoboh');
       line(parent,'Montaż • plan / wykonanie',planned.assembly+' / '+r.assembly+' osoboh');
     }
   }
+  function resultLabel(r){
+    if(r.confirmed)return 'W pełni rozliczone';
+    return r.actualPurchases||r.actualWorkshop||r.actualAssembly||r.actualRevenue?'Częściowo według wykonania':'Szacunek';
+  }
   function jobForm(card,j,draw,settings){
     const body=section(card,j.name||'Realizacja');
+    const summary=h('div',{class:'finance-job-result'});body.appendChild(summary);
     field(body,'Rodzaj pracy',j,'type',{type:'text'});
     planFields(section(body,'Podstawa planu'),j,draw);
-    purchaseRows(section(body,'Zakupy i koszty bezpośrednie'),j,draw);
+    purchaseRows(section(body,'Zakupy i koszty bezpośrednie'),j,draw,settings);
     const actual=section(body,'Wykonanie');
     field(actual,'Przychód końcowy brutto (puste = z oferty)',j,'actualGross');
     for(const row of j.actualSales||[]){
@@ -73,7 +122,6 @@
     button(actual,'Rozbij końcową cenę według VAT',()=>{(j.actualSales??=[]).push({gross:'',vat:''});draw();});
     check(actual,'Potwierdzam końcowy przychód po korektach',j,'revenueConfirmed');
     field(actual,'Warsztat • suma osobogodzin',j,'actualWorkshop');
-    check(actual,'Czas warsztatu potwierdzony',j,'workshopConfirmed');
     for(const d of j.days){
       const block=h('div',{class:'data-settings-cost-grid'});
       field(block,'Dzień montażu',d,'date',{type:'date'});
@@ -100,15 +148,13 @@
       button(block,'Usuń dzień',()=>{j.days=j.days.filter(x=>x!==d);draw();});actual.appendChild(block);
     }
     button(actual,'Dodaj dzień montażu',()=>{const last=j.days.at(-1);j.days.push({date:'',people:last?.people??j.crew,hours:last?.hours??''});draw();});
-    check(actual,'Wprowadzono wszystkie dni montażu',j,'datesConfirmed');
-    check(actual,'Potwierdzono wszystkie koszty zakupów i usług',j,'purchasesConfirmed');
+    check(actual,'Montaż zakończony · użyj wpisanych dni zamiast planu',j,'datesConfirmed');
     field(actual,'Podatek dochodowy przypisany do zlecenia po rozliczeniu (zł)',j,'incomeTax');
     field(actual,'Data zakończenia',j,'closed',{type:'date'});
-    const summary=h('div',{class:'finance-job-result'});body.appendChild(summary);
     const update=()=>report(summary,j);body.addEventListener('input',update);body.addEventListener('change',update);update();
     if(!j.frozen)button(body,'Zatwierdź plan przyjętej oferty',()=>{
       const q=FC.quoteSnapshotStore.getById(j.id);
-      if(!q?.meta?.selectedByClient || q.meta.preliminary || f.result(j).profit===null){FC.dataSettingsDom.info('Plan niegotowy','Potrzebna jest zaakceptowana oferta i kompletny plan kosztów.');return;}
+      if(!q?.meta?.selectedByClient || q.meta.preliminary){FC.dataSettingsDom.info('Plan niegotowy','Potrzebna jest zaakceptowana oferta.');return;}
       j.frozen=true;draw();
     });
   }
@@ -118,7 +164,7 @@
     for(const row of draft.rows){
       const amount=row.amountGrossBudget??row.amountNet;
       if(amount!=='' && f.value(amount)===null)return 'Sprawdź kwotę kosztu: '+row.name;
-      if(row.amountGrossBudget==null && f.percent(row.vatRate)===null)return 'Sprawdź VAT kosztu: '+row.name;
+      if(row.vatRate!==''&&f.percent(row.vatRate)===null)return 'Sprawdź VAT kosztu: '+row.name;
     }
     if(f.value(s.margin)>=100)return 'Marża musi być mniejsza niż 100%.';
     const periods=(s.months||[]).map(m=>m.period);
@@ -126,8 +172,8 @@
     const ids=new Set();
     for(const j of draft.jobs){
       if(ids.has(j.id))return 'Oferta ma już rozliczenie.';ids.add(j.id);
-      if(j.workshopConfirmed&&f.value(j.actualWorkshop)===null)return 'Wpisz potwierdzony czas warsztatu.';
-      if(j.purchasesConfirmed&&j.purchases.some(row=>f.value(row.actual)===null))return 'Potwierdzenie zakupów wymaga rzeczywistych kwot, również zera.';
+      const coverage=f.invoiceCoverage(j);
+      if(coverage.gaps.length)return coverage.gaps[0];
       if(j.days.some(d=>d.team?.length && d.team.length!==Number(d.people)))return 'Skład ekipy i liczba osób różnią się.';
       if(j.days.some(d=>!d.date||!(f.value(d.hours)>0)||!(Number.isInteger(Number(d.people))&&Number(d.people)>0)))return 'Uzupełnij dzień, godziny i osoby na montażu.';
       if(new Set(j.days.map(d=>d.date)).size!==j.days.length)return 'Dzień montażu występuje dwa razy.';
@@ -145,16 +191,20 @@
   }
   function statistics(parent,jobs,period,kind){
     parent.textContent='';
-    const filtered=jobs.filter(j=>j.frozen&&(!period||j.closed?.startsWith(period))&&(!kind||j.type===kind));
-    const completed=filtered.map(j=>({j,r:f.result(j,true)})).filter(x=>x.r.confirmed);
+    const filtered=jobs.filter(j=>j.frozen&&j.closed&&(!period||j.closed?.startsWith(period))&&(!kind||j.type===kind));
+    const completed=filtered.map(j=>({j,r:f.result(j,true)})).filter(x=>x.r.profit!==null);
     const sum=k=>completed.reduce((a,x)=>a+x.r[k],0),profit=sum('profit'),hours=sum('hours'),revenue=sum('revenue');
-    line(parent,'Potwierdzone / wszystkie w wyborze',completed.length+' / '+filtered.length);
+    const confirmed=completed.filter(x=>x.r.confirmed).length;
+    line(parent,'Potwierdzone / szacunkowe / do uzupełnienia',confirmed+' / '+(completed.length-confirmed)+' / '+(filtered.length-completed.length));
     if(!completed.length)return;
-    line(parent,'Zakres wyniku','Ukończone zlecenia z potwierdzonymi danymi. Koszty wspólne przypisano według osobogodzin.');
+    line(parent,'Zakres wyniku','Zakończone realizacje. Koszty wspólne przypisano według osobogodzin.');
     const scale=Math.max(revenue,revenue-profit,Math.abs(profit));
     FC.financeView.bar(parent,'Przychód bez VAT',revenue,scale);
     FC.financeView.bar(parent,'Koszty przypisane do realizacji',revenue-profit,scale);
-    line(parent,'Wynik zleceń przed podatkiem',money(profit));
+    line(parent,'Wynik potwierdzonych realizacji',money(completed.filter(x=>x.r.confirmed).reduce((a,x)=>a+x.r.profit,0)));
+    line(parent,'Wynik szacunkowy pozostałych realizacji',money(completed.filter(x=>!x.r.confirmed).reduce((a,x)=>a+x.r.profit,0)));
+    for(const [key,title] of [['materials','Materiały i okucia'],['direct','Zatrudnienie'],['shared','Koszty wspólne'],['other','Inne koszty']])
+      FC.financeView.bar(parent,title,sum(key),revenue-profit);
     const timeMax=Math.max(sum('workshop'),sum('assembly'),...['workshop','assembly'].map(k=>completed.reduce((total,x)=>total+f.result(x.j)[k],0)));
     for(const [key,title] of [['workshop','Warsztat'],['assembly','Montaż']]){
       const plan=completed.reduce((total,x)=>total+f.result(x.j)[key],0);
@@ -177,7 +227,15 @@
       line(parent,month,money(x.profit)+' • '+(margin!==null?margin.toFixed(1)+'%':'brak przychodu'));
       if(margin!==null)parent.appendChild(h('meter',{min:Math.min(0,...margins),max:Math.max(1,...margins),value:margin,'aria-label':'Marża '+month}));
     }
-    for(const {j,r} of completed.sort((a,b)=>b.r.profit-a.r.profit))line(parent,j.name,money(r.profit));
+    const chartMax=Math.max(1,...completed.flatMap(({j,r})=>[Math.abs(r.profit),Math.abs(f.result(j).profit??0)]));
+    for(const {j,r} of completed.sort((a,b)=>b.r.profit-a.r.profit)){
+      const plan=f.result(j);
+      line(parent,j.name,resultLabel(r));
+      for(const [label,value] of [['Plan',plan.profit],['Wykonanie',r.profit]]){
+        line(parent,label,money(value));
+        if(value!==null)parent.appendChild(h('meter',{min:-chartMax,max:chartMax,value,'aria-label':j.name+' · '+label}));
+      }
+    }
   }
   function render(card,draft,draw){
     const jobs=section(card,'Realizacje i historia wyników');
@@ -186,7 +244,7 @@
     for(const q of FC.quoteSnapshotStore?.readAll()||[]){
       if(!q.id||q.meta?.offlineUnconfirmed||q.meta?.unsavedDueToStorage||draft.jobs.some(j=>j.id===q.id))continue;
       button(offers,quoteName(q)+(q.meta?.selectedByClient?' • zaakceptowana':' • symulacja'),()=>{
-        draft.jobs.push(f.fromQuote(q));draw();
+        draft.jobs.push(f.prepareJob(q,draft));draw();
       });
     }
     const closing=section(card,'Wynik miesiąca zakończenia zleceń');
@@ -198,8 +256,8 @@
       check(month,'Uwzględniono wszystkie zakończone zlecenia i koszty tego miesiąca',m,'complete');
       const output=h('output');month.appendChild(output);
       const refresh=()=>{
-        const amount=f.monthResult(draft.jobs,m);
-        output.textContent=amount===null?'Rozliczenie niepełne.':'Wynik przed podatkiem dochodowym: '+money(amount);
+        const result=f.monthSummary(draft.jobs,m);
+        output.textContent=result===null?'Rozliczenie niepełne.':'Wynik przed podatkiem dochodowym: '+money(result.profit)+(result.confirmed?' · potwierdzony':' · szacunek');
       };
       card.addEventListener('input',refresh);card.addEventListener('change',refresh);refresh();
       button(month,'Usuń rozliczenie miesiąca',()=>{draft.finance.months=draft.finance.months.filter(x=>x!==m);draw();});

@@ -62,7 +62,7 @@
       name:text(src.name) || 'Koszt firmy',
       amountNet:src.amountNet === '' || src.amountNet == null ? '' : String(src.amountNet),
       ...(src.amountGrossBudget!=null?{amountGrossBudget:String(src.amountGrossBudget)}:{}),
-      vatRate:Math.max(0, number(src.vatRate, 23)),
+      vatRate:text(src.vatRate)===''?23:Math.max(0, number(src.vatRate, 23)),
       billingPeriod:['quarterly','halfYear','yearly'].includes(src.billingPeriod)?src.billingPeriod:'monthly',
       ...(src.deductible!==undefined?{deductible:src.deductible}:{}),
       ...(src.allocation?{allocation:src.allocation}:{}),
@@ -126,28 +126,32 @@
     return normalizeRow({ id:uid(), category:'Inne', name:'Nowy koszt', amountNet:'', vatRate:23, paymentDay:'', note:'', active:true }, 0);
   }
 
+  function costAmounts(row, finance){
+    const decimal=v=>text(v)===''?null:Number(text(v).replace(',','.'));
+    const vat=row.allocation==='payroll'?0:(decimal(row.vatRate)??23);
+    const enteredGross=row.amountGrossBudget!=null;
+    const amount=decimal(enteredGross?row.amountGrossBudget:row.amountNet);
+    if(amount===null || !Number.isFinite(amount) || amount<0 || !Number.isFinite(vat) || vat<0 || vat>100)return null;
+    const net=enteredGross?amount/(1+vat/100):amount;
+    const gross=enteredGross?amount:amount*(1+vat/100);
+    const policy=decimal(row.deductible)??decimal(finance?.deduction);
+    if(vat>0&&policy!==null&&(!Number.isFinite(policy)||policy<0||policy>100))return null;
+    const tax=gross-net, deductible=vat===0?0:tax*(policy??0)/100;
+    return {gross,net,tax,deductible,expense:gross-deductible,unconfigured:vat>0&&amount>0&&policy===null};
+  }
+
   function monthlyTotals(input){
     const data = normalizeCosts(input || read());
     return data.rows.reduce((acc, row)=>{
-      if(!row.active) return acc;
+      if(!row.active || ['job','payroll'].includes(row.allocation)) return acc;
       const months = {monthly:1,quarterly:3,halfYear:6,yearly:12}[row.billingPeriod];
-      if(row.amountGrossBudget!=null){
-        const gross = number(row.amountGrossBudget,0);
-        if(gross>0){
-          acc.gross=money(acc.gross+gross/months);
-          acc.filled++;
-          acc.netIncomplete=true;
-        }
-        return acc;
-      }
-      const net = number(row.amountNet,0) / months;
-      if(net <= 0) return acc;
-      const gross = money(net * (1 + number(row.vatRate, 0) / 100));
-      acc.net = money(acc.net + net);
-      acc.gross = money(acc.gross + gross);
-      acc.filled += 1;
+      const amounts=costAmounts(row,data.finance);
+      if(!amounts)return acc;
+      for(const field of ['gross','net','deductible','expense'])acc[field]+=amounts[field]/months;
+      if(amounts.unconfigured)acc.netIncomplete=true;
+      if(amounts.gross>0)acc.filled += 1;
       return acc;
-    }, { net:0, gross:0, filled:0, rows:data.rows.length });
+    }, { net:0, gross:0, deductible:0, expense:0, filled:0, rows:data.rows.length });
   }
 
   function formatMoney(value){
@@ -157,8 +161,8 @@
 
   function buildSummary(input){
     const totals = monthlyTotals(input || read());
-    if(totals.netIncomplete)return `${totals.filled}/${totals.rows} kosztów uzupełnionych • miesięcznie do zapłaty ${formatMoney(totals.gross)} • netto do ustalenia`;
-    return `${totals.filled}/${totals.rows} kosztów uzupełnionych • netto miesięcznie ${formatMoney(totals.net)} • brutto ${formatMoney(totals.gross)}`;
+    return `Miesięcznie brutto ${formatMoney(totals.gross)} · VAT do odliczenia ${formatMoney(totals.deductible)} · koszt ${formatMoney(totals.expense)}`+
+      (totals.netIncomplete?' · odliczenie do ustawienia dla części kosztów':'');
   }
 
   FC.businessCosts = {
@@ -169,7 +173,7 @@
     write,
     reset,
     createBlankRow,
-    monthlyTotals,
+    monthlyTotals,costAmounts,
     buildSummary,
     formatMoney
   };

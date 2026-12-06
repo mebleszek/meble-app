@@ -117,5 +117,51 @@ module.exports=function testOwnerFinance(){
   assert.equal(f.previewBudget({...historical,lines:{materials:[{qty:1,name:'bez ceny'}]}},company).plan.profit,null);
   const mixed={...job,sales:[{gross:10800,vat:8},{gross:13800,vat:0}]};
   near(f.result(mixed).revenue,23800);mixed.sales[0].gross=100;assert.equal(f.result(mixed).profit,null);
+  const vatSettings={...company,finance:{...company.finance,deduction:100}};
+  const rent=store.costAmounts(company.rows[0],vatSettings.finance);
+  assert.equal(rent.expense,4000);assert.equal(rent.deductible,0);
+  const power=store.costAmounts(company.rows[1],vatSettings.finance);
+  assert.equal(power.gross,1200);near(power.net,1200/1.23);near(power.expense,power.net);
+  near(store.costAmounts({...company.rows[1],deductible:50},vatSettings.finance).expense,1200-power.tax/2);
+  assert.equal(store.costAmounts({...company.rows[1],deductible:0},vatSettings.finance).expense,1200);
+  assert.equal(store.costAmounts({amountNet:'1200',vatRate:23},vatSettings.finance).gross,1476);
+  near(f.calculate(vatSettings).overhead,4500+3100/1.23);
+  assert.equal(store.createBlankRow().vatRate,23);
+  const source={...quote,meta:{selectedByClient:true},lines:{materials:[
+    {name:'Płyta',qty:1,purchaseGrossTotal:6150,purchaseVat:23,total:7900},
+    {name:'Okucia',qty:1,purchaseGrossTotal:1230,purchaseVat:23,total:1800},
+    {name:'Stara pozycja',qty:1,total:123}
+  ]}};
+  const prepared=f.prepareJob(source,vatSettings), fingerprint=JSON.stringify(source);
+  assert.equal(prepared.frozen,true);assert.equal(prepared.purchases[2].source,'reserve');
+  assert.equal(f.prepareJob({...source,meta:{}},vatSettings).frozen,false);
+  const service=f.prepareJob({...source,lines:{...source.lines,agdServices:[
+    {name:'Zakup zewnętrzny',qty:1,purchaseGrossTotal:246,purchaseVat:23,total:999},
+    {name:'Własna usługa',qty:1,total:1476}
+  ]}},vatSettings);
+  near(f.result(service).other,200);assert.equal(service.purchases.length,4);
+  near(f.result(prepared).materials,6123);near(f.result(prepared).profit,9797);
+  near(f.previewBudget(source,vatSettings).plan.profit,f.result(prepared).profit);
+  assert.equal(f.result(prepared,true).plannedPurchases,3);
+  const oldDraft=f.fromQuote(source);oldDraft.purchases[0].actual='0';const savedDraft=JSON.stringify(oldDraft);
+  const converted=f.prepareJob(source,vatSettings,oldDraft);assert.equal(JSON.stringify(oldDraft),savedDraft);
+  assert.equal(converted.purchases[0].actual,'0');assert.notEqual(f.result(converted).profit,null);
+  prepared.purchases[0].actual='0';
+  prepared.days=[{date:'2026-12-10',people:2,hours:8}];
+  assert.equal(f.result(prepared,true).actualAssembly,false);
+  prepared.closed='2026-12-10';
+  const partlyActual=f.result(prepared,true);
+  near(partlyActual.workshop,20);near(partlyActual.assembly,16);near(partlyActual.materials,1123);
+  near(partlyActual.profit,16717);assert.equal(partlyActual.confirmed,false);
+  const [a,b]=prepared.purchases.slice(1).map(row=>row.id);
+  prepared.invoices=[{id:'bill',name:'Faktura',rows:[a,b],gross:1230,vat:23,deduction:50}];
+  const grouped=f.result(prepared,true);
+  near(grouped.materials,1115);assert.equal(grouped.plannedPurchases,0);
+  assert.equal(grouped.actualPurchases,3);near(grouped.purchaseVAT,115);
+  near(f.result(prepared).profit,9797);assert.equal(JSON.stringify(source),fingerprint);
+  const completeCompany=f.monthSummary([prepared],{...month,payroll:1000,overhead:500});
+  near(completeCompany.profit,17385);assert.equal(completeCompany.confirmed,false);
+  prepared.invoices.push({...prepared.invoices[0],id:'duplicate'});
+  assert.equal(f.result(prepared,true).profit,null);assert.equal(f.invoiceCoverage(prepared).gaps.length,1);
   console.log('Owner finance: calendar, capacity, gross rates, mixed VAT, incomplete inputs, frozen plan and actual dated crew days OK');
 };

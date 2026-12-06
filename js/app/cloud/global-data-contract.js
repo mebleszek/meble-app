@@ -48,9 +48,11 @@
   const worker=shape({name:string,payMode:choice('total','parts','hourlyNet'),...fields('cost fte absence productive grossPay employerCharges otherPay netHourly',decimal)},['name','cost','fte','absence','productive']);
   const finance=shape({year:integer,crew:integer,margin:decimal,vat:decimal,buyVat:decimal,deduction:decimal,overheadConfirmed:boolean,ownerBudgetReviewed:boolean,workers:list(worker),months:list(shape({period:string,payroll:decimal,overhead:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
   const job=shape({id,investorId:id,rooms:list(id),...fields('name type closed',string),
-    ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop',decimal),
+    ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop purchaseDeduction',decimal),
+    basisVersion:choice(1),assumptions:list(string),
     ...fields('workshopConfirmed purchasesConfirmed datesConfirmed revenueConfirmed planConfirmed frozen',boolean),
-    purchases:list(shape({name:string,kind:choice('material','other'),extra:boolean,...fields('plan actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
+    purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,...fields('plan actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
+    invoices:list(shape({id,name:string,rows:list(id),...fields('gross vat deduction',decimal)},['id','name','rows','gross','vat','deduction'])),
     sales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
     actualSales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
     days:list(shape({date:string,hours:decimal,people:decimal,team:list(shape({name:string,hourly:nonnegative},['name','hourly']))},['date','hours','people']))},
@@ -92,7 +94,31 @@
       const rows=single.has(d)?[model[d]]:model[d];if(!Array.isArray(rows))fail('GLOBAL_VALUE_INVALID',d);
       const ids=new Set();for(const row of rows){schemas[d](row,d);const key=single.has(d)?'singleton':dictionary.has(d)?row:row.id;id(key,d);if(ids.has(key))fail('GLOBAL_DUPLICATE_ID',d);ids.add(key);}
     }
-    if(model.businessCosts?.jobs){const ids=model.businessCosts.jobs.map(x=>x.id);if(new Set(ids).size!==ids.length)fail('GLOBAL_DUPLICATE_ID','businessCosts.jobs');}
+    if(model.businessCosts?.jobs){
+      const ids=model.businessCosts.jobs.map(x=>x.id);
+      if(new Set(ids).size!==ids.length)fail('GLOBAL_DUPLICATE_ID','businessCosts.jobs');
+      for(const row of model.businessCosts.jobs){
+        const purchases=new Map(),claimed=new Set(),invoiceIds=new Set();
+        for(const item of row.purchases){
+          if(!item.id)continue;
+          if(purchases.has(item.id))fail('GLOBAL_DUPLICATE_ID','businessCosts.purchases');
+          purchases.set(item.id,item);
+        }
+        for(const invoice of row.invoices||[]){
+          if(invoiceIds.has(invoice.id))fail('GLOBAL_DUPLICATE_ID','businessCosts.invoices');
+          invoiceIds.add(invoice.id);
+          if(invoice.gross==='')continue;
+          let kind;
+          if(!invoice.rows.length)fail('GLOBAL_REFERENCE_MISSING','businessCosts.invoices');
+          for(const id of invoice.rows){
+            const item=purchases.get(id);
+            if(!item||item.extra)fail('GLOBAL_REFERENCE_MISSING','businessCosts.invoices');
+            if(claimed.has(id)||item.actual!==''||kind&&kind!==item.kind)fail('GLOBAL_REFERENCE_CONFLICT','businessCosts.invoices');
+            kind=item.kind;claimed.add(id);
+          }
+        }
+      }
+    }
     const requireDomain=d=>{if(!Object.hasOwn(model,d))fail('GLOBAL_DEPENDENCY_MISSING',d);return model[d];};
     const reference=(d,key,field='id')=>{if(key&&!requireDomain(d).some(r=>(typeof r==='string'?r:r[field])===key))fail('GLOBAL_REFERENCE_MISSING',d);};
     for(const row of model.hardware||[]){

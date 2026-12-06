@@ -289,6 +289,18 @@ textarea.data-settings-form-control{min-height:90px;resize:vertical;}
   padding-inline-start: .85rem;
   border-inline-start: 3px solid currentColor;
 }
+.data-settings-scroll:has([data-finance-accordions]) { overflow-anchor: none; }
+[data-finance-accordions] { padding-block-end: calc(14px + var(--finance-scroll-tail, 0px)); }
+[data-finance-accordions] .data-settings-accordion .data-settings-accordion__body { padding-inline: .5rem; }
+[data-finance-accordions] .data-settings-accordion[open] { border-color: #0284c7; }
+[data-finance-accordions] .data-settings-accordion__summary { min-width: 0; overflow-wrap: anywhere; }
+[data-finance-accordions] .data-settings-accordion__body {
+  transition: max-height .42s cubic-bezier(.22,.72,.18,1), opacity .30s ease, transform .36s ease;
+}
+.finance-cost-totals, .finance-result-sources { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  [data-finance-accordions] .data-settings-accordion__body { transition: none; }
+}
 .finance-job-result p:first-child strong {
   font-size: 1.1rem;
   font-variant-numeric: tabular-nums;
