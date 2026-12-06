@@ -10,8 +10,16 @@
     const viewport = root.visualViewport;
     const listeners = new AbortController();
     const {signal} = listeners;
-    let relocated = [];
+    const relocated = contents ? ['topTabs','sessionCancel','main-auth-bar','main-trust-status'].flatMap(id=>{
+      const element = doc.getElementById(id);
+      if(!element) return [];
+      const anchor = doc.createComment(id);
+      element.before(anchor);
+      contents.append(element);
+      return [{element,anchor}];
+    }) : [];
     let viewportFrame;
+    doc.body.classList.add('drawing2d-compact-header');
 
     function resize(){
       if(!media.matches) return;
@@ -27,27 +35,15 @@
       root.cancelAnimationFrame(viewportFrame);
       viewportFrame = root.requestAnimationFrame(revealField);
     }
-    function restore(){
-      for(const {element,anchor} of relocated) anchor.replaceWith(element);
-      relocated = [];
-      if(navigation) navigation.open = false;
+    function clearMobileViewport(){
+      root.cancelAnimationFrame(viewportFrame);
       doc.body.classList.remove('drawing2d-mobile','drawing2d-keyboard');
       doc.body.style.removeProperty('--drawing-viewport-height');
       doc.body.style.removeProperty('--drawing-viewport-top');
     }
     function update(){
-      if(!media.matches){restore();return;}
+      if(!media.matches){clearMobileViewport();return;}
       doc.body.classList.add('drawing2d-mobile');
-      if(contents && !relocated.length){
-        relocated = ['topTabs','sessionCancel','main-auth-bar','main-trust-status'].flatMap(id=>{
-          const element = doc.getElementById(id);
-          if(!element) return [];
-          const anchor = doc.createComment(id);
-          element.before(anchor);
-          contents.append(element);
-          return [{element,anchor}];
-        });
-      }
       resize();
     }
     media.addEventListener('change',()=>{update();onChange();},{signal});
@@ -67,7 +63,13 @@
       if(navigation?.open && (!navigation.contains(event.target) || event.target.closest('.tab-btn'))) navigation.open = false;
     },{signal});
     update();
-    return ()=>{listeners.abort();root.cancelAnimationFrame(viewportFrame);restore();};
+    return ()=>{
+      listeners.abort();
+      clearMobileViewport();
+      if(navigation) navigation.open = false;
+      doc.body.classList.remove('drawing2d-compact-header');
+      for(const {element,anchor} of relocated) anchor.replaceWith(element);
+    };
   }
 
   function revealField(){

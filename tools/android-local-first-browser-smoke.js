@@ -206,8 +206,28 @@ async function main(){
    if(await browser.evaluate('!!document.querySelector(".info-box button")'))await tap('.info-box button');
    await browser.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
    await tap('.tab-btn[data-tab="rysunek"]');await until('!!document.querySelector(".drawing2d")');await ready();
+   const headerState=()=>browser.evaluate(`(()=>{
+    const menu=document.getElementById('drawingNavigation'), title=document.getElementById('drawingRoomName');
+    return {compact:document.body.classList.contains('drawing2d-compact-header'),mobile:document.body.classList.contains('drawing2d-mobile'),
+      menu:menu.getClientRects().length>0,open:menu.open,title:title.getClientRects().length>0,
+      tabs:document.getElementById('topTabs').getClientRects().length>0,account:document.getElementById('main-auth-bar').getClientRects().length>0};
+   })()`);
+   assert.deepEqual(await headerState(),{compact:true,mobile:false,menu:true,open:false,title:true,tabs:false,account:false});
+   assert.ok((await rect('header')).height<=60,'Desktop uses a single drawing header row');
+   await tap('#drawingNavigation summary');
+   assert.deepEqual(await headerState(),{compact:true,mobile:false,menu:true,open:true,title:true,tabs:true,account:true});
+   assert.equal(await browser.evaluate('document.querySelectorAll("#drawingNavigation #topTabs button").length'),8);
+   assert.ok((await rect('#main-signout')).height>=36);
+   assert.ok((await rect('#drawingNavigationContents')).width<500,'Open menu stays near its button on a wide screen');
+   await reviewShot('desktop-menu');
+   await tap('#drawingNavigation .tab-btn[data-tab="wywiad"]');
+   await until('uiState.activeTab==="wywiad"&&!document.body.classList.contains("drawing2d-compact-header")');
+   assert.equal(await browser.evaluate('!document.getElementById("drawingNavigation").open&&document.getElementById("main-auth-bar").parentElement===document.body&&document.getElementById("topTabs").parentElement.id==="topBar"&&document.getElementById("sessionCancel").parentElement.id==="sessionButtons"'),true);
+   await tap('.tab-btn[data-tab="rysunek"]');await until('!!document.querySelector(".drawing2d")');await ready();
    assert.equal(await browser.evaluate('('+value+')===undefined'),true,'Reading the tab must not invent or save a drawing');
    await tap('.drawing2d-empty button');await fill(wallForm+' [name=length]','3200');await tap(wallForm+' button[type=submit]');await ready();
+   assert.equal(await browser.evaluate('(!document.getElementById("drawingNavigation").contains(document.getElementById("sessionSave")))&&document.getElementById("sessionSave").getClientRects().length>0&&document.getElementById("drawingSessionStatus").textContent==="Niezapisane zmiany"'),true,'Desktop Save remains next to the compact menu while the drawing is edited');
+   await reviewShot('desktop-save');
    await tap(action('undo'));await ready();
    assert.equal(await browser.evaluate('('+value+')===undefined'),true,'Undoing the first wall restores a project without a drawing');
    await tap('.drawing2d-empty button');await fill(wallForm+' [name=length]','3200');await tap(wallForm+' button[type=submit]');await ready();
@@ -254,6 +274,7 @@ async function main(){
    phase='mobile drawing chrome, selection and touch';
    await browser.send('Emulation.setDeviceMetricsOverride',{width:360,height:780,deviceScaleFactor:1,mobile:true});
    await until('document.body.classList.contains("drawing2d-mobile")');
+   assert.deepEqual(await headerState(),{compact:true,mobile:true,menu:true,open:false,title:true,tabs:false,account:false});
    assert.equal(await browser.evaluate('document.getElementById("topTabs").getClientRects().length'),0,'Main navigation is collapsed');
    assert.equal(await browser.evaluate('document.getElementById("main-auth-bar").getClientRects().length'),0,'Account controls are collapsed');
    assert.match(await browser.evaluate('document.getElementById("drawingRoomName").textContent'),/Synthetic Kitchen/);
@@ -440,6 +461,7 @@ async function main(){
    phase='drawing surfaces in an L kitchen';
    await browser.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
    await until('!document.body.classList.contains("drawing2d-mobile")');
+   assert.deepEqual(await headerState(),{compact:true,mobile:false,menu:true,open:false,title:true,tabs:false,account:false});
    async function selectCabinet(id){
     await tap(action('panel','cabinet-list'));await tap(action('cabinet',id));await ready();
    }

@@ -197,50 +197,54 @@
 .drawing2d-document-dialog { width: min(94vw, 680px); max-height: 85dvh; border: 1px solid #84968f; border-radius: 12px; }
 .drawing2d-document-dialog::backdrop { background: #172a3590; }
 .drawing2d-document-dialog textarea { display: block; width: 100%; min-height: 4.5em; }
+body.drawing2d-compact-header > header {
+  height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
+  gap: 0;
+}
+body.drawing2d-compact-header > header > .left,
+body.drawing2d-compact-header #topBar { width: 100%; align-items: center; }
+body.drawing2d-compact-header #topBar { gap: 8px; }
+body.drawing2d-compact-header > header > div:last-child { display: none !important; }
+body.drawing2d-compact-header > .container { padding-top: 0; }
+body.drawing2d-compact-header #sessionButtons { flex-direction: row; }
+body.drawing2d-compact-header #sessionSave, #drawingNavigation > summary { min-height: 42px; box-shadow: none; }
+body.drawing2d-compact-header #drawingNavigation { display: block; }
+#drawingNavigation > summary {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0 8px;
+  list-style: none;
+}
+#drawingNavigation > summary::-webkit-details-marker { display: none; }
+#drawingNavigation:not([open]) #drawingNavigationContents { display: none; }
+.drawing2d-room-context { flex: 1; min-width: 0; line-height: 1.25; }
+body.drawing2d-compact-header .drawing2d-room-context { display: grid; }
+.drawing2d-room-context strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawing2d-room-context > span { color: #455b60; font-size: .75rem; }
+#drawingNavigationContents {
+  position: absolute;
+  inset: 100% max(4px,env(safe-area-inset-right)) auto max(4px,env(safe-area-inset-left));
+  display: grid;
+  gap: 8px;
+  max-height: calc(var(--drawing-viewport-height,100dvh) - 62px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #ced7d9;
+  background: #fff;
+  box-shadow: 0 8px 18px #20313836;
+}
+#drawingNavigationContents #topTabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#drawingNavigationContents button { min-height: 42px; }
+#drawingNavigationContents #sessionCancel { justify-self: start; }
+#drawingNavigationContents #main-auth-bar { flex-wrap: wrap; justify-content: flex-start; }
+@media (min-width: 761px) {
+  #drawingNavigationContents { max-width: 24rem; margin-inline-start: auto; }
+}
 @media (max-width: 760px) {
-  body.drawing2d-mobile > header {
-    height: calc(56px + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
-    gap: 0;
-  }
-  body.drawing2d-mobile > header > .left,
-  body.drawing2d-mobile #topBar { width: 100%; align-items: center; }
-  body.drawing2d-mobile #topBar { gap: 8px; }
-  body.drawing2d-mobile > header > div:last-child { display: none !important; }
   body.drawing2d-mobile > .container { padding: 0; }
   body.drawing2d-mobile .wywiad-cabinets-shell:has(> #cabinetsList .drawing2d) { margin: 0 !important; }
-  body.drawing2d-mobile #sessionButtons { flex-direction: row; }
-  body.drawing2d-mobile #sessionSave, #drawingNavigation > summary { min-height: 42px; box-shadow: none; }
-  body.drawing2d-mobile #drawingNavigation { display: block; }
-  #drawingNavigation > summary {
-    display: grid;
-    place-items: center;
-    min-width: 44px;
-    padding: 0 8px;
-    list-style: none;
-  }
-  #drawingNavigation > summary::-webkit-details-marker { display: none; }
-  #drawingNavigation:not([open]) #drawingNavigationContents { display: none; }
-  .drawing2d-room-context { flex: 1; min-width: 0; line-height: 1.25; }
-  body.drawing2d-mobile .drawing2d-room-context { display: grid; }
-  .drawing2d-room-context strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .drawing2d-room-context > span { color: #455b60; font-size: .75rem; }
-  #drawingNavigationContents {
-    position: absolute;
-    inset: 100% max(4px,env(safe-area-inset-right)) auto max(4px,env(safe-area-inset-left));
-    display: grid;
-    gap: 8px;
-    max-height: calc(var(--drawing-viewport-height,100dvh) - 62px);
-    overflow: auto;
-    padding: 10px;
-    border: 1px solid #ced7d9;
-    background: #fff;
-    box-shadow: 0 8px 18px #20313836;
-  }
-  #drawingNavigationContents #topTabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  #drawingNavigationContents button { min-height: 42px; }
-  #drawingNavigationContents #sessionCancel { justify-self: start; }
-  #drawingNavigationContents #main-auth-bar { flex-wrap: wrap; justify-content: flex-start; }
 
   .drawing2d {
     display: flex;
