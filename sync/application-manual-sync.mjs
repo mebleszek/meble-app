@@ -8,7 +8,7 @@ export function installManualSync({window:w,getSync,boundary,assertAccess,reconn
   button.dataset.syncState=value;
   button.title=value==='offline'?'Praca na kopii lokalnej. Zapisy czekają na potwierdzenie w chmurze.':'';
   button.setAttribute('aria-busy',String(value==='busy'));button.disabled=value==='busy';
-  const text=cloudAvailable()?'':'Tryb lokalny · synchronizacja wstrzymana';
+  const text=cloudAvailable()?'':'LOKALNY';
   if(localStatus&&localStatus.textContent!==text)localStatus.textContent=text;
  };
  const enabled=()=>!!getSync()||!!reconnect&&w.navigator.onLine!==false;
