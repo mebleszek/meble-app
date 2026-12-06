@@ -31,7 +31,7 @@
     return (row.name || 'Koszt firmy') + amount;
   }
 
-  function renderRow(row, draft, refresh){
+  function renderRow(row, draft, refresh, refreshers){
     const card = h('div', { class:'data-settings-cost-row' });
     const head = h('div', { class:'data-settings-cost-row__head' });
     const active = h('button', { type:'button', class:'btn btn-sm ' + (row.active ? 'btn-success' : 'btn-primary'), text:row.active ? 'Aktywny' : 'Wyłączony' });
@@ -74,7 +74,7 @@
         ' · VAT do odliczenia '+view.money(current.deductible)+' · koszt '+view.money(current.expense)+
         (current.unconfigured?' · odliczenie do ustawienia':''):'Wpisz kwotę dokumentu.';
     }
-    update();card.addEventListener('finance:refresh',update);
+    update();refreshers.push(update);
     card.appendChild(summary);
     card.appendChild(grid);
     return card;
@@ -117,11 +117,12 @@
 
       const summary = h('div', { class:'data-settings-defaults-summary muted', text:FC.businessCosts.buildSummary(draft) });
       card.appendChild(summary);
+      const refreshers=[];
 
 
       function refresh(full){
         summary.textContent = FC.businessCosts.buildSummary(draft);
-        for(const row of card.querySelectorAll('.data-settings-cost-row'))row.dispatchEvent(new Event('finance:refresh'));
+        for(const update of refreshers)update();
         if(full) draw();
       }
       card.addEventListener('input',()=>refresh());
@@ -136,7 +137,7 @@
 
       groupRows(draft.rows).forEach(([category, rows])=>{
         const body = h('div', { class:'data-settings-cost-group' });
-        rows.forEach((row)=> body.appendChild(renderRow(row, draft, refresh)));
+        rows.forEach((row)=> body.appendChild(renderRow(row, draft, refresh, refreshers)));
         card.appendChild(dom.makeAccordion ? dom.makeAccordion(category, [body], { open:false, sub:String(rows.length) }) : body);
       });
 
@@ -175,13 +176,16 @@
       scroll.appendChild(card);
       const visited=new Map();
       for(const el of card.querySelectorAll('details')){
-        const label=el.querySelector(':scope > summary .data-settings-accordion__title')?.textContent||'';
-        const parent=openPaths.get(el.parentElement.closest('details'))||'';
+        const summary=el.querySelector(':scope > summary');
+        const label=summary?.querySelector('.data-settings-accordion__title')?.textContent||'';
+        let ancestor=el.parentNode;
+        while(ancestor&&ancestor.tagName!=='DETAILS')ancestor=ancestor.parentNode;
+        const parent=openPaths.get(ancestor)||'';
         const group=parent+'/'+label, occurrence=(visited.get(group)||0)+1;
         visited.set(group,occurrence);const key=group+'#'+occurrence;openPaths.set(el,key);
         if(drawn)el.open=open.has(key);
         el.classList.toggle('is-open',el.open);
-        el.querySelector(':scope > summary')?.setAttribute('aria-expanded',String(el.open));
+        summary?.setAttribute('aria-expanded',String(Boolean(el.open)));
       }
       drawn=true;
       scroll.scrollTop=top;
