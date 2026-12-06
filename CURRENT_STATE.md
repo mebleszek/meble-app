@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 06.12.2026 — kompaktowy nagłówek Rysunku na wszystkich ekranach
+
+Rysunek używa jednego nagłówka przy każdej szerokości. Nazwa pokoju, stan zapisu i „Zapisz” są obok menu ☰. Menu zawiera dotychczasowe zakładki, wyjście z pokoju oraz pasek konta. Przy wyjściu z Rysunku elementy wracają na swoje zwykłe miejsca. Układ płótna i panelu narzędzi nadal dobiera się do szerokości ekranu.
+
+Próba w Chrome na Windows potwierdziła jednorzędowy nagłówek na 1280 px, osiem zakładek w rozwijanym menu, powrót zwykłego paska poza Rysunkiem i widoczny „Zapisz” po zmianie. Rozszerzony test Rysunku sprawdza te przypadki oraz zmianę szerokości na mobilną i z powrotem. Przydział obowiązkowych grup CI pozostaje kompletny.
+
 ## 06.12.2026 — odbudowa brakującej bazy lokalnej z Firebase
 
 Na laptopie z PR #208 przeglądarka widziała znacznik instalacji bez odpowiadającej bazy `meble-local-first-v1`. Zapis Chromium wskazuje utworzenie obecnego magazynu witryny o 21:56:37. Przyczyna utraty poprzedniej bazy pozostaje niepotwierdzona.
