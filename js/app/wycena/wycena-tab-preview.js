@@ -209,53 +209,6 @@
     return Array.isArray(currentQuote && currentQuote.roomLabels) ? currentQuote.roomLabels : (currentQuote && currentQuote.scope && Array.isArray(currentQuote.scope.roomLabels) ? currentQuote.scope.roomLabels : []);
   }
 
-  function renderFinanceStatement(container, plan, assumptions, estimated, h){
-    const money=FC.businessCosts.formatMoney;
-    const cents=amount=>Math.round(amount*100);
-    const rows=[
-      ['Przychód netto (bez VAT)',cents(plan.revenue)],
-      ['Materiały i okucia',-cents(plan.materials)],
-    ];
-    if(plan.other!==0)rows.push(['Pozostałe koszty bezpośrednie',-cents(plan.other)]);
-    rows.push(['Koszt zatrudnienia',-cents(plan.direct)],['Udział w kosztach firmy',-cents(plan.shared)]);
-    const profit=cents(plan.profit);
-    const difference=profit-rows.reduce((sum,[,amount])=>sum+amount,0);
-    const addRow=(list,label,amount,className,prefix='')=>{
-      list.appendChild(h('div',{class:className},[
-        h('dt',{text:label}),
-        h('dd',{text:(amount<0?'−':prefix)+money(Math.abs(amount)/100)}),
-      ]));
-    };
-    const list=h('dl',{class:'quote-finance-statement'});
-    for(const [label,amount] of rows)addRow(list,label,amount,'');
-    if(difference!==0)addRow(list,'Zaokrąglenie',difference,'quote-finance-rounding','+');
-    addRow(list,'Przewidywany wynik',profit,'quote-finance-result');
-
-    container.append(h('h4',{text:'Przewidywany wynik zlecenia'}),list);
-    if(plan.revenue>0){
-      const share=(plan.profit/plan.revenue).toLocaleString('pl-PL',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
-      container.appendChild(h('p',{class:'quote-finance-share',text:'Udział wyniku w przychodzie netto · '+share}));
-    }
-    container.appendChild(h('p',{class:'muted',text:estimated
-      ?'Szacunek przed podatkiem dochodowym i niepotwierdzonymi wydatkami.'
-      :'Wynik przed podatkiem dochodowym.'}));
-
-    const calculation=h('details',{class:'quote-finance-calculation'});
-    calculation.appendChild(h('summary',{text:'Jak to obliczono?'}));
-    const items=h('ul',{});
-    if(plan.hours>0){
-      const hours=plan.hours.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2});
-      for(const [label,amount] of [['Koszt zatrudnienia',plan.direct],['Koszty firmy',plan.shared]]){
-        items.appendChild(h('li',{text:`${label} · ${hours} osobogodz. × ${money(amount/plan.hours)}/h ≈ ${money(amount)}`}));
-      }
-      items.appendChild(h('li',{text:'Wzory pokazują zaokrąglone godziny i stawki. Wynik opiera się na pełnej precyzji kalkulacji.'}));
-    }
-    for(const assumption of assumptions)items.appendChild(h('li',{text:assumption}));
-    if(!items.childElementCount)items.appendChild(h('li',{text:'Od przychodu netto odjęto wszystkie koszty widoczne w rozliczeniu.'}));
-    calculation.appendChild(items);
-    container.appendChild(calculation);
-  }
-
   function renderPrivateFinance(card, quote, h){
     const view=h('details',{class:'quote-section finance-private'});
     const container=h('div',{class:'quote-finance-breakdown'});
@@ -265,19 +218,13 @@
       if(!view.open)return;
       const costs=FC.businessCosts.read();
       const job=costs.jobs?.find(row=>row.id===quote.id&&row.investorId===quote.investor?.id);
-      const basis=job||FC.companyFinance.fromQuote(quote);
-      const estimated=!job&&!!quote.financeBasis;
-      const plan=FC.companyFinance.result(estimated?{...basis,planConfirmed:true}:basis);
+      const basis=job&&FC.companyFinance.prepareJob(quote,costs,job);
+      const {plan,assumptions}=basis
+        ?{plan:FC.companyFinance.result(basis),assumptions:basis.assumptions||[]}
+        :FC.companyFinance.previewBudget(quote,costs);
       if(plan.profit!==null){
-        renderFinanceStatement(container,plan,[],estimated,h);
+        FC.financeView.renderStatement(container,plan,{assumptions,estimated:!basis?.frozen||plan.reservePurchases>0||plan.estimatedTax});
         return;
-      }
-      if(!job){
-        const budget=FC.companyFinance.previewBudget(quote,costs);
-        if(budget.plan.profit!==null){
-          renderFinanceStatement(container,budget.plan,budget.assumptions,true,h);
-          return;
-        }
       }
       container.appendChild(h('p',{text:'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.'}));
     });

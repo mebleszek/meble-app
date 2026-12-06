@@ -46,8 +46,8 @@
     field(settings,'Liczba osób przy montażu',s,'crew',{numeric:true,integer:true});
     field(settings,'Docelowa marża na robociźnie (%)',s,'margin',{max:99.99});
     field(settings,'VAT sprzedaży stosowany do sugestii (%)',s,'vat',{max:100});
-    field(settings,'Typowy VAT zakupu do sprawdzenia przy zleceniu (%)',s,'buyVat',{max:100});
-    field(settings,'Typowe odliczenie VAT od zakupu (%)',s,'deduction',{max:100});
+    field(settings,'Domyślny VAT zakupu (%)',s,'buyVat',{max:100}).placeholder='23';
+    field(settings,'Domyślna część VAT do odliczenia (%)',s,'deduction',{max:100});
     check(settings,'Koszty wspólne i składki właściciela są kompletne',s,'overheadConfirmed');
     for(const w of s.workers){
       const box=section(settings,w.name||'Pracownik');
@@ -83,9 +83,13 @@
     function summary(){
       panel.textContent='';
       const f=calc.calculate(draft), rates=FC.hourlyRatesSettings?.read()||[];
+      const estimate=calc.rateBudget(draft,f), estimated=estimate.estimated;
       line(panel,'Nominalny pełny etat w roku',f.nominal==null?'brak roku':f.nominal+' h');
       line(panel,'Płatne godziny zespołu / miesiąc',f.paidHours.toFixed(1)+' h');
       line(panel,'Produktywne godziny zespołu / miesiąc',f.hours.toFixed(1)+' h');
+      line(panel,'Koszty wspólne brutto do zapłaty',money(f.overheadGross));
+      line(panel,'Przyjęty VAT do odliczenia',money(f.overheadDeduction));
+      line(panel,'Łącznie do zapłaty z zatrudnieniem',money(f.overheadGross+f.payroll));
       line(panel,'Koszty wspólne / zatrudnienie',money(f.overhead)+' / '+money(f.payroll));
       line(panel,'Koszty wspólne • stałe / zmienne',money(f.types.fixed)+' / '+money(f.types.variable));
       line(panel,'Do pokrycia miesięcznie po kosztach zleceń',money(f.overhead+f.payroll)+(f.gaps.length?' • niepełne':''));
@@ -93,13 +97,19 @@
       bar(panel,'Zatrudnienie',f.payroll,monthly);
       for(const [name,sum] of f.categories)bar(panel,name,sum,monthly);
       if(f.gaps.length)line(panel,'Uzupełnij',Array.from(new Set(f.gaps)).join(', '));
-      const vat=calc.percent(s.vat), crew=calc.value(s.crew);
+      if(f.unconfiguredVAT)panel.appendChild(h('p',{class:'muted',text:'Nieustalone odliczenie liczymy zachowawczo w kwocie brutto.'}));
+      if(estimate.floor!==null){
+        line(panel,'Koszt osobogodziny'+(estimated?' · szacunek':''),money(estimate.floor));
+        line(panel,'Zatrudnienie na godzinę',money(f.payroll)+' ÷ '+f.hours.toFixed(1)+' h = '+money(estimate.labor));
+        line(panel,'Koszty wspólne na godzinę',money(f.overhead)+' ÷ '+f.hours.toFixed(1)+' h = '+money(estimate.shared));
+      }
+      const vat=calc.percent(s.vat)??23, crew=calc.value(s.crew);
       for(const [key,label,count] of [['workshop','Warsztat • zł/h osoby',1],['assembly','Montaż • zł/h ekipy',crew]]){
         const rate=rates.find(x=>(x.rateCode||x.rateKey)===key&&x.active!==false);
-        const floor=vat===null||f.floor===null||!count?null:f.floor*count*(1+vat/100);
-        const goal=f.target===null||!count?null:f.target*count, current=calc.value(rate?.price);
+        const floor=estimate.floor===null||!count?null:estimate.floor*count*(1+vat/100);
+        const goal=estimate.target===null||!count?null:estimate.target*count, current=calc.value(rate?.price);
         const status=current===null||floor===null?'':current<floor?' • poniżej kosztu':goal===null?'':current<goal?' • między progiem a celem':' • cel osiągnięty';
-        line(panel,label,'próg brutto '+money(floor)+' / cel brutto '+money(goal));
+        line(panel,label,'próg brutto '+money(floor)+' / cel brutto '+money(goal)+(estimated?' · szacunek':''));
         line(panel,'Obecna stawka brutto',money(current)+status);
         const test=calc.value(trial[key]);
         if(test!==null && floor!==null)line(panel,'Wynik przy stawce próbnej przed podatkiem',money((test-floor)/(1+vat/100))+'/h');
@@ -109,5 +119,57 @@
     }
     summary();card.addEventListener('input',summary);card.addEventListener('change',summary);
   }
-  FC.financeView={field,check,choices,button,line,bar,section,money,renderModel};
+  function renderStatement(container, plan, {assumptions=[], estimated=false, actual=false}={}){
+    const money=FC.businessCosts.formatMoney;
+    const cents=amount=>Math.round(amount*100);
+    const rows=[
+      ['Przychód netto (bez VAT)',cents(plan.revenue)],
+      ['Materiały i okucia',-cents(plan.materials)],
+    ];
+    if(plan.other!==0)rows.push(['Pozostałe koszty bezpośrednie',-cents(plan.other)]);
+    rows.push(['Koszt zatrudnienia',-cents(plan.direct)],['Udział w kosztach firmy',-cents(plan.shared)]);
+    const profit=cents(plan.profit);
+    const difference=profit-rows.reduce((sum,[,amount])=>sum+amount,0);
+    const addRow=(list,label,amount,className,prefix='')=>{
+      list.appendChild(h('div',{class:className},[
+        h('dt',{text:label}),
+        h('dd',{text:(amount<0?'−':prefix)+money(Math.abs(amount)/100)}),
+      ]));
+    };
+    const list=h('dl',{class:'quote-finance-statement'});
+    if(Number.isFinite(plan.gross)){
+      addRow(list,'Cena dla klienta brutto',cents(plan.gross),'');
+      addRow(list,'VAT zawarty w sprzedaży',cents(plan.revenue)-cents(plan.gross),'');
+    }
+    for(const [label,amount] of rows)addRow(list,label,amount,'');
+    if(difference!==0)addRow(list,'Zaokrąglenie',difference,'quote-finance-rounding','+');
+    addRow(list,actual?'Wynik wykonania':'Przewidywany wynik',profit,'quote-finance-result');
+
+    container.append(h('h4',{text:actual?'Aktualny wynik zlecenia':'Przewidywany wynik zlecenia'}),list);
+    if(plan.revenue>0){
+      const share=(plan.profit/plan.revenue).toLocaleString('pl-PL',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+      container.appendChild(h('p',{class:'quote-finance-share',text:'Udział wyniku w przychodzie netto · '+share}));
+    }
+    container.appendChild(h('p',{class:'muted',text:estimated
+      ?'Szacunek przed podatkiem dochodowym i niepotwierdzonymi wydatkami.'
+      :'Wynik przed podatkiem dochodowym.'}));
+
+    if(actual)return;
+    const calculation=h('details',{class:'quote-finance-calculation'});
+    calculation.appendChild(h('summary',{text:'Jak to obliczono?'}));
+    const items=h('ul',{});
+    if(plan.hours>0){
+      const hours=plan.hours.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2});
+      for(const [label,amount] of [['Koszt zatrudnienia',plan.direct],['Koszty firmy',plan.shared]]){
+        items.appendChild(h('li',{text:`${label} · ${hours} osobogodz. × ${money(amount/plan.hours)}/h ≈ ${money(amount)}`}));
+      }
+      items.appendChild(h('li',{text:'Wzory pokazują zaokrąglone godziny i stawki. Wynik opiera się na pełnej precyzji kalkulacji.'}));
+    }
+    for(const assumption of assumptions)items.appendChild(h('li',{text:assumption}));
+    if(!items.childElementCount)items.appendChild(h('li',{text:'Od przychodu netto odjęto wszystkie koszty widoczne w rozliczeniu.'}));
+    calculation.appendChild(items);
+    container.appendChild(calculation);
+  }
+
+  FC.financeView={field,check,choices,button,line,bar,section,money,renderModel,renderStatement};
 })();

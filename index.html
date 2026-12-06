@@ -73,7 +73,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <link href="css/cabinet-common.css?v=20261201_cabinet_patterns_v1" rel="stylesheet"/>
 <link href="css/drawing-home-confirm.css?v=20261126_drawing_2d_v1" rel="stylesheet"/>
 <link href="css/drawing-editor.css?v=20261205_drawing_layers_v1" rel="stylesheet"/>
-<link href="css/data-settings.css?v=20261206_private_finance_statement_v1" rel="stylesheet"/>
+<link href="css/data-settings.css?v=20261206_finance_from_quote_v1" rel="stylesheet"/>
 <link href="css/shared-overlays-choice.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
 <link href="css/rozrys-main.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
 <link href="css/investor-table-sync.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
@@ -1094,7 +1094,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="startup-foundation" defer="" src="js/app/cabinet/cabinet-appearance.js?v=20261203_drawing_install_docs_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/ui/cabinet-appearance-svg.js?v=20261203_drawing_install_docs_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/settings/company-profile-store.js?v=20261107_transport_local_delete_v1"></script>
-<script data-load-group="startup-foundation" defer="" src="js/app/settings/business-costs-store.js?v=20261205_owner_budget_v1"></script>
+<script data-load-group="startup-foundation" defer="" src="js/app/settings/business-costs-store.js?v=20261206_finance_from_quote_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/data-storage-classifier.js?v=20261031_investor_delete_v2"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/investor/investor-deletion.js?v=20261118_room_quote_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/data-storage-keys.js?v=20260628_drawer_systems_materials_v1"></script>
@@ -1244,11 +1244,11 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="ui-shell" defer="" src="js/app/ui/drawing-materials.js?v=20261203_drawing_install_docs_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-defaults-view.js?v=20261202_countertop_defaults_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-company-view.js?v=20261116_p0b_company_save_v2"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/settings/company-finance.js?v=20261205_owner_budget_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/company-finance-view.js?v=20261205_payroll_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/finance-jobs-view.js?v=20261205_payroll_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-business-costs-view.js?v=20261205_owner_budget_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-hourly-rates-view.js?v=20261204_company_finance_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/settings/company-finance.js?v=20261206_finance_from_quote_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/company-finance-view.js?v=20261206_finance_from_quote_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/finance-jobs-view.js?v=20261206_finance_from_quote_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-business-costs-view.js?v=20261206_finance_from_quote_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-hourly-rates-view.js?v=20261206_finance_from_quote_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-menu-view.js?v=20261201_cabinet_patterns_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-work-sources-view.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-backup-actions.js?v=20261025_storage_recovery_idb_v1"></script>
@@ -1310,7 +1310,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="app-runtime" defer="" src="js/app/investor/project-autosave.js?v=20261114_cabinet_drafts_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/settings-ui.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-accordion-actions.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="app-runtime" defer="" src="js/app/ui/accordion-behavior.js?v=20260628_drawer_systems_materials_v1"></script>
+<script data-load-group="app-runtime" defer="" src="js/app/ui/accordion-behavior.js?v=20261206_finance_from_quote_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-settings.js?v=20261103_local_first_start_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-hardware-producers.js?v=20260908_drawer_system_save_fix_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-preferences.js?v=20261205_zone_finishes_v1"></script>
@@ -1430,7 +1430,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-status-bridge.js?v=20261118_room_acceptance_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-status-actions.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-summary-details-modal.js?v=20261024_session_quota_exact_v1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-preview.js?v=20261206_private_finance_statement_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-preview.js?v=20261206_finance_from_quote_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-diagnostics.js?v=20261019_project_context"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-route-request.js?v=20261124_quote_route_request_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-shell.js?v=20261203_drawing_install_docs_v1"></script>

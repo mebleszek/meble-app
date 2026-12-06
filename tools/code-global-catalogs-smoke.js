@@ -33,13 +33,29 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   const ref=clone(m);ref.hardware[0].supplierId='synthetic-absent';assert.throws(()=>c.validateBundle(ref),e=>e.code==='GLOBAL_REFERENCE_MISSING');
  });
  test('neutral company survives runtime read/normalize without foreign identity; defaults/stock/costs contain no invented owner data',()=>{
-  assert.equal(Object.values(m.company.company).some(Boolean),false);assert.deepEqual(m.stock,[]);assert.deepEqual(clone(s.FC.businessCosts.monthlyTotals(m.businessCosts)),{net:4500,gross:7600,filled:7,rows:17,netIncomplete:true});
+  assert.equal(Object.values(m.company.company).some(Boolean),false);assert.deepEqual(m.stock,[]);
+  const amounts=s.FC.businessCosts.monthlyTotals(m.businessCosts);
+  assert.equal(amounts.gross,7600);assert.equal(amounts.expense,7600);assert.equal(amounts.deductible,0);
+  assert.ok(Math.abs(amounts.net-(4500+3100/1.23))<1e-8);
+  assert.equal(amounts.filled,7);assert.equal(amounts.rows,17);assert.equal(amounts.netIncomplete,true);
   const before=JSON.stringify(m.company),normalized=s.FC.companyProfile.normalizeProfile(m.company);delete normalized.transport.apiKey;assert.equal(JSON.stringify(clone(normalized)),before);
   // A synthetic storage reader only, with a real program module. No WRITE.
   const isolated={};isolated.window=isolated;isolated.localStorage={getItem:()=>JSON.stringify(m.company),setItem(){throw Error('Forbidden WRITE');}};vm.createContext(isolated);vm.runInContext(fs.readFileSync('js/app/settings/company-profile-store.js','utf8'),isolated);
   assert.equal(Object.values(isolated.FC.companyProfile.read().company).some(Boolean),false);assert.equal(isolated.FC.companyProfile.companyAddress(m.company),'');
   const own=clone(m.company);own.company.displayName='SYNTHETIC_OWNER';assert.equal(isolated.FC.companyProfile.normalizeProfile(own).company.displayName,'SYNTHETIC_OWNER');
   assert.equal(s.FC.programDefaults.hasMeaningfulDefaults(m.programDefaults),false);assert.equal('apiKey' in m.company.transport,false);
+ });
+ test('a settlement with a grouped invoice round-trips with the protected global cost domain',async()=>{
+  const withJob=clone(m);
+  const planned=[{id:'p1',name:'Płyta',kind:'material',source:'quote',plan:123,actual:'',vat:23,deduction:100},
+   {id:'p2',name:'Okucia',kind:'material',source:'reserve',plan:200,actual:'',vat:23,deduction:100}];
+  withJob.businessCosts.jobs=[{id:'job',investorId:'investor',rooms:['kitchen'],sales:[],days:[],basisVersion:1,assumptions:['Budżet'],
+   purchaseDeduction:100,purchases:planned,invoices:[{id:'invoice',name:'FV test',rows:['p1','p2'],gross:246,vat:23,deduction:50}]}];
+  const packed=await c.pack('synthetic-owner',withJob);
+  const restored=await c.unpack('synthetic-owner',packed.directory,packed.records);
+  assert.deepEqual(clone(restored.model.businessCosts),withJob.businessCosts);
+  planned[0].actual='0';
+  assert.throws(()=>c.validateBundle(withJob),e=>e.code==='GLOBAL_REFERENCE_CONFLICT','Zero is a separate actual value and cannot also be covered by a grouped invoice');
  });
  test('every labor definition preserves current calculator results and exact approved rates/time norms/replacement mappings',()=>{
   const rates=l.buildHourlyRates(m.labor),codes=['workshop','assembly','specialist','helper'];assert.deepEqual(codes.map(k=>rates[k]),[150,250,300,80]);

@@ -46,18 +46,18 @@
     const grid = h('div', { class:'data-settings-cost-grid' });
     grid.appendChild(makeInput('Nazwa kosztu', row.name, (val)=>{ row.name = text(val); refresh(); }));
     grid.appendChild(makeInput('Kategoria', row.category, (val)=>{ row.category = text(val); refresh(); }));
-    const budget=h('input',{type:'checkbox'});
-    budget.checked=row.amountGrossBudget!=null;
-    grid.appendChild(h('label',{class:'data-settings-form-field'},[h('span',{text:'Planuj według kwoty do zapłaty, bez odliczania VAT'}),budget]));
-    budget.addEventListener('change',()=>{
-      if(budget.checked)row.amountGrossBudget='';
-      else delete row.amountGrossBudget;
-      refresh(true);
-    });
-    const amountKey=budget.checked?'amountGrossBudget':'amountNet';
-    const amountLabel=budget.checked?'Kwota do zapłaty za okres (zł)':'Kwota netto za okres (zł)';
-    grid.appendChild(makeInput(amountLabel,row[amountKey],val=>{row[amountKey]=val;refresh();},{inputmode:'decimal'}));
-    if(!budget.checked)grid.appendChild(makeInput('VAT %', row.vatRate, (val)=>{ row.vatRate = val; refresh(); }, { inputmode:'decimal' }));
+    const amounts=()=>FC.businessCosts.costAmounts(row,draft.finance);
+    const gross=row.amountGrossBudget??(amounts()?String(Math.round(amounts().gross*100)/100):'');
+    const amount=makeInput('Kwota brutto z dokumentu za okres (zł)',gross,val=>{
+      row.amountGrossBudget=val;refresh();
+    },{inputmode:'decimal'});
+    grid.appendChild(amount);
+    const vat=makeInput('VAT zakupu (%)',row.vatRate,val=>{
+      row.vatRate=val;
+      if(row.amountGrossBudget==null&&gross!=='')row.amountGrossBudget=amount.querySelector('input').value;
+      refresh();
+    },{inputmode:'decimal'});
+    grid.appendChild(vat);
     grid.appendChild(makeInput('Dzień płatności', row.paymentDay, (val)=>{ row.paymentDay = text(val); refresh(); }, { inputmode:'numeric' }));
     grid.appendChild(makeInput('Notatka', row.note, (val)=>{ row.note = text(val); refresh(); }, { multiline:true }));
     const view=FC.financeView;
@@ -65,7 +65,17 @@
     row.costType ??= 'fixed'; row.allocation ??= 'firm';
     view.choices(grid,'Charakter kosztu',row,'costType',[['fixed','Stały'],['variable','Zmienny']],refresh);
     view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['job','Osobno przy zleceniu'],['payroll','Uwzględniony w koszcie pracownika']],refresh);
-    if(!budget.checked)view.field(grid,'Odliczana część VAT (%)',row,'deductible',{max:100});
+    const deduction=view.field(grid,'Odliczenie VAT (%) · puste dziedziczy ustawienie firmy',row,'deductible',{max:100,change:refresh});
+    const summary=h('p',{class:'finance-cost-totals'});
+    function update(){
+      const current=amounts();
+      deduction.placeholder=String(draft.finance.deduction??'');
+      summary.textContent=current?'Brutto '+view.money(current.gross)+' · netto '+view.money(current.net)+
+        ' · VAT do odliczenia '+view.money(current.deductible)+' · koszt '+view.money(current.expense)+
+        (current.unconfigured?' · odliczenie do ustawienia':''):'Wpisz kwotę dokumentu.';
+    }
+    update();card.addEventListener('finance:refresh',update);
+    card.appendChild(summary);
     card.appendChild(grid);
     return card;
   }
@@ -88,13 +98,18 @@
     draft.finance ??= FC.companyFinance.options();
     draft.finance.ownerBudgetReviewed=true;
     draft.jobs ??= [];
-    let pristine;
+    draft.jobs=draft.jobs.map(job=>{
+      const offer=FC.quoteSnapshotStore?.getById(job.id);
+      return offer?.investor?.id===job.investorId?FC.companyFinance.prepareJob(offer,draft,job):job;
+    });
+    let pristine, drawn=false;
+    const openPaths=new WeakMap();
     function draw(){
-      const open=Array.from(scroll.querySelectorAll('details[open]')).map(el=>el.querySelector('summary')?.textContent);
+      const open=new Set(Array.from(scroll.querySelectorAll('details[open]'),el=>openPaths.get(el)));
       const top=scroll.scrollTop;
       scroll.innerHTML = '';
 
-      const card = h('section', { class:'data-settings-card data-settings-costs-card' });
+      const card = h('section', { class:'data-settings-card data-settings-costs-card data-settings-defaults-card', 'data-finance-accordions':'', 'data-accordion-group':'' });
       const titleRow = h('div', { class:'data-settings-card-title-row' }, [h('h3', { text:'Koszty firmy' })]);
       const msg = 'Koszty wspólne, zatrudnienie i realizacje stolarni. Sugerowane stawki są kwotami brutto.';
       if(FC.helpRegistry && typeof FC.helpRegistry.createTrigger === 'function') titleRow.appendChild(FC.helpRegistry.createTrigger({ key:'dataSettings.businessCosts.card', title:'Koszty firmy', message:msg, scope:'dataSettings', className:'info-trigger data-settings-card-info', stop:false }));
@@ -105,10 +120,11 @@
 
 
       function refresh(full){
-
         summary.textContent = FC.businessCosts.buildSummary(draft);
+        for(const row of card.querySelectorAll('.data-settings-cost-row'))row.dispatchEvent(new Event('finance:refresh'));
         if(full) draw();
       }
+      card.addEventListener('input',()=>refresh());
 
       const addRow = h('button', { type:'button', class:'btn btn-primary', text:'Dodaj koszt' });
       addRow.addEventListener('click', ()=>{ draft.rows.push(FC.businessCosts.createBlankRow()); draw(); });
@@ -157,7 +173,17 @@
       actions.appendChild(saveBtn);
       card.appendChild(actions);
       scroll.appendChild(card);
-      for(const el of card.querySelectorAll('details'))if(open.includes(el.querySelector('summary')?.textContent))el.open=true;
+      const visited=new Map();
+      for(const el of card.querySelectorAll('details')){
+        const label=el.querySelector(':scope > summary .data-settings-accordion__title')?.textContent||'';
+        const parent=openPaths.get(el.parentElement.closest('details'))||'';
+        const group=parent+'/'+label, occurrence=(visited.get(group)||0)+1;
+        visited.set(group,occurrence);const key=group+'#'+occurrence;openPaths.set(el,key);
+        if(drawn)el.open=open.has(key);
+        el.classList.toggle('is-open',el.open);
+        el.querySelector(':scope > summary')?.setAttribute('aria-expanded',String(el.open));
+      }
+      drawn=true;
       scroll.scrollTop=top;
       pristine??=JSON.stringify(draft);
     }

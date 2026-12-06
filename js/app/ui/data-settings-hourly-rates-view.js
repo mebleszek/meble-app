@@ -87,7 +87,7 @@
       const target=suggestion.target, count=key==='assembly'?suggestion.crew:1;
       if(target!==null && count>0){
         const suggested=(Math.ceil((target*count-1e-9)*100)/100).toFixed(2);
-        FC.financeView.button(grid,'Wstaw sugestię '+suggested+' zł brutto/h',()=>{
+        FC.financeView.button(grid,'Wstaw sugestię '+suggested+' zł brutto/h'+(suggestion.estimated?' · szacunek':''),()=>{
           const input=priceField.querySelector('input');input.value=suggested;input.dispatchEvent(new Event('input',{bubbles:true}));
         });
       }
@@ -100,7 +100,7 @@
   function render(scroll){
     if(!(scroll && h && FC.hourlyRatesSettings)) return;
     const costs=FC.businessCosts?.read();
-    const suggestion=costs?.finance?{target:FC.companyFinance.calculate(costs).target,crew:costs.finance.crew}:null;
+    const suggestion=costs?.finance?{...FC.companyFinance.rateBudget(costs),crew:costs.finance.crew}:null;
     const readDraft=()=>({rows:FC.hourlyRatesSettings.read(),breakRule:FC.hourlyRatesSettings.readBreak()});
     const signature=()=>JSON.stringify(FC.catalogStore.getPriceList('quoteRates'));
     let draft=readDraft(),baseline=JSON.stringify(draft),source=signature();

@@ -70,6 +70,7 @@ module.exports=async({browser,tap,fill,until})=>{
  const {rows,share,formulas,rounded,...privacy}=privateState;
  assert.deepEqual(privacy,{hidden:true,detailsHidden:true,cleared:true,unchanged:true,reclosed:true});
  assert.deepEqual(rows.map(([label,amount])=>[label,amount.replace(/ /g,'')]),[
+   ['Cena dla klienta brutto','33296,83zł'],['VAT zawarty w sprzedaży','−6226,24zł'],
    ['Przychód netto (bez VAT)','27070,59zł'],['Materiały i okucia','−8817,11zł'],['Koszt zatrudnienia','−10643,64zł'],
    ['Udział w kosztach firmy','−4711,38zł'],['Przewidywany wynik','2898,46zł'],
  ]);
