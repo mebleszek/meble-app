@@ -35,6 +35,37 @@ function catalogConflict(domain){
  assert.deepEqual(reads,['fc_edit_session_v1',...keys]);assert.deepEqual([...r.rows],before);assert.deepEqual(r.calls,[]);
  return {contract,error,keys,checkUntouched(){assert.deepEqual(reads,['fc_edit_session_v1',...keys]);assert.deepEqual([...r.rows],before);assert.deepEqual(r.calls,[]);}};
 }
+test('only a genuine missing database offers explicit same-account cloud restore',async()=>{
+ for(const code of ['LF_IDB_OPEN_FAILED','LF_IDB_MISSING']){
+  const attempts=[];
+  const d=world({},null,{beforeMain(w){
+   w.FC.applicationStartup={
+    canRestoreCloudCopy:()=>true,
+    async beforeBusiness(context){
+     attempts.push({owner:context.ownerUid,restore:context.restoreCloudCopy});
+     if(!context.restoreCloudCopy)throw Object.assign(Error(code),{code});
+     context.lease.assert();
+    },
+    async start(){}
+   };
+  }});
+  try{
+   await until(()=>d.nodes['auth-google']?.disabled===false);
+   d.input('click','auth-google');
+   await until(()=>d.nodes['auth-error']?.hidden===false);
+   assert.equal(d.nodes['auth-cloud-restore'].hidden,code!=='LF_IDB_MISSING');
+   assert.deepEqual(attempts,[{owner:'owner',restore:false}]);
+   if(code==='LF_IDB_MISSING'){
+    d.input('click','auth-cloud-restore',{isTrusted:false});
+    assert.equal(attempts.length,1);
+    d.input('click','auth-cloud-restore');
+    await until(()=>d.ready());
+    assert.deepEqual(attempts,[{owner:'owner',restore:false},{owner:'owner',restore:true}]);
+    assert.equal(d.logins,1);
+   }
+  }finally{d.close();}
+ }
+});
 test('a new authorized lease rebinds an already-active runtime before returning it',async()=>{
  let resumes=0;const w={navigator:{onLine:true},localStorage:{getItem:()=>null},__FC_MAIN_ACCESS__:{assert(){}}};
  const runtime={status:()=>({state:'active'}),async resume(){resumes++;}};

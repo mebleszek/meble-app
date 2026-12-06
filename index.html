@@ -31,8 +31,8 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="auth-shell" defer src="js/app/cloud/local-device-access.js?v=20261205_startup_workspace_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/offline-shell.js?v=20261205_startup_workspace_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/application-release.js?v=20261121_p0b_signed_release_v1"></script>
-<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261206_ordinary_local_session_v1"></script>
-<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261206_compact_local_status_v1"></script>
+<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261206_cloud_copy_recovery_v1"></script>
+<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261206_cloud_copy_recovery_v1"></script>
 </head>
 <body>
 <div id="main-login"><main class="auth-card" aria-labelledby="auth-title">
@@ -45,6 +45,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <p id="auth-status" role="status" aria-live="polite">Sprawdzanie sesji…</p>
 <p id="auth-error" role="alert" hidden></p>
 <button id="auth-recovery" class="auth-secondary" type="button" hidden>Tryb ratunkowy — kopia LOCAL-FIRST</button>
+<button id="auth-cloud-restore" class="auth-secondary" type="button" hidden>Odbuduj dane z Firebase</button>
 <section id="auth-profile-admission" aria-labelledby="auth-profile-title" hidden>
 <h2 id="auth-profile-title">Dostęp do istniejącego profilu</h2>
 <p>Dopuszczasz dostęp swojego zatwierdzonego konta do danych tej przeglądarki. Nie zmienia to własności poszczególnych rekordów. Dane nie zostaną przepisane ani wysłane do chmury.</p>

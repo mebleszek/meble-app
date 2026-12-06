@@ -24,6 +24,7 @@
   LF_GLOBAL_ALIAS_CONFLICT LF_GLOBAL_CHANNEL_REQUIRED LF_GLOBAL_DEPENDENCIES_STALE LF_GLOBAL_DEPENDENCIES_UNCONFIRMED LF_GLOBAL_DEPENDENCY_INCOMPLETE
   LF_GLOBAL_DEPENDENCY_INTEGRITY LF_HANDOVER_CONFLICT LF_HANDOVER_CONTENT_MISMATCH LF_HANDOVER_PENDING_LOCAL_WORK LF_HANDOVER_UNCERTAIN
   LF_HISTORY_OWNER_REQUIRED LF_IDB_ABORTED LF_IDB_BLOCKED LF_IDB_IDENTITY_OR_LOSS LF_IDB_MISSING_OR_UNAVAILABLE
+  LF_IDB_MISSING LF_IDB_OPEN_FAILED LF_CLOUD_RESTORE_REFUSED
   LF_IDB_QUOTA LF_IDB_SCHEMA_OR_CLOSED LF_IDB_TRANSACTION_UNAVAILABLE LF_ID_INVALID LF_INDEPENDENT_OWNER_REQUIRED
   LF_INITIAL_GLOBAL_CONFLICT LF_INITIAL_PROJECT_CONFLICT LF_INSTALLATION_RECEIPT_INVALID LF_INSTALLATION_RECEIPT_LOST LF_INSTALLATION_RECEIPT_UNCONFIRMED
   LF_ISOLATED_STORAGE_REQUIRED LF_LEGACY_BOOT_WRITE_REFUSED LF_LEGACY_MATERIAL_COPY_CONFLICT LF_LIVE_ACCESS_UNCONFIRMED LF_LIVE_IDENTITY_INVALID
@@ -115,7 +116,8 @@
    aliasConflict=Object.freeze({stage:diagnosticStage(at),code,domain:metadata.domain,keys:Object.freeze([...metadata.keys])});
   }
   // A reload requirement is a consequence, never evidence of the first fault.
-  if(!firstError&&code!=='AUTH_RELOAD_REQUIRED')firstError=Object.freeze({stage:diagnosticStage(at),code});
+  const nativeCode=code==='LF_IDB_OPEN_FAILED'&&['AbortError','UnknownError','VersionError','SecurityError','QuotaExceededError'].includes(error?.nativeCode)?error.nativeCode:null;
+  if(!firstError&&code!=='AUTH_RELOAD_REQUIRED')firstError=Object.freeze({stage:diagnosticStage(at),code,...(nativeCode?{nativeCode}:{})});
  }
  function diagnosticState(value){
   const failure=value.receiveFailure;
@@ -161,10 +163,21 @@
     return;
    }
    stage='preparing-source';
-   if(configuration.localOnly===true)await import('../project/project-export-contract.js');
+   if(configuration.localOnly===true||context.restoreCloudCopy)await import('../project/project-export-contract.js');
    await import('./global-data-contract.js');
    const {prepareApplicationBoot}=await import('../../../sync/application-boot.mjs');
-   try{boot=await prepareApplicationBoot({window,ownerUid,name:configuration.name,release,localOnly:configuration.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,existingCopyOnly:context.localAccess?.existingCopyOnly===true});stage='source-ready';}catch(error){if((error.code||error.message)==='LF_LOCAL_RESET_INTERRUPTED'){resetPending=true;recoveryQuiescent=true;}note(error);throw error;}
+   const restoreCloudCopy=context.restoreCloudCopy?async restore=>{
+    if(navigator.onLine===false||context.localAccess?.mode!=='desktop')throw Error('LF_CLOUD_RESTORE_REFUSED');
+    for(const file of ['cloud-pilot-contract','firebase-global-transport'])await import('./'+file+'.js');
+    const {createGlobalChannel}=await import('../../../sync/local-first-sync.mjs');
+    const connections=await connect(context);
+    try{
+     const globals=createGlobalChannel({...connections,ownerUid,contract:fc.globalDataContract,factory:fc.firebaseGlobalTransport});
+     const remote=await globals.read();
+     return await restore(remote,globals.guard);
+    }finally{await connections.retire().catch(()=>{});}
+   }:undefined;
+   try{boot=await prepareApplicationBoot({window,ownerUid,name:configuration.name,release,localOnly:configuration.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,existingCopyOnly:context.localAccess?.existingCopyOnly===true,restoreCloudCopy});stage='source-ready';}catch(error){if((error.code||error.message)==='LF_LOCAL_RESET_INTERRUPTED'){resetPending=true;recoveryQuiescent=true;}note(error);throw error;}
   },
   async start(context){
    const {ownerUid,authSession,lease}=context;lastContext=context;
@@ -207,6 +220,7 @@
    }).finally(()=>{starting=null;});return starting;
   },
   revokeCloud(){void connectionsActive?.logout?.();},
+  canRestoreCloudCopy(){return stage==='preparing-source'&&!!release&&!boot&&!runtime&&!configuration.localOnly&&!configuration.firstCatalogSync;},
   canRecoverGlobals(){return recoveryQuiescent&&!runtime&&!starting&&(resetPending||!!boot&&stage==='initial-global-revision'&&firstError?.code?.startsWith('GLOBAL_'));},
   async openLocalFirstRecovery(options={}){
    const context=lastContext,source=boot,name=configuration?.name,ownerUid=context?.ownerUid;

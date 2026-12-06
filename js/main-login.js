@@ -29,11 +29,14 @@
   const nativeGet=Storage.prototype.getItem,nativeSet=Storage.prototype.setItem,nativeRemove=Storage.prototype.removeItem;
   const reloadKey='meble-desktop-reload-v1';
   const canWorkLocally=new Set(['resource-exhausted','unavailable','deadline-exceeded']);
+  const cloudRestoreAction='auth-cloud-restore';
+  let cloudRestoreOwner=null,pendingCloudRestore=null;
   function clearReload(){try{nativeRemove.call(sessionStorage,reloadKey);}catch(_){}}
   let recoveryBinding=null,recoveryGate=null,recoveryGrant=null,recoverySurface=null;
   function closeRecovery(){recoveryGate?.close();recoveryGate=null;recoveryGrant=null;recoveryBinding=null;recoverySurface?.dispatchEvent(new Event('meble-rescue-revoke'));recoverySurface?.remove();recoverySurface=null;}
   const trust=FC.localDeviceAccess.createTrust();
   const localSession=FC.localDeviceAccess.createSession({onLock(code){
+    cloudRestoreOwner=null;pendingCloudRestore=null;
     clearReload();closeRecovery();
     FC.applicationSyncActions?.close();FC.applicationStartup?.revokeCloud();
     gate?.close();gate=null;interaction=null;block();render({status:'unauthenticated',code});
@@ -132,7 +135,7 @@
     const diagnostic=FC.applicationStartup?.diagnostics?.(),first=diagnostic?.firstError,conflict=diagnostic?.aliasConflict;
     const code=FC.applicationStartup?.errorCode?.(state.code||'AUTH_ACCESS_UNCONFIRMED')||state.code||'AUTH_ACCESS_UNCONFIRMED';
     const aliasDetail=conflict?'; domena konfliktu: '+conflict.domain+'; klucze: '+(conflict.keys.length===2?conflict.keys.join(' / '):'UNKNOWN'):'';
-    const detail=(first?'Pierwszy błąd: '+first.stage+' / '+first.code+(code!==first.code?'; '+code:''):code)+aliasDetail;
+    const detail=(first?'Pierwszy błąd: '+first.stage+' / '+first.code+(first.nativeCode?' ('+first.nativeCode+')':'')+(code!==first.code?'; '+code:''):code)+aliasDetail;
     const globals=FC.globalDataDiagnostics?.format?.(diagnostic?.globalConsistency)||(diagnostic?.globalConsistency?'DANE GLOBALNE: BLOCKED / DIAG_READ_BLOCKED':'');
     const access=state.errorDiagnostic&&FC.cloudAccessVerifier?.sanitizeDiagnostic?.(state.errorDiagnostic);
     if(state.status==='error'&&access?.code==='resource-exhausted'&&!localSession.isValid()){
@@ -145,18 +148,26 @@
       +(access.grpcStatus!==undefined?'; gRPC='+access.grpcStatus:''):'';
     el('auth-error').hidden=state.status!=='error';el('auth-error').textContent=state.status==='error'?'Nie zmieniono danych. ('+detail+')'+(globals?'\n'+globals:'')+accessText:'';
     if(el('auth-recovery'))el('auth-recovery').hidden=!recoveryBinding||state.status!=='error';
+    const cloudRestore=el(cloudRestoreAction);
+    if(cloudRestore)cloudRestore.hidden=!cloudRestoreOwner||state.status!=='error';
   }
-  function failure(error){
+  function failure(error,restoreOwner){
     // A delayed business script may resume after the access gate has expired.
     // Keep that gate's refusal and retry path; this is not a second startup.
     if(started && (error?.code||error?.message)==='AUTH_ACCESS_REVOKED' && !isValid()){block();return;}
     FC.applicationStartup?.recordFailure?.(error,startupStage);
+    const errorCode=error?.code||error?.message;
+    const owner=localSession.isValid()?localSession.identity().uid:null;
+    const canRestore=!started&&(errorCode==='LF_IDB_MISSING'||restoreOwner&&restoreOwner===owner)&&FC.applicationStartup?.canRestoreCloudCopy?.();
+    cloudRestoreOwner=canRestore?owner:null;
     // Eligibility comes from the startup's confirmed cleanup and closed stage
     // vocabulary; it grants no Auth/profile permission by itself.
     if(!started&&!recoveryBinding&&FC.applicationStartup?.canRecoverGlobals?.()){
       try{assert();const b=profile.binding(),id=localSession.identity();recoveryBinding={...b,epoch:id.epoch,receipt:nativeGet.call(localStorage,profile.key)};}catch(_){closeRecovery();}
     }
-    fatal=!started&&!String(error?.code||'').startsWith('LOCAL_');block();if(fatal)gate?.close();render({status:'error',uid:auth?.state().uid,code:error?.code||'AUTH_STARTUP_FAILED',errorDiagnostic:error?.errorDiagnostic,message:error?.code==='LOCAL_ACCESS_DATA_CHANGED'
+    fatal=!started&&!String(error?.code||'').startsWith('LOCAL_');block();if(fatal)gate?.close();render({status:'error',uid:auth?.state().uid,code:error?.code||'AUTH_STARTUP_FAILED',errorDiagnostic:error?.errorDiagnostic,message:cloudRestoreOwner
+      ?'Brakuje lokalnej bazy Meble-App. Możesz odbudować kopię z danych zapisanych w Firebase. Zmiany zapisane tylko w brakującej bazie nie zostaną odtworzone.'
+      :error?.code==='LOCAL_ACCESS_DATA_CHANGED'
       ?'Dane profilu zmieniły się podczas potwierdzania. Nie dopuszczono dostępu. Zamknij pozostałe karty i ponownie sprawdź profil oraz kopię bezpieczeństwa.'
       :error?.code==='LOCAL_ACCESS_UNCONFIRMED'?'Nie potwierdzono lokalnego dowodu dostępu. Mógł zostać zapisany, ale praca pozostaje zablokowana. Nie zmieniono danych biznesowych ani sesji edycji.'
       :error?.code==='LOCAL_ACCESS_OTHER_ACCOUNT'?'Dane tej przeglądarki są dostępne dla innego konta. Użyj właściwego konta lub osobnego profilu przeglądarki.'
@@ -181,9 +192,10 @@
     }
     return context;
   }
-  async function loadBusiness(grant,intent,restoring=false,reload=null,existingCopyOnly=false){
+  async function loadBusiness(grant,intent,restoring=false,reload=null,existingCopyOnly=false,restoreOwner=null){
     if(fatal)throw Object.assign(Error(),{code:'AUTH_RELOAD_REQUIRED'});
     if(starting)return;
+    if(restoreOwner&&grant.uid!==restoreOwner)throw Object.assign(Error(),{code:'LOCAL_ACCESS_OTHER_ACCOUNT'});
     const initialIdentity=restoring?null:auth.identity();
     startupStage='checking-local-access';
     if(!restoring){
@@ -232,7 +244,7 @@
     if(!started){starting=true;startupCloudReady=false;}
     try{
       startupStage='preparing-source';
-      await FC.applicationStartup?.beforeBusiness(syncContext(undefined,existingCopyOnly));
+      await FC.applicationStartup?.beforeBusiness({...syncContext(undefined,existingCopyOnly),restoreCloudCopy:!!restoreOwner});
       if(started){await FC.applicationStartup?.start(syncContext(undefined,existingCopyOnly));showBusiness(true);FC.businessFeatures?.warm();FC.applicationStartup?.connectAfterLocalStart?.();return;}
       const template=el('business-template'),fragment=template.content.cloneNode(true);
       const manifest=Array.from(fragment.querySelectorAll('script[src]'),node=>({src:node.getAttribute('src'),group:node.getAttribute('data-load-group')}));
@@ -306,12 +318,13 @@
       }catch(error){creating=false;finish(error);}
     });
   }
-  function observe(intent=null,reload=null){
+  function observe(intent=null,reload=null,restoreOwner=null){
     gate?.close();
     const expected=interaction;
+    let restorePending=restoreOwner;
     gate=FC.authAccessGate.create(auth,{verifyAccess:access.verify,watchAccess:access.watch,onBlocked:cloudBlocked,
       onState(state){
-        if(!fatal&&!starting&&!intent&&blocked&&expected&&interaction===expected&&state.uid===expected.uid
+        if(!restoreOwner&&!fatal&&!starting&&!intent&&blocked&&expected&&interaction===expected&&state.uid===expected.uid
           &&state.status==='error'&&canWorkLocally.has(state.errorDiagnostic?.code)){
           const localProof={uid:expected.uid,assert(){
             const current=auth.identity();
@@ -325,9 +338,25 @@
         lease=grant;trustControls();
         // A consent is single-use and bound to the exact Auth identity/epoch.
         // This new gate obtains a fresh server proof through the common verifier.
-        const once=intent,resume=reload;intent=null;reload=null;
-        try{await loadBusiness(grant,once,false,resume);}catch(error){failure(error);}
+        const once=intent,resume=reload,restore=restorePending;intent=null;reload=null;restorePending=null;
+        try{await loadBusiness(grant,once,false,resume,false,restore);}catch(error){failure(error,restore);}
       }});
+  }
+  function requestCloudRestore(){
+    const uid=cloudRestoreOwner;
+    if(!uid||navigator.onLine===false){
+      el('auth-status').textContent='Połącz się z internetem i ponów odbudowę.';
+      return;
+    }
+    if(auth&&interaction?.uid===uid&&auth.identity().uid===uid&&localSession.mode()==='desktop'&&localSession.isValid()){
+      fatal=false;
+      render({status:'authorized',uid,message:'Sprawdzanie danych w Firebase…'});
+      observe(null,null,uid);
+      return;
+    }
+    localSession.lock('LOCAL_CLOUD_RESTORE_SIGN_IN');
+    fatal=false;pendingCloudRestore=uid;
+    if(!auth)void initialize();else render({status:'unauthenticated',message:'Zaloguj się na to samo konto, aby odbudować dane z Firebase.'});
   }
   async function initialize(){
     if(initializing||auth)return;if(navigator.onLine===false){render({status:'unauthenticated'});return;}initializing=true;render({status:'checking'});
@@ -361,7 +390,7 @@
   // consume a compatibility click retargeted under a closed modal.
   window.addEventListener('click',event=>{
     const action=event.target.closest?.('button')?.id;
-    if(['auth-google','auth-signout','main-signout','auth-profile-confirm','auth-profile-cancel','auth-recovery'].includes(action))return;
+    if(['auth-google','auth-signout','main-signout','auth-profile-confirm','auth-profile-cancel','auth-recovery',cloudRestoreAction].includes(action))return;
     if(recoverySurface?.contains(event.target)&&recoveryAccess.isValid())return;
     if(admission&&el('auth-profile-admission').contains(event.target))return;
     if(!isValid()){event.stopImmediatePropagation();event.preventDefault();block();}
@@ -369,12 +398,15 @@
   window.addEventListener('click',event=>{
     const button=event.target.closest?.('button');
     const action=button?.id;
-    if(['auth-google','auth-signout','main-signout','auth-profile-confirm','auth-profile-cancel','auth-recovery'].includes(action)){
+    if(['auth-google','auth-signout','main-signout','auth-profile-confirm','auth-profile-cancel','auth-recovery',cloudRestoreAction].includes(action)){
       event.stopImmediatePropagation();event.preventDefault();
       if(button.disabled)return;
       if(action==='auth-recovery'){
         if(!event.isTrusted)return;button.disabled=true;
         void openRecovery().catch(()=>{el('auth-error').textContent+='\nSTOP — nie potwierdzono dostępu ratunkowego właściciela.';}).finally(()=>{button.disabled=false;});
+      }
+      else if(action===cloudRestoreAction){
+        if(event.isTrusted)requestCloudRestore();
       }
       else if(action==='auth-profile-confirm'){
         if(!admission||!el('auth-profile-backup').checked||!el('auth-profile-owner').checked)return;
@@ -386,7 +418,7 @@
       }
       else if(action==='auth-google'){
         if(!event.isTrusted)return;
-        if(auth)void auth.signInGoogle().then(result=>{if(result.ok){interaction=auth.identity();observe();}});
+        if(auth)void auth.signInGoogle().then(result=>{if(result.ok){interaction=auth.identity();const restoreOwner=pendingCloudRestore;pendingCloudRestore=null;observe(null,null,restoreOwner);}});
         else initialize();
       }
       else if(action==='auth-signout'||action==='main-signout')void logout();

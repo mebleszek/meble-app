@@ -262,7 +262,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    }
   }
   onStage('factory-catalog-additions');
-  const catalogAdditions=await authority.ensureFactoryCatalogs();
+  const catalogAdditions=boot?.cloudRestored?{applied:false}:await authority.ensureFactoryCatalogs();
   if(catalogAdditions.applied&&writer){const result=await sync.flush({forceProjects:false});if(!result.ok)state(result);}
   if(localOnly)boot?.confirmLocalReset?.();
   notify();if(p0b)w.setTimeout(()=>{void p0b.offerRecovery();},0);

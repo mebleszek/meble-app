@@ -92,7 +92,7 @@ async function addCabinet(device,width,drawer){
  }
  await page.locator('#cabinetModalSave').click();await page.locator('#cabinetModal').waitFor({state:'hidden'});
 }
-async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,quoteReadBudget=false,quoteAcceptance=false,quoteAcceptanceRace=false,quotePromotion=false,quoteStaging=false,quoteVariants=false,quoteDuplicate=false,quoteRemoval=false,quoteFilm=false,manualQuote=false,startupDraft=false,accessResume=false,presenceReconnect=false,p1=false}={}){
+async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,quoteReadBudget=false,quoteAcceptance=false,quoteAcceptanceRace=false,quotePromotion=false,quoteStaging=false,quoteVariants=false,quoteDuplicate=false,quoteRemoval=false,quoteFilm=false,manualQuote=false,startupDraft=false,accessResume=false,presenceReconnect=false,cloudRestoreProbe=false,p1=false}={}){
  await runNormalApplication(t,{deployment,p0bRegistry:true,factoryLabor:p1==='tab-save'||deployment&&quoteReadBudget,currentFactoryCatalogs:['offline-quote','reservation'].includes(p1),quoteReservationCandidate:p1==='reservation',realMainAuth:presenceReconnect||quoteVariants,testOwner:startupDraft?'synthetic-startup-draft-owner':manualQuote?'synthetic-manual-quote-'+manualQuote+'-owner':quoteFilm?'synthetic-phone-flow-'+quoteFilm+'-owner':quoteRemoval?'synthetic-quote-removal-'+quoteRemoval+'-owner':presenceReconnect?'synthetic-presence-reconnect-owner':accessResume?'synthetic-background-owner':quoteDuplicate?'synthetic-duplicate-owner':p1?'synthetic-p1-'+p1+'-owner':deployment&&quoteProbe?'synthetic-signed-room-quote-owner':quoteVariants?'synthetic-quote-variants-owner':quotePromotion?'synthetic-quote-promotion-owner':quoteStaging?'synthetic-quote-staging-owner':quoteAcceptanceRace?'synthetic-room-acceptance-race-owner':quoteProbe?'synthetic-room-quote-owner':deployment?'synthetic-room-signed-owner':'synthetic-room-normal-owner',startupProbe:async({phone,computer,device,configure,login,restartProbe,source,env,ownerUid,until})=>{
   const artifacts=fs.mkdtempSync(path.join(os.tmpdir(),'meble-p0b-normal-'));
   await phone.page.context().tracing.start({screenshots:true,snapshots:true,sources:true});
@@ -173,6 +173,36 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    const body=await page.locator('body').innerText();assert.ok(!body.includes('LF_ASYNC_TRANSACTION_REQUIRED'),body);
    await until(async()=>{const state=await image(computer);return JSON.parse(rows(state).fc_projects_v1).find(row=>row.id===pid)?.projectData.meta.roomDefs[roomId];});
    t.diagnostic('Real Add room is durable, project ACK verified and second profile received the room');
+   if(cloudRestoreProbe){
+    const peer=computer.page,receiptKey='meble_application_authority_v1';
+    const receipt=await peer.evaluate(key=>window.readNormalSource(key),receiptKey);
+    const name=JSON.parse(receipt).name,hasDatabase=()=>peer.evaluate(async name=>(await indexedDB.databases()).some(db=>db.name===name),name);
+    await peer.locator('#main-signout').click();
+    await peer.locator('#auth-google').waitFor();
+    await peer.evaluate(name=>new Promise((resolve,reject)=>{
+     const request=indexedDB.deleteDatabase(name);
+     request.onsuccess=()=>resolve();request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Fixture database deletion blocked'));
+    }),name);
+    await peer.reload();
+    await peer.locator('#auth-google:enabled').click();
+    const rebuild=peer.locator('#auth-cloud-restore');
+    await rebuild.waitFor();
+    assert.match(await peer.locator('#auth-error').textContent(),/preparing-source \/ LF_IDB_MISSING/);
+    assert.equal(await hasDatabase(),false);
+    await peer.evaluate(()=>{window.normalRefuseRestore=true;});
+    await rebuild.click();await rebuild.waitFor();
+    assert.equal(await hasDatabase(),false,'A failed server read leaves no replacement database');
+    assert.equal(await peer.evaluate(key=>window.readNormalSource(key),receiptKey),receipt);
+    await peer.evaluate(()=>{window.normalRefuseRestore=false;});
+    await rebuild.click();await login(computer);
+    await until(async()=>JSON.parse(rows(await image(computer)).fc_projects_v1).some(row=>row.id===pid));
+    assert.equal(await hasDatabase(),true);
+    assert.equal(await peer.evaluate(key=>window.readNormalSource(key),receiptKey),receipt);
+    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'globalData','current'))).data(),globalBefore);
+    assert.equal((await image(computer)).outbox.length,0);
+    await showList(peer);
+    t.diagnostic('A stale receipt after IDB loss refuses offline restoration and rebuilds the same profile from verified Firebase data');
+   }
    async function openPeerInvestor(){
     await showList(computer.page);
     await computer.page.locator('[data-action="open-investor"][data-inv-id="'+iid+'"]').click();
@@ -671,7 +701,7 @@ test('P0-B room quote staging: interrupted immutable publication resumes after S
 test('P0-B room quote acceptance: real combined acceptance preserves frozen sources and prices',t=>cleanApplication(t,{quoteProbe:true,quoteAcceptance:true}));
 test('P0-B room quote acceptance conflict: a changed epoch fences publication and preserves recovery',t=>cleanApplication(t,{quoteProbe:true,quoteAcceptance:true,quoteAcceptanceRace:true}));
 
-test('P0-B signed DEMO clean registry: real new investor, two profiles and durable independent contact',t=>cleanApplication(t,{deployment:true}));
+test('P0-B signed DEMO clean registry: real new investor, two profiles and durable independent contact',t=>cleanApplication(t,{deployment:true,cloudRestoreProbe:true}));
 
 
 test('P0-B signed room deployment: combined quote and immutable history survive restart and lost ACK',t=>cleanApplication(t,{deployment:true,quoteProbe:true,quoteReadBudget:true}));

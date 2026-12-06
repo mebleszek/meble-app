@@ -8,10 +8,11 @@ import {applicationKeys} from './application-authority.mjs';
 import {openLocalFirstStore} from './local-first-idb.mjs';
 import {INSTALL_KEY,exclusiveApplication,verifyExclusiveClient} from './application-installation.mjs';
 import {assertApplicationRelease,applicationP0BMode,prepareApplicationMigration} from './application-release.mjs';
+import {projectApplicationRows} from './application-replication.mjs';
 import {applicationWriterFence} from './application-writer-fence.mjs';
 import {digest,equal,fail} from './local-first-values.mjs';
 export function prepareEmulatorApplicationBoot(options){return prepareApplicationBoot(options);}
-export async function prepareApplicationBoot({window:w,name,ownerUid,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,existingCopyOnly=false}){
+export async function prepareApplicationBoot({window:w,name,ownerUid,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,existingCopyOnly=false,restoreCloudCopy}){
  if(deployment)assertApplicationRelease(deployment,{ownerUid,name,window:w});
  else if(!['127.0.0.1','localhost'].includes(w.location.hostname)||!/^meble-lf-test-/.test(name))fail('LF_PRODUCTION_MIGRATION_NOT_APPROVED');
  const p0bEnabled=applicationP0BMode({release:deployment,window:w,name,ownerUid,p0bDemo,localOnly});
@@ -29,7 +30,8 @@ export async function prepareApplicationBoot({window:w,name,ownerUid,release:dep
   const migration=deployment?await prepareApplicationMigration({release:deployment,window:w,name,source,readNative,verifyFence}):null;
   let reset=localOnly||firstCatalogSync?localResetState(w,ownerUid,name):null;
   if(firstCatalogSync&&reset&&reset.state!=='used')fail('LF_LOCAL_RESET_INTERRUPTED');
-  const fresh=Object.values(source).every(v=>v===null),receipt=readNative(INSTALL_KEY);let rows=structuredClone(source),restored=!!receipt;
+  const fresh=Object.values(source).every(v=>v===null),receipt=readNative(INSTALL_KEY);let rows=structuredClone(source),restored=!!receipt,cloudRestored=false;
+  if(restoreCloudCopy&&(!receipt||!deployment||!p0bEnabled||existingCopyOnly||reset))fail('LF_CLOUD_RESTORE_REFUSED');
   if(reset?.state==='pending'&&!receipt)fail('LF_LOCAL_RESET_INTERRUPTED');
   if(!receipt&&deployment){const recovered=await recoverApplicationBinding({window:w,name,release:deployment,sourceHash:await digest(source)});if(recovered?.image){if(p0bEnabled){store=await openLocalFirstStore({...recovered.binding,initialize:false,indexedDB:w.indexedDB,locks:w.navigator.locks});rows=structuredClone((await store.exclusive(()=>store.enterP0BRegistry(p0bSource))).rows);store.close();store=null;}else rows=structuredClone(recovered.image.rows);restored=true;}}
   if(!receipt&&p0bDemo&&!deployment){const recovered=await recoverP0BDemoBinding({window:w,name,ownerUid,source});if(recovered){rows=structuredClone(recovered.image.rows);restored=true;}}
@@ -38,7 +40,23 @@ export async function prepareApplicationBoot({window:w,name,ownerUid,release:dep
    if(reset?.state==='pending'&&(binding.deviceId!==reset.next.deviceId||binding.instanceId!==reset.next.instanceId||binding.sourceHash!==await digest(source)))fail('LF_LOCAL_RESET_INTERRUPTED');
    if(deployment&&binding.activationId!==assertApplicationRelease(deployment).activationId)fail('LF_ACTIVATION_RECEIPT_CHANGED');
    if(binding.ownerUid!==ownerUid||binding.name!==name||binding.sourceHash!==await digest(source))fail('LF_OLD_WRITER_OR_OWNER_CONFLICT');
-   store=await openLocalFirstStore({...binding,initialize:false,indexedDB:w.indexedDB,locks:w.navigator.locks});
+   const options={...binding,initialize:false,indexedDB:w.indexedDB,locks:w.navigator.locks};
+   try{store=await openLocalFirstStore(options);}
+   catch(error){
+    if(error.message!=='LF_IDB_MISSING'||!restoreCloudCopy)throw error;
+    store=await restoreCloudCopy(async (remote,guard)=>{
+     // Keep the original receipt and source. Schema and first verified
+     // revision commit together to a missing database, or nothing commits.
+     const contract=w.FC.globalDataContract;
+     const recoveredRows=projectApplicationRows(emptyP0BBusiness(source),{scope:'globals'},remote,contract);
+     await verifyFence();
+     return openLocalFirstStore({...options,migration,cloudRestore:{source,rows:recoveredRows,remote,assertCurrent(){
+      guard();w.__FC_MAIN_ACCESS__.assert();
+      if(readNative(INSTALL_KEY)!==receipt||Object.entries(source).some(([key,value])=>readNative(key)!==value))fail('LF_CLOUD_RESTORE_REFUSED');
+     }}});
+    });
+    cloudRestored=true;
+   }
    if(!p0bEnabled&&await store.p0bRegistry())fail('LF_P0B_REGISTRY_REQUIRED');
    let image=await store.readApplication();
    if(p0bEnabled)image=await store.exclusive(()=>store.enterP0BRegistry(p0bSource));
@@ -88,6 +106,6 @@ export async function prepareApplicationBoot({window:w,name,ownerUid,release:dep
    for(const key of keys){if(readNative(key)!==source[key])fail('LF_OLD_WRITER_DETECTED');if(key!=='fc_ui_v1'&&(rows[key]??null)!==(expected.rows[key]??null))fail('LF_PROJECT_RECOVERY_SOURCE_CHANGED');}
    rows=structuredClone(image.rows);
   }
-  return {backupKeys,replaceRecoveryImage,confirmLocalReset(){if(reset?.state==='cleared'){w.localStorage.setItem(RESET_KEY,JSON.stringify({...reset,state:'used'}));if(JSON.parse(w.localStorage.getItem(RESET_KEY))?.state!=='used')fail('LF_LOCAL_RESET_UNCONFIRMED');}},p0bDemo:p0bEnabled,p0bSource,readNative,release,migration,fresh,verifyFence,restored,localOnly,rows:()=>structuredClone(rows)};
+  return {backupKeys,replaceRecoveryImage,confirmLocalReset(){if(reset?.state==='cleared'){w.localStorage.setItem(RESET_KEY,JSON.stringify({...reset,state:'used'}));if(JSON.parse(w.localStorage.getItem(RESET_KEY))?.state!=='used')fail('LF_LOCAL_RESET_UNCONFIRMED');}},p0bDemo:p0bEnabled,p0bSource,readNative,release,migration,fresh,verifyFence,restored,cloudRestored,localOnly,rows:()=>structuredClone(rows)};
  }catch(error){store?.close();await release();throw error;}
 }
