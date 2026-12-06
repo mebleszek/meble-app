@@ -85,11 +85,30 @@ async function main(){
     tx.oncomplete=()=>{db.close();resolve(true);};tx.onabort=reject;};
   })`);
   const settledImage=await browser.evaluate('localProof()');
+  const alterHandover=epoch=>browser.evaluate(`new Promise((resolve,reject)=>{
+   const q=indexedDB.open(${JSON.stringify(server.name)},1);
+   q.onerror=reject;q.onsuccess=()=>{const db=q.result,tx=db.transaction(['control','replicas'],'readwrite');
+    const control=tx.objectStore('control'),replicas=tx.objectStore('replicas');
+    const scope='update-room',key='handover:'+scope,binding=JSON.parse(localStorage.getItem('meble_application_authority_v1'));
+    if(${epoch}){
+     control.put({key,deviceId:binding.deviceId,epoch:${epoch}});
+     replicas.put({key:scope,dirty:false,base:{ownerUid:binding.ownerUid,projectId:scope},
+      editor:{active:true,deviceId:binding.deviceId,epoch:3}});
+    }else{control.delete(key);replicas.delete(scope);}
+    tx.oncomplete=()=>{db.close();resolve(true);};tx.onabort=reject;};
+  })`);
+  await alterHandover(3);
+  const localExit=await browser.evaluate('localProof()');
+  assert.equal(await browser.evaluate('window.FC.applicationStartup.prepareClientUpdate(check=>{check();return true;})'),true);
+  assert.deepEqual(await browser.evaluate('localProof()'),localExit,'Update readiness must retain the deferred release byte-for-byte');
+  await alterHandover(2);
+  await assert.rejects(browser.evaluate('window.FC.applicationStartup.prepareClientUpdate(()=>{throw Error("UNSAFE_RELOAD")})'),/UPDATE_SAVE_PENDING/);
+  await alterHandover(3);
   await alterQueue(true);
   try{await assert.rejects(browser.evaluate('window.FC.applicationStartup.prepareClientUpdate(()=>{throw Error("UNSAFE_RELOAD")})'),/UPDATE_SAVE_PENDING/);}
-  finally{await alterQueue(false);}
+  finally{await alterQueue(false);await alterHandover(0);}
   assert.deepEqual(await browser.evaluate('localProof()'),settledImage);
-  console.log('PASS genuine signed startup: updater refuses an uncertain outbox without changing business storage');
+  console.log('PASS signed startup: a deferred local release survives update readiness; stale release and uncertain outbox refuse without changing storage');
   const model=await browser.evaluate('window.FC.globalDataContract.capture(localStorage,Object.keys(window.FC.globalDataContract.schemas)).model');
   const factory=server.candidate;assert.deepEqual(model,factory.model);
   if(process.argv.includes('--cabinet-variants-only')){

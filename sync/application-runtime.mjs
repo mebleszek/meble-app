@@ -279,12 +279,15 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
      const work=await store.updateWorkStatus();
      assertIdle();
      // Only reconcile room handovers here; publication belongs to the sync runtime.
-     if(!work.savePending&&!work.recoveryPending&&work.handovers.length)
+     if(cloudOnline()&&!work.savePending&&!work.recoveryPending&&work.handovers.length)
       await handovers.resume(work.handovers);
      return await store.exclusive(async()=>{
       assertIdle();
       const status=await store.updateWorkStatus();
-      if(status.savePending||status.recoveryPending||status.handovers.length)fail('UPDATE_SAVE_PENDING');
+      if(status.savePending||status.recoveryPending)fail('UPDATE_SAVE_PENDING');
+      // Offline Exit can leave a request for a future release even when every save is verified.
+      // Keep that request and the current editor intact across activation.
+      if(status.handovers.length&&(cloudOnline()||!await store.canKeepUpdateHandovers(status.handovers)||cloudOnline()))fail('UPDATE_SAVE_PENDING');
       assertIdle();
       return operation(assertIdle);
      });

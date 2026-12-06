@@ -98,7 +98,7 @@
   const messages={
    OTHER_TAB:'Zamknij pozostałe karty Meble-App w tym profilu i spróbuj ponownie.',
    LF_OTHER_APPLICATION_CLIENT:'Zamknij pozostałe karty Meble-App w tym profilu i spróbuj ponownie.',
-   UPDATE_SAVE_PENDING:'Synchronizacja jeszcze trwa. Poczekaj na potwierdzenie zapisu i spróbuj ponownie.',
+   UPDATE_SAVE_PENDING:'Aktualizacja czeka na potwierdzenie zapisu lub zakończenie odzyskiwania. Spróbuj po wznowieniu synchronizacji.',
    OFFLINE:'Połącz się z internetem i spróbuj ponownie.',
    CANDIDATE_CHANGED:'Wydanie się zmieniło. Sprawdź ponownie po pobraniu plików.',
    INSTALL_UNCONFIRMED:'Instalator nie potwierdził aktualizacji. Spróbuj ponownie.',

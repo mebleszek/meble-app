@@ -209,6 +209,81 @@
     return Array.isArray(currentQuote && currentQuote.roomLabels) ? currentQuote.roomLabels : (currentQuote && currentQuote.scope && Array.isArray(currentQuote.scope.roomLabels) ? currentQuote.scope.roomLabels : []);
   }
 
+  function renderFinanceStatement(container, plan, assumptions, estimated, h){
+    const money=FC.businessCosts.formatMoney;
+    const cents=amount=>Math.round(amount*100);
+    const rows=[
+      ['Przychód netto (bez VAT)',cents(plan.revenue)],
+      ['Materiały i okucia',-cents(plan.materials)],
+    ];
+    if(plan.other!==0)rows.push(['Pozostałe koszty bezpośrednie',-cents(plan.other)]);
+    rows.push(['Koszt zatrudnienia',-cents(plan.direct)],['Udział w kosztach firmy',-cents(plan.shared)]);
+    const profit=cents(plan.profit);
+    const difference=profit-rows.reduce((sum,[,amount])=>sum+amount,0);
+    const addRow=(list,label,amount,className,prefix='')=>{
+      list.appendChild(h('div',{class:className},[
+        h('dt',{text:label}),
+        h('dd',{text:(amount<0?'−':prefix)+money(Math.abs(amount)/100)}),
+      ]));
+    };
+    const list=h('dl',{class:'quote-finance-statement'});
+    for(const [label,amount] of rows)addRow(list,label,amount,'');
+    if(difference!==0)addRow(list,'Zaokrąglenie',difference,'quote-finance-rounding','+');
+    addRow(list,'Przewidywany wynik',profit,'quote-finance-result');
+
+    container.append(h('h4',{text:'Przewidywany wynik zlecenia'}),list);
+    if(plan.revenue>0){
+      const share=(plan.profit/plan.revenue).toLocaleString('pl-PL',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+      container.appendChild(h('p',{class:'quote-finance-share',text:'Udział wyniku w przychodzie netto · '+share}));
+    }
+    container.appendChild(h('p',{class:'muted',text:estimated
+      ?'Szacunek przed podatkiem dochodowym i niepotwierdzonymi wydatkami.'
+      :'Wynik przed podatkiem dochodowym.'}));
+
+    const calculation=h('details',{class:'quote-finance-calculation'});
+    calculation.appendChild(h('summary',{text:'Jak to obliczono?'}));
+    const items=h('ul',{});
+    if(plan.hours>0){
+      const hours=plan.hours.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2});
+      for(const [label,amount] of [['Koszt zatrudnienia',plan.direct],['Koszty firmy',plan.shared]]){
+        items.appendChild(h('li',{text:`${label} · ${hours} osobogodz. × ${money(amount/plan.hours)}/h ≈ ${money(amount)}`}));
+      }
+      items.appendChild(h('li',{text:'Wzory pokazują zaokrąglone godziny i stawki. Wynik opiera się na pełnej precyzji kalkulacji.'}));
+    }
+    for(const assumption of assumptions)items.appendChild(h('li',{text:assumption}));
+    if(!items.childElementCount)items.appendChild(h('li',{text:'Od przychodu netto odjęto wszystkie koszty widoczne w rozliczeniu.'}));
+    calculation.appendChild(items);
+    container.appendChild(calculation);
+  }
+
+  function renderPrivateFinance(card, quote, h){
+    const view=h('details',{class:'quote-section finance-private'});
+    const container=h('div',{class:'quote-finance-breakdown'});
+    view.append(h('summary',{class:'btn btn-primary',text:'Widok wewnętrzny'}),container);
+    view.addEventListener('toggle',()=>{
+      container.replaceChildren();
+      if(!view.open)return;
+      const costs=FC.businessCosts.read();
+      const job=costs.jobs?.find(row=>row.id===quote.id&&row.investorId===quote.investor?.id);
+      const basis=job||FC.companyFinance.fromQuote(quote);
+      const estimated=!job&&!!quote.financeBasis;
+      const plan=FC.companyFinance.result(estimated?{...basis,planConfirmed:true}:basis);
+      if(plan.profit!==null){
+        renderFinanceStatement(container,plan,[],estimated,h);
+        return;
+      }
+      if(!job){
+        const budget=FC.companyFinance.previewBudget(quote,costs);
+        if(budget.plan.profit!==null){
+          renderFinanceStatement(container,budget.plan,budget.assumptions,true,h);
+          return;
+        }
+      }
+      container.appendChild(h('p',{text:'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.'}));
+    });
+    card.appendChild(view);
+  }
+
   function renderPreview(card, currentQuote, ctx, deps){
     const d = normalizeDeps(deps);
     const h = d.h;
@@ -253,29 +328,7 @@
     // Szczegóły materiałów, akcesoriów i robocizny są dostępne wyłącznie przez klikalne linie podsumowania i modal audytu.
     renderCommercialSection(card, currentQuote, ctx, d);
     if(currentQuote.id && !isUnsavedStorageQuote(currentQuote) && !currentQuote.meta?.offlineUnconfirmed){
-      const privateView=h('details',{class:'quote-section finance-private'});
-      privateView.appendChild(h('summary',{class:'btn btn-primary',text:'Widok wewnętrzny'}));
-      const info=h('p',{});privateView.appendChild(info);
-      privateView.addEventListener('toggle',()=>{
-        info.textContent='';
-        if(!privateView.open)return;
-        const costs=FC.businessCosts.read();
-        const job=costs.jobs?.find(j=>j.id===currentQuote.id&&j.investorId===currentQuote.investor?.id);
-        const basis=job||FC.companyFinance.fromQuote(currentQuote);
-        const estimate=!job&&!!currentQuote.financeBasis;
-        const plan=FC.companyFinance.result(estimate?{...basis,planConfirmed:true}:basis);
-        if(!job && plan.profit===null){
-          const budget=FC.companyFinance.previewBudget(currentQuote,costs);
-          const r=budget.plan, money=FC.businessCosts.formatMoney;
-          if(r.profit!==null){
-            info.textContent='Szacunek przed niepotwierdzonymi kosztami i podatkiem: '+money(r.profit)+'. Przychód bez VAT '+money(r.revenue)+', budżet zakupów '+money(r.materials)+', zatrudnienie '+money(r.direct)+', koszty wspólne '+money(r.shared)+'. '+budget.assumptions.join(' ');
-            return;
-          }
-        }
-        info.textContent=plan.profit===null?'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.':
-          'Przewidywany wynik właściciela przed podatkiem dochodowym: '+FC.businessCosts.formatMoney(plan.profit)+(estimate?' • szacunek z oferty, przed potwierdzeniem zakupów i usług zewnętrznych.':'');
-      });
-      card.appendChild(privateView);
+      renderPrivateFinance(card,currentQuote,h);
     }
     diagRender('preview:render-end', { quote:summarizeQuote(currentQuote, d), materialLines:0, accessoryLines:0, roomLabels, detailsHidden:true });
   }
