@@ -10,7 +10,7 @@ Na syntetycznym przykładzie z kwotami Martiki w Chrome na Windows potwierdzono 
 
 Aktualizator może skorzystać z działającego połączenia z GitHub Pages podczas braku synchronizacji Firestore, gdy zapisy są potwierdzone i jedyny oczekujący typ pracy to trwałe żądanie zwolnienia własnego pokoju zgodne z lokalną repliką i jej epoką. Wniosek o zwolnienie i blokada pozostają zapisane. Niezapisana edycja, niepotwierdzony zapis, odzyskiwanie i sprzeczna epoka nadal blokują aktualizację.
 
-W Chrome na Windows z emulatorami i wyczerpaniem limitu potwierdzono odmowę przy aktywnym pokoju, zgodę na aktualizację po „Wyjdź” i zachowanie tej samej kolejki, repliki oraz żądania zwolnienia po odświeżeniu. Kontrole aktualizatora objęły także wymaganie zgodnego pakietu i bezpieczną aktywację.
+W Chrome na Windows z emulatorami i wyczerpaniem limitu potwierdzono odmowę przy aktywnym pokoju, zgodę na aktualizację po „Wyjdź” i zachowanie tej samej kolejki, repliki oraz żądania zwolnienia po odświeżeniu. Kontrole aktualizatora objęły także wymaganie zgodnego pakietu i bezpieczną aktywację. Pierwsza próba celowanego testu jednoklikowego w Windows zatrzymała się na treści komunikatu po poprawnej odmowie. Zachowano w komunikacie informację o potwierdzeniu zapisu, doprecyzowując warunek odzyskiwania i wznowienia synchronizacji.
 
 ## 06.12.2026 — wskaźnik trybu lokalnego
 
