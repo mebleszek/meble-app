@@ -239,7 +239,11 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
       }
       return result;
      },
-     getDocFromServer(ref){countRead(ref);return f.getDocFromServer(ref);},
+     getDocFromServer(ref){
+      countRead(ref);
+      if(window.normalRefuseRestore&&ref.parent.id==='globalData')return Promise.reject(Object.assign(Error('Synthetic offline catalog'),{code:'unavailable'}));
+      return f.getDocFromServer(ref);
+     },
      async getDocsFromServer(query){budget.queries++;const rows=await f.getDocsFromServer(query);budget.documents+=rows.size;return rows;},
      runTransaction(db,run,options,rpc){budget.transactions++;let quoteHeadWrite=false,roomHeadWrite=null,roomEditorRead=null,editorRelease=null,visitWrite=null,transactionWrites=0;return f.runTransaction(db,tx=>{
       budget.attempts++;

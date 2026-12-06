@@ -205,8 +205,8 @@ const authVersions=Object.freeze({
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
   "js/app/cloud/offline-shell.js": "20261205_startup_workspace_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
-  "js/app/cloud/application-bootstrap.js":"20261206_ordinary_local_session_v1",
-  "js/main-login.js":"20261206_compact_local_status_v1"
+  "js/app/cloud/application-bootstrap.js":"20261206_cloud_copy_recovery_v1",
+  "js/main-login.js":"20261206_cloud_copy_recovery_v1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

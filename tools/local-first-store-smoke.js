@@ -57,8 +57,51 @@ async function main(){
   console.log('PASS protected RAW versions: later work never erases the prior retained copy');
   await store.close();
   await browser.evaluate('new Promise((resolve,reject)=>{const q=indexedDB.deleteDatabase("'+binding.name+'");q.onsuccess=()=>resolve(true);q.onerror=q.onblocked=()=>reject(Error("Fixture deletion failed"));})');
-  await assert.rejects(browser.open({...binding,initialize:false}),/LF_IDB_MISSING_OR_UNAVAILABLE/);
+  await assert.rejects(browser.open({...binding,initialize:false}),/LF_IDB_MISSING/);
+  assert.equal(await browser.evaluate('indexedDB.databases().then(names=>names.some(db=>db.name==='+JSON.stringify(binding.name)+'))'),false);
+  const {openLocalFirstStore}=await import('../sync/local-first-idb.mjs');
+  await assert.rejects(openLocalFirstStore({...binding,initialize:false,locks:{request(){}},indexedDB:{open(){
+   throw new DOMException('Private path', 'SecurityError');
+  }}}),error=>error.code==='LF_IDB_OPEN_FAILED'&&error.nativeCode==='SecurityError'&&!String(error).includes('Private path'));
   console.log('PASS real IDB loss: reopening refuses and never silently creates an empty replacement');
+  const recovered=await browser.evaluate(`(async binding=>{
+   const {openLocalFirstStore}=await import('/sync/local-first-idb.mjs');
+   const {verifyApplicationRelease,prepareApplicationMigration}=await import('/sync/application-release.mjs');
+   const {canonical}=await import('/sync/local-first-values.mjs');
+   const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+   const bytes=new Uint8Array(await crypto.subtle.exportKey('spki',keys.publicKey));
+   const decision={domain:'MEBLE_APPLICATION_DEPLOYMENT_V1',protocol:3,projectId:'demo-meble-app',
+    database:'(default)',profile:'business-room-v1',registry:'p0b-rooms-v1',legacyDataPolicy:'preserve-outside-registry',
+    ownerUid:binding.ownerUid,activationId:'restore-test',globalDomains:14,origin:location.origin+'/',
+    migrationApproved:true,sourcePreserved:true,rulesApproved:true,rulesSha256:'a'.repeat(64)};
+   const signature=new Uint8Array(await crypto.subtle.sign('Ed25519',keys.privateKey,new TextEncoder().encode(canonical(decision))));
+   const trustedKeySha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+   const release=await verifyApplicationRelease({envelope:{decision,publicKeySpki:bytes,signature},trustedKeySha256,origin:decision.origin});
+   const worker={scriptURL:location.origin+'/offline-worker.js',postMessage({nonce},[port]){port.postMessage({nonce,protocol:2,owned:true});}};
+   const fixture={document,MessageChannel,__FC_MAIN_ACCESS__:{assert(){}},navigator:{serviceWorker:{controller:worker,ready:Promise.resolve({active:worker})}},location};
+   const source={fc_projects_v1:'LEGACY-RAW'},rows={fc_projects_v1:'[]',material:'verified'};
+   const migration=await prepareApplicationMigration({release,window:fixture,name:binding.name,source,readNative:k=>source[k]});
+   const remote={head:{ownerUid:binding.ownerUid,generation:2,revisionId:'verified'},value:{material:1.75}};
+   const opts={...binding,initialize:false,indexedDB,locks:navigator.locks,migration};
+   const code=promise=>promise.then(()=>null,e=>e.code||e.message);
+   const cancelled=await code(openLocalFirstStore({...opts,cloudRestore:{source,rows,remote,assertCurrent(){throw Error('LF_AUTH_CHANGED');}}}));
+   const absentAfterAbort=!(await indexedDB.databases()).some(db=>db.name===binding.name);
+   const cloudRestore={source,rows,remote,assertCurrent(){}};
+   const store=await openLocalFirstStore({...opts,cloudRestore});
+   const repeated=await code(openLocalFirstStore({...opts,cloudRestore}));
+   const result={cancelled,absentAfterAbort,repeated,image:await store.readApplication(),source:await store.readPreservedSource(),global:await store.snapshot('globals')};
+   store.close();
+   return result;
+  })(${JSON.stringify(binding)})`);
+  assert.equal(recovered.cancelled,'LF_AUTH_CHANGED');
+  assert.equal(recovered.absentAfterAbort,true);
+  assert.equal(recovered.repeated,'LF_CLOUD_RESTORE_REFUSED');
+  assert.equal(recovered.image.rows.material,'verified');
+  assert.equal(recovered.source.rows.fc_projects_v1,'LEGACY-RAW');
+  assert.equal(recovered.global.replica.base.revisionId,'verified');
+  assert.equal(recovered.global.replica.dirty,false);
+  assert.deepEqual(recovered.global.operations,[]);
+  console.log('PASS real IDB cloud restore: aborted creation leaves no DB, verified image and unchanged raw source commit together');
  }finally{await browser?.close();await server.close();fs.rmSync(directory,{recursive:true,force:true,maxRetries:3});}
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main};

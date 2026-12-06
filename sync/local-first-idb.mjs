@@ -10,24 +10,63 @@ import {assertRoomConflictIndependent,checkpointRoomConflictRemote} from './loca
 import {quoteReservationJournal} from './local-first-quote-reservations.mjs';
 const TABLES = ['control', 'replicas', 'outbox', 'protected'];
 // Explicit separate database. No localStorage, backup archive or startup.
-export async function openLocalFirstStore({indexedDB, locks, name, ownerUid, deviceId, instanceId, initialize = false, migration} = {}) {
+export async function openLocalFirstStore({indexedDB, locks, name, ownerUid, deviceId, instanceId, initialize = false, migration, cloudRestore} = {}) {
   id(ownerUid); id(deviceId); id(instanceId);
   if (!(name === 'meble-local-first-v1' || /^meble-lf-test-[a-zA-Z0-9_-]{1,100}$/.test(name || '')) || !indexedDB || typeof locks?.request !== 'function') fail('LF_ISOLATED_STORAGE_REQUIRED');
-  let closed = false;
+  let closed = false, restoreRecords;
+  if (cloudRestore) {
+    if (initialize || cloudRestore.remote.head.ownerUid !== ownerUid) fail('LF_CLOUD_RESTORE_REFUSED');
+    const source = await assertApplicationMigration(migration, {name, ownerUid, rows: cloudRestore.source});
+    const rows = copy(cloudRestore.rows);
+    const encoded = json(cloudRestore.remote.value);
+    restoreRecords = {
+      source,
+      image: {key:'application',version:1,rows,hash:await digest(json(rows))},
+      globals: {key:'globals',version:1,json:encoded,hash:await digest(encoded),
+        base:copy(cloudRestore.remote.head),editor:null,dirty:false}
+    };
+  }
+  function openError(error) {
+    const nativeCode=error?.name;
+    return Object.assign(Error('LF_IDB_OPEN_FAILED'),{
+      code:'LF_IDB_OPEN_FAILED',
+      nativeCode:['AbortError','UnknownError','VersionError','SecurityError','QuotaExceededError'].includes(nativeCode)?nativeCode:null
+    });
+  }
   function open() {
     if (closed) fail('LF_STORE_CLOSED');
     return new Promise((resolve, reject) => {
-      let abandoned = false;
-      const q = indexedDB.open(name, 1);
+      let abandoned = false, created = false, upgradeError;
+      let q;
+      try { q=indexedDB.open(name,1); }
+      catch(error) { reject(openError(error)); return; }
       q.onupgradeneeded = () => {
-        if (!initialize) { q.transaction.abort(); return; }
-        for (const table of TABLES) q.result.createObjectStore(table, {keyPath: 'key'});
-        q.transaction.objectStore('control').add({key: 'binding', ownerUid, deviceId, instanceId, version: 1});
+        try {
+          if (abandoned) fail('LF_IDB_BLOCKED');
+          if (!initialize && !restoreRecords) fail('LF_IDB_MISSING');
+          if (restoreRecords) cloudRestore.assertCurrent();
+          for (const table of TABLES) q.result.createObjectStore(table, {keyPath: 'key'});
+          const control = q.transaction.objectStore('control');
+          control.add({key: 'binding', ownerUid, deviceId, instanceId, version: 1});
+          if (restoreRecords) {
+            control.add(restoreRecords.source);
+            control.add(restoreRecords.image);
+            control.add({key:'p0b-registry',registry:P0B_REGISTRY});
+            q.transaction.objectStore('replicas').add(restoreRecords.globals);
+          }
+          created = true;
+        } catch (error) {
+          upgradeError = error;
+          q.transaction.abort();
+        }
       };
-      q.onerror = () => reject(Error('LF_IDB_MISSING_OR_UNAVAILABLE'));
+      q.onerror = () => reject(upgradeError || openError(q.error));
       q.onblocked = () => { abandoned = true; reject(Error('LF_IDB_BLOCKED')); };
       q.onsuccess = () => {
         const db = q.result; db.onversionchange = () => db.close();
+        if (restoreRecords && !created) {
+          db.close(); reject(Error('LF_CLOUD_RESTORE_REFUSED')); return;
+        }
         if (abandoned || closed || !equal(Array.from(db.objectStoreNames).sort(), [...TABLES].sort())) {
           db.close(); reject(Error('LF_IDB_SCHEMA_OR_CLOSED')); return;
         }
@@ -60,7 +99,7 @@ export async function openLocalFirstStore({indexedDB, locks, name, ownerUid, dev
     }); } finally { db.close(); }
   }
   // After first successful open, deletion must never recreate an empty database.
-  await transaction('readonly', (_s, done) => done(true)); initialize = false;
+  await transaction('readonly', (_s, done) => done(true)); initialize = false; restoreRecords = null;
   async function snapshot(scope) {
     id(scope);
     const value = await transaction('readonly', (s, done) => {

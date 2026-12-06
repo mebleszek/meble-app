@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 06.12.2026 — odbudowa brakującej bazy lokalnej z Firebase
+
+Na laptopie z PR #208 przeglądarka widziała znacznik instalacji bez odpowiadającej bazy `meble-local-first-v1`. Zapis Chromium wskazuje utworzenie obecnego magazynu witryny o 21:56:37. Przyczyna utraty poprzedniej bazy pozostaje niepotwierdzona.
+
+Start rozróżnia brak bazy od odmowy otwarcia. Odbudowa wymaga świadomej decyzji na ekranie logowania i świeżego potwierdzenia tego samego konta przez serwer. Najpierw klient weryfikuje istniejącą rewizję katalogu w Firebase. Następnie tworzy bazę, źródło, obraz i potwierdzoną replikę katalogu w jednej transakcji IndexedDB. Zapisany znacznik instalacji zachowuje identyfikator urządzenia. Brak lub niedostępność rewizji, utrata dostępu i pojawienie się bazy w trakcie odbudowy blokują zastąpienie. Odbudowa nie przygotowuje nowej publikacji cennika, a resztę danych pobiera zwykła synchronizacja. Niedostępne zmiany zapisane wyłącznie w dawnej bazie nie są odtwarzane.
+
+Celowane kontrole logowania i diagnostyki (11/11), natywnego Chromium/IndexedDB, manifestu oraz przydziału CI przeszły. Po uzupełnieniu zależności od kontraktu eksportu wczesnego startu celowany fragment podpisanego DEMO na gotowym katalogu (1/1) potwierdził odmowę przy niedostępnym Firebase, brak pustej bazy po odmowie oraz późniejszy odbiór pokoju w tym samym profilu. Znacznik instalacji i rewizja chmurowa zachowały dokładne wartości, a kolejka zmian pozostała pusta. Pełny scenariusz i wymagane CI pozostają do wykonania przed publikacją. Odbiór na profilu laptopa jest odrębny.
+
 ## 06.12.2026 — koszty, VAT i automatyczny plan realizacji
 
 Koszty firmy przyjmują kwotę brutto z dokumentu, pozostawiając stare kwoty netto i brutto w dotychczasowym znaczeniu. Czynsz 4 000 zł i składki właściciela zachowują 0% VAT. Wspólne odliczenie ma pierwszeństwo, jeśli wiersz nie zawiera wyjątku. Przy braku ustawienia użyto pełnego kosztu brutto z informacją o szacunku. Zatrudnienie, wydatki bezpośrednie i wydatki przypisane do płac nie są dublowane w kosztach wspólnych. Stawki korzystają z rocznego nominału i produktywnych osobogodzin, a przeniesienie sugestii nadal wymaga zapisu cennika.
