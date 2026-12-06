@@ -110,7 +110,6 @@
     document.body.classList.toggle('app-authorized',visible);
     document.documentElement.classList.toggle('auth-blocked',!visible);
     shell.hidden=visible;el('main-auth-bar').hidden=!visible;trustControls();
-    if(visible&&localSession.mode()==='desktop')el('main-trust-status').textContent='Na własnym urządzeniu możesz wybrać „Zaufany”, aby nie logować się ponownie po przerwie.';
     el('auth-theme').disabled=visible;
     for(const style of styles)style.disabled=!visible;
     for(const node of businessNodes)node.inert=!visible;

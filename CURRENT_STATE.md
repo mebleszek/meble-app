@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 06.12.2026 — wskaźnik trybu lokalnego
+
+Biały napis „LOKALNY” pokazuje się po lewej stronie czarnego paska konta przez cały czas pracy na kopii lokalnej i znika po odzyskaniu synchronizacji. Usunięto stałą podpowiedź „Zaufany” pod paskiem. Komunikaty o wyniku włączenia zaufania nadal działają jako dostępny status dla czytników ekranu.
+
+W Chrome na Windows sprawdzono 320, 360, 393, 575 i 1024 px. W obu stanach pasek ma 50 px, a napis i przyciski mieszczą się w jednym wierszu. Kontrola istniejącej obsługi ręcznej synchronizacji potwierdziła wskazanie po przejściu offline i zniknięcie po powrocie online.
+
 ## 06.12.2026 — zwykła sesja lokalna przy niedostępnej synchronizacji
 
 Zwykłe logowanie Google dopuszcza dostęp lokalny podczas tymczasowego braku odpowiedzi Firestore lub wyczerpania jego limitu. Wymaga tego samego konta, istniejącego potwierdzonego profilu i zweryfikowanej kopii lokalnej. „Zaufany” nadal zmienia zasady podtrzymania sesji. Zwykła sesja zachowuje limit pięciu minut bezczynności. Potwierdzona odmowa chmurowa blokuje także kolejne próby lokalne tego konta, aż serwer ponownie potwierdzi dostęp. Nowy profil potrzebuje pierwszego potwierdzenia online.
