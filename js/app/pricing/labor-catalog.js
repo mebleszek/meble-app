@@ -490,7 +490,8 @@
   // Approved factory corrections. Equality includes every normalized field and editing marker.
   // Unknown fields also refuse an upgrade; existing offers are never read or rewritten here.
   function applyApprovedFactoryRules(rows){
-    const previous=[{ id:'labor_carrying_cabinet', category:'Transport i logistyka', name:'Wnoszenie korpusu / elementów', price:0, usage:'universal', rateType:'helper', quantitySource:'carrying.floor_units', pricingMode:'timeStartStep', quantityMode:'startStep', startHours:0.25, startQty:1, stepEveryQty:1, stepHours:0.0833333333, active:true, internalOnly:true, starterPrice:true, note:'Automat wnoszenia. Program liczy: 15 min startu + 5 min za każdy poziom; dla całego korpusu mnoży przez liczbę pomocników, a po rozkręceniu przez liczbę dużych elementów niewchodzących do windy.' },
+    const sink=DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='realization_sink');
+    const previous=[{...sink,timeBlockHours:0.5},{ id:'labor_carrying_cabinet', category:'Transport i logistyka', name:'Wnoszenie korpusu / elementów', price:0, usage:'universal', rateType:'helper', quantitySource:'carrying.floor_units', pricingMode:'timeStartStep', quantityMode:'startStep', startHours:0.25, startQty:1, stepEveryQty:1, stepHours:0.0833333333, active:true, internalOnly:true, starterPrice:true, note:'Automat wnoszenia. Program liczy: 15 min startu + 5 min za każdy poziom; dla całego korpusu mnoży przez liczbę pomocników, a po rozkręceniu przez liczbę dużych elementów niewchodzących do windy.' },
 { id:'labor_carrying_disassembly', category:'Transport i logistyka', name:'Rozkręcenie i ponowne skręcenie korpusu', price:0, usage:'universal', rateType:'assembly', quantitySource:'carrying.requires_disassembly', timeBlockHours:1, quantityMode:'linear', active:true, internalOnly:true, starterPrice:true, note:'Osobny automat uruchamiany tylko gdy korpus jest za ciężki do wnoszenia po schodach w całości. Po rozkręceniu program sprawdza duże elementy i dolicza po schodach tylko te, które nie weszły do windy. Czas startowy: 1 h stawki montażowej.' },
 { id:'transport_distance_km', category:'Transport', name:'Transport do klienta', price:0, usage:'project', rateType:'assembly', quantitySource:'transport.distance_km', quantityMode:'linear', pricingMode:'startPlusUnit', startPrice:0, includedQty:0, active:true, internalOnly:false, starterPrice:true, note:'Kwota startowa + cena za 1 km. Ilość kilometrów wynika z Inwestora i ustawień firmy w trybiku.' },
 {id:'labor_daily_break',category:'Organizacja pracy',name:'Przerwa',price:0,usage:'universal',rateType:'workshop',billingScope:'day',dailyStages:'both',quantitySource:'',pricingMode:'time',quantityMode:'linear',timeBlockHours:0.5,active:true,internalOnly:true,starterPrice:true,note:'30 minut raz na dzień pracy, także montażowy, według aktualnej stawki warsztatowej. Czas wchodzi do dostępności dnia przez zwykłą regułę codzienną.'}];
@@ -502,7 +503,7 @@
       const normalized=normalizeDefinition(row),before=normalizeDefinition(old);
       if(Object.keys(row).some(key=>!Object.hasOwn(before,key))||stable(normalized)!==stable(before))return row;
       const current=DEFAULT_LABOR_DEFINITIONS.find(value=>value.id===row.id);
-      const keys=['rateType','note','minimumLevels','liftLevels','disassemblyWeightKg','breakAfterHours','workdayHours','unitPriceSource'];
+      const keys=['rateType','note','minimumLevels','liftLevels','disassemblyWeightKg','breakAfterHours','workdayHours','unitPriceSource',...(row.id==='realization_sink'?['timeBlockHours']:[])];
       return {...row,...Object.fromEntries(keys.filter(key=>Object.hasOwn(current,key)).map(key=>[key,current[key]]))};
     });
   }

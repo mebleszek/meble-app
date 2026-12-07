@@ -151,6 +151,8 @@
     if(right-left>=350 && bottom-top>=180){
       dimension(label(group,(left+right)/2,(top+bottom)/2+16,`${dimensions.span} mm`,'drawing2d-cabinet-label'));
     }
+    const number=label(group,(left+right)/2,top+Math.min(97,(bottom-top)/3),'#'+item.number,'drawing2d-cabinet-label');
+    number.setAttribute('data-drawing-layer','numbers');
     svg('title',{},group,[item.label,...(warnings.get(p.cabinetId)||[])].join(' '));
   }
 
@@ -201,10 +203,141 @@
     }
   }
 
+  function counterHandles(canvas,{sections,walls,visibleWall,items,surfaces,mode,save}){
+    const G=FC.drawingGeometry;
+    for(const [index,section] of sections.entries()){
+      const wall=walls.find(row=>row.id===section.wallId);
+      if(!wall||visibleWall&&visibleWall.id!==wall.id)continue;
+      const group=svg('g',{class:'drawing2d-counter-handles'},canvas);
+      const project=(x,y)=>visibleWall?{x,y:wall.height-section.elevation-section.height}:G.toPlan(wall,x,y);
+      const markers=visibleWall?['left','right']:['left','right','front'];
+      const inset=section.inset,front=inset+section.depth,end=section.along+section.length;
+      const targets=items.filter(item=>item.p.wallId===wall.id).flatMap(item=>{
+        const {p,dimensions}=item;
+        return [p.along,p.along+dimensions.span].flatMap(x=>[p.inset,p.inset+dimensions.depth].map(y=>[x,y]));
+      });
+      for(const row of surfaces.flatMap(surface=>surface.sections).filter(row=>row.wallId===wall.id)){
+        for(const x of [row.along,row.along+row.length])
+          for(const y of [row.inset,row.inset+row.depth])targets.push([x,y]);
+      }
+      targets.push([0,inset],[wall.length,inset]);
+      for(const edge of markers){
+        const x=edge==='left'?section.along:edge==='right'?end:(section.along+end)/2;
+        const y=edge==='front'?front:(inset+front)/2;
+        const p=project(x,y);
+        const title={left:'Lewy koniec blatu',right:'Prawy koniec blatu',front:'Przednia krawędź blatu'}[edge];
+        const handle=svg('circle',{cx:p.x,cy:p.y,r:34,'data-counter-handle':edge,'aria-label':title},group);
+        svg('title',{},handle,title);
+        let drag;
+        handle.addEventListener('pointerdown',event=>{
+          if(event.button!==0||!event.isPrimary)return;
+          event.stopPropagation();
+          event.preventDefault();
+          const inverse=canvas.getScreenCTM()?.inverse();
+          if(!inverse)return;
+          drag={id:event.pointerId,inverse,events:new AbortController()};
+          const options={capture:true,signal:drag.events.signal};
+          root.addEventListener('pointermove',move,options);
+          root.addEventListener('pointerup',finish,options);
+          root.addEventListener('pointercancel',finish,options);
+          handle.setPointerCapture(event.pointerId);
+        });
+        function move(event){
+          if(drag?.id!==event.pointerId)return;
+          if(!canvas.isConnected){finish(event);return;}
+          event.stopPropagation();
+          const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(drag.inverse);
+          const local=visibleWall?{along:point.x,inset:y}:G.fromPlan(wall,point);
+          const axis=edge==='front'?1:0, raw=axis?local.inset:local.along;
+          const tolerance=Math.hypot(drag.inverse.a,drag.inverse.b)*14;
+          const choices=mode==='off'?[]:targets.filter(([along,depth])=>mode!=='corner'||visibleWall||
+            Math.abs(axis?along-local.along:depth-local.inset)<=tolerance);
+          const snap=choices.reduce((best,candidate)=>Math.abs(candidate[axis]-raw)<Math.abs((best?.[axis]??raw+tolerance)-raw)?candidate:best,null);
+          const min=edge==='front'?inset+1:edge==='left'?0:section.along+1;
+          const max=edge==='front'?Number.MAX_SAFE_INTEGER:edge==='left'?end-1:wall.length;
+          const position=Math.max(min,Math.min(max,Math.round(snap?.[axis]??raw)));
+          const next={...section};
+          if(edge==='front')next.depth=position-inset;
+          else if(edge==='right')next.length=position-section.along;
+          else{next.along=position;next.length=end-position;}
+          drag.next=next;
+          group.querySelector('.drawing2d-counter-guide')?.remove();
+          const guide=svg('g',{class:'drawing2d-counter-guide','pointer-events':'none'},group);
+          const fixed=axis?project(x,inset):project(edge==='left'?end:section.along,y);
+          const moving=axis?project(x,position):project(position,y);
+          line(guide,fixed.x,fixed.y,moving.x,moving.y,'drawing2d-preview-line');
+          if(snap){
+            const target=project(...snap);
+            svg('circle',{cx:target.x,cy:target.y,r:22,class:'drawing2d-counter-snap'},guide);
+          }
+          label(guide,(fixed.x+moving.x)/2,(fixed.y+moving.y)/2-52,(axis?next.depth:next.length)+' mm');
+          handle.setAttribute('cx',moving.x);handle.setAttribute('cy',moving.y);
+        }
+        function finish(event){
+          if(drag?.id!==event.pointerId)return;
+          event.stopPropagation();
+          const {events,next}=drag;
+          drag=null;events.abort();
+          group.querySelector('.drawing2d-counter-guide')?.remove();
+          handle.setAttribute('cx',p.x);handle.setAttribute('cy',p.y);
+          if(next&&event.type==='pointerup'&&canvas.isConnected)save(index,next);
+        }
+      }
+    }
+  }
+
+  function editCounterEdges(piece,walls,input){
+    const {node}=FC.drawingEditorControls,J=FC.drawingCountertopJoints,G=FC.drawingGeometry;
+    const wall=walls.find(row=>row.id===piece.wallId);
+    const dialog=node('dialog',{class:'drawing2d-counter-pcv','aria-label':'Okleina PCV blatu'});
+    const form=node('form',{method:'dialog'});
+    const choices=node('fieldset');
+    const outline=svg('svg',{viewBox:`${piece.along-40} ${piece.inset-60} ${piece.length+80} ${piece.depth+100}`,'aria-label':'Obrys po montażu'},form);
+    const edges=J.pcvEdges(piece,wall),labels={rear:'Tylna · od ściany',right:'Prawa',front:'Przednia',left:'Lewa',
+      joinStart:'Linia połączenia przy lewym końcu',joinEnd:'Linia połączenia przy prawym końcu'};
+    const length=segments=>segments.reduce((sum,segment)=>sum+J.lineLength(segment),0);
+    const selected=JSON.parse(input.value),total=node('output',{role:'status'});
+    const refresh=()=>{
+      const mm=Object.entries(edges).reduce((sum,[key,segments])=>sum+(selected[key]?length(segments):0),0);
+      total.textContent='Razem: '+(mm/1000).toLocaleString('pl-PL',{maximumFractionDigits:3})+' mb';
+    };
+    for(const [key,segments] of Object.entries(edges)){
+      const path=segments.map(segment=>segment.map(p=>G.fromPlan(wall,p)).map(({along,inset},i)=>(i?'L':'M')+along+','+inset).join(' ')).join(' ');
+      const edge=svg('path',{d:path,class:'drawing2d-pcv-edge',role:'button',tabindex:0},outline);
+      const checkbox=node('input',{type:'checkbox'});
+      const heading=labels[key]+' · '+Math.round(length(segments))+' mm';
+      edge.setAttribute('aria-label',heading);
+      checkbox.checked=!!selected[key];
+      const label=node('label',{},heading);label.prepend(checkbox);choices.append(label);
+      function toggleState(){
+        selected[key]=checkbox.checked;
+        edge.setAttribute('aria-pressed',String(checkbox.checked));
+        refresh();
+      }
+      checkbox.addEventListener('change',toggleState);
+      const toggle=()=>{checkbox.checked=!checkbox.checked;toggleState();};
+      edge.addEventListener('click',toggle);
+      edge.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();toggle();}});
+      toggleState();
+    }
+    const save=node('button',{value:'save'},'Zapisz');
+    const cancel=node('button',{value:'cancel'},'Anuluj');
+    choices.prepend(node('legend',{},'Krawędzie po montażu · '+G.wallName(wall)));
+    form.prepend(node('h3',{},'Okleina PCV'));
+    form.append(choices,total,cancel,save);
+    dialog.append(form);root.document.body.append(dialog);
+    dialog.addEventListener('close',()=>{
+      if(dialog.returnValue==='save')input.value=JSON.stringify(selected);
+      dialog.remove();
+    });
+    dialog.showModal();
+  }
+
   function surfaceBoxes({walls,wall,surfaces=[]}){
     const G = FC.drawingGeometry, byWall = new Map(walls.map(row=>[row.id,row]));
+    const resolved=FC.drawingCountertopJoints.resolveAll(surfaces,walls);
     return surfaces.flatMap(surface=>(surface.kind==='countertop'
-      ? FC.drawingCountertopJoints.resolve(surface,walls).pieces
+      ? resolved.get(surface.id).pieces
       : surface.sections).flatMap(section=>{
       const support = byWall.get(section.wallId);
       if(!support || (wall && wall.id!==section.wallId)) return [];
@@ -231,7 +364,7 @@
       else Object.assign(attributes,{'data-surface':surface.id,role:'button',tabindex:0,
         'aria-label':nameAndWall,'aria-pressed':surface.id===options.selectedSurface});
       const group = svg('g',attributes,canvas);
-      if(!options.wall&&(section.frontStart||section.frontEnd)){
+      if(!options.wall&&surface.kind==='countertop'){
         const points=FC.drawingCountertopJoints.contour(section,support).map(p=>p.x+','+p.y).join(' ');
         svg('polygon',{points,class:'drawing2d-surface-face'},group);
       }else svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
@@ -256,7 +389,9 @@
       }
       if(allowance&&surface.id===options.selectedSurface)
         dimension(label(group,(left+right)/2,(top+bottom)/2,`${size} · ${allowance}`));
-      svg('title',{},group,[nameAndWall,size,allowance].filter(Boolean).join(' · '));
+      const templates=surface.work?.templates?.join(' • ');
+      if(templates&&surface.id===options.selectedSurface)label(group,(left+right)/2,(top+bottom)/2,'Szablony: '+templates);
+      svg('title',{},group,[nameAndWall,size,allowance,templates].filter(Boolean).join(' · '));
     }
     if(!options.wall){
       for(const row of options.surfaces||[]){
@@ -275,17 +410,18 @@
       }
     }
     if(options.wall) return;
+    const resolved=FC.drawingCountertopJoints.resolveAll(options.surfaces||[],options.walls);
     for(const surface of options.surfaces||[]){
       if(surface.kind!=='countertop')continue;
-      for(const joint of FC.drawingCountertopJoints?.resolve(surface,options.walls).joints||[]){
-        const {outer,inner}=joint;
+      for(const joint of resolved.get(surface.id).joints){
         const title=FC.drawingCountertopJoints.modes[joint.mode]+' • '+Math.round(joint.length)+' mm';
         const attrs={'data-drawing-layer':'countertop'};
         if(!surface.preview)Object.assign(attrs,{'data-counter-joint':surface.id+'|'+joint.id,role:'button',tabindex:0,'aria-label':title});
         const target=svg('g',attrs,canvas);
-        line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-surface-seam');
+        const points=joint.seam.map(p=>p.x+','+p.y).join(' ');
+        svg('polyline',{points,class:'drawing2d-surface-seam'+(joint.mode==='profile'?' is-profile':'')},target);
         if(!surface.preview){
-          line(target,outer.x,outer.y,inner.x,inner.y,'drawing2d-joint-hit');
+          svg('polyline',{points,class:'drawing2d-joint-hit'},target);
           svg('title',{},target,title);
         }
       }
@@ -367,7 +503,7 @@
       const dimensions=cabinet&&G.size(cabinet,p.rotation,room);
       if(!wall||!dimensions)return [];
       const label=cabinet.name||[cabinet.type,cabinet.subType,Math.round(Number(cabinet.width)*10)+' mm'].filter(Boolean).join(' · ');
-      return [{p,cabinet,wall,dimensions,box:G.planBox(wall,p,dimensions),shape:G.planShape(wall,p,dimensions),label}];
+      return [{p,cabinet,wall,dimensions,box:G.planBox(wall,p,dimensions),shape:G.planShape(wall,p,dimensions),label,number:room.cabinets.indexOf(cabinet)+1}];
     });
   }
 
@@ -377,7 +513,7 @@
     const G=FC.drawingGeometry,M=FC.drawingSurfaces;
     const walls=G.walls(drawing), items=itemsForRoom(room,walls), obstacles=G.obstacles(drawing,walls);
     const surfaces=drawing.surfaces||[], warnings=G.warnings(items,obstacles), sheets=[];
-    for(const row of surfaces)if(row.kind==='countertop')warnings.set(row.id,M.countertopWarnings(row,walls,items,obstacles));
+    for(const row of surfaces)if(row.kind==='countertop')warnings.set(row.id,M.countertopWarnings(row,walls,items,obstacles,surfaces));
     const rootElement=doc.createElement('main');
     function element(parent,tag,value){
       const el=doc.createElement(tag);el.textContent=value;parent.append(el);return el;
@@ -433,5 +569,5 @@
       </style>${rootElement.outerHTML}</html>`);
   }
 
-  FC.drawingCanvas = {paint,frame,paintPreview,itemsForRoom,printInstallation};
+  FC.drawingCanvas = {editCounterEdges,counterHandles,paint,frame,paintPreview,itemsForRoom,printInstallation};
 })(window);

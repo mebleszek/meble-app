@@ -63,7 +63,10 @@
     if(draft.kind==='countertop'){
       numberField(group,'Otwory pod zlew wycinane u klienta','workSinkCuts',work.sinkCuts);
       numberField(group,'Otwory pod płytę wycinane u klienta','workHobCuts',work.hobCuts);
-      numberField(group,'Osadzenie zlewu (szt.)','workSinks',work.sinks);
+      group.append(node('output',{'data-counter-cut-counts':'',role:'status'}));
+      numberField(group,'Osadzenie i uszczelnienie zlewu (szt.)','workSinks',work.sinks);
+      numberField(group,'Osadzenie płyty elektrycznej (szt.)','workHobMounts',work.hobMounts);
+      numberField(group,'Osadzenie płyty gazowej (szt.)','workGasHobMounts',work.gasHobMounts);
       const joints=work.joints||[];
       const {joints:corners,stepped}=FC.drawingCountertopJoints.resolve(draft,walls);
       if(stepped&&corners.length)group.append(node('p',{},'Ustaw wykonanie po kliknięciu styku na rzucie.'));
@@ -85,6 +88,18 @@
     fields.append(group);
   }
 
+  function updateCutCounts(form,draft){
+    const output=form.querySelector('[data-counter-cut-counts]');
+    if(!output)return;
+    const data=new FormData(form);
+    const count=role=>draft.sections.filter((section,index)=>{
+      const prefix='fixture'+index+role;
+      return data.get(prefix+'kind')&&data.has(prefix+'confirmed');
+    }).length;
+    output.textContent='Do wyceny · zlew: '+Math.max(count('sink'),number(data,'workSinkCuts'))+
+      ' · płyta: '+Math.max(count('hob'),number(data,'workHobCuts'));
+  }
+
   function readSurface(draft,data){
     const templates=String(data.get('workTemplates')||'').split('\n').map(value=>value.trim()).filter(Boolean);
     if(draft.kind==='countertop'){
@@ -96,7 +111,8 @@
           joints.push({depth,work:value});
         }
       }
-      return {templates,joints,sinkCuts:number(data,'workSinkCuts'),hobCuts:number(data,'workHobCuts'),sinks:number(data,'workSinks')};
+      return {templates,joints,sinkCuts:number(data,'workSinkCuts'),hobCuts:number(data,'workHobCuts'),sinks:number(data,'workSinks'),
+        hobMounts:number(data,'workHobMounts'),gasHobMounts:number(data,'workGasHobMounts')};
     }
     return {templates,glued:data.get('workMount')==='glue',shorten:checked(data,'workShorten'),narrow:checked(data,'workNarrow'),
       fitLength:number(data,'workFit'),sockets:number(data,'workSockets'),
@@ -147,5 +163,5 @@
     container.appendChild(disclosure);
   }
 
-  FC.realizationDrawingView={surfaceForm,readSurface,finishForm,readFinish,cabinetForm};
+  FC.realizationDrawingView={surfaceForm,updateCutCounts,readSurface,finishForm,readFinish,cabinetForm};
 })();

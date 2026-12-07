@@ -1,5 +1,15 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 07.12.2026 — blaty, połączenia i listy szafek w Rysunku
+
+Rysunek filtruje listy szafek i podpór według ściany oraz warstw. Numeracja pokazuje numery z listy projektu. Po zaznaczeniu podpory panel zachowuje pozycję. Właściwości odcinka pokazują oba odsunięcia od końców ściany oraz przyjmują sumy wymiarów w mm i cm. Dopasowanie głębokości bierze położenie korpusu przed frontem, np. 386 + 30 + 8 = 424 mm. Uchwyty są włączane osobno dla edytowanego blatu.
+
+Styk równych poziomów można skonfigurować także między osobnymi blatami. Długość linii montażowej wyznacza liczbę gniazd. Rozrys dostaje zapasy technologiczne i korektę, a PCV korzysta z osobnych krawędzi gotowego obrysu. W wycenie listwa z silikonowaniem ma 30 minut bez gniazd, styk ma 30 minut i osobno gniazda, a skos i wcinka korzystają z tych samych norm startowych. Zlew oraz płyta gazowa mają po 60 minut osadzenia, elektryczna korzysta z dotychczasowej normy 30 minut. Wcięcie przy oknie wymaga wskazania okna i wymiarów w Rysunku. Dotychczasowy opis szablonu pojawia się przy zaznaczonym blacie i nadal nalicza pracę.
+
+Pierwszy Preflight PR #211 ujawnił dwa przestarzałe oczekiwania liczby pozycji oraz błąd importu nowego PCV bez pola producenta. Testy liczą również dokładnie nową grupę, a PCV zapisuje się z oznaczeniem „Bez marki”. Próba wskaźnikiem w Chrome na Windows potwierdziła ruch prawego uchwytu o 50 mm przy nieruchomym lewym końcu po poprawieniu obsługi ruchu wychodzącego poza uchwyt.
+
+Celowane testy potwierdziły milimetry i dopasowanie 424 mm, cztery metody styku, dwa poziomy bez połączenia, rozkrój mierzony przed docinką, długości PCV i naliczenia robocizny. Cennik dodaje nowe pozycje i aktualizuje normę zlewu wyłącznie dla zgodnej fabrycznej wersji; własne zmiany i zapisane oferty zachowują dotychczasowe wartości.
+
 ## 06.12.2026 — kompaktowy nagłówek Rysunku na wszystkich ekranach
 
 Rysunek używa jednego nagłówka przy każdej szerokości. Nazwa pokoju, stan zapisu i „Zapisz” są obok menu ☰. Menu zawiera dotychczasowe zakładki, wyjście z pokoju oraz pasek konta. Przy wyjściu z Rysunku elementy wracają na swoje zwykłe miejsca. Układ płótna i panelu narzędzi nadal dobiera się do szerokości ekranu.

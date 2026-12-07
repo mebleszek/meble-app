@@ -27,12 +27,12 @@
       state = {fingerprint,view:0,wall:1,snap:'edge',mode:'outline',zoom:100,mobileZoom:100,panel:'cabinet-list',panelRatio:.36,history:[]};
       screens.set(host,state);
     }
-    state.hiddenLayers ??= new Set();
+    state.hiddenLayers ??= new Set(['numbers']);
     const shell = node('section',{class:'drawing2d','aria-label':'Rysunek 2D'});
     host.replaceChildren(shell);
-    let room, drawing, walls, wall, visibleWall, items, obstacles, warnings, stage, canvas, drag, paintOptions;
+    let room, drawing, walls, wall, visibleWall, items, obstacles, warnings, stage, canvas, paintOptions;
     let busy = false, message = '', work, observer, camera;
-    const restoreChrome = mobile.mountChrome(media,draw);
+    const restoreChrome = mobile.mountChrome(media,()=>draw());
     releaseEditor = ()=>{
       observer?.disconnect();
       restoreChrome();
@@ -41,9 +41,16 @@
     if(roomName) roomName.textContent = root.document.getElementById('roomTitle')?.textContent || 'Pomieszczenie';
     FC.views?.refreshSessionButtons?.();
 
-    function draw(){
+    function draw(keepPanel=false){
+      const area = selector => shell.querySelector(selector);
+      const scrollAreas=['.drawing2d-panel-content','.drawing2d-form-fields'];
+      const panelScroll=keepPanel ? scrollAreas.map(selector=>area(selector)?.scrollTop||0) : [];
+      const focus = keepPanel && shell.contains(document.activeElement) ? document.activeElement : null;
+      const focusKey=focus?.name ? [focus.name,focus.value] : null;
       room = root.projectData?.[roomId];
       if(!room || !host.contains(shell)) return;
+      const beforeForm=shell.querySelector('[data-drawing-form=surface]');
+      const resizeSections=state.resizeCounter&&state.surface?surfaceUI.resizeGeometry(state.surface,beforeForm):null;
       forms.remember();
       const scroll = [stage?.scrollLeft||0,stage?.scrollTop||0];
       drawing = room.drawing2d ?? blank();
@@ -56,15 +63,16 @@
       obstacles = G.obstacles(drawing,walls);
       if(!wall || (state.obstacle?.id && !obstacles.some(item=>item.o.id===state.obstacle.id))) state.obstacle = null;
       warnings = G.warnings(items,obstacles);
-      for(const row of drawing.surfaces||[])if(row.kind==='countertop')warnings.set(row.id,surfaces.countertopWarnings(row,walls,items,obstacles));
+      for(const row of drawing.surfaces||[])if(row.kind==='countertop')warnings.set(row.id,surfaces.countertopWarnings(row,walls,items,obstacles,drawing.surfaces));
       observer?.disconnect();
       shell.replaceChildren(toolbar({walls,wall,obstacles,items,media,state,G}),viewTabs(walls,state.view));
       work = node('div',{class:'drawing2d-work'});
       stage = node('div',{class:'drawing2d-stage'});
+      const visibleSurfaces=state.panel==='counter-joint'&&state.joint?(state.jointPreview||state.joint).surfaces:(drawing.surfaces||[]);
       paintOptions = {walls,wall:visibleWall,items,obstacles,room,appearance:FC.cabinetAppearance?.read(),selected:state.selected,selectedObstacle:state.obstacle?.id,
         warnings,mode:state.mode,zoom:state.zoom,preview:wallPreview(),selectedSurface:state.surface?.id,
-        surfaces:[...(drawing.surfaces||[]).map(row=>state.panel==='counter-joint'&&state.joint?.surface.id===row.id?state.joint.surface:row),...(state.panel==='properties' && !state.surface?.id && state.surface?.sections.length
-          ? [{...state.surface,preview:true}] : [])]};
+        surfaces:[...visibleSurfaces.map(row=>resizeSections&&row.id===state.surface?.id?{...row,sections:resizeSections}:row),...(state.panel==='properties' && !state.surface?.id && state.surface?.sections.length
+          ? [{...state.surface,sections:resizeSections||state.surface.sections,preview:true}] : [])]};
       canvas = renderer.paint(stage,paintOptions);
       for(const layer of state.hiddenLayers)setLayer(canvas,layer,false);
       const frame = canvas?.getAttribute('viewBox').split(' ').map(Number);
@@ -79,9 +87,13 @@
         stage.append(empty);
       }
       const properties=panel(), form=properties.querySelector('[data-drawing-form]');
-      forms.mount(form,form&&form.dataset.drawingForm+':'+(state.surface?.id||state.surface?.draftKey||state.obstacle?.id||state.obstacle?.kind||state.selected||state.wallFormTarget||''));
+      forms.mount(form,form&&form.dataset.drawingForm+':'+(state.surface?.id||state.surface?.draftKey||state.obstacle?.id||state.obstacle?.kind||state.selected||state.wallFormTarget||state.joint?.joint.id||''));
       work.append(stage,properties);
       shell.append(work,node('p',{class:'drawing2d-status',role:'status'},message));
+      if(canvas&&resizeSections&&!state.hiddenLayers.has('countertop')&&form){
+        renderer.counterHandles(canvas,{sections:resizeSections,walls,visibleWall,items,surfaces:drawing.surfaces||[],mode:state.snap,
+          save(index,section){form.dispatchEvent(new CustomEvent('counter-resize',{detail:{index,section}}));draw(true);}});
+      }
       if(media.matches){
         mobile.setPanelRatio(work,state,state.panelRatio);
         camera?.update();
@@ -92,6 +104,14 @@
           mobile.revealField();
         });
         observer.observe(stage);
+      }
+      if(keepPanel){
+        if(focusKey){
+          const fields=[...shell.querySelectorAll('input,select,textarea')];
+          (fields.find(el=>el.name===focusKey[0]&&el.value===focusKey[1]&&!el.hidden)
+            ||fields.find(el=>el.name===focusKey[0]&&!el.hidden))?.focus({preventScroll:true});
+        }
+        scrollAreas.forEach((selector,index)=>{const el=area(selector);if(el)el.scrollTop=panelScroll[index];});
       }
       stage.scrollLeft = scroll[0]; stage.scrollTop = scroll[1];
       const activeView = shell.querySelector('.drawing2d-views [aria-pressed="true"]');
@@ -137,12 +157,17 @@
       return form;
     }
 
+    function cabinetVisible(cab,item){
+      return !state.hiddenLayers.has(FC.drawingEditorControls.cabinetLayer(cab)) && (!visibleWall||item?.p.wallId===visibleWall.id);
+    }
+
     function cabinetList(){
       const list = node('div',{class:'drawing2d-cabinet-list'});
       if(!room.cabinets?.length) list.append(node('p',{},'W tym pomieszczeniu nie ma jeszcze szafek.'));
       for(const cab of room.cabinets||[]){
         const item = items.find(entry=>entry.p.cabinetId===cab.id);
-        const el = button(title(cab),'cabinet',cab.id,state.selected===cab.id);
+        if(!cabinetVisible(cab,item))continue;
+        const el = button('#'+(room.cabinets.indexOf(cab)+1)+' · '+title(cab),'cabinet',cab.id,state.selected===cab.id);
         const valid = G.size(cab,0);
         el.append(node('small',{},item?G.wallName(item.wall):valid?'Na rysunek':'Brak wymiarów'));
         if(!item && (!wall || !valid)) el.disabled = true;
@@ -168,8 +193,8 @@
       if(state.panel==='cabinet-list') content.append(cabinetList());
       else if(state.panel==='surface-list') content.append(surfaceUI.list(drawing,!!wall));
       else if(state.panel==='realization-finish') content.append(FC.realizationDrawingView.finishForm(state.finishDraft||drawing.finish));
-      else if(state.panel==='counter-joint'&&state.joint)content.append(surfaceUI.jointForm(state.joint.surface,state.joint.joint,state.joint.resolved,walls));
-      else if(state.surface) content.append(surfaceUI.form(state.surface,{items,walls,room,warnings:warnings.get(state.surface.id)}));
+      else if(state.panel==='counter-joint'&&state.joint)content.append(surfaceUI.jointForm(state.joint.surface,state.joint.joint,state.joint.resolved,walls,state.jointPreview?.joint));
+      else if(state.surface) content.append(surfaceUI.form(state.surface,{items:items.filter(item=>cabinetVisible(item.cabinet,item)),walls,room,resize:state.resizeCounter,warnings:warnings.get(state.surface.id)}));
       else if(state.obstacle) content.append(obstacleForm());
       else if(state.wallForm) content.append(wallForm(state,walls.find(row=>row.id===state.wallFormTarget)||wall,walls,room));
       else {
@@ -183,6 +208,7 @@
     }
 
     async function commit(next,complete,alignedSurface){
+      if(next)next=surfaces.pruneConnections(next);
       const after = JSON.stringify(next);
       if(busy || JSON.stringify(room.drawing2d)===after) return;
       const before = structuredClone(room.drawing2d);
@@ -281,7 +307,7 @@
     }
 
     const actions = {
-      view(value){FC.drawingEditorControls.changeView(state,value,forms.dirty());},
+      view(value){FC.drawingEditorControls.changeView(state,value,forms.dirty()||!!state.surface);},
       mode(value){state.mode=value;},snap(value){state.snap=value;},
       zoom(value){
         if(media.matches){camera?.zoom(state.mobileZoom+Number(value));return false;}
@@ -320,11 +346,25 @@
       'add-surface'(kind){openSurface(surfaceUI.create(room,wall.id,kind,state.selected));},
       'add-counter-section':id=>editCounterSections(id,false),
       'remove-counter-section':id=>editCounterSections(id,true),
-      'cancel-counter-joint'(){state.joint=null;state.panel='surface-list';},
+      'cancel-counter-joint'(){forms.discard();state.joint=null;state.jointPreview=null;state.panel='surface-list';},
       'cancel-form'(){forms.discard();state.wallForm=null;state.wallDraft=null;state.obstacle=null;state.surface=null;state.selected=null;state.finishDraft=null;state.panel='properties';},
       'edit-surface'(id){
         const surface = drawing.surfaces?.find(row=>row.id===id);
         if(surface) openSurface(surfaceUI.edit(surface,room));
+      },
+      'counter-pcv'(index){
+        const form=shell.querySelector('[data-drawing-form=surface]');
+        try{
+          const draft=surfaceUI.read(state.surface,room,new FormData(form));
+          const all=(drawing.surfaces||[]).filter(row=>row.id!==draft.id).concat(draft);
+          renderer.editCounterEdges(FC.drawingCountertopJoints.resolve(draft,walls,all).pieces[Number(index)],walls,
+            form.elements['pcv'+index]);
+        }catch(error){FC.infoBox?.open({title:'Okleina PCV',message:error.message,okOnly:true});}
+        return false;
+      },
+      'fit-counter-depth'(index){
+        shell.querySelector('[data-drawing-form=surface]').dispatchEvent(new CustomEvent('fit-counter-depth',{detail:Number(index)}));
+        return false;
       },
       'fit-surface'(){
         const next = surfaces.refit(state.surface,room);
@@ -366,6 +406,7 @@
     const editCounterSections=(id,remove)=>surfaceUI.editSections(state.surface,room,walls,shell.querySelector('[data-drawing-form=surface]'),Number(id),remove,forms.discard);
     function openSurface(draft){
       draft.draftKey ??= FC.utils.uid();
+      state.resizeCounter=false;
       state.surface=draft;
       state.selected=null;
       state.wallForm=null;
@@ -374,17 +415,14 @@
       state.mobilePanel=true;
     }
     function openJoint(value){
+      state.jointPreview=null;
       state.joint=surfaceUI.findJoint(drawing,value);
       if(!state.joint)return;
       state.surface=null;state.wallForm=null;state.obstacle=null;state.selected=null;
       state.panel='counter-joint';state.mobilePanel=true;
     }
     function nextJoint(data){
-      const {surface,joint,resolved}=state.joint;
-      const next=surfaceUI.readJoint(surface,joint,resolved,data);
-      const context=surfaceUI.jointContext(next,joint.id,walls);
-      if(!context?.resolved.valid)throw Error('Brakuje miejsca na połączenie przy podanych wymiarach blatu.');
-      return context;
+      return surfaceUI.updateJoint(state.joint,drawing,data);
     }
     function selectObstacle({id,kind,wallId}){
       state.selected = null;
@@ -407,6 +445,12 @@
         if(!visible)state.hiddenLayers.add(layer);
         el.setAttribute('aria-pressed',String(visible));
         setLayer(canvas,layer,visible);
+        if(['lower','upper','module','countertop'].includes(layer)){
+          draw(true);
+          const toggle=shell.querySelector(`[data-drawing-action=layer][data-value=${layer}]`);
+          toggle.closest('details').open=true;
+          toggle.focus({preventScroll:true});
+        }
         return;
       }
       el.closest('details')?.removeAttribute('open');
@@ -431,9 +475,14 @@
       if(event.target.name==='length') updatePreview();
     });
     shell.addEventListener('change',event=>{
+      if(event.target.matches('[data-counter-resize]')){
+        state.resizeCounter=event.target.checked;
+        draw(true);
+        return;
+      }
       const jointForm=event.target.closest('[data-drawing-form="counter-joint"]');
       if(jointForm&&!busy){
-        try{state.joint=nextJoint(new FormData(jointForm));draw();}
+        try{state.jointPreview=nextJoint(new FormData(jointForm));draw(true);}
         catch(error){FC.infoBox?.open({title:'Sprawdź połączenie',message:error.message,okOnly:true});}
         return;
       }
@@ -445,7 +494,7 @@
         surfaceUI.setSupports(draft,room,new FormData(form));
         forms.discard();
         state.surface=draft;
-        draw();
+        draw(true);
       }catch(error){
         try{state.surface.sections=surfaceUI.readAllowances(state.surface,new FormData(form));}catch(_){}
         draw();
@@ -475,7 +524,7 @@
       }else if(form.dataset.drawingForm==='counter-joint'){
         try{
           const context=nextJoint(data);
-          void commit({...drawing,surfaces:drawing.surfaces.map(row=>row.id===context.surface.id?context.surface:row)},()=>{state.joint=context;});
+          void commit({...drawing,surfaces:context.surfaces},()=>{state.joint=context;state.jointPreview=null;});
         }catch(error){FC.infoBox?.open({title:'Sprawdź połączenie',message:error.message,okOnly:true});}
       }else if(form.dataset.drawingForm==='finish'){
         state.finishDraft=FC.realizationDrawingView.readFinish(data);
@@ -497,96 +546,20 @@
     });
 
     function wirePointer(){
-      const surface = canvas;
-      const point = (event,inverse)=>new DOMPoint(event.clientX,event.clientY).matrixTransform(inverse);
-      function cancelDrag(release=true){
-        const {group,id} = drag;
-        drag = null;
-        group.removeAttribute('transform');
-        group.classList.remove('is-snapped');
-        if(release && surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
-      }
-      function beginDrag(event,group){
-        const item = items.find(row=>row.p.cabinetId===group.dataset.cabinet);
-        const inverse = surface.getScreenCTM()?.inverse();
-        if(item && inverse) drag = {group,inverse,start:point(event,inverse),item,id:event.pointerId,
-          pointerType:event.pointerType,p:item.p,moved:false};
-      }
-      function moveDrag(event){
-        if(drag?.id!==event.pointerId) return;
-        const {item,start,inverse,group} = drag;
-        const now = point(event,inverse), dx = now.x-start.x, dy = now.y-start.y;
-        if(!drag.moved && Math.hypot(dx,dy)<Math.abs(inverse.a)*5) return;
-        drag.moved = true;
-        const p = item.p;
-        const delta = G.fromPlan(item.wall,{x:item.wall.x+dx,y:item.wall.y+dy});
-        const next = {...p,along:Math.round(p.along+(visibleWall?dx:delta.along)),
-          inset:visibleWall?p.inset:Math.round(p.inset+delta.inset),
-          elevation:visibleWall?Math.round(p.elevation-dy):p.elevation};
-        const neighbors = items.filter(row=>row!==item);
-        drag.p = G.snap(next,item.wall,item.dimensions,neighbors,state.snap,Math.abs(inverse.a)*12,!!visibleWall);
-        group.classList.toggle('is-snapped',['along','inset','elevation'].some(key=>drag.p[key]!==next[key]));
-        const previous = G.toPlan(item.wall,p.along,p.inset), target = G.toPlan(item.wall,drag.p.along,drag.p.inset);
-        group.setAttribute('transform',visibleWall?`translate(${drag.p.along-p.along} ${p.elevation-drag.p.elevation})`
-          :`translate(${target.x-previous.x} ${target.y-previous.y})`);
-      }
-      function finishDrag(event){
-        if(drag?.id!==event.pointerId) return;
-        const {item,p,moved} = drag;
-        cancelDrag(false);
-        const next = replacePlacement(p);
-        if(moved && JSON.stringify(next)!==JSON.stringify(drawing)){
-          void commit(next,()=>select({p},false));
-        }else if(!moved){select(item,true);draw();}
-      }
-      const discardCapturedDrag = event=>{if(drag?.id===event.pointerId) cancelDrag();};
-      if(media.matches) mobile.wirePointers(surface,state,camera,{busy:()=>busy,begin:beginDrag,move:moveDrag,
-        finish:finishDrag,cancel:()=>{if(drag) cancelDrag(false);},select(target){
+      mobile.wireEditorPointer(canvas,{state,view:camera,visibleWall,items,compact:media.matches,busy:()=>busy,
+        select(item){select(item,true);draw();},
+        place(p){
+          const next=replacePlacement(p);
+          if(JSON.stringify(next)!==JSON.stringify(drawing))void commit(next,()=>select({p},false));
+        },
+        openTarget(target){
+          if(!target)return;
           if(target.dataset.counterJoint)openJoint(target.dataset.counterJoint);
-          else if(target.dataset.cabinet) select(items.find(item=>item.p.cabinetId===target.dataset.cabinet),true);
-          else if(target.dataset.surface) actions['edit-surface'](target.dataset.surface);
+          else if(target.dataset.cabinet)select(items.find(item=>item.p.cabinetId===target.dataset.cabinet),true);
+          else if(target.dataset.surface)actions['edit-surface'](target.dataset.surface);
           else actions['edit-obstacle'](target.dataset.obstacle);
           draw();
         }});
-      else{
-        surface.addEventListener('touchstart',event=>{
-          if(drag?.pointerType==='touch' && event.touches.length>1) cancelDrag();
-        },{passive:true});
-        surface.addEventListener('touchmove',event=>{
-          if(drag?.pointerType!=='touch') return;
-          if(event.touches.length>1){cancelDrag();return;}
-          if(event.cancelable) event.preventDefault();
-        },{passive:false});
-        surface.addEventListener('pointerdown',event=>{
-          const group = event.target.closest('[data-cabinet]');
-          if(!group || event.button!==0 || !event.isPrimary || busy || drag) return;
-          beginDrag(event,group);
-          if(drag) surface.setPointerCapture(event.pointerId);
-        });
-        surface.addEventListener('pointermove',moveDrag);
-        surface.addEventListener('pointerup',finishDrag);
-        surface.addEventListener('pointercancel',discardCapturedDrag);
-        surface.addEventListener('lostpointercapture',discardCapturedDrag);
-        surface.addEventListener('click',event=>{
-          const joint=event.target.closest('[data-counter-joint]')?.dataset.counterJoint;
-          if(!busy&&joint){openJoint(joint);draw();return;}
-          const profile = event.target.closest('[data-surface]')?.dataset.surface;
-          if(!busy && profile){actions['edit-surface'](profile);draw();return;}
-          const id = event.target.closest('[data-obstacle]')?.dataset.obstacle;
-          if(!busy && id){actions['edit-obstacle'](id);draw();}
-        });
-      }
-      surface.addEventListener('keydown',event=>{
-        if(busy || !['Enter',' '].includes(event.key)) return;
-        const joint=event.target.closest('[data-counter-joint]')?.dataset.counterJoint;
-        if(joint){event.preventDefault();openJoint(joint);draw();return;}
-        const profile = event.target.closest('[data-surface]')?.dataset.surface;
-        if(profile){event.preventDefault();actions['edit-surface'](profile);draw();return;}
-        const obstacle = event.target.closest('[data-obstacle]')?.dataset.obstacle;
-        if(obstacle){event.preventDefault();actions['edit-obstacle'](obstacle);draw();return;}
-        const id = event.target.closest('[data-cabinet]')?.dataset.cabinet;
-        if(id){event.preventDefault();select(items.find(row=>row.p.cabinetId===id),true);draw();}
-      });
     }
     draw();
   }

@@ -212,5 +212,80 @@
     for(const type of ['pointerup','pointercancel','lostpointercapture']) surface.addEventListener(type,end);
   }
 
-  FC.drawingMobile = {mountChrome,revealField,camera,wirePointers,setPanelRatio,wirePanelHandle};
+  function wireEditorPointer(surface,{state,view,visibleWall,items,compact,busy,select,place,openTarget}){
+    const G=FC.drawingGeometry;
+    let drag;
+    const point = (event,inverse)=>new DOMPoint(event.clientX,event.clientY).matrixTransform(inverse);
+    function cancelDrag(release=true){
+      const {group,id} = drag;
+      drag = null;
+      group.removeAttribute('transform');
+      group.classList.remove('is-snapped');
+      if(release && surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
+    }
+    function beginDrag(event,group){
+      const item = items.find(row=>row.p.cabinetId===group.dataset.cabinet);
+      const inverse = surface.getScreenCTM()?.inverse();
+      if(item && inverse) drag = {group,inverse,start:point(event,inverse),item,id:event.pointerId,
+        pointerType:event.pointerType,p:item.p,moved:false};
+    }
+    function moveDrag(event){
+      if(drag?.id!==event.pointerId) return;
+      const {item,start,inverse,group} = drag;
+      const now = point(event,inverse), dx = now.x-start.x, dy = now.y-start.y;
+      if(!drag.moved && Math.hypot(dx,dy)<Math.abs(inverse.a)*5) return;
+      drag.moved = true;
+      const p = item.p;
+      const delta = G.fromPlan(item.wall,{x:item.wall.x+dx,y:item.wall.y+dy});
+      const next = {...p,along:Math.round(p.along+(visibleWall?dx:delta.along)),
+        inset:visibleWall?p.inset:Math.round(p.inset+delta.inset),
+        elevation:visibleWall?Math.round(p.elevation-dy):p.elevation};
+      const neighbors = items.filter(row=>row!==item);
+      drag.p = G.snap(next,item.wall,item.dimensions,neighbors,state.snap,Math.abs(inverse.a)*12,!!visibleWall);
+      group.classList.toggle('is-snapped',['along','inset','elevation'].some(key=>drag.p[key]!==next[key]));
+      const previous = G.toPlan(item.wall,p.along,p.inset), target = G.toPlan(item.wall,drag.p.along,drag.p.inset);
+      group.setAttribute('transform',visibleWall?`translate(${drag.p.along-p.along} ${p.elevation-drag.p.elevation})`
+        :`translate(${target.x-previous.x} ${target.y-previous.y})`);
+    }
+    function finishDrag(event){
+      if(drag?.id!==event.pointerId) return;
+      const {item,p,moved} = drag;
+      cancelDrag(false);
+      if(moved)place(p);
+      else select(item);
+    }
+    const discardCapturedDrag = event=>{if(drag?.id===event.pointerId) cancelDrag();};
+    if(compact)wirePointers(surface,state,view,{busy,begin:beginDrag,move:moveDrag,
+      finish:finishDrag,cancel:()=>{if(drag)cancelDrag(false);},select:openTarget});
+    else{
+      surface.addEventListener('touchstart',event=>{
+        if(drag?.pointerType==='touch' && event.touches.length>1) cancelDrag();
+      },{passive:true});
+      surface.addEventListener('touchmove',event=>{
+        if(drag?.pointerType!=='touch') return;
+        if(event.touches.length>1){cancelDrag();return;}
+        if(event.cancelable) event.preventDefault();
+      },{passive:false});
+      surface.addEventListener('pointerdown',event=>{
+        const group = event.target.closest('[data-cabinet]');
+        if(!group || event.button!==0 || !event.isPrimary || busy() || drag) return;
+        beginDrag(event,group);
+        if(drag) surface.setPointerCapture(event.pointerId);
+      });
+      surface.addEventListener('pointermove',moveDrag);
+      surface.addEventListener('pointerup',finishDrag);
+      surface.addEventListener('pointercancel',discardCapturedDrag);
+      surface.addEventListener('lostpointercapture',discardCapturedDrag);
+      surface.addEventListener('click',event=>{
+        if(!busy())openTarget(event.target.closest('[data-counter-joint],[data-surface],[data-obstacle]'));
+      });
+    }
+    surface.addEventListener('keydown',event=>{
+      if(busy()||!['Enter',' '].includes(event.key))return;
+      const target=event.target.closest('[data-counter-joint],[data-surface],[data-obstacle],[data-cabinet]');
+      if(target){event.preventDefault();openTarget(target);}
+    });
+  }
+
+  FC.drawingMobile = {wireEditorPointer,mountChrome,revealField,camera,wirePointers,setPanelRatio,wirePanelHandle};
 })(window);

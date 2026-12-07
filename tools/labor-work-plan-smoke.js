@@ -114,7 +114,7 @@ test('shared delivery/carrying/assembly trip is never multiplied by rooms or num
  const amounts=r.FC.laborWorkPlan.hoursByStage([{details:[{hours:1,rateType:'workshop'},{hours:2,rateType:'assembly'},{hours:3,rateType:'helper'},{hours:0.5,rateType:'workshop',workStage:'assembly'}]}]);assert.deepEqual(clone(amounts),{workshop:1,assembly:2.5});
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,198);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,206);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -236,6 +236,75 @@ test('right-angle countertop seams independently govern blank sizes and bearing 
   assert.equal(priced.work.some(row=>/realization_(countertop_join|joint_|bolt_)/.test(row.id)),false);
  }
 });
+test('countertop dimensions, connected blanks, PCV and work share the installed geometry',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','project/drawing-cut-parts',
+  'investor/realization-settings','pricing/realization-quote','project/project-export-contract','catalog/hardware-catalog','catalog/hardware-catalog-seed-data'])
+  r.load('js/app/'+file+'.js');
+ const G=f.drawingGeometry,M=f.drawingSurfaces,J=f.drawingCountertopJoints;
+ const walls=[{id:1,length:2400,height:2500},{id:2,length:2200,height:2500}];
+ assert.equal(M.millimeterExpression('386+8+30'),424);
+ assert.equal(M.millimeterExpression('386 mm + 0,8 cm + 3 cm'),424);
+ for(const bad of ['12*4','1.25 mm','Infinity','5 cm + -7'])assert.throws(()=>M.millimeterExpression(bad));
+ assert.equal(M.moveCountertop(1000,2400,'right',600).along,800);
+ assert.throws(()=>M.moveCountertop(1000,2400,'right',1401));
+ const [wall]=G.walls({walls});
+ assert.equal(M.fitCountertopDepth({wall,p:{along:0,inset:30},dimensions:{depth:386}},0,8),424);
+ const section=(wallId,segmentId,along,length,depth=600)=>({wallId,segmentId,along,length,depth,height:38,elevation:900,inset:0,cabinetIds:[]});
+ const first={id:'first',kind:'countertop',sections:[section(1,'alpha',0,2400)]};
+ const second={id:'second',kind:'countertop',sections:[section(2,'beta',600,1600)]};
+ const id=J.externalKey('alpha','second','beta'),target={first:'alpha',surface:'second',second:'beta'};
+ function scenario(mode,adjustment=20){
+   const a={...first,connections:{[id]:{mode,work:'workshop',fitted:'second',adjustment,target}}};
+   const drawing={version:1,walls,placements:[],surfaces:[a,second]};
+   f.projectExportContract.validateDrawing(drawing,[]);
+   const map=J.resolveAll(drawing.surfaces,walls),joint=map.get('first').joints[0],piece=map.get('second').pieces[0];
+   assert.ok(map.get('first').valid&&map.get('second').valid);
+   const stock=r.rates();
+   const definitions=f.laborCatalog.DEFAULT_LABOR_DEFINITIONS;
+   assert.equal(definitions.find(row=>row.id==='realization_sink').timeBlockHours,1);
+   const job=f.realizationQuote.collect({selectedRooms:['kitchen'],project:{kitchen:{drawing2d:drawing}},stock,
+    accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+   return {joint,piece,map,job};
+ }
+ const template=scenario('template'),butt=scenario('butt'),miter=scenario('miter45'),profile=scenario('profile');
+ assert.equal(template.piece.length,1630);
+ assert.equal(f.drawingCutParts.dimensions(second,template.piece).blank[0],1680);
+ assert.equal(template.joint.length,630);
+ assert.equal(scenario('template',160).joint.length,template.joint.length);
+ assert.equal(f.drawingCutParts.dimensions(second,butt.piece).blank[0],1620);
+ assert.equal(butt.job.work.find(row=>row.id==='realization_joint_butt').hours,0.5);
+ assert.equal(butt.job.work.find(row=>row.id==='realization_bolt_workshop').qty,3);
+ assert.equal(miter.joint.length,Math.hypot(600,600));
+ assert.equal(f.drawingCutParts.dimensions(second,miter.piece).blank[0],2220);
+ assert.equal(f.drawingCutParts.dimensions(first,miter.map.get('first').pieces[0]).blank[0],2420);
+ assert.equal(profile.job.work.find(row=>row.id==='realization_joint_profile').hours,0.5);
+ assert.equal(profile.job.work.some(row=>row.id.startsWith('realization_bolt')),false);
+ assert.equal(profile.job.bought.find(row=>row.resolvedHardwareItemId==='hw_realization_counter_profile_angle').unitPrice,48.71);
+ const raw=a=>Object.entries(a).reduce((sum,[,segments])=>sum+segments.reduce((n,segment)=>n+J.lineLength(segment),0),0);
+ const edges=J.pcvEdges(template.piece,G.walls({walls})[1]), outline=J.edges(template.piece,G.walls({walls})[1]);
+ assert.equal(raw(edges),Object.values(outline).reduce((sum,points)=>sum+J.lineLength(points),0));
+ assert.equal(raw({joinStart:edges.joinStart}),630);
+ const cut={along:500,width:700,depth:20,obstacleId:'window'};
+ const notched={...first,sections:[{...first.sections[0],windowCut:cut,pcv:{rear:true},fixtures:{sink:{along:900,inset:100,width:500,depth:350,confirmed:true}}}],
+  work:{sinkCuts:2,sinks:1,hobMounts:1,gasHobMounts:1}};
+ const drawing={version:1,walls,placements:[],surfaces:[notched]};
+ f.projectExportContract.validateDrawing(drawing,[]);
+ const job=f.realizationQuote.collect({selectedRooms:['kitchen'],project:{kitchen:{drawing2d:drawing}},stock:r.rates(),
+   accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+ const pcv=job.bought.find(row=>row.resolvedHardwareItemId==='hw_realization_counter_pcv');
+ assert.equal(pcv.qty,2.44);assert.equal(pcv.unitPrice,30);assert.equal(pcv.purchaseGrossTotal,12.2);
+ for(const [id,qty,hours] of [['realization_appliance_cut',2,1],['realization_sink',1,1],['hob_mount',1,0.5],['realization_gas_hob_mount',1,1]]){
+   const line=job.work.find(row=>row.id===id);assert.equal(line.qty,qty);assert.equal(line.hours,hours);
+ }
+ const shiftedA={...first,sections:[{...first.sections[0],length:2370,inset:20}]};
+ const shiftedB={...second,sections:[{...second.sections[0],along:620,inset:30}]};
+ const shifted=J.resolveAll([shiftedA,shiftedB],walls);
+ assert.equal(shifted.get('first').joints[0].length,600);
+ assert.equal(shifted.get('second').pieces[0].along,620);
+ const otherLevel={...second,sections:[{...second.sections[0],elevation:800}]};
+ assert.equal(J.resolveAll([first,otherLevel],walls).get('first').joints.length,0);
+});
 test('full-length stock compares both shelf directions without rotating locked cuts',()=>{
  const r=setup(),f=r.FC;
  for(const file of ['ui/drawing-materials','project/drawing-cut-parts','optimizer/cut-optimizer','rozrys/rozrys-engine','wycena/wycena-core-material-plan'])r.load('js/app/'+file+'.js');
@@ -266,7 +335,7 @@ test('a drawing without an explicit countertop inherits a stocked decor through 
  f.catalogSelectors.getSheetMaterials=()=>[stock];f.catalogSelectors.findSheetMaterial=item;
  f.catalogSelectors.materialFormat=()=>({width:4100,height:600});
  const section={wallId:1,length:1100,depth:600,height:38};
- f.drawingCountertopJoints={resolve:()=>({valid:true,pieces:[section]})};f.drawingGeometry={wallName:()=> 'A'};
+ f.drawingCountertopJoints={resolveAll:()=>new Map([['top',{valid:true,pieces:[section]}]])};f.drawingGeometry={wallName:()=> 'A'};
  const room={drawing2d:{walls:[],surfaces:[{id:'top',kind:'countertop',materialId:''}]}};
  const parts=f.drawingCutParts.parts({kuchnia:room},['kuchnia']);
  assert.deepEqual(parts.map(({materialId,w,h})=>[materialId,w,h])[0],[stock.id,1100,600]);

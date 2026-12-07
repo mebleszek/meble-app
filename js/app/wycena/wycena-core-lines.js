@@ -858,6 +858,7 @@
       if(api && typeof api.isMountingEnabled === 'function' && typeof api.getApplianceForCabinet === 'function'){
         if(!api.isMountingEnabled(cabinet)) return;
         const appliance = api.getApplianceForCabinet(cabinet);
+        if(appliance?.code==='hob'&&FC.realizationQuote?.gasReplacesCabinet(source.project?.()?.[roomId],cabinet))return;
         if(appliance && appliance.serviceName) addAppliance(appliance, rl, roomId, cabinet, number);
         return;
       }

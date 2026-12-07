@@ -29,6 +29,7 @@
       const next = structuredClone(root.projectData);
       if(drawing===undefined) delete next[room].drawing2d;
       else{
+        drawing=FC.drawingSurfaces.pruneConnections(drawing);
         FC.projectExportContract.validateDrawing(drawing,next[room].cabinets);
         next[room].drawing2d = structuredClone(drawing);
       }

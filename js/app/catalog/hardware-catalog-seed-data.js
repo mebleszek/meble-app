@@ -26,6 +26,15 @@
   }
 
   const ACCESSORY_SEEDS = [
+    seed({id:'hw_realization_counter_pcv',manufacturer:'Bez marki',name:'PCV blat',hardwareUnit:'mb',hardwareCategory:'Drobnica',
+      supplierId:'local',quoteBase:'purchaseGross',catalogPriceGross:5,purchasePriceGross:5,markupPercent:500,
+      priceUpdatedAt:'2026-12-07',priceSource:'Stawki właściciela'}),
+    seed({id:'hw_realization_counter_profile_angle',manufacturer:'Folmag',name:'Listwa aluminiowa kątowa do blatu 38 mm, 920 mm',
+      hardwareCategory:'Uchwyty / profile',supplierId:'meble_pl',quoteBase:'purchaseGross',purchasePriceGross:40.59,catalogPriceGross:40.59,
+      priceUpdatedAt:'2026-12-07',priceSource:'Meble.pl',note:'https://centrum.meble.pl/p5263307,listwa-katowa-egger-38-92-cm-aluminium.html'}),
+    seed({id:'hw_realization_counter_profile_straight',manufacturer:'Folmag',name:'Listwa aluminiowa szczelinowa do blatu 38 mm, 920 mm',
+      hardwareCategory:'Uchwyty / profile',supplierId:'meble_pl',quoteBase:'purchaseGross',purchasePriceGross:34.99,catalogPriceGross:34.99,
+      priceUpdatedAt:'2026-12-07',priceSource:'Meble.pl',note:'https://centrum.meble.pl/p5263735,listwa-szczelinowa-do-blatu-o-grubosci-38-mm-dlugosc-92-cm-aluminium.html'}),
     seed({
       id:'hw_realization_silicone',manufacturer:'Mapei',symbol:'8022452010200',
       name:'Silikon Mapei Mapesil AC 114 antracyt 310 ml',hardwareCategory:'Drobnica',
