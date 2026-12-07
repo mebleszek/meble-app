@@ -11,9 +11,8 @@
       sections:byCabinet?M.fit(kind,room,ids,plane):[M.onWall(kind,wallId,room,plane)]};
   }
 
-  function edit(surface,room){
+  function edit(surface){
     const M = FC.drawingSurfaces, ids = M.anchors(surface);
-    if(room && surface.kind==='countertop' && ids.length)surface=M.refit(surface,room)||surface;
     return {...structuredClone(surface),ids,wallId:surface.sections[0].wallId,source:ids.length?'cabinet':'wall'};
   }
 
@@ -105,7 +104,80 @@
     return box;
   }
 
-  function form(draft,{items,walls,room,warnings=[]}){
+  function sizeFields(group,section,index,wall,items,form){
+    const {node,button}=FC.drawingEditorControls, M=FC.drawingSurfaces;
+    const inputs={};
+    for(const [key,title,value] of [
+      ['along','Od lewej',section.along],['right','Od prawej',wall.length-section.along-section.length],
+      ['length','Długość',section.length],['depth','Głębokość',section.depth]
+    ]){
+      const label=node('label',{},title+' (mm)');
+      inputs[key]=node('input',{type:'text',name:key+index,required:''});
+      inputs[key].value=String(value);
+      label.append(inputs[key]);group.append(label);
+    }
+    const error=node('output',{class:'drawing2d-warning',role:'status'});
+    group.append(error);
+    const accept=key=>{
+      const field=inputs[key];
+      try{
+        const value=M.millimeterExpression(field.value), length=M.millimeterExpression(inputs.length.value);
+        if(['length','depth'].includes(key)&&value<1)throw Error('Podaj wymiar większy od zera.');
+        if(key!=='depth'){
+          const right=key==='right';
+          const distance=right?value:M.millimeterExpression(inputs.along.value);
+          const next=M.moveCountertop(length,wall.length,right?'right':'left',distance);
+          inputs.along.value=String(next.along);inputs.right.value=String(next.right);
+          inputs.along.setCustomValidity('');inputs.right.setCustomValidity('');
+          inputs.along.dataset.accepted=inputs.along.value;inputs.right.dataset.accepted=inputs.right.value;
+        }
+        field.value=String(value);
+        field.dataset.accepted=field.value;
+        field.setCustomValidity('');
+        error.textContent='';
+        return true;
+      }catch(problem){
+        error.textContent=problem.message;
+        field.value=field.dataset.accepted;
+        field.setCustomValidity('');
+        return false;
+      }
+    };
+    for(const [key,input] of Object.entries(inputs)){
+      input.dataset.accepted=input.value;
+      input.addEventListener('keydown',event=>{
+        if(event.key!=='Enter')return;
+        event.preventDefault();
+        accept(key);
+      });
+      input.addEventListener('change',()=>accept(key));
+    }
+    const options=node('select',{name:'fitCabinet'+index});
+    options.append(node('option',{value:''},'Wybierz szafkę'));
+    for(const item of items.filter(item=>item.p.wallId===wall.id&&FC.drawingEditorControls.cabinetLayer(item.cabinet)==='lower'))
+      options.append(node('option',{value:item.p.cabinetId},'#'+item.number+' · '+item.label));
+    const label=node('label',{},'Szafka na tej ścianie');
+    label.append(options);group.append(label);
+    FC.drawingEditorControls.field(group,'Wysunięcie przed korpus','overhang'+index,0,0);
+    group.append(button('Dopasuj blat do szafki','fit-counter-depth',index));
+    form.addEventListener('counter-resize',event=>{
+      if(event.detail.index!==index)return;
+      const {along,length,depth}=event.detail.section;
+      inputs.along.value=String(along);inputs.length.value=String(length);inputs.depth.value=String(depth);
+      accept('along');accept('length');accept('depth');
+    });
+    form.addEventListener('fit-counter-depth',event=>{
+      if(event.detail!==index)return;
+      const item=items.find(row=>row.p.cabinetId===options.value);
+      try{
+        if(!item)throw Error('Wskaż szafkę.');
+        inputs.depth.value=String(M.fitCountertopDepth(item,Number(form.elements['inset'+index].value),Number(form.elements['overhang'+index].value)));
+        accept('depth');
+      }catch(problem){error.textContent=problem.message;}
+    });
+  }
+
+  function form(draft,{items,walls,room,resize=false,warnings=[]}){
     const {node,field,button,wallField,submitBar} = FC.drawingEditorControls;
     const M = FC.drawingSurfaces, G = FC.drawingGeometry;
     const form = node('form',{'data-drawing-form':'surface'});
@@ -143,6 +215,12 @@
           supports.append(option);
         }
       }
+      const visible=new Set(items.map(item=>item.p.cabinetId));
+      for(const id of draft.ids.filter(id=>!visible.has(id))){
+        const input=node('input',{type:'checkbox',name:'support',value:id,hidden:''});
+        input.checked=true;
+        supports.append(input);
+      }
       fields.append(supports);
       if(draft.id && draft.ids.length) fields.append(button('Dopasuj do szafek','fit-surface'));
     }else if(draft.sections.length===1)wallField(fields,draft.wallId,walls);
@@ -168,17 +246,26 @@
       fields.append(label);
     }
 
+    if(draft.kind==='countertop'){
+      const label=node('label',{},'Zmieniaj wymiary na rysunku');
+      const toggle=node('input',{type:'checkbox','data-counter-resize':''});
+      toggle.checked=resize;
+      label.prepend(toggle);fields.append(label);
+    }
     for(const [index,section] of draft.sections.entries()){
       const horizontal = M.horizontal(draft);
       const group = node('fieldset',{class:'drawing2d-surface-size'});
       const onSameWall = draft.sections.filter(row=>row.wallId===section.wallId);
       group.append(node('legend',{},G.wallName(section.wallId,walls)+(onSameWall.length>1?` · od ${section.along} mm`:'')));
-      field(group,'Od początku ściany','along'+index,section.along);
-      field(group,draft.kind==='side-filler'?'Szerokość blendy':draft.kind==='closing-side'?'Głębokość boku':'Długość','length'+index,section.length,1);
+      if(draft.kind==='countertop')sizeFields(group,section,index,walls.find(wall=>wall.id===section.wallId),items,form);
+      else{
+        field(group,'Od początku ściany','along'+index,section.along);
+        field(group,draft.kind==='side-filler'?'Szerokość blendy':draft.kind==='closing-side'?'Głębokość boku':'Długość','length'+index,section.length,1);
+      }
       field(group,'Odsunięcie od ściany','inset'+index,section.inset);
       field(group,'Od podłogi','elevation'+index,section.elevation);
       if(draft.kind==='countertop' && section.cabinetIds.length)group.querySelector('[name=elevation'+index+']').readOnly=true;
-      field(group,horizontal?'Głębokość':'Grubość','depth'+index,section.depth,1);
+      if(draft.kind!=='countertop')field(group,horizontal?'Głębokość':'Grubość','depth'+index,section.depth,1);
       field(group,horizontal?'Grubość':'Wysokość','height'+index,section.height,1);
       if(draft.kind==='side-filler'){
         group.querySelector('[name=elevation'+index+']').readOnly=true;
@@ -192,7 +279,26 @@
         group.append(allowance);
         if(M.isBlend(draft.kind)||draft.kind==='filler')group.append(blendDimensions(form,section,index,draft));
       }
-      if(draft.kind==='countertop')fixtureFields(group,section,index);
+      if(draft.kind==='countertop'){
+        fixtureFields(group,section,index);
+        const pcv=node('input',{type:'hidden',name:'pcv'+index,value:JSON.stringify(section.pcv||{})});
+        group.append(pcv,button('Okleina PCV','counter-pcv',index));
+        const windows=(room.drawing2d.obstacles||[]).filter(row=>row.kind==='window'&&row.wallId===section.wallId);
+        if(windows.length||section.windowCut){
+          const windowFields=node('details');
+          windowFields.open=!!section.windowCut;
+          const picker=node('select',{name:'window'+index});
+          picker.append(node('option',{value:''},'Bez wcięcia'));
+          for(const row of windows)picker.append(node('option',{value:row.id},'Okno · '+row.along+' mm od lewej'));
+          picker.value=section.windowCut?.obstacleId||'';
+          const title=node('label',{},'Okno');title.append(picker);
+          windowFields.append(node('summary',{},'Wcięcie przy oknie'),title);
+          field(windowFields,'Początek wcięcia od lewej krawędzi odcinka','notchAlong'+index,section.windowCut?.along||0,0);
+          field(windowFields,'Szerokość wcięcia','notchWidth'+index,section.windowCut?.width||0,0);
+          field(windowFields,'Głębokość wcięcia od tylnej krawędzi','notchDepth'+index,section.windowCut?.depth||0,0);
+          group.append(windowFields);
+        }
+      }
       if(draft.kind==='countertop'&&draft.source==='wall'&&draft.sections.length>1)
         group.append(button('Usuń odcinek','remove-counter-section',section.wallId));
       fields.append(group);
@@ -205,6 +311,10 @@
       }
     }
     if(!M.isFittingPart(draft.kind))FC.realizationDrawingView?.surfaceForm(fields,draft,walls);
+    if(draft.kind==='countertop'){
+      const update=()=>FC.realizationDrawingView?.updateCutCounts(form,draft);
+      form.addEventListener('input',update);form.addEventListener('change',update);
+    }
     if(draft.id) fields.append(button('Usuń z rysunku','remove-surface',draft.id));
     const footer = submitBar(draft.id?'Zastosuj':'Dodaj do rysunku');
     footer.querySelector('button').disabled = !draft.sections.length;
@@ -212,6 +322,7 @@
       footer.append(node('button',{type:'submit',name:'align'},'Wyrównaj korpusy do blatu'));
     form.append(fields,footer);
     syncMaterial(form,draft,room);
+    FC.realizationDrawingView?.updateCutCounts(form,draft);
     if(M.isBlend(draft.kind)||draft.kind==='filler')form.dispatchEvent(new Event('input'));
     return form;
   }
@@ -236,6 +347,8 @@
       const fixtures=readFixtures(data,index,section,false);
       if(fixtures)section.fixtures=fixtures;
       else delete section.fixtures;
+      const pcv=JSON.parse(data.get('pcv'+index)||'{}');
+      if(Object.values(pcv).some(Boolean))section.pcv=pcv;
       return section;
     })};
     applySupports(candidate,room,data);
@@ -252,7 +365,14 @@
     draft.plane = plane;
     if(draft.source==='cabinet'){
       draft.ids = data.getAll('support');
-      draft.sections = M.fit(draft.kind,room,draft.ids,draft.plane);
+      const neutral=M.fit(draft.kind,room,M.anchors({sections:before}),draft.plane);
+      draft.sections = M.fit(draft.kind,room,draft.ids,draft.plane).map(row=>{
+        const same=other=>other.wallId===row.wallId&&other.cabinetIds.length===row.cabinetIds.length
+          &&other.cabinetIds.every(id=>row.cabinetIds.includes(id));
+        const old=before.find(same),base=neutral.find(same);
+        if(!old||!base||!keepPlane)return row;
+        return {...row,...Object.fromEntries(M.keys.map(key=>[key,row[key]+old[key]-base[key]]))};
+      });
     }else{
       draft.wallId = Number(data.get('wallId')) || draft.wallId;
       draft.ids = [];
@@ -263,7 +383,7 @@
     }
     if(before.some(section=>section.cutAllowance)&&(!keepPlane||!M.carryAllowances(before,draft.sections)))
       throw Error('Wyzeruj naddatek albo zachowaj dotychczasowe odcinki i orientację.');
-    if(before.some(section=>section.fixtures)&&!M.carryFixtures(before,draft.sections))
+    if(before.some(section=>section.fixtures||section.pcv||section.windowCut||section.segmentId)&&!M.carryFixtures(before,draft.sections))
       throw Error('Aby zmienić przypisanie odcinka, usuń z niego zlew lub płytę.');
   }
 
@@ -276,10 +396,31 @@
     });
   }
 
+  function resizeGeometry(draft,form){
+    if(!form)return draft.sections;
+    const data=new FormData(form),parse=FC.drawingSurfaces.millimeterExpression;
+    return draft.sections.map((row,index)=>{
+      try{return {...row,along:parse(data.get('along'+index)),length:parse(data.get('length'+index)),
+        depth:parse(data.get('depth'+index)),inset:Number(data.get('inset'+index))};}
+      catch(_){return row;}
+    });
+  }
+
+  function numericFields(M,draft,section,index,data,room){
+    const fields=Object.fromEntries(M.keys.map(key=>[key,draft.kind==='countertop'&&['along','length','depth'].includes(key)
+      ?M.millimeterExpression(data.get(key+index)):Number(data.get(key+index))]));
+    if(draft.kind==='countertop'){
+      if(fields.depth<=0||fields.length<=0)throw Error('Podaj długość i głębokość większą od zera.');
+      const wallId=Number(data.get('wallId'))||section.wallId;
+      M.moveCountertop(fields.length,room.drawing2d.walls.find(wall=>wall.id===wallId).length,'left',fields.along);
+    }
+    return fields;
+  }
+
   function read(draft,room,data){
     const M = FC.drawingSurfaces;
     const sections = readAllowances(draft,data).map((section,index)=>{
-      const fields = Object.fromEntries(M.keys.map(key=>[key,Number(data.get(key+index))]));
+      const fields=numericFields(M,draft,section,index,data,room);
       if(draft.kind==='countertop' && section.cabinetIds.length)fields.elevation=section.elevation;
       if(draft.kind==='side-filler'){
         const wallId=Number(data.get('wallId'))||section.wallId;
@@ -287,8 +428,21 @@
         fields.height=room.drawing2d.walls.find(row=>row.id===wallId)?.height||section.height;
         return {...section,...fields,wallId};
       }
-      const next={...section,...fields};
+      const next={...section,...fields,...(data.has('wallId')?{wallId:Number(data.get('wallId'))}:{})};
       if(draft.kind==='countertop'){
+        const pcv=JSON.parse(data.get('pcv'+index)||'{}');
+        if(Object.values(pcv).some(Boolean))next.pcv=pcv;
+        else delete next.pcv;
+        const obstacleId=data.get('window'+index);
+        if(obstacleId){
+          const cut={obstacleId,along:Number(data.get('notchAlong'+index)),width:Number(data.get('notchWidth'+index)),depth:Number(data.get('notchDepth'+index))};
+          const window=room.drawing2d.obstacles.find(row=>row.id===obstacleId&&row.kind==='window'&&row.wallId===next.wallId);
+          const start=next.along+cut.along;
+          if(!window||cut.along<=0||cut.width<=0||cut.along+cut.width>=next.length||cut.depth<=0||cut.depth>=next.depth
+             ||start+cut.width<=window.along||start>=window.along+window.width)
+            throw Error('Wcięcie musi leżeć przy wybranym oknie i mieścić się w odcinku blatu.');
+          next.windowCut=cut;
+        }else delete next.windowCut;
         const fixtures=readFixtures(data,index,next);
         if(fixtures)next.fixtures=fixtures;
         else delete next.fixtures;
@@ -305,13 +459,13 @@
       sections:M.withOffsets(draft.kind,room,sections,draft.plane,draft.sections)};
     if(next.connections){
       const resolved=FC.drawingCountertopJoints.resolve(next,room.drawing2d.walls);
-      next.connections=Object.fromEntries(resolved.joints.filter(joint=>next.connections[joint.id]).map(joint=>[joint.id,next.connections[joint.id]]));
+      next.connections=Object.fromEntries(Object.entries(next.connections).filter(([id,row])=>row.target||resolved.joints.some(joint=>joint.id===id)));
       if(!Object.keys(next.connections).length)delete next.connections;
     }
     return next;
   }
 
-  function jointForm(surface,joint,resolved,walls){
+  function jointForm(surface,joint,resolved,walls,preview=joint){
     const {node,submitBar}=FC.drawingEditorControls;
     const form=node('form',{'data-drawing-form':'counter-joint'});
     const fields=node('div',{class:'drawing2d-form-fields'});
@@ -327,11 +481,18 @@
     const choices=[['none','Tylko styk na rysunku'],['ready','Gotowe połączenie'],['workshop','Wykonujemy w warsztacie'],['site','Wykonujemy u klienta']];
     const legacy=surface.work?.joints||[];
     const hasMapping=legacy.length===resolved.joints.length;
-    const modes=Object.entries(FC.drawingCountertopJoints.modes).map(([key,label])=>{
+    const J=FC.drawingCountertopJoints;
+    const modes=Object.entries(J.modes).filter(([key])=>key===joint.mode||(J.isNew(key)&&(joint.angle||['butt','profile'].includes(key)))).map(([key,label])=>{
       const through=key==='left'?joint.first:key==='right'?joint.second:0;
       return [key,label+(through?' • pełny odcinek: '+wallName(through):'')];
     });
-    picker('mode','Przebieg styku',modes,joint.mode);
+    picker('mode','Metoda połączenia',modes,joint.mode);
+    picker('fitted','Blat wchodzący lub dopasowywany',[
+      ['first','Pierwszy · '+wallName(joint.first)],['second','Drugi · '+wallName(joint.second)]
+    ],joint.fitted);
+    FC.drawingEditorControls.field(fields,'Korekta do ROZRYSU','jointAdjustment',joint.adjustment,0);
+    if(preview.mode==='template')fields.append(node('p',{},'Wcinka montażowa 30 mm + frezowanie 30 mm + korekta '+preview.adjustment+' mm = '+(60+preview.adjustment)+' mm od prostego styku.'));
+    if(preview.mode==='profile')fields.append(node('p',{},'Listwa '+(preview.angle?'kątowa':'szczelinowa')+' • aluminium • blat '+preview.height+' mm'));
     const other=resolved.joints.filter(row=>row.id!==joint.id);
     const all=legacy.length&&!hasMapping?[joint,...other]:[joint];
     if(all.length>1)fields.append(node('p',{class:'drawing2d-form-note'},'Przypisz wykonanie do styków poniżej. Poprzednie wpisy miały tylko głębokość połączenia.'));
@@ -340,7 +501,7 @@
       picker('work-'+row.id,'Wykonanie • '+wallName(row.first)+' / '+wallName(row.second),choices,
         row.work||(hasMapping?legacy[index]?.work:null)||(row===joint?'workshop':'none'));
     }
-    fields.append(node('p',{'data-joint-length':''},'Długość styku '+Math.round(joint.length)+' mm'));
+    fields.append(node('p',{'data-joint-length':''},'Długość styku '+Math.round(preview.length)+' mm'));
     const footer=submitBar('Zapisz połączenie');
     footer.prepend(FC.drawingEditorControls.button('Anuluj','cancel-counter-joint'));
     form.append(fields,footer);
@@ -362,22 +523,47 @@
     const map={...surface.connections};
     for(const [index,row] of resolved.joints.entries()){
       const work=data.get('work-'+row.id);
-      if(work)map[row.id]={mode:row===joint?data.get('mode'):row.mode,work};
+      if(work)map[row.id]=row===joint?{...map[row.id],mode:data.get('mode'),work,
+        fitted:data.get('fitted')||row.fitted,adjustment:Number(data.get('jointAdjustment')??row.adjustment)}:{...map[row.id],mode:row.mode,work};
       else if(legacy.length===resolved.joints.length&&legacy[index])map[row.id]={mode:row.mode,work:legacy[index].work};
     }
     return {...surface,connections:map,...(surface.work?{work:{...surface.work,joints:[]}}:{})};
   }
 
   function findJoint(drawing,value){
-    const [surfaceId,id]=value.split('|');
+    const separator=value.indexOf('|'),surfaceId=value.slice(0,separator),id=value.slice(separator+1);
     const surface=drawing.surfaces?.find(row=>row.id===surfaceId);
-    return surface?jointContext(surface,id,drawing.walls):null;
+    return surface?jointContext(surface,id,drawing.walls,drawing.surfaces):null;
   }
 
-  function jointContext(surface,id,walls){
-    const resolved=FC.drawingCountertopJoints.resolve(surface,walls);
+  function jointContext(surface,id,walls,all=[surface]){
+    const surfaces=all.map(row=>row.id===surface.id?surface:row);
+    const resolved=FC.drawingCountertopJoints.resolve(surface,walls,surfaces);
     const joint=resolved.joints.find(row=>row.id===id);
-    return joint?{surface,joint,resolved}:null;
+    return joint?{surface,joint,resolved,surfaces}:null;
+  }
+
+  function updateJoint(context,drawing,data){
+    const {surface,joint,resolved}=context, J=FC.drawingCountertopJoints;
+    let next=readJoint(surface,joint,resolved,data), id=joint.id;
+    let all=drawing.surfaces.map(row=>row.id===next.id?next:row);
+    if(id.startsWith('with:')){
+      all=structuredClone(all);
+      next=all.find(row=>row.id===surface.id);
+      const other=all.find(row=>row.id===joint.secondSurface);
+      const first=next.sections[joint.firstIndex],second=other.sections[joint.secondIndex];
+      first.segmentId??='section_'+FC.utils.uid();second.segmentId??='section_'+FC.utils.uid();
+      id=J.externalKey(first.segmentId,other.id,second.segmentId);
+      next.connections[id]={...next.connections[joint.id],target:{first:first.segmentId,surface:other.id,second:second.segmentId}};
+      if(id!==joint.id)delete next.connections[joint.id];
+    }
+    const result=jointContext(next,id,drawing.walls,all);
+    const other=all.find(row=>row.id===joint.secondSurface);
+    if(!result?.resolved.valid||!J.resolve(other,drawing.walls,all).valid)
+      throw Error('Brakuje miejsca na połączenie przy podanych wymiarach blatu.');
+    if(result.joint.mode==='profile'&&(result.joint.height!==38||result.joint.length>920))
+      throw Error('Dostępna listwa pasuje do blatu 38 mm i styku do 920 mm.');
+    return result;
   }
 
   function editSections(draft,room,walls,form,wallId,remove,onComplete){
@@ -386,7 +572,7 @@
     draft.materialId=data.get('surfaceMaterial')||'';
     const M=FC.drawingSurfaces;
     const rows=readAllowances(draft,data).map((row,index)=>{
-      const section={...row,...Object.fromEntries(M.keys.map(key=>[key,Number(data.get(key+index))]))};
+      const section={...row,...numericFields(M,draft,row,index,data,room)};
       const fixtures=readFixtures(data,index,section,false);
       if(fixtures)section.fixtures=fixtures;
       else delete section.fixtures;
@@ -405,5 +591,5 @@
     onComplete?.();
   }
 
-  FC.drawingSurfaceControls = {create,edit,list,form,syncMaterial,setSupports,read,readAllowances,saveDraft,jointForm,readJoint,findJoint,jointContext,editSections};
+  FC.drawingSurfaceControls = {create,edit,list,form,syncMaterial,setSupports,resizeGeometry,read,readAllowances,saveDraft,jointForm,readJoint,findJoint,jointContext,updateJoint,editSections};
 })(window);

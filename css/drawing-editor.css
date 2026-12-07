@@ -141,7 +141,17 @@
 .drawing2d-surface.is-selected .drawing2d-surface-face { stroke-width: 3; stroke-dasharray: 6 2; }
 .drawing2d-surface.is-preview { opacity: .65; pointer-events: none; }
 .drawing2d-surface.is-preview .drawing2d-surface-face { stroke-dasharray: 6 4; pointer-events: none; }
-.drawing2d-surface-seam { stroke: #513717; stroke-width: 2; stroke-dasharray: 3 2; pointer-events: none; }
+.drawing2d-surface-seam { fill: none; stroke: #ae221d; stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.drawing2d-surface-seam.is-profile { stroke-width: 6; }
+.drawing2d-joint-hit { fill: none; }
+.drawing2d-counter-handles circle[data-counter-handle] { fill: #fff; stroke: #087e64; stroke-width: 3px; vector-effect: non-scaling-stroke; cursor: grab; touch-action: none; }
+.drawing2d-counter-snap { fill: #087e64; }
+.drawing2d-counter-pcv { width: min(94vw,40rem); }
+.drawing2d-counter-pcv form { display: grid; gap: .75rem; }
+.drawing2d-counter-pcv svg { width: 100%; max-height: 200px; }
+.drawing2d-counter-pcv label { display: block; padding: .3rem; }
+.drawing2d-pcv-edge { fill: none; stroke: #51666b; stroke-width: 10px; vector-effect: non-scaling-stroke; cursor: pointer; }
+.drawing2d-pcv-edge[aria-pressed="true"] { stroke: #107f60; }
 .drawing2d-joint-hit { stroke: transparent; stroke-width: 24; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
 [data-counter-joint]:focus .drawing2d-surface-seam { stroke: var(--drawing-line); stroke-width: 4; }
 .drawing2d-surface-size, .drawing2d-surface-cabinets { margin: 0; min-width: 0; padding: 8px; border: 1px solid var(--drawing-line); }

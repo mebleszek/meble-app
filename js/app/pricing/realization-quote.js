@@ -9,7 +9,7 @@
 
   function priced(id,quantity,defs,rates,extra={}){
     if(!(quantity>0)) return null;
-    const key='realization_'+id;
+    const key=id==='hob_mount'?id:'realization_'+id;
     const def=defs.get(key);
     if(!def || def.active===false) return null;
     const result=FC.laborCatalog.calculateDefinition(def,{quantity,hourlyRates:rates});
@@ -35,11 +35,11 @@
     if(units)addFacts(accessories,lighting.switch==='front'?'front_switch':lighting.switch==='integrated'?'integrated_switch':'switch',units);
   }
 
-  function surfaceFacts(total,accessories,surface,materialScope,room){
+  function surfaceFacts(total,accessories,surface,materialScope,room,resolved){
     if(['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(surface.kind))return;
     const work=surface.work||{glued:surface.kind==='wall',lighting:{enabled:surface.kind==='led'}};
     if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
-    const countertop=surface.kind==='countertop'?FC.drawingCountertopJoints?.resolve(surface,room.drawing2d?.walls):null;
+    const countertop=surface.kind==='countertop'?resolved:null;
     const sections=countertop?.pieces||surface.sections||[];
     const length=metre(sections.reduce((sum,row)=>sum+n(row.length),0));
     if(!(length>0))return;
@@ -48,15 +48,31 @@
     addFacts(total,'silicone',n(work.silicone));
     if(surface.kind==='countertop'){
       addFacts(total,'countertop',length);
-      const joints=surface.connections||countertop?.stepped
+      const J=FC.drawingCountertopJoints;
+      const walls=FC.drawingGeometry.walls(room.drawing2d);
+      for(const row of sections.filter(section=>section.pcv)){
+        const edges=J.pcvEdges(row,walls.find(wall=>wall.id===row.wallId));
+        addFacts(accessories,'counter_pcv',metre(Object.entries(edges).reduce((sum,[key,segments])=>sum+
+          (row.pcv[key]?segments.reduce((length,segment)=>length+J.lineLength(segment),0):0),0)));
+      }
+      const joints=Object.keys(surface.connections||{}).length||countertop?.stepped
         ? countertop?.joints.filter(joint=>joint.configured&&joint.work!=='none')||[]
         : work.joints||[];
       for(const joint of joints){
-        addFacts(total,'countertop_join');
-        if(joint.work==='ready') continue;
         const where=joint.work==='site'?'site':'workshop';
-        addFacts(total,'joint_prep_'+where);
-        addFacts(total,'joint_'+where);
+        if(joint.mode==='profile'){
+          if(joint.height!==38||joint.length>920)throw Error('DRAWING_COUNTERTOP_PROFILE_INVALID');
+          addFacts(total,'joint_profile');
+          addFacts(accessories,joint.angle?'counter_profile_angle':'counter_profile_straight');
+          continue;
+        }
+        const miter=joint.mode==='miter45';
+        addFacts(total,joint.mode==='butt'?'joint_butt':miter?'joint_miter':'countertop_join');
+        if(joint.work==='ready'&&joint.mode!=='butt')continue;
+        if(joint.mode!=='butt'){
+          addFacts(total,(miter?'miter':'joint')+'_prep_'+where);
+          addFacts(total,(miter?'miter':'joint')+'_'+where);
+        }
         addFacts(total,'bolt_'+where,Math.ceil(n(joint.length??joint.depth)/250));
       }
       if(templates)addFacts(total,'countertop_fit_prep');
@@ -66,6 +82,7 @@
       const sinkCuts=fixtures.filter(kind=>kind==='sink').length;
       addFacts(total,'appliance_cut',Math.max(n(work.sinkCuts),sinkCuts)+Math.max(n(work.hobCuts),fixtures.length-sinkCuts));
       addFacts(total,'sink',n(work.sinks));
+      addFacts(total,'gas_hob_mount',n(work.gasHobMounts));
       return;
     }
     if(work.glued){
@@ -169,13 +186,27 @@
     return required.map(([id,qty])=>{
       const item=catalog.find(row=>row.id==='hw_realization_'+id);
       if(!item || item.active===false || item.status==='inactive')throw Error('LF_REALIZATION_ACCESSORY_REQUIRED');
-      const unitPrice=round(n(item.purchasePriceGross)*(1+markup/100));
+      const countertopAccessory=id.startsWith('counter_');
+      const unitPrice=countertopAccessory?FC.hardwareCatalog.resolveQuotePrice(item):round(n(item.purchasePriceGross)*(1+markup/100));
       return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,unitPrice,total:round(qty*unitPrice),
         ...(item.purchasePriceGross!=null && item.purchasePriceGross!=='' && Number.isFinite(Number(item.purchasePriceGross))
           ? {purchaseGrossTotal:round(qty*Number(item.purchasePriceGross))} : {}),
         ...(Number.isFinite(item.vatRate)?{purchaseVat:item.vatRate}:{}),
-        note:'Katalog akcesoriów • narzut '+markup+'%'};
+        note:'Katalog akcesoriów • narzut '+(countertopAccessory?item.markupPercent:markup)+'%'};
     });
+  }
+
+  function gasReplacesCabinet(room,cabinet){
+    const drawing=room?.drawing2d;
+    const placement=drawing?.placements?.find(row=>row.cabinetId===cabinet.id);
+    const dimensions=placement&&FC.drawingGeometry?.size(cabinet,placement.rotation,room);
+    if(!dimensions)return false;
+    return (drawing.surfaces||[]).some(surface=>surface.work?.gasHobMounts>0&&surface.sections.some(section=>{
+      const gas=section.fixtures?.['gas-hob'];
+      if(!gas||section.wallId!==placement.wallId)return false;
+      const center=section.along+gas.along+gas.width/2;
+      return center>=placement.along&&center<placement.along+dimensions.span;
+    }));
   }
 
   function collect({selectedRooms,project,materialScope,materialLines=[],accessoryLines=[],accessoryCatalog,settings,services,transport,stock,toolsDaily}){
@@ -199,7 +230,15 @@
         addFacts(totals,'plinth_cut',n(finish.plinthCut));
         addFacts(totals,'silicone',n(finish.silicone));
       }
-      for(const surface of surfaces)surfaceFacts(totals,accessories,surface,materialScope,room);
+      const resolved=surfaces.length?FC.drawingCountertopJoints?.resolveAll(surfaces,room.drawing2d?.walls):null;
+      for(const surface of surfaces)surfaceFacts(totals,accessories,surface,materialScope,room,resolved?.get(surface.id));
+      if(materialScope?.includeCorpus!==false&&materialScope?.kind!=='material'){
+        const fromDrawing=surfaces.reduce((sum,row)=>sum+n(row.work?.hobMounts),0);
+        const rules=FC.laborApplianceRules;
+        const fromCabinets=cabinets.filter(cabinet=>rules?.isMountingEnabled(cabinet)&&rules.getApplianceForCabinet(cabinet)?.code==='hob'
+          &&!gasReplacesCabinet(room,cabinet)).length;
+        addFacts(totals,'hob_mount',Math.max(0,fromDrawing-fromCabinets));
+      }
       if(materialScope?.includeCorpus!==false && materialScope?.kind!=='material'){
         addFacts(totals,'wrap',cabinets.length);
         for(const cabinet of cabinets)cabinetLedFacts(totals,accessories,roomId,cabinet,room);
@@ -261,5 +300,5 @@
       accessoryLines,accessoryCatalog});
   }
 
-  FC.realizationQuote={collect,collectForActivities,ledParts};
+  FC.realizationQuote={collect,collectForActivities,ledParts,gasReplacesCabinet};
 })();

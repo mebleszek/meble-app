@@ -13,6 +13,7 @@
     const fastening=blend(surface.kind)?60:0, spare=blend(surface.kind)?50:0;
     const allowance=section.cutAllowance, nominal=installed.slice();
     nominal[surface.kind==='side-filler'?0:1]+=fastening+spare;
+    nominal[0]+=section.joinAllowance||0;
     const blank=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
     return {installed,blank,fastening,spare};
   }
@@ -21,7 +22,9 @@
     const result=[];
     for(const roomId of roomIds){
       const room=project?.[roomId];
-      for(const surface of room?.drawing2d?.surfaces||[]){
+      const surfaces=room?.drawing2d?.surfaces||[];
+      const resolvedById=FC.drawingCountertopJoints.resolveAll(surfaces,room?.drawing2d?.walls);
+      for(const surface of surfaces){
         const id=FC.drawingMaterials.reference(surface,room);
         if(!id&&(surface.kind==='countertop'||FC.drawingSurfaces.isFittingPart(surface.kind)||surface.sections?.some(row=>row.cutAllowance)))
           fail('DRAWING_MATERIAL_REQUIRED','Wybierz materiał formatki w RYSUNKU.');
@@ -32,7 +35,7 @@
         if(!(Number(item.sheetWidthMm)>0&&Number(item.sheetHeightMm)>0&&Number(item.thicknessMm)>0))
           fail('DRAWING_MATERIAL_FORMAT_REQUIRED','Uzupełnij format zakupu i grubość w cenniku dla '+FC.drawingMaterials.label(item)+'.');
         const countertop=surface.kind==='countertop',drawing=room.drawing2d;
-        const resolved=FC.drawingCountertopJoints.resolve(surface,drawing.walls);
+        const resolved=resolvedById.get(surface.id);
         if(!resolved.valid)fail('DRAWING_COUNTERTOP_CUT_INVALID','Sprawdź wymiary połączeń blatu w RYSUNKU.');
         const material=FC.catalogSelectors.findSheetMaterial(item.name)?.id===id?item.name:id;
         for(const [index,section] of resolved.pieces.entries()){

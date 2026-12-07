@@ -133,17 +133,20 @@
     ['along','inset','width','depth','confirmed']);
   const surfaceSection=shape({...fields('wallId length depth height',wallMeasure),
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),
-    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance,
-    fixtures:shape({sink:fixture,hob:fixture,'gas-hob':fixture})},
+    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance,segmentId:ident,
+    fixtures:shape({sink:fixture,hob:fixture,'gas-hob':fixture}),
+    pcv:shape({left:boolean,right:boolean,rear:boolean,front:boolean,joinStart:boolean,joinEnd:boolean}),
+    windowCut:shape({obstacleId:ident,along:wallOffset,width:wallMeasure,depth:wallMeasure},['obstacleId','along','width','depth'])},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
-    sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,silicone:numeric,lighting:led,
+    sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,hobMounts:count,gasHobMounts:count,silicone:numeric,lighting:led,
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
   });
   const surface=shape({id:ident,kind:oneOf(['countertop','led','wall','filler','side','panel','side-filler','top-filler','plinth','closing-side']),plane:oneOf(['horizontal','vertical']),
     sections:array(surfaceSection),work:surfaceWork,materialId:ident,frontClearanceMm:wallOffset,
-    connections:dict(shape({mode:oneOf(['left','right','miter']),work:oneOf(['ready','workshop','site','none'])},['mode','work']))},['id','kind','sections']);
+    connections:dict(shape({mode:oneOf(['left','right','miter','template','miter45','butt','profile']),work:oneOf(['ready','workshop','site','none']),
+      fitted:oneOf(['first','second']),adjustment:wallOffset,target:shape({first:ident,surface:ident,second:ident},['first','surface','second'])},['mode','work']))},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),
     walls:array(shape({...fields('id length height',wallMeasure),name:text},['id','length','height'])),
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3]),mirrored:boolean},
@@ -395,14 +398,27 @@
         const sections=new Set(surface.sections.map(section=>section.wallId));
         const pairs=new Set(value.walls.slice(1).filter((wall,index)=>sections.has(wall.id)&&sections.has(value.walls[index].id))
           .map(wall=>value.walls[value.walls.indexOf(wall)-1].id+'-'+wall.id));
-        if(surface.kind!=='countertop'||Object.keys(surface.connections).some(key=>!pairs.has(key)))fail('EXPORT_INVALID_REFERENCE',p);
+        const validConnection=([key,row])=>{
+          if(!row.target)return pairs.has(key);
+          const {first,surface:target,second}=row.target;
+          const other=(value.surfaces||[]).find(candidate=>candidate.id===target);
+          return surface.sections.some(section=>section.segmentId===first)&&other?.kind==='countertop'&&other.sections.some(section=>section.segmentId===second)&&
+            (other!==surface||first!==second)&&key==='with:'+first+':'+target+':'+second;
+        };
+        if(surface.kind!=='countertop'||!Object.entries(surface.connections).every(validConnection))fail('EXPORT_INVALID_REFERENCE',p);
       }
       unique(surface.sections.flatMap(section=>section.cabinetIds),p);
+      unique(surface.sections.flatMap(section=>section.segmentId?[section.segmentId]:[]),p);
       for(const section of surface.sections){
         if(!walls.has(section.wallId)||section.cabinetIds.some(id=>!cabinets.has(id))
           ||!!section.offsets!==!!section.cabinetIds.length)fail('EXPORT_INVALID_REFERENCE',p);
         if(surface.kind==='side-filler'&&(section.elevation!==0||section.height!==value.walls.find(row=>row.id===section.wallId).height))bad(p);
         if(![section.along+section.length,section.inset+section.depth,section.elevation+section.height].every(Number.isSafeInteger))bad(p);
+        if((section.pcv||section.windowCut)&&surface.kind!=='countertop')bad(p);
+        if(section.windowCut){
+          const cut=section.windowCut;
+          if(cut.along<=0||cut.along+cut.width>=section.length||cut.depth>=section.depth)bad(p);
+        }
         if(section.fixtures&&(surface.kind!=='countertop'||section.fixtures.hob&&section.fixtures['gas-hob']))bad(p);
         for(const row of Object.values(section.fixtures||{})){
           if(!Number.isSafeInteger(row.along+row.width)||!Number.isSafeInteger(row.inset+row.depth))bad(p);

@@ -11,7 +11,7 @@ const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrate
  ||/^hw_rik_pb_0fpo18_\d+$/.test(id)
  ||/^hw_(?:bimeb|mf)_rejs_th03_\d{4}_(?:01|05)_\d{3}$/.test(id)
  ||/^hw_(?:wip_drawer_320[mkhn]\d+(?:c15)?_(?:white|grey)|bimeb_pk_p_h45_\d+_gx)$/.test(id)
- ||['hw_realization_silicone','hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'].includes(id);
+ ||['hw_realization_silicone','hw_realization_counter_pcv','hw_realization_counter_profile_angle','hw_realization_counter_profile_straight','hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'].includes(id);
 const material=id=>/^m_drawer_bottom_(?:10|16)_(?:white|grey)$/.test(id);
 const support=id=>/^hw_bivert_axilo_(?:60|80|100|125|150|180|200)$/.test(id)||/^hw_bivert_camar806_(?:left|right|cover_left|cover_right)$/.test(id)||/^hw_schach_camar816_(?:left|right|cover_white)$/.test(id)||['hw_bivert_cargo_51262','hw_bivert_cargo_51264'].includes(id);
 const hinge=id=>/^hw_bivert_blum_(?:71t3550_173l6100|70t3550|71t3750|70t3750|71t7550|70t7550|173l6100)$/.test(id);
@@ -75,7 +75,7 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
  }
  // Replace only the exact published starter rows. Manual values (including
  // zero), custom supplier rows, names, notes and deletion remain authoritative.
- for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']]]){
+ for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']],['labor',['realization_sink']]]){
   for(const id of ids){
    const index=current[domain].findIndex(row=>row.id===id);
    const fresh=candidate[domain].find(row=>row.id===id);
@@ -85,6 +85,8 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
     delete previous.purchasePrice;
     if(existing.priceUserEditedAt==='')previous.priceUserEditedAt='';
     if(id==='m4'){previous.manufacturer='Start';previous.note='Cena startowa za m² pleców.';}
+   }else if(domain==='labor'){
+    previous.timeBlockHours=0.5;
    }else{
     const symbol=id==='hw_realization_strip'?'REALIZATION-STRIP':'REALIZATION-PROFILE';
     Object.assign(previous,{symbol,manufacturer:'',supplierId:'local',priceSource:'Hurtownia lokalna',note:'',

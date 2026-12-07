@@ -140,19 +140,60 @@
 
   function carryFixtures(before,after){
     const assigned=new Set();
-    for(const section of before.filter(row=>row.fixtures)){
+    for(const section of before.filter(row=>row.fixtures||row.pcv||row.windowCut||row.segmentId)){
       const candidates=after.filter(row=>row.wallId===section.wallId
         && (section.cabinetIds.length?row.cabinetIds.some(id=>section.cabinetIds.includes(id)):row.cabinetIds.length===0));
       const match=candidates.length===1?candidates[0]:null;
       if(!match||assigned.has(match))return false;
-      match.fixtures=structuredClone(section.fixtures);
+      for(const field of ['fixtures','pcv','windowCut','segmentId'])if(section[field])match[field]=structuredClone(section[field]);
       assigned.add(match);
     }
     return true;
   }
 
+  function millimeterExpression(value){
+    const source=String(value).trim();
+    if(!/^\d+(?:[,.]\d+)?\s*(?:mm|cm)?(?:\s*\+\s*\d+(?:[,.]\d+)?\s*(?:mm|cm)?)*$/i.test(source))
+      throw Error('Wpisz wymiar w milimetrach lub sumę wymiarów, np. 386 mm + 0,8 cm + 3 cm.');
+    const sum=source.split('+').reduce((total,term)=>total+Number.parseFloat(term.trim().replace(',','.'))*(/cm\s*$/i.test(term)?10:1),0);
+    if(!Number.isSafeInteger(Math.round(sum))||Math.abs(sum-Math.round(sum))>1e-8)throw Error('Wynik musi być w pełnych milimetrach.');
+    return Math.round(sum);
+  }
+
+  function moveCountertop(length,wallLength,edge,distance){
+    const along=edge==='right'?wallLength-length-distance:distance;
+    if(along<0||along+length>wallLength)throw Error('Odcinek blatu musi mieścić się na ścianie.');
+    return {along,right:wallLength-along-length};
+  }
+
+  function fitCountertopDepth(item,rear,overhang){
+    const G=FC.drawingGeometry;
+    const front=Math.max(...(item.shape?.outline||[
+      G.toPlan(item.wall,item.p.along,item.p.inset+item.dimensions.depth)
+    ]).map(point=>G.fromPlan(item.wall,point).inset));
+    const depth=front+overhang-rear;
+    if(!Number.isSafeInteger(depth)||depth<=0)throw Error('Przednia krawędź blatu musi znajdować się przed tylną.');
+    return depth;
+  }
+
   function fitsFixture(row,section,piece=section){
-    const along=section.along+row.along,back=section.inset+row.inset-piece.inset;
+    const along=section.along+row.along,absoluteInset=section.inset+row.inset,back=absoluteInset-piece.inset;
+    if(piece.installedEdges){
+      const vertices=Object.values(piece.installedEdges).flatMap(points=>points.slice(0,-1));
+      const contains=(x,y)=>{
+        let inside=false;
+        for(const [index,[a,b]] of vertices.entries()){
+          const [c,d]=vertices[(index+1)%vertices.length];
+          const cross=(x-a)*(d-b)-(y-b)*(c-a);
+          if(cross===0&&x>=Math.min(a,c)&&x<=Math.max(a,c)&&y>=Math.min(b,d)&&y<=Math.max(b,d))return true;
+          if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)inside=!inside;
+        }
+        return inside;
+      };
+      const right=along+row.width,front=absoluteInset+row.depth;
+      return [along,right].every(x=>[absoluteInset,front].every(y=>contains(x,y)))&&
+        !vertices.some(([x,y])=>x>along&&x<right&&y>absoluteInset&&y<front);
+    }
     const far=(back+row.depth)/piece.depth;
     return back>=0&&far<=1&&along>=piece.along+far*(piece.frontStart||0)
       && along+row.width<=piece.along+piece.length-far*(piece.frontEnd||0);
@@ -169,9 +210,9 @@
     return Math.max(start,Math.min(a.along,b.along))<Math.min(end,Math.max(a.along,b.along));
   }
 
-  function countertopWarnings(surface,walls,items,obstacles){
+  function countertopWarnings(surface,walls,items,obstacles,all){
     const G=FC.drawingGeometry, warnings=[];
-    const pieces=FC.drawingCountertopJoints.resolve(surface,walls).pieces;
+    const pieces=FC.drawingCountertopJoints.resolve(surface,walls,all).pieces;
     for(const [index,section] of pieces.entries()){
       const wall=walls.find(row=>row.id===section.wallId);
       if(!wall)continue;
@@ -339,5 +380,17 @@
     });
   }
 
-  FC.drawingSurfaces = {names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies,fitsFixture,countertopWarnings};
+  function pruneConnections(drawing){
+    const surfaces=drawing.surfaces||[];
+    if(!surfaces.some(surface=>Object.values(surface.connections||{}).some(row=>row.target)))return drawing;
+    return {...drawing,surfaces:surfaces.map(surface=>{
+      if(!surface.connections)return surface;
+      const connections=Object.fromEntries(Object.entries(surface.connections).filter(([,row])=>!row.target||
+        surface.sections.some(section=>section.segmentId===row.target.first)&&surfaces.find(other=>other.id===row.target.surface)
+          ?.sections.some(section=>section.segmentId===row.target.second)));
+      return {...surface,connections};
+    })};
+  }
+
+  FC.drawingSurfaces = {pruneConnections,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
 })(window);

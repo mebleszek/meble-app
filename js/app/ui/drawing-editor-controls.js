@@ -2,7 +2,7 @@
   'use strict';
   const FC = root.FC = root.FC || {}, doc = root.document;
   const layers = {lower:'Dolne szafki',upper:'Górne szafki',module:'Moduły',countertop:'Blaty',
-    led:'LED-y',wall:'Panele',finishes:'Cokoły, blendy i boki',dimensions:'Wymiary'};
+    led:'LED-y',wall:'Panele',finishes:'Cokoły, blendy i boki',dimensions:'Wymiary',numbers:'Numeracja szafek'};
   const cabinetLayer = cabinet=>cabinet.type==='moduł'?'module':cabinet.type==='wisząca'?'upper':'lower';
   function node(tag,attrs={},text){
     const element = doc.createElement(tag);
@@ -89,7 +89,7 @@
   function changeView(state,value,keepForm){
     state.view=Number(value);
     if(state.view)state.wall=state.view;
-    if(!keepForm)Object.assign(state,{selected:null,wallForm:null,wallDraft:null,obstacle:null,surface:null});
+    if(!keepForm)Object.assign(state,{selected:null,wallForm:null,wallDraft:null,obstacle:null,surface:null,resizeCounter:false});
     state.camera=null;
   }
 
