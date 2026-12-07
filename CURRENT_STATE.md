@@ -6,6 +6,8 @@ Przy tym samym układzie blatów skos 45° zwiększał ilość „Montaż gotowe
 
 Celowany test odtworzył 4,03 m zamiast 4,00 m dla wcinki i sprawdza tę samą ilość oraz wartość montażu dla wszystkich czterech metod. Pokrycie obejmuje również różne głębokości i zachodzące na siebie odcinki, a wcześniejsze asercje kosztów połączeń, długości linii, PCV i formatek nadal obowiązują. W AGENTS.md zapisano zgodę i procedurę zwykłego logowania na Windows.
 
+Pierwszy [Preflight PR #212](https://github.com/mebleszek/meble-app/actions/runs/47943326475) wykazał rozbieżność wersji skryptu pomiędzy wejściem aplikacji, stroną testową i rejestrem przypiętych wersji. Wszystkie trzy miejsca wskazują teraz obie nowe wersje, a kontrole nadal porównują dokładne wartości.
+
 ## 07.12.2026 — blaty, połączenia i listy szafek w Rysunku
 
 Rysunek filtruje listy szafek i podpór według ściany oraz warstw. Numeracja pokazuje numery z listy projektu. Po zaznaczeniu podpory panel zachowuje pozycję. Właściwości odcinka pokazują oba odsunięcia od końców ściany oraz przyjmują sumy wymiarów w mm i cm. Dopasowanie głębokości bierze położenie korpusu przed frontem, np. 386 + 30 + 8 = 424 mm. Uchwyty są włączane osobno dla edytowanego blatu.
