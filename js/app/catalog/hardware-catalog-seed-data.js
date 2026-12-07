@@ -26,7 +26,7 @@
   }
 
   const ACCESSORY_SEEDS = [
-    seed({id:'hw_realization_counter_pcv',name:'PCV blat',hardwareUnit:'mb',hardwareCategory:'Drobnica',
+    seed({id:'hw_realization_counter_pcv',manufacturer:'Bez marki',name:'PCV blat',hardwareUnit:'mb',hardwareCategory:'Drobnica',
       supplierId:'local',quoteBase:'purchaseGross',catalogPriceGross:5,purchasePriceGross:5,markupPercent:500,
       priceUpdatedAt:'2026-12-07',priceSource:'Stawki właściciela'}),
     seed({id:'hw_realization_counter_profile_angle',manufacturer:'Folmag',name:'Listwa aluminiowa kątowa do blatu 38 mm, 920 mm',

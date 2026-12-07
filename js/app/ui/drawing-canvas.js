@@ -232,13 +232,19 @@
         handle.addEventListener('pointerdown',event=>{
           if(event.button!==0||!event.isPrimary)return;
           event.stopPropagation();
+          event.preventDefault();
           const inverse=canvas.getScreenCTM()?.inverse();
           if(!inverse)return;
-          drag={id:event.pointerId,inverse};
+          drag={id:event.pointerId,inverse,events:new AbortController()};
+          const options={capture:true,signal:drag.events.signal};
+          root.addEventListener('pointermove',move,options);
+          root.addEventListener('pointerup',finish,options);
+          root.addEventListener('pointercancel',finish,options);
           handle.setPointerCapture(event.pointerId);
         });
-        handle.addEventListener('pointermove',event=>{
+        function move(event){
           if(drag?.id!==event.pointerId)return;
+          if(!canvas.isConnected){finish(event);return;}
           event.stopPropagation();
           const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(drag.inverse);
           const local=visibleWall?{along:point.x,inset:y}:G.fromPlan(wall,point);
@@ -266,19 +272,16 @@
           }
           label(guide,(fixed.x+moving.x)/2,(fixed.y+moving.y)/2-52,(axis?next.depth:next.length)+' mm');
           handle.setAttribute('cx',moving.x);handle.setAttribute('cy',moving.y);
-        });
-        handle.addEventListener('pointerup',event=>{
+        }
+        function finish(event){
           if(drag?.id!==event.pointerId)return;
           event.stopPropagation();
-          const next=drag.next;
-          drag=null;
-          if(next)save(index,next);
-        });
-        for(const type of ['pointercancel','lostpointercapture'])handle.addEventListener(type,()=>{
-          drag=null;
+          const {events,next}=drag;
+          drag=null;events.abort();
           group.querySelector('.drawing2d-counter-guide')?.remove();
           handle.setAttribute('cx',p.x);handle.setAttribute('cy',p.y);
-        });
+          if(next&&event.type==='pointerup'&&canvas.isConnected)save(index,next);
+        }
       }
     }
   }

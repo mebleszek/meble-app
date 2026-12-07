@@ -297,6 +297,11 @@ test('countertop dimensions, connected blanks, PCV and work share the installed 
  for(const [id,qty,hours] of [['realization_appliance_cut',2,1],['realization_sink',1,1],['hob_mount',1,0.5],['realization_gas_hob_mount',1,1]]){
    const line=job.work.find(row=>row.id===id);assert.equal(line.qty,qty);assert.equal(line.hours,hours);
  }
+ const shiftedA={...first,sections:[{...first.sections[0],length:2370,inset:20}]};
+ const shiftedB={...second,sections:[{...second.sections[0],along:620,inset:30}]};
+ const shifted=J.resolveAll([shiftedA,shiftedB],walls);
+ assert.equal(shifted.get('first').joints[0].length,600);
+ assert.equal(shifted.get('second').pieces[0].along,620);
  const otherLevel={...second,sections:[{...second.sections[0],elevation:800}]};
  assert.equal(J.resolveAll([first,otherLevel],walls).get('first').joints.length,0);
 });

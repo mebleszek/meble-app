@@ -517,6 +517,20 @@ async function main(){
    await fill(surfaceForm+' [name=right0]','9999');assert.equal(await formValue('right0'),'300');
    await fill(surfaceForm+' [name=depth0]','386 mm + 0,8 cm + 3 cm');assert.equal(await formValue('depth0'),'424');
    await tap(surfaceForm+' [data-counter-resize]');assert.ok(await browser.evaluate('document.querySelectorAll("[data-counter-handle]").length>=3'));
+   {
+    await tap('.drawing2d-menu summary[aria-label="Przyciąganie"]');await tap(action('snap','off'));
+    await browser.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+    const selector='[data-counter-handle="right"]',origin=await waitForGesturePoint(browser.evaluate,selector,{stable:true});
+    const scale=await browser.evaluate('document.querySelector(".drawing2d-canvas").getScreenCTM().a');
+    const beforeLength=Number(await formValue('length0')),anchor=await formValue('along0');
+    await browser.send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...origin});
+    const end={x:origin.x+Math.round(scale*50),y:origin.y};
+    await browser.send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...end});
+    assert.match(await browser.evaluate('document.querySelector(".drawing2d-counter-guide")?.textContent||""'),/mm/);
+    await browser.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...end});
+    assert.equal(await formValue('along0'),anchor);
+    assert.ok(Math.abs(Number(await formValue('length0'))-beforeLength-50)<7,'Dragging the right handle preserves the left edge');
+   }
    await tap(action('counter-pcv',0));
    await until('document.querySelector(".drawing2d-counter-pcv")?.open');
    await tap('.drawing2d-counter-pcv fieldset label:first-of-type input');

@@ -6,6 +6,8 @@ Rysunek filtruje listy szafek i podpór według ściany oraz warstw. Numeracja p
 
 Styk równych poziomów można skonfigurować także między osobnymi blatami. Długość linii montażowej wyznacza liczbę gniazd. Rozrys dostaje zapasy technologiczne i korektę, a PCV korzysta z osobnych krawędzi gotowego obrysu. W wycenie listwa z silikonowaniem ma 30 minut bez gniazd, styk ma 30 minut i osobno gniazda, a skos i wcinka korzystają z tych samych norm startowych. Zlew oraz płyta gazowa mają po 60 minut osadzenia, elektryczna korzysta z dotychczasowej normy 30 minut. Wcięcie przy oknie wymaga wskazania okna i wymiarów w Rysunku. Dotychczasowy opis szablonu pojawia się przy zaznaczonym blacie i nadal nalicza pracę.
 
+Pierwszy Preflight PR #211 ujawnił dwa przestarzałe oczekiwania liczby pozycji oraz błąd importu nowego PCV bez pola producenta. Testy liczą również dokładnie nową grupę, a PCV zapisuje się z oznaczeniem „Bez marki”. Próba wskaźnikiem w Chrome na Windows potwierdziła ruch prawego uchwytu o 50 mm przy nieruchomym lewym końcu po poprawieniu obsługi ruchu wychodzącego poza uchwyt.
+
 Celowane testy potwierdziły milimetry i dopasowanie 424 mm, cztery metody styku, dwa poziomy bez połączenia, rozkrój mierzony przed docinką, długości PCV i naliczenia robocizny. Cennik dodaje nowe pozycje i aktualizuje normę zlewu wyłącznie dla zgodnej fabrycznej wersji; własne zmiany i zapisane oferty zachowują dotychczasowe wartości.
 
 ## 06.12.2026 — kompaktowy nagłówek Rysunku na wszystkich ekranach

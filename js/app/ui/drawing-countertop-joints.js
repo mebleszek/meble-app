@@ -11,18 +11,19 @@
   const equalLevel=(a,b)=>a.elevation===b.elevation&&a.height===b.height;
 
   function cornerMatch(a,b,wall){
-    return !a.inset&&!b.inset
-      &&[wall.length,wall.length-b.depth].includes(endOf(a))&&[0,a.depth].includes(b.along)
-      &&a.along<wall.length-b.depth&&endOf(b)>a.depth;
+    const outside=wall.length-b.inset, inside=outside-b.depth, front=a.inset+a.depth;
+    return [outside,inside].includes(endOf(a))&&[a.inset,front].includes(b.along)
+      &&a.along<inside&&endOf(b)>front;
   }
 
   function corner(first,second,wall,next,choice){
     const a=first.section,b=second.section,G=FC.drawingGeometry;
-    const fallback=b.along===0&&endOf(a)<wall.length?'right':'left';
+    const outsideEnd=wall.length-b.inset;
+    const fallback=b.along===a.inset&&endOf(a)<outsideEnd?'right':'left';
     const mode=modes[choice?.mode]?choice.mode:fallback;
     const fitted=choice?.fitted??(fallback==='left'?'second':'first');
     const reachesFirst=mode==='left'||['butt','profile','template'].includes(mode)&&fitted==='second';
-    const point=(x,y)=>G.toPlan(wall,wall.length+x,y);
+    const point=(x,y)=>G.toPlan(wall,outsideEnd+x,a.inset+y);
     const inner=point(-b.depth,a.depth);
     let seam, firstLine, secondLine, added=0;
     if(mode==='miter'||mode==='miter45'){
@@ -97,9 +98,10 @@
       const details=atCorner?corner(first,second,wall,next,choice):straight(first,second,wall,choice);
       if(!details)continue;
       if(!choice&&!internal&&atCorner){
-        const physicallyTouch=endOf(first.section)===wall.length&&second.section.along===first.section.depth
-          ||endOf(first.section)===wall.length-second.section.depth&&second.section.along===0;
-        const overlap=endOf(first.section)===wall.length&&second.section.along===0;
+        const a=first.section,b=second.section,outside=wall.length-b.inset;
+        const physicallyTouch=endOf(a)===outside&&b.along===a.inset+a.depth
+          ||endOf(a)===outside-b.depth&&b.along===a.inset;
+        const overlap=endOf(a)===outside&&b.along===a.inset;
         if(!physicallyTouch&&!overlap)continue;
       }
       const a=pieces.get(first.surface)[first.index], b=pieces.get(second.surface)[second.index];
