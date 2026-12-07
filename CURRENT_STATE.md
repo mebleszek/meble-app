@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 08.12.2026 — naliczanie montażu gotowych blatów
+
+Przy tym samym układzie blatów skos 45° zwiększał ilość „Montaż gotowego blatu”, bo wycena sumowała najdłuższe boki formatek. Montaż korzysta teraz z długości prostych odcinków z narożnikiem policzonym raz. Cztery metody połączenia nadal mają własne pozycje robocizny. Długość styku nadal wyznacza liczbę gniazd, a ROZRYS korzysta z gotowego obrysu i naddatków. Zapisane wyceny nie są przeliczane.
+
+Celowany test odtworzył 4,03 m zamiast 4,00 m dla wcinki i sprawdza tę samą ilość oraz wartość montażu dla wszystkich czterech metod. Pokrycie obejmuje również różne głębokości i zachodzące na siebie odcinki, a wcześniejsze asercje kosztów połączeń, długości linii, PCV i formatek nadal obowiązują. W AGENTS.md zapisano zgodę i procedurę zwykłego logowania na Windows.
+
 ## 07.12.2026 — blaty, połączenia i listy szafek w Rysunku
 
 Rysunek filtruje listy szafek i podpór według ściany oraz warstw. Numeracja pokazuje numery z listy projektu. Po zaznaczeniu podpory panel zachowuje pozycję. Właściwości odcinka pokazują oba odsunięcia od końców ściany oraz przyjmują sumy wymiarów w mm i cm. Dopasowanie głębokości bierze położenie korpusu przed frontem, np. 386 + 30 + 8 = 424 mm. Uchwyty są włączane osobno dla edytowanego blatu.

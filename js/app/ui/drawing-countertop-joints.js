@@ -20,6 +20,10 @@
     const a=first.section,b=second.section,G=FC.drawingGeometry;
     const outsideEnd=wall.length-b.inset;
     const fallback=b.along===a.inset&&endOf(a)<outsideEnd?'right':'left';
+    // Measure installation on the original rectangular run, with the corner counted once.
+    const mountingOffsets=fallback==='left'
+      ? [outsideEnd-endOf(a),b.along-(a.inset+a.depth)]
+      : [outsideEnd-b.depth-endOf(a),b.along-a.inset];
     const mode=modes[choice?.mode]?choice.mode:fallback;
     const fitted=choice?.fitted??(fallback==='left'?'second':'first');
     const reachesFirst=mode==='left'||['butt','profile','template'].includes(mode)&&fitted==='second';
@@ -51,7 +55,7 @@
     }
     // End paths run from the back to the front for both pieces.
     const aPath=local(firstLine,wall),bPath=local(secondLine.slice().reverse(),next);
-    return {mode,fitted,seam,paths:[aPath,bPath],entry:added,angle:true,
+    return {mode,fitted,seam,paths:[aPath,bPath],mountingOffsets,entry:added,angle:true,
       adjustment:choice?.adjustment??20,height:a.height};
   }
 
@@ -73,7 +77,7 @@
     const pieces=new Map(), jointLists=new Map(), rows=[];
     for(const surface of surfaces){
       jointLists.set(surface,[]);
-      pieces.set(surface,(surface.sections||[]).map(section=>({...section,frontStart:0,frontEnd:0})));
+      pieces.set(surface,(surface.sections||[]).map(section=>({...section,frontStart:0,frontEnd:0,mountingLength:section.length})));
       if(surface.kind==='countertop')(surface.sections||[]).forEach((section,index)=>rows.push({surface,section,index}));
     }
     const candidates=[];
@@ -105,8 +109,10 @@
         if(!physicallyTouch&&!overlap)continue;
       }
       const a=pieces.get(first.surface)[first.index], b=pieces.get(second.surface)[second.index];
-      if(details.paths){
-        a.endPath=details.paths[0];b.startPath=details.paths[1];
+      const {paths,mountingOffsets,...fact}=details;
+      if(paths){
+        a.endPath=paths[0];b.startPath=paths[1];
+        a.mountingLength+=mountingOffsets[0];b.mountingLength+=mountingOffsets[1];
       }
       a.joinEnd=details.seam;b.joinStart=details.seam;
       for(const [which,piece] of [['first',a],['second',b]]){
@@ -115,7 +121,6 @@
           piece.joinAllowance=(piece.joinAllowance||0)+extra;
         }
       }
-      const {paths,...fact}=details;
       jointLists.get(first.surface).push({...fact,id,configured:!!choice,work:choice?.work,first:wall.id,second:second.section.wallId,
         firstIndex:first.index,secondIndex:second.index,secondSurface:second.surface.id,
         outer:details.seam[0],inner:details.seam.at(-1),length:lineLength(details.seam)});
