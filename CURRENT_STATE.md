@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 08.12.2026 — podgląd 3D RYSUNKU
+
+Zakładka 3D wyświetla przestrzenną geometrię obecnego pomieszczenia w WebGL. Pokazuje ściany z otworami, szafki z frontami, blaty z obrysem połączeń, wyposażenie blatów i panele. Ściany od strony kamery ustępują, aby odsłonić wnętrze. Widok ma obrót, przesuwanie, przybliżanie i reset kamery. Działa na danych projektu bez oddzielnego zapisu. Brak WebGL pozostawia rzut i elewacje dostępne.
+
+Na Windows potwierdzono logowanie ze zwykłego Chrome po przeniesieniu okna wyboru zapamiętanego konta Google na wierzch. Przebieg jest opisany w AGENTS.md.
+
+Celowany test pełnej ścieżki Rysunku w Chrome na Windows potwierdził renderowanie trójkątów sceny, zmianę kamery przy obrocie, powiększeniu i przesunięciu, reset do początkowych parametrów oraz identyczny stan zapisanego projektu po powrocie do rzutu. Otwarty formularz 2D zachowuje wpis po powrocie z 3D. Scenariusz używał syntetycznego projektu i działania bez sieci.
+
 ## 08.12.2026 — naliczanie montażu gotowych blatów
 
 Przy tym samym układzie blatów skos 45° zwiększał ilość „Montaż gotowego blatu”, bo wycena sumowała najdłuższe boki formatek. Montaż korzysta teraz z długości prostych odcinków z narożnikiem policzonym raz. Cztery metody połączenia nadal mają własne pozycje robocizny. Długość styku nadal wyznacza liczbę gniazd, a ROZRYS korzysta z gotowego obrysu i naddatków. Zapisane wyceny nie są przeliczane.

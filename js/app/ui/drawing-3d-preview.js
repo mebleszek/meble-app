@@ -1,0 +1,188 @@
+(function(root){
+  'use strict';
+  const FC=root.FC=root.FC||{};
+  const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+  const add=(a,b)=>a.map((n,i)=>n+b[i]);
+  const sub=(a,b)=>a.map((n,i)=>n-b[i]);
+  const dot=(a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
+  const defaults={yaw:.52,pitch:.65,zoom:1,offset:[0,0,0]};
+  const instructions='Przeciągnij, aby obrócić. Użyj kółka lub dwóch palców, aby przybliżyć.';
+
+  const vertexSource=`
+    attribute vec3 position;
+    attribute vec3 color;
+    uniform vec3 eye, right, up, forward;
+    uniform vec4 projection;
+    varying vec3 tint;
+    void main() {
+      vec3 point = position - eye;
+      float depth = dot(point, forward);
+      gl_Position = vec4(dot(point, right) * projection.x, dot(point, up) * projection.y,
+        depth * projection.z + projection.w, depth);
+      tint = color;
+    }`;
+  const fragmentSource=`
+    precision mediump float;
+    varying vec3 tint;
+    void main() { gl_FragColor = vec4(tint, 1.0); }`;
+
+  function program(gl){
+    const result=gl.createProgram();
+    for(const [kind,source] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragmentSource]]){
+      const shader=gl.createShader(kind);
+      gl.shaderSource(shader,source);
+      gl.compileShader(shader);
+      if(gl.getShaderParameter(shader,gl.COMPILE_STATUS))gl.attachShader(result,shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(result);
+    if(gl.getProgramParameter(result,gl.LINK_STATUS))return result;
+    gl.deleteProgram(result);
+    return null;
+  }
+
+  function painting(gl,canvas,scene){
+    const pipeline=program(gl);
+    if(!pipeline)return null;
+    gl.useProgram(pipeline);
+    const position=gl.getAttribLocation(pipeline,'position'),color=gl.getAttribLocation(pipeline,'color');
+    const uniforms=Object.fromEntries(['eye','right','up','forward','projection'].map(key=>[key,gl.getUniformLocation(pipeline,key)]));
+    function upload(mesh){
+      const buffer=gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
+      return {buffer,count:mesh.length/6};
+    }
+    const model=upload(scene.mesh), walls=scene.wallMeshes.map(w=>({...w,...upload(w.mesh)}));
+    gl.enable(gl.DEPTH_TEST);
+    gl.enableVertexAttribArray(position);
+    gl.enableVertexAttribArray(color);
+    function drawBatch({buffer,count}){
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.vertexAttribPointer(position,3,gl.FLOAT,false,24,0);
+      gl.vertexAttribPointer(color,3,gl.FLOAT,false,24,12);
+      gl.drawArrays(gl.TRIANGLES,0,count);
+    }
+    function draw({eye,right,up,forward,focal,aspect}){
+      const near=Math.max(1,scene.span/400),far=scene.span*20;
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.clearColor(.94,.96,.96,1);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      for(const [name,value] of Object.entries({eye,right,up,forward}))gl.uniform3fv(uniforms[name],value);
+      gl.uniform4f(uniforms.projection,focal/aspect,focal,(far+near)/(far-near),-2*far*near/(far-near));
+      drawBatch(model);
+      for(const wall of walls)if(dot(sub(eye,wall.origin),wall.normal)>0)drawBatch(wall);
+    }
+    return {draw,dispose(){
+      for(const {buffer} of [model,...walls])gl.deleteBuffer(buffer);
+      gl.deleteProgram(pipeline);
+    }};
+  }
+
+  function mount(host,options,pose){
+    const {node}=FC.drawingEditorControls;
+    const section=node('section',{class:'drawing-3d','aria-label':'Podgląd 3D'});
+    host.append(section);
+    const note=text=>section.append(node('p',{class:'drawing-3d-message',role:'status'},text));
+    if(!options.walls.length){
+      note('Dodaj ścianę na rzucie, aby zobaczyć pomieszczenie w 3D.');
+      return {dispose:()=>section.remove()};
+    }
+    const canvas=node('canvas',{class:'drawing-3d-canvas',tabindex:'0','aria-label':'Model 3D pomieszczenia','aria-describedby':'drawing-3d-help'});
+    const gl=canvas.getContext('webgl',{alpha:false,antialias:true});
+    const scene=gl&&FC.drawing3dScene.build(options);
+    let painter=gl&&painting(gl,canvas,scene);
+    if(!painter){
+      note('Podgląd 3D wymaga WebGL. Rzut z góry i widoki ścian są dostępne.');
+      return {dispose:()=>section.remove()};
+    }
+    const tools=node('div',{class:'drawing-3d-controls','aria-label':'Sterowanie widokiem 3D'});
+    const help=node('p',{id:'drawing-3d-help',class:'drawing-3d-help'},instructions);
+    const reset=()=>{Object.assign(pose,defaults);frame();};
+    Object.assign(pose,{...defaults,...pose});
+    const makeButton=(label,action,ariaLabel=label)=>{
+      const button=node('button',{type:'button','aria-label':ariaLabel},label);
+      button.addEventListener('click',action);tools.append(button);return button;
+    };
+    makeButton('−',()=>zoom(.83),'Pomniejsz 3D');
+    makeButton('+',()=>zoom(1.2),'Powiększ 3D');
+    makeButton('Dopasuj',reset,'Dopasuj widok 3D');
+    const panToggle=makeButton('Przesuń',()=>panToggle.setAttribute('aria-pressed',String(!panning())),'Tryb przesuwania 3D');
+    const panning=()=>panToggle.getAttribute('aria-pressed')==='true';
+    panToggle.setAttribute('aria-pressed','false');
+    section.append(canvas,tools,help);
+    let raf=0;
+    const focal=1.8;
+    const basis=()=>{
+      const sin=Math.sin(pose.yaw),cos=Math.cos(pose.yaw),sp=Math.sin(pose.pitch),cp=Math.cos(pose.pitch);
+      return {right:[cos,0,-sin],up:[-sin*sp,cp,-cos*sp],forward:[-sin*cp,-sp,-cos*cp]};
+    };
+    function frame(){
+      if(raf)return;
+      raf=root.requestAnimationFrame(()=>{
+        raf=0;
+        const ratio=Math.min(2,root.devicePixelRatio||1),width=Math.round(canvas.clientWidth*ratio),height=Math.round(canvas.clientHeight*ratio);
+        if(!painter||!width||!height)return;
+        if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+        const aspect=width/height,vectors=basis();
+        const distance=scene.span*1.14/(Math.min(1,aspect)*pose.zoom);
+        const eye=add(add(scene.center,pose.offset),vectors.forward.map(n=>-n*distance));
+        painter.draw({...vectors,eye,focal,aspect});
+      });
+    }
+    function zoom(amount){pose.zoom=clamp(pose.zoom*amount,.45,4);frame();}
+    function turn(x,y){pose.yaw-=x*.008;pose.pitch=clamp(pose.pitch+y*.008,.06,1.52);frame();}
+    function pan(x,y){
+      const {right,up}=basis(),factor=scene.span/(Math.min(canvas.clientHeight,canvas.clientWidth)*pose.zoom);
+      pose.offset=pose.offset.map((n,i)=>n+(-x*right[i]+y*up[i])*factor);
+      frame();
+    }
+    function pinch([a,b]){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};}
+    const pointers=new Map();
+    canvas.addEventListener('pointerdown',event=>{
+      if(event.button!==0&&event.button!==2)return;
+      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove',event=>{
+      const point=pointers.get(event.pointerId);
+      if(!point)return;
+      const next={x:event.clientX,y:event.clientY}, before=[...pointers.values()];
+      pointers.set(event.pointerId,next);
+      if(before.length>=2){
+        const a=pinch(before),b=pinch([...pointers.values()]);
+        if(a.d>0&&b.d>0)zoom(b.d/a.d);
+        pan(b.x-a.x,b.y-a.y);
+      }else if(panning()||event.shiftKey||event.buttons===2)pan(next.x-point.x,next.y-point.y);
+      else turn(next.x-point.x,next.y-point.y);
+    });
+    for(const kind of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(kind,event=>pointers.delete(event.pointerId));
+    canvas.addEventListener('contextmenu',event=>event.preventDefault());
+    canvas.addEventListener('wheel',event=>{event.preventDefault();zoom(Math.exp(clamp(-event.deltaY,-180,180)*.002));},{passive:false});
+    canvas.addEventListener('keydown',event=>{
+      const directions={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]};
+      if(directions[event.key])(event.shiftKey||panning()?pan:turn)(...directions[event.key]);
+      else if(event.key==='+'||event.key==='=')zoom(1.2);
+      else if(event.key==='-')zoom(.83);
+      else if(event.key==='Home')reset();
+      else return;
+      event.preventDefault();
+    });
+    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();painter=null;help.textContent='Wstrzymano podgląd 3D. Poczekaj na wznowienie lub wróć na rzut.';});
+    canvas.addEventListener('webglcontextrestored',()=>{
+      if(!section.isConnected)return;
+      painter=painting(gl,canvas,scene);
+      if(painter){help.textContent=instructions;frame();}
+    });
+    const observer=new ResizeObserver(frame);
+    observer.observe(canvas);
+    frame();
+    return {dispose(){
+      observer.disconnect();root.cancelAnimationFrame(raf);
+      painter?.dispose();section.remove();
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }};
+  }
+
+  FC.drawing3dPreview={mount};
+})(window);

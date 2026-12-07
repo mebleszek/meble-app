@@ -526,6 +526,8 @@ Osobno zabezpieczyć klucze usług zewnętrznych (np. ORS) — nie trzymać sekr
 
 **Obróbka blatów — decyzja właściciela 07.12.2026.** Rysunek pokazuje wymiar montażowy, a Rozrys wykorzystuje formatki przed obróbką. Styk równych poziomów obsługuje wcinkę z szablonu 30 mm z kolejnymi 30 mm na frezowanie i 20 mm domyślnej korekty, połączenie 45° po 20 mm na każdym odcinku, prosty styk i listwę z korektą 20 mm po stronie dopasowywanej. Gniazda liczą się od gotowej linii, po jednym na każde rozpoczęte 250 mm. Listwa pomija gniazda. PCV blat liczy zaznaczoną krawędź po montażu, zakup 5 zł i sprzedaż 30 zł brutto/mb. Ręczna liczba wycięć i potwierdzony sprzęt nie dodają tej samej sztuki dwa razy.
 
+**Podgląd 3D — decyzja właściciela 08.12.2026.** Osobna zakładka obok rzutu i elewacji korzysta z geometrii tego samego pomieszczenia. Kamera pozwala obracać, przesuwać, przybliżać oraz wracać do dopasowanego ujęcia. Edycja odbywa się w dotychczasowych widokach.
+
 **Ostry i rozwarty kąt między ścianami — odległy etap, niski priorytet.** Najpierw dopracować rysunek i rozliczanie połączeń blatów przy narożnikach ścian 90°. W późniejszym, osobno zatwierdzonym etapie rozszerzyć geometrię ścian o kąty ostre i rozwarte i sprawdzić, jak wpływają na linię łączenia, wymiary prostokątnych odcinków do ROZRYSU oraz liczbę gniazd w WYCENIE. Termin otwarty.
 
 **Odzyskiwanie RYSUNKU 2D.** Każdy wdrożony element rysunku należy do konkretnego projektu i pomieszczenia. „Pobierz najnowszą wersję” ma odtworzyć rysunek z potwierdzonej rewizji. „Zachowaj kopię pomieszczenia” ma zachować jego rysunek i przepiąć odwołania do skopiowanych szafek. WYCENĘ można przeliczyć po odzyskaniu pomieszczenia. ROZRYS formatek pozostaje osobnym modułem.

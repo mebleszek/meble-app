@@ -569,5 +569,5 @@
       </style>${rootElement.outerHTML}</html>`);
   }
 
-  FC.drawingCanvas = {editCounterEdges,counterHandles,paint,frame,paintPreview,itemsForRoom,printInstallation};
+  FC.drawingCanvas = {editCounterEdges,counterHandles,paint,frame,paintPreview,itemsForRoom,printInstallation,cabinetFinish:surface};
 })(window);
