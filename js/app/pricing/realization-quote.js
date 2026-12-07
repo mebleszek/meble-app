@@ -47,7 +47,7 @@
     addFacts(total,'template',templates);
     addFacts(total,'silicone',n(work.silicone));
     if(surface.kind==='countertop'){
-      addFacts(total,'countertop',length);
+      addFacts(total,'countertop',metre(sections.reduce((sum,row)=>sum+n(row.mountingLength??row.length),0)));
       const J=FC.drawingCountertopJoints;
       const walls=FC.drawingGeometry.walls(room.drawing2d);
       for(const row of sections.filter(section=>section.pcv)){

@@ -268,6 +268,11 @@ test('countertop dimensions, connected blanks, PCV and work share the installed 
    return {joint,piece,map,job};
  }
  const template=scenario('template'),butt=scenario('butt'),miter=scenario('miter45'),profile=scenario('profile');
+ for(const {job} of [template,butt,miter,profile]){
+  const installation=job.work.find(row=>row.id==='realization_countertop');
+  assert.equal(installation.qty,4);
+  assert.equal(installation.total,250);
+ }
  assert.equal(template.piece.length,1630);
  assert.equal(f.drawingCutParts.dimensions(second,template.piece).blank[0],1680);
  assert.equal(template.joint.length,630);
@@ -304,6 +309,18 @@ test('countertop dimensions, connected blanks, PCV and work share the installed 
  assert.equal(shifted.get('second').pieces[0].along,620);
  const otherLevel={...second,sections:[{...second.sections[0],elevation:800}]};
  assert.equal(J.resolveAll([first,otherLevel],walls).get('first').joints.length,0);
+ const deep={...first,sections:[{...first.sections[0],depth:630}]};
+ const overlapping={...second,sections:[section(2,'beta',0,2200)]};
+ for(const mode of ['template','miter45','butt','profile']){
+  const firstWithJoint={...deep,connections:{[id]:{mode,work:'workshop',fitted:'first',adjustment:50,target}}};
+  const drawing2d={walls,surfaces:[firstWithJoint,overlapping]};
+  const {work}=f.realizationQuote.collect({selectedRooms:['kitchen'],project:{kitchen:{drawing2d}},stock:r.rates(),
+    accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+  const installation=work.find(row=>row.id==='realization_countertop');
+  const joined=J.resolve(firstWithJoint,walls,drawing2d.surfaces);
+  assert.equal(joined.joints[0].mode,mode);
+  near(installation.qty,3.97);
+ }
 });
 test('full-length stock compares both shelf directions without rotating locked cuts',()=>{
  const r=setup(),f=r.FC;
