@@ -53,6 +53,9 @@ function remapRoom(room,mapping){
     surface.id=mapped(surface.id);
     for(const section of surface.sections)section.cabinetIds=section.cabinetIds.map(mapped);
   }
+  if(next.drawing2d?.handleLayouts){
+    next.drawing2d.handleLayouts=Object.fromEntries(Object.entries(next.drawing2d.handleLayouts).map(([owner,layout])=>[mapped(owner),layout]));
+  }
   if(next.layout?.activeSegmentId)next.layout.activeSegmentId=mapped(next.layout.activeSegmentId);
   // Unknown identity-bearing extensions require a contract before copying.
   function check(value){

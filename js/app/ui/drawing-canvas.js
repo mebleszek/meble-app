@@ -106,7 +106,7 @@
 
   function cornerElevation(item,room){
     if(item.cabinet.subType!=='narozna_l'||item.shape?.fronts.length!==2)return null;
-    const G=FC.drawingGeometry, parts=FC.cabinetAppearance.pieces(item.cabinet,room);
+    const G=FC.drawingGeometry, H=FC.cabinetHandles, parts=H?.panelParts(item.cabinet,room,item.p.elevation+item.dimensions.height)||FC.cabinetAppearance.pieces(item.cabinet,room);
     return item.shape.fronts.flatMap((points,index)=>{
       const part=parts[1-index];
       if(!part)return [];
@@ -116,7 +116,7 @@
       const outside=G.toPlan(item.wall,along,a.inset+1);
       if(item.shape.boxes.some(box=>outside.x>box.left&&outside.x<box.right&&outside.y>box.top&&outside.y<box.bottom))return [];
       const width=item.dimensions.span;
-      return [{...part,x:(Math.min(a.along,b.along)-item.p.along)/width,w:Math.abs(a.along-b.along)/width}];
+      return [{...part,x:(Math.min(a.along,b.along)-item.p.along)/width,w:Math.abs(a.along-b.along)/width,displayMirrored:a.along<b.along}];
     });
   }
 
@@ -138,14 +138,16 @@
       svg(footprint[0],{...footprint[1],fill:'url(#drawing2d-grain)',class:'drawing2d-cabinet-grain','pointer-events':'none'},group);
     }
     if(!wall){
-      for(const [a,b] of item.shape?.fronts || [FC.drawingGeometry.frontLine(ownWall,p,dimensions)]){
+      const fronts=item.shape?.fronts || [FC.drawingGeometry.frontLine(ownWall,p,dimensions)];
+      for(const [index,[a,b]] of fronts.entries()){
         line(group,a.x,a.y,b.x,b.y,'drawing2d-front');
-        FC.cabinetAppearanceSvg?.plan(group,c,a,b,appearance?.[FC.cabinetAppearance.key(c)],room);
+        if(!sharedMembers?.has(p.cabinetId)||!FC.cabinetHandles?.series(c.openingSystem))FC.cabinetAppearanceSvg?.plan(group,c,a,b,appearance?.[FC.cabinetAppearance.key(c)],room,
+          {top:p.elevation+dimensions.height,mirrored:p.mirrored,cornerPart:c.subType==='narozna_l'?1-index:undefined});
       }
     }else{
       const parts=cornerElevation(item,room);
       FC.cabinetAppearanceSvg?.elevation(group,c,{left,right,top,bottom},{room,style:appearance?.[FC.cabinetAppearance.key(c)],
-        showFronts:(parts!==null||p.rotation===0)&&!sharedMembers?.has(p.cabinetId),mirrored:parts===null&&p.mirrored,parts,
+        showFronts:(parts!==null||p.rotation===0)&&!sharedMembers?.has(p.cabinetId),mirrored:parts===null&&p.mirrored,parts,floorTop:p.elevation+dimensions.height,
         frontFill:mode==='outline'?null:part=>surface({frontColor:part.color}).color});
     }
     if(right-left>=350 && bottom-top>=180){
@@ -174,7 +176,7 @@
     });
   }
 
-  function paintShared(canvas,groups,mode){
+  function paintShared(canvas,groups,mode,room,wall){
     for(const {members,boxes,fronts,top,height,left} of groups){
       const byLayer = new Map();
       members.forEach(({cabinet},index)=>{
@@ -186,11 +188,14 @@
       const id = 'drawing2d-shared-front-'+ ++frontClipSequence;
       const face = svg('g',{id},defs);
       let x=left;
-      for(const front of fronts){
+      const H=FC.cabinetHandles, c=members[0].cabinet;
+      const panels=H?.sharedPanels(fronts,height,wall.height-top);
+      for(const [index,front] of fronts.entries()){
         const width=Math.round(front.width*10);
         const rect=svg('rect',{x,y:top,width,height,class:'drawing2d-cabinet-face'},face);
         const color=surface({frontColor:front.color}).color;
         if(mode!=='outline'&&color)rect.style.setProperty('--drawing2d-fill',color);
+        if(panels&&H.series(c.openingSystem))FC.cabinetAppearanceSvg.handle(face,c,panels[index],{x,y:top,w:width,h:height},H.get(room,c));
         x+=width;
       }
       for(const [layer,rectangles] of byLayer){
@@ -484,10 +489,21 @@
     }
     if(wall) elevationWall(canvas,wall);
     else walls.forEach(row=>planWall(canvas,row));
-    const shared=sharedFronts(options.room,visible,wall);
+    const sharedWalls=wall?[wall]:walls;
+    const shared=sharedWalls.flatMap(row=>sharedFronts(options.room,visible.filter(item=>item.wall.id===row.id),row));
     const sharedMembers=new Set(shared.flatMap(row=>row.members.map(item=>item.p.cabinetId)));
     for(const item of visible) cabinet(canvas,item,wall,{...options,sharedMembers});
-    paintShared(canvas,shared,mode);
+    if(wall)paintShared(canvas,shared,mode,options.room,wall);
+    else for(const {members,fronts,left,top,height} of shared){
+      const {cabinet:c,wall}=members[0], H=FC.cabinetHandles;
+      if(!H?.series(c.openingSystem))continue;
+      const w=fronts.reduce((length,front)=>length+Math.round(front.width*10),0);
+      const depth=Math.max(...members.map(({p,dimensions})=>p.inset+dimensions.depth));
+      const [a,b]=[left+w,left].map(along=>FC.drawingGeometry.toPlan(wall,along,depth));
+      const group=svg('g',{'pointer-events':'none','data-drawing-layer':FC.drawingEditorControls.cabinetLayer(c)},canvas);
+      FC.cabinetAppearanceSvg.plan(group,c,a,b,undefined,options.room,
+        {shared:H.sharedPanels(fronts,height,wall.height-top),top:wall.height-top});
+    }
     paintSurfaces(canvas,options);
     for(const item of visibleObstacles) obstacle(canvas,item,wall,options);
     paintPreview(canvas,preview);
@@ -569,5 +585,5 @@
       </style>${rootElement.outerHTML}</html>`);
   }
 
-  FC.drawingCanvas = {editCounterEdges,counterHandles,paint,frame,paintPreview,itemsForRoom,printInstallation,cabinetFinish:surface,sharedFronts};
+  FC.drawingCanvas = {editCounterEdges,counterHandles,paint,frame,paintPreview,itemsForRoom,printInstallation,cabinetFinish:surface,sharedFronts,cornerElevation,itemBox};
 })(window);

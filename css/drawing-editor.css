@@ -207,6 +207,12 @@ body:has(.drawing2d.is-3d) #floatingAdd { display: none !important; }
 .drawing2d-form-fields, .drawing2d-form-footer, .drawing2d-form-extras { display: contents; }
 .drawing2d-form-footer > button { grid-row: auto; }
 .drawing2d-form-extras > * { order: 1; }
+.drawing2d-handle-settings { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 8px; border: 1px solid #218175; border-radius: 6px; }
+.drawing2d-handle-settings legend { color: #155e56; font-weight: 650; }
+.drawing2d-handle-front { display: grid; gap: 5px; border-top: 1px solid #d5e0df; padding: 8px 0; }
+.drawing2d-handle-settings p { margin: 4px 0; }
+.drawing2d-handle-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.drawing2d-handle-actions button { flex: 1 1 96px; }
 .drawing2d-form-note { font-size: .82rem; margin: 0 0 5px; }
 .drawing2d-panel-content h3 { margin: 0 0 4px; font-size: 1rem; }
 .drawing2d-panel-content label { display: grid; gap: 3px; font-size: .82rem; }

@@ -89,6 +89,22 @@
           root.projectData=previous;
         }
       }),
+      H.makeTest('Rysunek','HEXA i UZ-819 na fizycznych frontach','Elewacja i model 3D korzystają z tych samych wymiarów i SKU.',()=>{
+        const handles=FC.cabinetHandles, S=FC.cabinetAppearanceSvg, M=FC.drawing3dScene;
+        const cabinet={id:'handle-test',type:'stojąca',subType:'standardowa',width:60,height:82,depth:56,frontCount:2,details:{}};
+        const plain=M.sample({cabinet,appearance:{}}).mesh;
+        for(const openingSystem of [handles.HEXA,handles.UZ]){
+          const cab={...cabinet,openingSystem}, handleLayout={orientation:'vertical'};
+          const parts=handles.panelParts(cab,{settings:{legHeight:10}},820).filter(part=>part.handleKey);
+          const expected=parts.map(part=>handles.resolve(cab,part,handleLayout));
+          H.assert(expected.length===2&&expected[0].edge==='right'&&expected[1].edge==='left','Okucia skrzydeł powinny być lustrzane');
+          const elevation=S.preview(cab,{handleLayout});
+          H.assert([...elevation.querySelectorAll('[data-handle-sku]')].map(el=>el.dataset.handleSku).join(',')===
+            expected.map(result=>result.model.sku).join(','),'Widok 2D rozminął się z doborem');
+          const detailed=M.sample({cabinet:cab,appearance:{},handleLayout}).mesh;
+          H.assert(detailed.length>plain.length&&detailed.every(Number.isFinite),'Brak geometrii 3D wybranego okucia');
+        }
+      }),
       H.makeTest('Rysunek','Kuchnia w L','Wspólny narożnik, osie ściany, kierunek frontu i przyciąganie.',()=>{
         const G = FC.drawingGeometry, [a,b] = G.walls(drawing);
         const end = G.toPlan(a,a.length,0);

@@ -245,6 +245,7 @@ test('Confirmed clearEdges returns to absence; a separate physical project expor
 test('Allowed nested preferences/layout and source metadata do not collapse business values',async()=>{
  const drawing={version:1,walls:[{id:1,length:3200,height:2600},{id:2,length:2400,height:2600}],
   placements:[{cabinetId:'one',wallId:1,along:250,inset:0,elevation:100,rotation:0}],
+  handleLayouts:{one:{orientation:'vertical',overrides:{'door-1':{center:284.5,series:'uz',edge:'right',orientation:'vertical',sku:'UZ-819096-20'}}}},
   obstacles:[
    {id:'window-test',kind:'window',wallId:1,along:200,width:920,height:560,elevation:990},
    {id:'door-test',kind:'door',wallId:2,along:1400,width:850,height:2020,elevation:0},
@@ -269,7 +270,7 @@ test('Allowed nested preferences/layout and source metadata do not collapse busi
  let nextId=0;
  const copied=prepareRoomCopy({rows:r.rows(),baseline:{document:{payload:{project:source}}},scope:'A',
   roomId:'kuchnia',name:'Kuchnia — kopia',validateRoom:value=>r.FC.projectExportContract.validateOwnedRoom(value),newId:()=>`copy-${++nextId}`});
- assert.deepEqual(copied.room.drawing2d,{...drawing,placements:[{...drawing.placements[0],cabinetId:copied.mapping.one}],
+ assert.deepEqual(copied.room.drawing2d,{...drawing,handleLayouts:{[copied.mapping.one]:drawing.handleLayouts.one},placements:[{...drawing.placements[0],cabinetId:copied.mapping.one}],
   obstacles:drawing.obstacles.map(obstacle=>({...obstacle,id:copied.mapping[obstacle.id]})),
   surfaces:drawing.surfaces.map(surface=>({...surface,id:copied.mapping[surface.id],sections:surface.sections.map(section=>
     ({...section,cabinetIds:section.cabinetIds.map(id=>copied.mapping[id])}))}))});
@@ -288,6 +289,10 @@ test('Allowed nested preferences/layout and source metadata do not collapse busi
  const finishOnly={version:1,walls:[],placements:[],obstacles:[],finish:{fillerFit:1.5,fillerLength:2,silicone:2}};
  const cabinets=source.projectData.kuchnia.cabinets;
  assert.doesNotThrow(()=>r.FC.projectExportContract.validateDrawing(finishOnly,cabinets));
+ assert.throws(()=>r.FC.projectExportContract.validateDrawing({...drawing,handleLayouts:{unknown:drawing.handleLayouts.one}},cabinets),
+  e=>e.code==='EXPORT_INVALID_REFERENCE');
+ const restored=fixture(r.rows());
+ assert.deepEqual(restored.row().projectData.kuchnia.drawing2d.handleLayouts,drawing.handleLayouts);
  assert.throws(()=>r.FC.projectExportContract.validateDrawing({...finishOnly,placements:drawing.placements},cabinets),
   e=>e.code==='EXPORT_INVALID_REFERENCE');
  const [surface]=drawing.surfaces,[section]=surface.sections;

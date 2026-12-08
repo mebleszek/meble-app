@@ -55,6 +55,16 @@
     dialog.append(h('h3',{id:'cabinet-pattern-inspector-title',text:name}),group,viewer);
     const fields=dimensionFields(sample,draft,()=>select(three.getAttribute('aria-pressed')==='true'));
     if(fields)dialog.append(fields);
+    let opening,axis;
+    const H=FC.cabinetHandles;
+    if(H&&(sample.preset||(sample.cabinet&&!sample.kind&&H.hasFurnitureFronts(sample.cabinet)))){
+      opening=h('select',{class:'cabinet-extra-field__control','aria-label':'System otwierania w podglądzie'},
+        [['','Domyślny'],[H.HEXA,H.titles.hexa],[H.UZ,H.titles.uz]].map(([value,text])=>h('option',{value,text})));
+      axis=h('select',{class:'cabinet-extra-field__control','aria-label':'Orientacja uchwytów w podglądzie'},
+        [['horizontal','Poziomy'],['vertical','Pionowy']].map(([value,text])=>h('option',{value,text})));
+      opening.onchange=axis.onchange=()=>select(three.getAttribute('aria-pressed')==='true');
+      group.append(opening,axis);
+    }
     card.append(dialog);
     let preview;
     const pose={};
@@ -64,13 +74,16 @@
       viewer.replaceChildren();
       two.setAttribute('aria-pressed',String(!in3d));
       three.setAttribute('aria-pressed',String(in3d));
-      const model={...sample,appearance:draft};
+      const model={...sample,appearance:draft,opening:opening?.value,handleLayout:axis?{orientation:axis.value}:undefined};
+      if(axis)axis.disabled=!opening.value;
       if(model.cabinet){
         model.cabinet={...model.cabinet,details:{...model.cabinet.details}};
+        if(model.opening)model.cabinet.openingSystem=model.opening;
         if(!model.kind)FC.cabinetAppearance.applyCabinetSize(model.cabinet,draft);
       }
       if(in3d)preview=FC.drawing3dPreview.mount(viewer,{sample:model},pose);
-      else viewer.append(render2d(model.cabinet));
+      else if(model.preset&&model.opening)viewer.append(FC.drawing3dScene.sampleSetElevation(model));
+      else viewer.append(render2d(model.cabinet,model.handleLayout));
     }
     const escape=event=>{
       if(event.key!=='Escape')return;
@@ -114,7 +127,7 @@
       const row=h('div',{class:'cabinet-pattern-row'},[preview,h('span',{text:name}),select]);
       if(sample){
         const model=h('button',{class:'btn btn-secondary cabinet-pattern-model',type:'button',text:'Podgląd 2D / 3D','aria-label':name+' · podgląd 2D / 3D'});
-        model.onclick=()=>{closeModel();disposeModel=showModel(card,name,sample,draft,cabinet=>renderPreview(select.value,cabinet));};
+        model.onclick=()=>{closeModel();disposeModel=showModel(card,name,sample,draft,(cabinet,handleLayout)=>renderPreview(select.value,cabinet,handleLayout));};
         row.append(model);
       }
       return row;
@@ -134,7 +147,7 @@
     }
     for(const [type,label] of [['stojąca','Szafki stojące'],['moduł','Moduły'],['wisząca','Szafki wiszące']]){
       const fields = rows.filter(row=>row.type===type).map(row=>
-        patternRow(row.name,row.key,A.styles,(style,cabinet)=>FC.cabinetAppearanceSvg.preview(cabinet||row.sample,{style}),label+' · '+row.name,
+        patternRow(row.name,row.key,A.styles,(style,cabinet,handleLayout)=>FC.cabinetAppearanceSvg.preview(cabinet||row.sample,{style,handleLayout}),label+' · '+row.name,
           {cabinet:row.sample}));
       card.appendChild(makeAccordion(label,fields,{open:type==='stojąca'}));
     }

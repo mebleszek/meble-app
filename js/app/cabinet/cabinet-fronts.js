@@ -50,7 +50,7 @@ function applyTypeRules(room, updated, typeVal){
     updated.height = calculateAvailableTopHeight(room);
     updated.depth = 36;
     updated.details = Object.assign({}, updated.details || {}, { shelves: 2 });
-    if(!['TIP-ON','podchwyt','uchwyt klienta','krawędziowy HEXA GTV','korytkowy','UKW'].includes(updated.openingSystem)){
+    if(!['TIP-ON','podchwyt','uchwyt klienta','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'].includes(updated.openingSystem)){
       updated.openingSystem = 'uchwyt klienta';
     }
     if(typeof updated.frontCount !== 'number') updated.frontCount = 2;
@@ -58,7 +58,7 @@ function applyTypeRules(room, updated, typeVal){
     updated.subType = 'standardowa';
     updated.height = projectData[room].settings.bottomHeight;
     updated.depth = 51;
-    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','korytkowy','UKW'].includes(updated.openingSystem)){
+    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'].includes(updated.openingSystem)){
       updated.openingSystem = 'uchwyt klienta';
     }
     if(typeof updated.frontCount !== 'number') updated.frontCount = 2;
@@ -71,7 +71,7 @@ function applyTypeRules(room, updated, typeVal){
     updated.depth = 51;
     updated.height = Math.round((gap + counter + 1.8) * 10) / 10;
     updated.details = Object.assign({}, updated.details || {}, { shelves: (updated.details && updated.details.shelves != null ? updated.details.shelves : 2) });
-    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','korytkowy','UKW'].includes(updated.openingSystem)){
+    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'].includes(updated.openingSystem)){
       updated.openingSystem = 'uchwyt klienta';
     }
     // Moduł standardowy domyślnie jak drzwi (1/2 do wyboru)

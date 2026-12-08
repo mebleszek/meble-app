@@ -161,6 +161,10 @@
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3]),mirrored:boolean},
       ['cabinetId','wallId','along','inset','elevation','rotation'])),
     obstacles:array(obstacle),surfaces:array(surface),
+    handleLayouts:dict(shape({orientation:oneOf(['horizontal','vertical']),hinges:dict(oneOf(['top','bottom','left','right'])),overrides:dict(shape({
+      center:(v,p)=>positive(number(v,p),p),series:oneOf(['hexa','uz']),orientation:oneOf(['horizontal','vertical']),
+      sku:ident,topology:text,edge:oneOf(['top','bottom','left','right','center'])
+    },['center','series','orientation','edge']))})),
     finish:shape({fillerFit:numeric,fillerLength:count,plinth:numeric,plinthCut:count,silicone:numeric})},['version','walls','placements']);
   const room=shape({cabinets:array(cabinet),fronts:array(front),sets:array(set),settings:shape(fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric)),preferences,production,layout,drawing2d},['cabinets','fronts','sets','settings','preferences']);
   const roomDef=shape({id:ident,...fields('baseType name label projectStatus lastManualProjectStatus',text),legacy:boolean},['id','baseType','name','label']);
@@ -300,7 +304,7 @@
       if(!owner)fail('EXPORT_PCV_OWNER_INVALID',p+'.production.'+space);
       for(const role of Object.keys(value.production[space][ownerId]))if(!(local?native.roleAllowed(space,role,owner):roleAllowed(space,role,owner,value)))fail('EXPORT_PCV_ROLE_INVALID',p+'.production.'+space+'[][]');
     }
-    if(value.drawing2d)checkDrawingReferences(value.drawing2d,cabinets,p+'.drawing2d');
+    if(value.drawing2d)checkDrawingReferences(value.drawing2d,cabinets,p+'.drawing2d',new Set(value.sets.map(set=>set.id)));
     if(value.layout){
       unique(value.layout.segments.map(s=>s.id),p+'.layout.segments');const used=[];
       for(const seg of value.layout.segments)for(const row of Object.values(seg.rows))for(const item of row){
@@ -385,7 +389,8 @@
     const nativeVariants=Array.isArray(value?.cabinets)&&value.cabinets.some(cab=>!['standardowa','szuflady'].includes(cab?.subType));
     return validateOwnedRoom(value,p,nativeVariants);
   }
-  function checkDrawingReferences(value,cabinets,p){
+  function checkDrawingReferences(value,cabinets,p,sets){
+    for(const key of Object.keys(value.handleLayouts||{}))if(!cabinets.has(key)&&!sets.has(key))fail('EXPORT_INVALID_REFERENCE',p);
     const walls=new Set(value.walls.map(wall=>wall.id));
     if(!walls.size&&value.finish&&!value.placements.length&&!value.obstacles?.length&&!value.surfaces?.length)return;
     if(!walls.has(1)||walls.size!==value.walls.length)fail('EXPORT_INVALID_REFERENCE',p);
@@ -437,7 +442,7 @@
   }
   function validateDrawing(value,cabinets){
     const path='project.projectData.room.drawing2d';
-    checkDrawingReferences(drawing2d(value,path),new Set(cabinets.map(cabinet=>cabinet.id)),path);
+    checkDrawingReferences(drawing2d(value,path),new Set(cabinets.map(cabinet=>cabinet.id)),path,new Set(cabinets.map(cabinet=>cabinet.setId).filter(Boolean)));
   }
   FC.projectExportContract={validate,validateOwnedRoom,validateBusinessOwnedRoom,validateLocalOwnedRoom:(value,p)=>validateOwnedRoom(value,p,true),validateDrawing,canonical,dependencies,isId:id,MAX_BYTES:819200};
 })();

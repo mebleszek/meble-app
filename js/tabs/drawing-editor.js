@@ -17,7 +17,8 @@
     unmount();
     const {node,button,field,submitBar,wallField,toolbar,wallForm,submitWall,setLayer,viewTabs} = FC.drawingEditorControls;
     const forms = FC.drawingEditorControls.formMemory();
-    activeForm = forms;
+    const handleEditor=FC.drawingHandleControls.create();
+    activeForm={dirty:()=>forms.dirty()||handleEditor.dirty()};
     const surfaceUI = FC.drawingSurfaceControls, surfaces = FC.drawingSurfaces;
     const storage = FC.drawingStorage, G = FC.drawingGeometry, owner = storage.scope(roomId);
     const renderer = FC.drawingCanvas, mobile = FC.drawingMobile, media = root.matchMedia('(max-width: 760px)');
@@ -91,6 +92,8 @@
       forms.mount(form,form&&form.dataset.drawingForm+':'+(state.surface?.id||state.surface?.draftKey||state.obstacle?.id||state.obstacle?.kind||state.selected||state.wallFormTarget||state.joint?.joint.id||''));
       work.append(stage,properties);
       shell.append(work,node('p',{class:'drawing2d-status',role:'status'},message));
+      handleEditor.mount({form,canvas,item:items.find(row=>row.p.cabinetId===state.selected),items,wall:visibleWall,room,drawing,
+        hiddenLayers:state.hiddenLayers,preview3d:state.preview3d,busy:()=>busy,refresh:()=>draw(true),save:commit});
       if(state.preview3d||preview3d)show3d(state.preview3d===true);
       if(canvas&&resizeSections&&!state.hiddenLayers.has('countertop')&&form){
         renderer.counterHandles(canvas,{sections:resizeSections,walls,visibleWall,items,surfaces:drawing.surfaces||[],mode:state.snap,
@@ -465,6 +468,9 @@
     shell.addEventListener('click',event=>{
       const el = event.target.closest('[data-drawing-action]');
       if(!el || busy) return;
+      if(handleEditor.dirty()&&!['zoom','fit','panel-size'].includes(el.dataset.drawingAction)){
+        FC.infoBox?.open({title:'Korekta położenia uchwytów',message:'Zastosuj albo anuluj korektę przed zmianą widoku.',okOnly:true});return;
+      }
       if(el.dataset.drawingAction==='layer'){
         const layer=el.dataset.value, visible=state.hiddenLayers.delete(layer);
         if(!visible)state.hiddenLayers.add(layer);
@@ -571,7 +577,7 @@
     });
 
     function wirePointer(){
-      mobile.wireEditorPointer(canvas,{state,view:camera,visibleWall,items,compact:media.matches,busy:()=>busy,
+      mobile.wireEditorPointer(canvas,{state,view:camera,visibleWall,items,compact:media.matches,busy:()=>busy||!!canvas.querySelector('[data-handle-editor]'),
         select(item){select(item,true);draw();},
         place(p){
           const next=replacePlacement(p);

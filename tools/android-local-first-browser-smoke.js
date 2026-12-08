@@ -185,6 +185,9 @@ async function main(){
    await tap('#cabinetTypeChoices .choice-tile:first-child');
    if(index===0)for(const id of ['cmBodyColor','cmFrontColor'])assert.match(await browser.evaluate(`document.getElementById(${JSON.stringify(id)}).value`),/W1100/);
    await fill('#cmWidth',String(width));await fill('#cmHeight','82');await fill('#cmDepth','50');
+   if(index===0&&process.argv.includes('--drawing-only')){
+    await fill('#cmFrontCount','2');await fill('#cmOpeningSystem','krawędziowy HEXA GTV');
+   }
    await tap('#cabinetModalSave');await until('document.getElementById("cabinetModal").style.display==="none"&&!window.FC.applicationStartup.inspect().transactionPending');
    assert.equal(await browser.evaluate('projectData[uiState.roomType].cabinets.length'),index+1);
    if(index===0&&process.argv.includes('--cabinet-variants-only')){
@@ -634,6 +637,13 @@ async function main(){
    await until('document.getElementById("cabinetModal").style.display==="none"&&!window.FC.applicationStartup.inspect().transactionPending');
    assert.equal(await browser.evaluate(value+'.surfaces[0].sections[1].length'),230);
    assert.equal(await browser.evaluate('projectData[uiState.roomType].cabinets[1].width'),75);
+   phase='HEXA corrections through the real drawing form';
+   await browser.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+   await browser.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+   await tap(action('view',1));await selectCabinet(cabinetIds[0]);
+   await require('./helpers/local-drawing-handles-cases')({browser,tap,fill,until,ready,reviewShot});
+   await browser.send('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1,mobile:true});
+   await until('document.body.classList.contains("drawing2d-mobile")');
    const finalDrawing=await browser.evaluate(value);
    if(await browser.evaluate('!!document.querySelector(".drawing2d-panel.is-open")'))await tap(action('panel-close'));
    await browser.send('Emulation.setTouchEmulationEnabled',{enabled:false});
@@ -641,6 +651,7 @@ async function main(){
    assert.equal(await browser.evaluate('document.getElementById("drawingSessionStatus").textContent'),'Zapisano');
    await reopenOffline(61.2);
    assert.deepEqual(await browser.evaluate('window.FC.projectStore.readAll()[0].projectData[window.FC.investors.readAll()[0].rooms[0].id].drawing2d'),finalDrawing);
+   assert.ok(finalDrawing.handleLayouts[cabinetIds[0]].overrides['door-1'].center>0,'Correction must survive the offline restart');
    await tap('[data-action="open-room"][data-room^="room_"]');
    await until('window.FC.session.active&&window.FC.session.durable&&!window.FC.applicationStartup.inspect().transactionPending');
    await tap('.tab-btn[data-tab="rysunek"]');await until('!!document.querySelector(".drawing2d-canvas")');
