@@ -132,7 +132,8 @@
       const tabs = shell.querySelector('.drawing2d-views');
       for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.value===current));
       if(open){
-        preview3d = FC.drawing3dPreview.mount(shell,{walls,items,obstacles,room,surfaces:drawing.surfaces||[]},state.orbit3d??={});
+        preview3d = FC.drawing3dPreview.mount(shell,{walls,items,obstacles,room,surfaces:drawing.surfaces||[],
+          kitchen:roomId==='kuchnia'||roomId==='kitchen'},state.orbit3d??={});
       }else if(media.matches){
         camera?.update();
       }

@@ -180,6 +180,30 @@
 
   function runAll(){
     return H.runSuite('APP smoke testy', [
+      H.makeTest('Szafki','Rozdzielone wymiary korpusu i AGD','Nowa zmywarka przejmuje blokadę 550 mm bez zmiany korpusu. Wzorzec szafki blokuje wybrany wymiar.',()=>{
+        if(!document?.body)return;
+        const A=FC.cabinetAppearance, original=A.read();
+        try{
+          H.assert(A.write({dimensions:{'stojąca:standardowa:2':{width:{mm:740,locked:true}}}}),'Nie zapisano wzorca');
+          return withCabinetModalFixture({},()=>{
+            const state=window.cabinetModalState;
+            state.chosen='stojąca';
+            const draft={type:'stojąca',subType:'standardowa',width:60,height:82,depth:56,frontCount:2,
+              backMaterial:'HDF 3mm biała',frontMaterial:'laminat',openingSystem:'uchwyt klienta',details:{}};
+            state.draft=draft;
+            FC.cabinetModal.renderCabinetModal();
+            const width=document.getElementById('cmWidth');
+            H.assert(width.readOnly&&width.value==='74'&&draft.width===74,'Nie zastosowano zablokowanego wymiaru szafki');
+            const choice=document.getElementById('cmSubType');
+            choice.value='zmywarkowa';
+            choice.dispatchEvent(new Event('change'));
+            const equipment=document.querySelector('[data-equipment-depth="dishwasher"]');
+            H.assert(equipment?.readOnly&&equipment.value==='55','Zmywarka nie ma zablokowanych 55 cm');
+            H.assert(draft.depth===57&&draft.details.equipmentDepthsMm.dishwasher===550,'Głębokość AGD nadpisała głębokość zabudowy');
+            H.assert(!width.readOnly,'Blokada poprzedniego wzorca została w innym wariancie');
+          });
+        }finally{A.write(original);}
+      }),
       H.makeTest('Szafki', 'Cutlista szafki nie dodaje pleców przy materiale Brak', 'Sprawdza, czy szafka z wyłączonymi plecami nie wrzuca fikcyjnej formatki do materiałów i ROZRYS.', ()=>{
         if(!FC.cabinetCutlist || typeof FC.cabinetCutlist.getCabinetCutList !== 'function') throw new Error('Brak getCabinetCutList');
         const parts = FC.cabinetCutlist.getCabinetCutList({

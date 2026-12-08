@@ -410,6 +410,8 @@ function populateOpeningOptionsTo(selectEl, typeVal, selected){
   selectEl.innerHTML = '';
 }
 
+const draftPatternKeys=new WeakMap();
+
 function renderCabinetExtraDetailsInto(container, draft){
   container.innerHTML = '';
   try{ container.classList.add('cabinet-extra-details'); }catch(_){ }
@@ -449,10 +451,14 @@ function renderCabinetExtraDetailsInto(container, draft){
       cabinetModalState,
       uiState,
       projectData,
+      refreshCabinetModalButtons,
       ensureFrontCountRulesSafe,
       getFlapFrontCountSafe
     });
     if(handled){
+      fieldsApi?.appendEquipmentDepthField?.(container,draft,ns.cabinetAppearance?.applianceKind(draft),{
+        isNew:cabinetModalState.mode==='add',onChange:refreshCabinetModalButtons
+      });
       const drawers=ns.cabinetDrawerRequirements;
       ns.cabinetInnerDrawers?.render({room:uiState.roomType,draft,container,addSelect,addNumber,rerender:renderCabinetModal,state:cabinetModalState});
       if(ns.cabinetCutlist?.backGeometry?.(draft,uiState.roomType).kind==='board')addSelect('Montaż pleców 18 mm','backPosition',[{v:'',t:'Wybierz montaż'},{v:'internal',t:'Wewnętrzne'},{v:'external',t:'Zewnętrzne — PCV dookoła'}]);
@@ -623,6 +629,14 @@ function renderCabinetModal(){
 
   // Rodzaj z kafelka
   draft.type = cabinetModalState.chosen;
+  const appearance=ns.cabinetAppearance;
+  if(appearance&&cabinetModalState.mode==='add'){
+    const preset=appearance.key(draft);
+    if(draftPatternKeys.get(draft)!==preset){
+      appearance.applyCabinetSize(draft);
+      draftPatternKeys.set(draft,preset);
+    }
+  }
 
   const cmSubType = document.getElementById('cmSubType');
   populateSelect(cmSubType, getSubTypeOptionsForTypeSafe(draft.type), draft.subType);
@@ -634,9 +648,14 @@ function renderCabinetModal(){
     const realizationHost=document.getElementById('cmLaborAddons');
     if(realizationHost)ns.realizationDrawingView?.cabinetForm(realizationHost,draft,uiState.roomType);
   }catch(_){ }
-  writeCabinetDimension(document.getElementById('cmWidth'),draft.width);
-  writeCabinetDimension(document.getElementById('cmHeight'),draft.height);
-  writeCabinetDimension(document.getElementById('cmDepth'),draft.depth);
+  for(const field of ['width','height','depth']){
+    const input=document.getElementById('cm'+field[0].toUpperCase()+field.slice(1));
+    const locked=draft.details?.patternDimensionsLocked?.[field];
+    if(locked!=null)draft[field]=locked;
+    input.readOnly=locked!=null;
+    input.title=locked!=null?'Wymiar zablokowany we wzorcu':'';
+    writeCabinetDimension(input,draft[field]);
+  }
   syncLegHeightUi();
   syncProjectUnusualUi();
 
@@ -693,6 +712,7 @@ function renderCabinetModal(){
   }
 
   cmSubType.onchange = () => {
+    delete draft.details?.patternDimensionsLocked;
     applySubTypeRulesSafe(room, draft, cmSubType.value);
     ensureFrontCountRulesSafe(draft);
     const currentTypeApi = getCabinetModalTypeApi(draft.type);
@@ -705,6 +725,10 @@ function renderCabinetModal(){
   fcSel.onchange = () => {
     draft.frontCount = Number(fcSel.value || 2);
     ensureFrontCountRulesSafe(draft);
+    if(cabinetModalState.mode==='add'&&appearance&&draftPatternKeys.get(draft)!==appearance.key(draft)){
+      renderCabinetModal();
+      return;
+    }
     refreshCabinetHardwareRequirementsPanel();
   };
 

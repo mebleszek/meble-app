@@ -35,6 +35,7 @@
     input.value = value ?? '';
     wrapper.append(input);
     form.append(wrapper);
+    return input;
   }
 
   function submitBar(label){

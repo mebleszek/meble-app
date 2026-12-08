@@ -69,11 +69,12 @@
 
   function finishRuns(rows,kind){
     const height=kind==='top-filler'?supportTop:()=>0;
+    const front=row=>kind==='plinth'?row.p.inset+row.dim.depth:0;
     const runs=[];
     let end;
     for(const row of [...rows].sort((a,b)=>height(a)-height(b)||a.p.along-b.p.along)){
       const last=runs.at(-1);
-      if(last&&height(last[0])===height(row)&&row.p.along===end)last.push(row);
+      if(last&&height(last[0])===height(row)&&front(last[0])===front(row)&&row.p.along===end)last.push(row);
       else runs.push([row]);
       end=row.p.along+row.dim.span;
     }
@@ -98,7 +99,8 @@
       if(kind==='top-filler'||kind==='plinth'){
         const wall=room.drawing2d.walls.find(row=>row.id===wallId);
         const front=Math.max(...rows.map(({p,dim})=>p.inset+dim.depth));
-        return {...section,cabinetIds,along,length,inset:Math.max(0,front-section.depth),
+        const setback=kind==='plinth'?(FC.cabinetAppearance?.legSetbackMm??70):0;
+        return {...section,cabinetIds,along,length,inset:Math.max(0,front-setback-section.depth),
           ...(kind==='top-filler'?{elevation:top,height:Math.max(1,wall.height-top)}:{})};
       }
       if(!horizontal({kind,plane})) return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,elevation:kind==='led'?bottom:top};

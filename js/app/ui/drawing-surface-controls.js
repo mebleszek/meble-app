@@ -51,8 +51,26 @@
       label.append(picker);box.append(label);
       field(box,'Od początku odcinka',prefix+'along',saved?.along||0,0);
       field(box,'Od tylnej krawędzi',prefix+'inset',saved?.inset||0,0);
-      field(box,'Szerokość obrysu sprzętu',prefix+'width',saved?.width||1,1);
-      field(box,'Głębokość obrysu sprzętu',prefix+'depth',saved?.depth||1,1);
+      const inputs={
+        width:field(box,'Szerokość obrysu sprzętu',prefix+'width',saved?.width,1),
+        depth:field(box,'Głębokość obrysu sprzętu',prefix+'depth',saved?.depth,1)
+      };
+      const locks=Object.fromEntries(Object.keys(inputs).map(key=>{
+        const hidden=node('input',{type:'hidden',name:prefix+key+'Locked'});
+        box.append(hidden);
+        return [key,hidden];
+      }));
+      function defaults(useSaved){
+        const sizes=FC.cabinetAppearance.equipmentDimensions(picker.value||kind);
+        for(const [key,input] of Object.entries(inputs)){
+          if(!useSaved||!saved)input.value=sizes[key]?.mm||'';
+          input.readOnly=!!picker.value&&(useSaved&&saved?saved.dimensionLocks?.[key]===true:sizes[key]?.locked===true);
+          input.title=input.readOnly?'Wymiar zablokowany we wzorcu':'';
+          locks[key].value=input.readOnly?'1':'';
+        }
+      }
+      defaults(true);
+      picker.addEventListener('change',()=>defaults(picker.value===kind&&!!saved));
       const confirm=node('label',{},'Potwierdź wycięcie do wyceny');
       const check=node('input',{type:'checkbox',name:prefix+'confirmed'});
       check.checked=!!saved?.confirmed;
@@ -67,6 +85,8 @@
       if(!kind)continue;
       const row=Object.fromEntries(['along','inset','width','depth'].map(key=>[key,Number(data.get(prefix+key))]));
       row.confirmed=data.has(prefix+'confirmed');
+      const locked=['width','depth'].filter(key=>data.get(prefix+key+'Locked')==='1');
+      if(locked.length)row.dimensionLocks=Object.fromEntries(locked.map(key=>[key,true]));
       if(validate&&(row.width<=1||row.depth<=1||!FC.drawingSurfaces.fitsFixture(row,section)))
         throw Error('Wpisz wymiary i umieść zlew lub płytę w obrębie odcinka blatu.');
       fixtures[kind]=row;

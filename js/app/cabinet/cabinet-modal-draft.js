@@ -33,7 +33,10 @@
     delete cloned.setNumber;
     // A new cabinet defaults to the lowest OEM class. A saved cabinet keeps
     // its own choice; the full-height rule is applied to the new draft itself.
-    if(cloned.details){delete cloned.details.drawerLoadKg;delete cloned.details.innerDrawerLoadKg;}
+    if(cloned.details){
+      for(const field of ['drawerLoadKg','innerDrawerLoadKg','equipmentDepthsMm','equipmentDepthLocks','patternDimensionsLocked'])
+        delete cloned.details[field];
+    }
     try{
       if(ns.cabinetDrawerRequirements && typeof ns.cabinetDrawerRequirements.cleanDrawerTrash === 'function'){
         ns.cabinetDrawerRequirements.cleanDrawerTrash(cloned);

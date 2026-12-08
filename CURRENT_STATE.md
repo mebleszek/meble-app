@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 08.12.2026 — proporcje sprzętów 3D i domyślne wymiary
+
+Uchwyt zamrażarki jest blisko górnej krawędzi dolnych drzwi, a uchwyt chłodziarki przy dolnej krawędzi górnych. Wzorce pokazują podział frontów zabudowanej lodówki, poprawione fronty piekarnika i mikrofali, różne korpusy oraz spód okapów, pokrętła gazu, okrągłe drzwi pralki i suszarki oraz detale ekspresu i podgrzewacza. Zlew nadal jest nakładany na blat. Obrzeże, wewnętrzna ścianka, odpływ i armatura pokazują głębię komory bez podblatowej geometrii.
+
+Nowe cokoły dopasowane do szafek przylegają do linii nóżek cofniętych o 70 mm. Dolna strefa obudowy zmywarki ma cofnięcie 70 mm na wysokości do 120 mm. Front korzysta z wymiarów projektu. Parametry wzorców umożliwiają ustawienie wymiarów i ich blokad. Wymiary sprzętu są odrębne od wymiarów korpusu. Zmywarka startuje z zablokowanymi 550 mm, piekarnik ma maksymalnie 550 mm, a wbudowana lodówka fabrycznie 540 mm głębokości sprzętu. Blokady i wybrane rozmiary są zachowywane w projekcie. Zapisane położenia istniejących cokołów pozostają w danych projektu i można je ponownie dopasować świadomie.
+
+Celowane sprawdzenie pokrywa wysokość uchwytów, odstępy 70 mm, rozdzielenie czół cokołów, głębokość wyposażenia, zapis wzorca i pola kreatora. Chrome na Windows przy szerokości 393 px sprawdził wszystkie 17 podglądów, zestawy A/C/D i 13 regresji RYSUNKU 2D.
+
 ## 08.12.2026 — pełny katalog wzorców 3D
 
 „Wzorzec szafek” pozwala przełączyć każdy dostępny wariant szafki, wszystkie 17 sprzętów i elementów wyposażenia oraz zestawy A/C/D między 2D i 3D. Ten sam opis frontów, uchwytów i wyposażenia jest używany w podglądzie oraz w RYSUNKU. Zlew i płyty w scenie pokoju korzystają z zapisanych wymiarów i położenia. Nieużywany podgląd zwalnia WebGL. Kolory są oparte na dekorze projektu z przybliżonym odwzorowaniem materiałów bez próbki koloru.

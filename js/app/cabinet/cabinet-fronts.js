@@ -604,6 +604,9 @@ function syncDraftFromCabinetModalForm(d){
   const w = dimension('cmWidth');  if(w !== null) d.width = w;
   const h = dimension('cmHeight'); if(h !== null) d.height = h;
   const dep = dimension('cmDepth'); if(dep !== null) d.depth = dep;
+  for(const [field,value] of Object.entries(d.details?.patternDimensionsLocked||{})){
+    if(['width','height','depth'].includes(field)&&Number.isFinite(value))d[field]=value;
+  }
   const leg = dimension('cmLegHeight');
   const legWrap = document.getElementById('cmLegHeightWrap');
   const legsCheck = document.getElementById('cmHeightIncludesLegs');
