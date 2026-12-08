@@ -76,11 +76,19 @@
   const setSource=shape(sourceFields,['source','label','material','color']);
   const serializedSource=shape({...sourceFields,part:oneOf(['single','lower','upper'])},['source','label']);
   const led=shape({enabled:boolean,supply:boolean,switch:oneOf(['none','front','integrated','toggle'])});
+  const applianceDepthKeys='free-fridge built-in-fridge tall compact microwave dishwasher hood under-hood hood-chimney hood-island washer dryer coffee-machine warming-drawer';
+  const applianceDepth=(v,p)=>{
+    if(!Number.isSafeInteger(v)||v<1||v>3000)bad(p);
+    return v;
+  };
   const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
     cornerFlip:(v,p)=>typeof v==='boolean'?v:text(v,p),
     ...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
     hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),hoodDrawerHeightCm:positive,
     ovenModule:shape({cover:oneOf(['door','flap']),appliances:array(shape({kind:oneOf(['tall','compact','microwave']),heightMm:positive},['kind','heightMm']))},['cover','appliances']),
+    equipmentDepthsMm:shape(fields(applianceDepthKeys,applianceDepth)),
+    equipmentDepthLocks:shape(fields(applianceDepthKeys,boolean)),
+    patternDimensionsLocked:shape(fields('width height depth',positive)),
     cabinetLed:shape({left:boolean,right:boolean,top:boolean,bottom:boolean,traverse:count,partitions:array(ident),supply:boolean,switch:oneOf(['none','front','integrated','toggle'])}),
     drawerBottomColor:oneOf(['','white','grey']),drawerLoadKg:positive,innerDrawerLoadKg:positive,
     backPosition:oneOf(['','internal','external']),
@@ -129,7 +137,8 @@
     return value;
   };
   const surfaceGeometry=fields('along inset elevation length depth height',millimeters);
-  const fixture=shape({along:wallOffset,inset:wallOffset,width:wallMeasure,depth:wallMeasure,confirmed:boolean},
+  const fixture=shape({along:wallOffset,inset:wallOffset,width:wallMeasure,depth:wallMeasure,confirmed:boolean,
+    dimensionLocks:shape({width:boolean,depth:boolean})},
     ['along','inset','width','depth','confirmed']);
   const surfaceSection=shape({...fields('wallId length depth height',wallMeasure),
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),

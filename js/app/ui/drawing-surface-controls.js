@@ -35,45 +35,6 @@
     return list;
   }
 
-  function fixtureFields(parent,section,index){
-    const {node,field}=FC.drawingEditorControls;
-    for(const [role,title] of [['sink','Zlew'],['hob','Płyta grzewcza']]){
-      const kind=role==='hob'&&section.fixtures?.['gas-hob']?'gas-hob':role;
-      const saved=section.fixtures?.[kind], prefix='fixture'+index+role;
-      const box=node('details');
-      box.open=!!saved;
-      box.append(node('summary',{},title+' na blacie'));
-      const picker=node('select',{name:prefix+'kind'});
-      const values=role==='sink'?[['','Brak'],['sink','Zlew']]:[['','Brak'],['hob','Płyta elektryczna'],['gas-hob','Płyta gazowa']];
-      for(const [value,name] of values)picker.append(node('option',{value},name));
-      picker.value=saved?kind:'';
-      const label=node('label',{},'Sprzęt');
-      label.append(picker);box.append(label);
-      field(box,'Od początku odcinka',prefix+'along',saved?.along||0,0);
-      field(box,'Od tylnej krawędzi',prefix+'inset',saved?.inset||0,0);
-      field(box,'Szerokość obrysu sprzętu',prefix+'width',saved?.width||1,1);
-      field(box,'Głębokość obrysu sprzętu',prefix+'depth',saved?.depth||1,1);
-      const confirm=node('label',{},'Potwierdź wycięcie do wyceny');
-      const check=node('input',{type:'checkbox',name:prefix+'confirmed'});
-      check.checked=!!saved?.confirmed;
-      confirm.prepend(check);box.append(confirm);parent.append(box);
-    }
-  }
-
-  function readFixtures(data,index,section,validate=true){
-    const fixtures={};
-    for(const role of ['sink','hob']){
-      const prefix='fixture'+index+role, kind=data.get(prefix+'kind');
-      if(!kind)continue;
-      const row=Object.fromEntries(['along','inset','width','depth'].map(key=>[key,Number(data.get(prefix+key))]));
-      row.confirmed=data.has(prefix+'confirmed');
-      if(validate&&(row.width<=1||row.depth<=1||!FC.drawingSurfaces.fitsFixture(row,section)))
-        throw Error('Wpisz wymiary i umieść zlew lub płytę w obrębie odcinka blatu.');
-      fixtures[kind]=row;
-    }
-    return Object.keys(fixtures).length?fixtures:undefined;
-  }
-
   function blendDimensions(form,section,index,draft){
     const {node}=FC.drawingEditorControls;
     const {edges,fields,drawingLabels,note}=FC.cutAllowance;
@@ -280,7 +241,7 @@
         if(M.isBlend(draft.kind)||draft.kind==='filler')group.append(blendDimensions(form,section,index,draft));
       }
       if(draft.kind==='countertop'){
-        fixtureFields(group,section,index);
+        FC.drawingSurfaceFixtures.fixtureFields(group,section,index);
         const pcv=node('input',{type:'hidden',name:'pcv'+index,value:JSON.stringify(section.pcv||{})});
         group.append(pcv,button('Okleina PCV','counter-pcv',index));
         const windows=(room.drawing2d.obstacles||[]).filter(row=>row.kind==='window'&&row.wallId===section.wallId);
@@ -344,7 +305,7 @@
   function setSupports(draft,room,data){
     const candidate={...draft,sections:readAllowances(draft,data).map((section,index)=>{
       if(draft.kind!=='countertop')return section;
-      const fixtures=readFixtures(data,index,section,false);
+      const fixtures=FC.drawingSurfaceFixtures.readFixtures(data,index,section,false);
       if(fixtures)section.fixtures=fixtures;
       else delete section.fixtures;
       const pcv=JSON.parse(data.get('pcv'+index)||'{}');
@@ -443,7 +404,7 @@
             throw Error('Wcięcie musi leżeć przy wybranym oknie i mieścić się w odcinku blatu.');
           next.windowCut=cut;
         }else delete next.windowCut;
-        const fixtures=readFixtures(data,index,next);
+        const fixtures=FC.drawingSurfaceFixtures.readFixtures(data,index,next);
         if(fixtures)next.fixtures=fixtures;
         else delete next.fixtures;
       }
@@ -573,7 +534,7 @@
     const M=FC.drawingSurfaces;
     const rows=readAllowances(draft,data).map((row,index)=>{
       const section={...row,...numericFields(M,draft,row,index,data,room)};
-      const fixtures=readFixtures(data,index,section,false);
+      const fixtures=FC.drawingSurfaceFixtures.readFixtures(data,index,section,false);
       if(fixtures)section.fixtures=fixtures;
       else delete section.fixtures;
       return section;

@@ -174,6 +174,48 @@
     return div;
   }
 
+  function appendEquipmentDepthField(container,draft,kind,{isNew,onChange}){
+    const A=ns.cabinetAppearance;
+    const preset=kind&&A?.equipmentDimensions(kind).depth;
+    if(!preset)return;
+    const details=draft.details ||= {};
+    const stored=details.equipmentDepthsMm?.[kind];
+    const locked=stored!=null?details.equipmentDepthLocks?.[kind]===true:isNew&&preset.locked;
+    if(isNew&&stored==null){
+      (details.equipmentDepthsMm ||= {})[kind]=preset.mm;
+      if(locked)(details.equipmentDepthLocks ||= {})[kind]=true;
+    }
+    const unit=dimensions();
+    const label=document.createElement('label');
+    label.className='cabinet-extra-field cabinet-extra-field--number';
+    const title=document.createElement('span');
+    title.className='cabinet-extra-field__label';
+    title.textContent='Głębokość sprzętu ('+unit.name+')';
+    const input=document.createElement('input');
+    input.className='cabinet-extra-field__control';
+    input.type='number';
+    input.step=unit.name==='mm'?'1':'0.1';
+    input.min=unit.display(.1);
+    input.max=unit.display(A.depthLimit(kind)/10);
+    input.required=true;
+    input.readOnly=locked;
+    input.dataset.equipmentDepth=kind;
+    input.value=unit.display(A.equipmentDepth(draft,kind)/10);
+    input.addEventListener('change',()=>{
+      if(input.readOnly)return;
+      if(!input.validity.valid){input.reportValidity();return;}
+      (draft.details.equipmentDepthsMm ||= {})[kind]=Math.round(unit.read(input.value)*10);
+      onChange?.();
+    });
+    label.append(title,input);
+    if(locked){
+      const note=document.createElement('small');
+      note.textContent='Wymiar zablokowany we wzorcu';
+      label.append(note);
+    }
+    container.append(label);
+  }
+
   ns.cabinetModalFields = {
     populateSelect,
     populateFrontColorsTo,
@@ -183,6 +225,7 @@
     shouldUseCompactNumberField,
     appendExtraSelectField,
     appendExtraNumberField,
+    appendEquipmentDepthField,
     dimensions,
     setDimensionInput,
   };

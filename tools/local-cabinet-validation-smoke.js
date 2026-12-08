@@ -136,17 +136,40 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
   const depths=new Set(mesh.filter((_,index)=>index%6===2));
   if(cab.subType==='zmywarkowa'){
    assert.equal(cab.width,Number(A.variant(cab)),'Dishwasher preview follows the selected width');
-   assert.ok(depths.has(countertopZ(cab.depth)+3)&&depths.has(countertopZ(cab.depth)+23),
+   assert.ok(depths.has(countertopZ(cab.depth)+4)&&depths.has(countertopZ(cab.depth)+23),
     'Appliance face and furniture front must use different planes');
+   assert.ok(depths.has(countertopZ(cab.depth)-70),'Dishwasher body is recessed 70 mm below its door');
+   const lower=mesh.flatMap((v,i)=>i%6===2&&mesh[i-1]<120&&v<=countertopZ(cab.depth)?[v]:[]);
+   assert.equal(Math.max(...lower),countertopZ(cab.depth)-70);
   }
-  if(cab.subType==='piekarnikowa')assert.ok(depths.has(countertopZ(cab.depth)+29),'Oven handle has an actual projection');
-  if(cab.subType==='lodowkowa'&&A.variant(cab)==='wolnostojaca')
-   assert.ok(depths.has(countertopZ(cab.depth)+31),'The free-standing fridge has its own door and raised handle');
+  if(cab.subType==='piekarnikowa')
+   assert.ok(depths.has(countertopZ(cab.depth)+(A.variant(cab)==='microwave'?27:31)),'Oven handle has an actual projection');
+  if(cab.subType==='lodowkowa'&&A.variant(cab)==='wolnostojaca'){
+   const gripHeights=mesh.flatMap((v,i)=>i%6===2&&v===countertopZ(cab.depth)+40?[mesh[i-1]]:[]);
+   assert.ok(gripHeights.length&&Math.min(...gripHeights)>400&&Math.max(...gripHeights)<1000,
+    'Fridge and freezer grips must sit next to the door split');
+  }
  }
  for(const equipment of Object.keys(A.appliances).filter(kind=>!['free-fridge','built-in-fridge','dishwasher','tall','compact','microwave'].includes(kind))){
   const {mesh,center,span}=r.FC.drawing3dScene.sample({equipment,appearance:{}});
   assert.ok(mesh.length>=36*6&&mesh.every(Number.isFinite)&&center.every(Number.isFinite)&&span>0,equipment);
  }
+ const standing=patterns.find(row=>row.type==='stojąca'&&row.sample.subType==='standardowa');
+ const settings={dimensions:{[standing.key]:{width:{mm:740,locked:true}},
+  [A.applianceKey('dishwasher')]:{depth:{mm:551,locked:false}},
+  [A.applianceKey('built-in-fridge')]:{depth:{mm:535,locked:false}}}};
+ assert.ok(A.write(settings));
+ assert.deepEqual(A.equipmentDimensions('dishwasher').depth,{mm:550,locked:true});
+ assert.equal(A.equipmentDimensions('built-in-fridge').depth.mm,535);
+ const sized=clone(standing.sample);
+ A.applyCabinetSize(sized);
+ assert.equal(sized.width,74);
+ assert.equal(sized.details.patternDimensionsLocked.width,74);
+ assert.equal(standing.sample.width,60);
+ const fittedMesh=r.FC.drawing3dScene.sample({cabinet:sized,appearance:{}}).mesh;
+ const footFront=Math.max(...fittedMesh.filter((v,i)=>i%6===2&&fittedMesh[i-1]<100));
+ assert.equal(footFront,sized.depth*10-70);
+ A.write({});
  for(const preset of ['A','C','D']){
   const {mesh}=r.FC.drawing3dScene.sample({preset,appearance:{}});
   assert.ok(mesh.length>36*6&&mesh.every(Number.isFinite),preset);

@@ -136,6 +136,10 @@
         H.assert(side.elevation===0&&side.height===2500,'Stracono wysokość ściany blendy bocznej');
         H.assert(plinth.map(row=>row.length).join(',')==='1200,600'&&plinth.every(row=>row.elevation===0&&row.height===100),
           'Cokół nie respektuje szerokości korpusów albo poziomu podłogi');
+        H.assert(plinth.every(row=>row.inset+row.depth===550-70),'Cokół nie przylega do nóżek cofniętych o 70 mm');
+        const varied={...room,cabinets:cabinets.map(c=>c.id==='b'?{...c,depth:51}:c)};
+        const split=M.fit('plinth',varied,cabinets.map(row=>row.id));
+        H.assert(split.map(row=>row.inset+row.depth).join(',')==='480,440,480','Złączono cokoły z różnych płaszczyzn');
         H.assert(top.map(row=>row.length).join(',')==='1200,600'&&top.every(row=>row.elevation===820&&row.height===1780),
           'Blenda górna nie respektuje wymiarów biegu');
       }),

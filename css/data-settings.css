@@ -366,3 +366,17 @@ textarea.data-settings-form-control{min-height:90px;resize:vertical;}
 .quote-finance-calculation li + li { margin-block-start: .35rem; }
 .data-settings-costs-card meter { width: 100%; }
 @media print { .finance-private { display:none !important; } }
+.cabinet-pattern-dimension {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .45rem .8rem;
+  margin-top: .55rem;
+}
+.cabinet-pattern-dimension label:first-child { flex: 1 1 10rem; }
+.cabinet-pattern-dimension input[type="number"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}

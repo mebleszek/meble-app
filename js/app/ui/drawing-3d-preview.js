@@ -98,7 +98,10 @@
     }
     const tools=node('div',{class:'drawing-3d-controls','aria-label':'Sterowanie widokiem 3D'});
     const help=node('p',{id:canvas.getAttribute('aria-describedby'),class:'drawing-3d-help'},instructions);
-    const start=options.sample?{...defaults,pitch:.25}:defaults;
+    const equipment=options.sample?.equipment;
+    const samplePitch=equipment&&FC.drawing3dEquipment.onCounter(equipment) ? .65 :
+      equipment?.includes('hood') ? -.26 : options.sample?.kind==='dishwasher' ? .10 : .25;
+    const start=options.sample?{...defaults,pitch:samplePitch}:defaults;
     const reset=()=>{Object.assign(pose,start);frame();};
     Object.assign(pose,{...start,...pose});
     const makeButton=(label,action,ariaLabel=label)=>{
