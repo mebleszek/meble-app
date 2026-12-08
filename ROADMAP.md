@@ -524,6 +524,8 @@ Osobno zabezpieczyć klucze usług zewnętrznych (np. ORS) — nie trzymać sekr
 
 **Naddatek do docinki — decyzja właściciela 02.12.2026.** Wprowadzać w pełnych milimetrach przy konkretnej krawędzi formatki. RYSUNEK pokazuje wymiar po montażu z oznaczeniem krawędzi, a ROZRYS i WYCENA biorą wymiar powiększony przed docinką. Dotyczy blatów, paneli LED i naściennych, blend, boków obcych oraz innych formatek dobieranych na montażu.
 
+**Uchwyty GTV HEXA i UZ-819 — decyzja właściciela 08.12.2026.** Jeden dobór po fizycznym froncie obsługuje podglądy, korektę po jednej osi w elewacji oraz SKU w WYCENIE. Zapisany projekt przechowuje orientację i ręczne położenie niezależnie dla każdego fizycznego skrzydła. Stan prób i decyzji wydaniowych opisuje [CURRENT_STATE](CURRENT_STATE.md#08122026--uchwyty-hexa-i-uz-819-na-fizycznych-frontach).
+
 **Obróbka blatów — decyzja właściciela 07.12.2026.** Rysunek pokazuje wymiar montażowy, a Rozrys wykorzystuje formatki przed obróbką. Styk równych poziomów obsługuje wcinkę z szablonu 30 mm z kolejnymi 30 mm na frezowanie i 20 mm domyślnej korekty, połączenie 45° po 20 mm na każdym odcinku, prosty styk i listwę z korektą 20 mm po stronie dopasowywanej. Gniazda liczą się od gotowej linii, po jednym na każde rozpoczęte 250 mm. Listwa pomija gniazda. PCV blat liczy zaznaczoną krawędź po montażu, zakup 5 zł i sprzedaż 30 zł brutto/mb. Ręczna liczba wycięć i potwierdzony sprzęt nie dodają tej samej sztuki dwa razy.
 
 **Podgląd 3D — decyzja właściciela 08.12.2026.** Osobna zakładka obok rzutu i elewacji korzysta z geometrii tego samego pomieszczenia. Kamera pozwala obracać, przesuwać, przybliżać oraz wracać do dopasowanego ujęcia. Edycja odbywa się w dotychczasowych widokach.

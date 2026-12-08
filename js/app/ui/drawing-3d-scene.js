@@ -118,6 +118,23 @@
       rim.forEach((v,i)=>push(mesh,[center,v,rim[(i+1)%rim.length]],color,1));
     };
     slab.point=point;
+    slab.profile=(start,end,outline,at,color,radius)=>{
+      const rings=[start,start+radius,end-radius,end].map((along,index)=>outline.map(({x,y})=>
+        at(point,along,index===0||index===3?x*.88:x,y)));
+      for(let j=1;j<rings.length;j++){
+        for(let i=0;i<outline.length;i++){
+          const next=(i+1)%outline.length, a=rings[j-1], b=rings[j];
+          const shade=j===2?.76+.22*(i/outline.length):.73;
+          push(mesh,[a[i],a[next],b[i],b[i],a[next],b[next]],color,shade);
+        }
+      }
+      for(const endIndex of [0,3]){
+        const ring=rings[endIndex];
+        for(const triangle of triangles(outline)){
+          push(mesh,triangle.map(p=>ring[outline.indexOf(p)]),color,.74);
+        }
+      }
+    };
     return slab;
   }
 
@@ -125,7 +142,50 @@
     const x=t=>from+(to-from)*t, y=t=>bottom+(top-bottom)*t;
     const panel=(l,r,b,t,back,front,color)=>slab(x(l),x(r),y(b),y(t),back,front,color);
     panel.disk=(u,v,rx,ry,depth,color,segments)=>slab.disk(x(u),y(v),(to-from)*rx,(top-bottom)*ry,depth,color,segments);
+    panel.xyz=(point,u,v,depth)=>vertex(point(x(u),depth),y(v));
+    panel.profile=slab.profile;
     return panel;
+  }
+
+  function purchasedHandle(panel,front,result,mirrored,depth,thickness){
+    if(!result||result.issue)return;
+    const {model,orientation,center,cross,kind,edge}=result, vertical=orientation==='vertical';
+    const color=[.13,.14,.15];
+    const axisLength=vertical?front.height:front.width;
+    const start=center-model.length/2,end=center+model.length/2;
+    const coords=(along,across)=>{
+      const x=vertical?across:along,y=vertical?along:across;
+      return [mirrored?1-x/front.width:x/front.width,1-y/front.height];
+    };
+    if(kind==='uz'){
+      const box=(from,to,back,outside)=>{
+        const [u0,v0]=coords(from,cross-4.25),[u1,v1]=coords(to,cross+4.25);
+        panel(Math.min(u0,u1),Math.max(u0,u1),Math.min(v0,v1),Math.max(v0,v1),back,outside,color);
+      };
+      const span=FC.cabinetHandles.mountedSpan(model);
+      for(const screw of [center-span/2,center+span/2])box(screw-4.25,screw+4.25,depth,depth+21);
+      const bar=[{x:-3,y:21},{x:3,y:21},{x:4.25,y:22.25},{x:4.25,y:26.25},
+        {x:3,y:27.5},{x:-3,y:27.5},{x:-4.25,y:26.25},{x:-4.25,y:22.25}];
+      panel.profile(start,end,bar,(point,along,across,outside)=>
+        panel.xyz(point,...coords(along,cross+across),depth+outside),color,2);
+      return;
+    }
+    const sign=edge==='top'||edge==='left'?1:-1;
+    const seatedEdge=vertical&&front.paired?cross+2*sign:cross;
+    const overlap=Math.max(depth+4,40);
+    const profile=[
+      [15,-1.7],[15,0],[-.25,0],[-.25,overlap-8],[.25,overlap-5],[1.75,overlap-2],
+      [4.5,overlap-.4],[7,overlap],[7.3,overlap-1.6],[5.3,overlap-2],[3,overlap-3.5],
+      [.8,overlap-6],[-1.85,overlap-8],[-1.85,-1.7]
+    ].map(([x,y])=>({x,y}));
+    panel.profile(start,end,profile,(point,along,across,outside)=>
+      panel.xyz(point,...coords(along,seatedEdge+sign*across),depth-thickness+outside),color,2);
+  }
+
+  function frontThickness(c,part){
+    const material=FC.catalogSelectors?.findSheetMaterial?.(part.color||c.frontColor);
+    const thickness=Number(material?.thicknessMm??material?.thickness);
+    return thickness>=10&&thickness<=35?thickness:18;
   }
 
   function hardware(slab,c,kind,mirrored,depth,style){
@@ -137,9 +197,9 @@
       slab(x,x+.04,.08,.92,depth,depth+4,color);
       return;
     }
-    if(opening==='channel'||opening==='edge'||opening==='hexa'){
+    if(opening==='channel'||opening==='edge'){
       const y=kind==='flap'?.025:.93;
-      slab(.05,.95,y,y+.045,depth,depth+(opening==='hexa'?12:4),color);
+      slab(.05,.95,y,y+.045,depth,depth+4,color);
       return;
     }
     const y=kind==='flap'?.20:.78;
@@ -208,7 +268,8 @@
     const style=kind=>appearance[A.applianceKey(kind)];
     const cabinetStyle=appearance[A.key(c)];
     const direct=G.frontLine(wall,p,dimensions), fronts=shape?.fronts||[direct];
-    const parts=A.pieces(c,room);
+    const H=FC.cabinetHandles, parts=H?.panelParts(c,room,high)||A.pieces(c,room);
+    const handleFamily=H?.series(H.openingCabinet(c).openingSystem), handleLayout=H?.get(room,c);
     const body=looseFridge?finishes(style('free-fridge')).body:
       dishwasher?finishes(style('dishwasher')).body:color(c.bodyColor||c.frontColor,[.64,.71,.70]);
     const frontSlab=frontVolume(mesh,direct);
@@ -265,7 +326,7 @@
       const inside=corner&&shape.boxes.some(r=>outward.x>r.left&&outward.x<r.right&&outward.y>r.top&&outward.y<r.bottom);
       const finishSlab=inside?frontVolume(mesh,[a,b]):slab;
       const partForEdge=parts[1-index];
-      const panels=corner?(partForEdge?[{...partForEdge,x:0,y:0,w:1,h:1}]:[]):parts;
+      const panels=corner?(partForEdge?[{...partForEdge,x:0,y:0,w:1,h:1,width:length}]:[]):parts;
       for(const part of panels.filter(row=>row.kind!=='open'&&(!row.ghost||['hood','under-hood'].includes(row.kind)))){
         const x=p.mirrored&&!corner?1-part.x-part.w:part.x;
         const from=Math.max(0,x+gap),to=Math.min(1,x+part.w-gap);
@@ -308,15 +369,20 @@
         }
         if(dishwasher&&part.kind==='appliance-front'){
           slab(from,to,bottom,top,7,23,fill);
-          hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
+          if(handleFamily&&part.handleKey)purchasedHandle(panel,part,H.resolve(c,part,handleLayout),p.mirrored,23,16);
+          else if(!handleFamily)hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
           continue;
         }
         if(Object.hasOwn(A.appliances,part.kind)&&!['built-in-fridge','sink','hob','gas-hob'].includes(part.kind)){
           E.vertical(panel,part.kind,style(part.kind),A.equipmentDepth(c,part.kind,appearance));
           continue;
         }
-        finishSlab(from,to,bottom,top,0,18,/hob/.test(part.kind)?graphite:fill);
-        hardware(panel,c,part.kind,p.mirrored,18,cabinetStyle);
+        const thickness=handleFamily&&part.handleKey?frontThickness(c,part):18;
+        finishSlab(from,to,bottom,top,0,thickness,/hob/.test(part.kind)?graphite:fill);
+        if(handleFamily&&part.handleKey)purchasedHandle(
+          scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
+          part,H.resolve(c,part,handleLayout),corner?inside:p.mirrored,thickness,thickness);
+        else if(!handleFamily)hardware(panel,c,part.kind,p.mirrored,thickness,cabinetStyle);
       }
     }
   }
@@ -342,9 +408,13 @@
         const edge=[G.toPlan(wall,left+width,depth),G.toPlan(wall,left,depth)];
         const slab=frontVolume(mesh,edge), high=wall.height-top;
         let x=0;
-        for(const front of fronts){
-          const w=Math.round(front.width*10);
-          slab((x+1)/width,(x+w-1)/width,high-height+1,high-1,0,18,color(front.color,[.85,.88,.86]));
+        const H=FC.cabinetHandles, c=members[0].cabinet, family=H?.series(c.openingSystem);
+        const panels=family?H.sharedPanels(fronts,height,high):[];
+        for(const [index,front] of fronts.entries()){
+          const w=Math.round(front.width*10), thickness=family?frontThickness(c,front):18;
+          slab((x+1)/width,(x+w-1)/width,high-height+1,high-1,0,thickness,color(front.color,[.85,.88,.86]));
+          if(family)purchasedHandle(scaledFront(slab,x/width,(x+w)/width,high-height,high),panels[index],
+            H.resolve(c,panels[index],H.get(room,c)),false,thickness,thickness);
           x+=w;
         }
         for(const member of members)suppressed.add(member);
@@ -391,31 +461,46 @@
     return {mesh,wallMeshes,center:[(left+right)/2,height*.42,(near+far)/2],span:Math.hypot(right-left,height,far-near)};
   }
 
-  function sampleSet(preset,appearance){
-    const mesh=[],G=FC.drawingGeometry,color=colors(),depth=560;
+  function sampleSetLayout({preset,opening,handleLayout}){
+    const G=FC.drawingGeometry,depth=560;
     const params={w:60,w1:60,w2:60,hB:82,hM:55,hTop:38};
     const width=preset==='A'?1200:600, high=(params.hB+params.hTop+(preset==='D'?params.hM:0))*10;
     const set={id:'preview-set',presetId:preset,number:1,params,frontCount:2};
     const room={sets:[set],settings:{legHeight:10}};
     room.fronts=FC.frontHardware.deriveSetFrontsFromRecord(room,set.id);
+    if(handleLayout)room.drawing2d={handleLayouts:{[set.id]:handleLayout}};
     const [wall]=G.walls({walls:[{id:1,length:width,height:high}]});
     const positions=[[0,0,preset==='A'?params.w1:params.w,params.hB,'stojąca']];
     if(preset==='A')positions.push([600,0,params.w2,params.hB,'stojąca']);
     if(preset==='D')positions.push([0,820,params.w,params.hM,'moduł']);
     positions.push([0,high-params.hTop*10,width/10,params.hTop,'moduł']);
     const items=positions.map(([along,elevation,w,height,type],index)=>{
-      const c={id:'preview-'+index,setId:set.id,type,subType:'standardowa',width:w,height,depth:depth/10,frontCount:0};
+      const c={id:'preview-'+index,setId:set.id,type,subType:'standardowa',width:w,height,depth:depth/10,frontCount:0,openingSystem:opening};
       const dimensions=G.size(c,0,room),p={along,elevation,inset:0,rotation:0,wallId:1};
       return {p,dimensions,box:G.planBox(wall,p,dimensions),wall,cabinet:c};
     });
+    return {room,wall,items,width,high,depth};
+  }
+
+  function sampleSet(options){
+    const {room,wall,items,width,high,depth}=sampleSetLayout(options);
+    const mesh=[],color=colors(),{appearance}=options;
     const hidden=setFronts(mesh,room,[wall],items,color);
     for(const item of items)cabinet(mesh,item,room,color,appearance,hidden.has(item));
     return {mesh,wallMeshes:[],center:[width/2,high/2,depth/2],span:Math.hypot(width,high,depth)};
   }
 
-  function sample({cabinet:c,equipment,kind,preset,appearance}){
-    if(preset)return sampleSet(preset,appearance);
+  function sampleSetElevation(options){
+    const {room,wall,items,width,high}=sampleSetLayout(options);
+    const stage=root.document.createElement('div');
+    return FC.drawingCanvas.paint(stage,{room,wall,walls:[wall],items,obstacles:[],surfaces:[],warnings:new Map(),mode:'outline',zoom:100})
+      ||root.document.createTextNode(width+' × '+high+' mm');
+  }
+
+  function sample({cabinet:c,equipment,kind,preset,appearance,handleLayout,opening}){
+    if(preset)return sampleSet({preset,appearance,handleLayout,opening});
     const mesh=[], G=FC.drawingGeometry, A=FC.cabinetAppearance, room={settings:{legHeight:10,bottomHeight:82}};
+    if(handleLayout&&c)room.drawing2d={handleLayouts:{[FC.cabinetHandles.owner(c)]:handleLayout}};
     if(equipment){
       const dims=A.equipmentDimensions(equipment,appearance);
       const width=dims.width?.mm||600;
@@ -444,5 +529,5 @@
       span:Math.hypot(box.right-box.left,high,box.bottom-box.top)};
   }
 
-  FC.drawing3dScene={build,sample,triangles};
+  FC.drawing3dScene={build,sample,triangles,sampleSetElevation};
 })(window);

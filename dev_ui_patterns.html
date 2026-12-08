@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="css/cabinet-common.css?v=20261201_cabinet_patterns_v1">
   <link rel="stylesheet" href="css/data-settings.css?v=20261206_finance_from_quote_v1">
   <link rel="stylesheet" href="css/drawing-home-confirm.css?v=20260605_hinge_tipon_dynamic_features_v1">
-  <link rel="stylesheet" href="css/drawing-editor.css?v=20261207_countertop_workflow_v1">
+  <link rel="stylesheet" href="css/drawing-editor.css?v=20261208_hexa_uz819_v1">
   <link rel="stylesheet" href="css/shared-overlays-choice.css?v=20260605_hinge_tipon_dynamic_features_v1">
   <link rel="stylesheet" href="css/rozrys-main.css?v=20260605_hinge_tipon_dynamic_features_v1">
   <link rel="stylesheet" href="css/investor-table-sync.css?v=20260605_hinge_tipon_dynamic_features_v1">
@@ -361,6 +361,30 @@
         </div>
       </article>
       <article class="pattern-card">
+        <h2>Korekta położenia uchwytów</h2>
+        <div class="pattern-preview drawing2d">
+          <fieldset class="drawing2d-handle-settings">
+            <legend>Korekta położenia uchwytów</legend>
+            <div class="drawing2d-handle-actions" role="group" aria-label="Orientacja uchwytów">
+              <button type="button" data-handle-pattern="horizontal" aria-pressed="true">Poziomy</button>
+              <button type="button" data-handle-pattern="vertical" aria-pressed="false">Pionowy</button>
+            </div>
+            <div class="drawing2d-handle-front">
+              <strong>Front 1</strong>
+              <svg id="handlePattern" width="120" height="144" viewBox="-25 -25 650 770" aria-label="Uchwyt i prowadnica">
+                <rect width="600" height="720" fill="#e1d3bb"></rect>
+                <line id="handlePatternGuide" stroke="#097a70" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"></line>
+              </svg>
+              <output id="handlePatternModel"></output>
+            </div>
+            <div class="drawing2d-handle-actions">
+              <button type="button">Anuluj</button>
+              <button type="button" class="drawing2d-primary">Zastosuj</button>
+            </div>
+          </fieldset>
+        </div>
+      </article>
+      <article class="pattern-card">
         <h2>Wzorzec szafek</h2>
         <p>Ten sam podgląd pokazuje szafkę w ustawieniach, kartotece i na elewacji. Szafki stojące mają nóżki, a wiszące oznaczenia zawieszek.</p>
         <div class="pattern-preview">
@@ -379,12 +403,29 @@
     </section>
   </main>
   <script src="js/app/cabinet/oven-module.js?v=20261201_cabinet_patterns_v1"></script>
-  <script src="js/app/cabinet/cabinet-fronts.js?v=20261202_drawing_equipment_v1"></script>
-  <script src="js/app/cabinet/cabinet-appearance.js?v=20261202_drawing_equipment_v1"></script>
-  <script src="js/app/ui/cabinet-appearance-svg.js?v=20261202_drawing_equipment_v1"></script>
+  <script src="js/app/cabinet/cabinet-fronts.js?v=20261208_hexa_uz819_v1"></script>
+  <script src="js/app/cabinet/cabinet-handles.js?v=20261208_hexa_uz819_v1"></script>
+  <script src="js/app/cabinet/cabinet-appearance.js?v=20261208_hexa_uz819_v1"></script>
+  <script src="js/app/ui/cabinet-appearance-svg.js?v=20261208_hexa_uz819_v1"></script>
   <script src="js/app/ui/drawing-mobile.js?v=20261207_countertop_workflow_v1"></script>
   <script>
     (() => {
+      const handleButtons=document.querySelectorAll('[data-handle-pattern]');
+      function showHandle(orientation){
+        const H=window.FC.cabinetHandles, S=window.FC.cabinetAppearanceSvg;
+        const drawing=document.getElementById('handlePattern'), guide=document.getElementById('handlePatternGuide');
+        const cabinet={id:'ui-example',type:'stojąca',openingSystem:H.HEXA};
+        const front={handleKey:'door-1',kind:'door',hinge:'left',width:600,height:720};
+        const model=H.resolve(cabinet,front,{orientation}), vertical=orientation==='vertical';
+        drawing.querySelector('[data-handle-front]')?.remove();
+        for(const [key,value] of Object.entries({x1:vertical?model.x:model.range[0],x2:vertical?model.x:model.range[1],
+          y1:vertical?model.range[0]:model.y,y2:vertical?model.range[1]:model.y}))guide.setAttribute(key,value);
+        S.handle(drawing,cabinet,front,{x:0,y:0,w:600,h:720},{orientation});
+        document.getElementById('handlePatternModel').textContent=H.status(model);
+        for(const button of handleButtons)button.setAttribute('aria-pressed',String(button.dataset.handlePattern===orientation));
+      }
+      for(const button of handleButtons)button.onclick=()=>showHandle(button.dataset.handlePattern);
+      showHandle('horizontal');
       const style = document.getElementById('cabinetPatternStyle');
       const target = document.getElementById('cabinetPatternDemo');
       for (const [value, label] of Object.entries(window.FC.cabinetAppearance.styles)) style.add(new Option(label,value));

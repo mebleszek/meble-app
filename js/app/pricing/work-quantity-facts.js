@@ -292,7 +292,7 @@
 
   function openingFact(code,key,roomId,cabinet,cache){
     const mode=text(cabinet?.openingSystem).toLowerCase();
-    const relevant=key==='handleQty'?['uchwyt klienta','krawędziowy hexa gtv'].includes(mode):mode==='tip-on';
+    const relevant=key==='handleQty'?['uchwyt klienta','krawędziowy hexa gtv','nakładany uz-819 gtv'].includes(mode):mode==='tip-on';
     const info=relevant?hardwareRequirements().getOpeningInfo?.(roomId,cabinet,cache.frontParts):{ok:true,[key]:0};
     return makeFact(code,info?.ok?info[key]:null,{hasValue:!!info?.ok,source:'rzeczywiste fronty i wybrane otwieranie',warning:info?.ok?'':info?.code||'OPENING_REQUIREMENT_UNAVAILABLE'});
   }

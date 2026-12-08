@@ -109,7 +109,28 @@
     return image;
   }
 
-  function elevation(group,cab,box,{room,style,showFronts=true,mirrored=false,frontFill,parts}={}){
+  function handle(parent,cab,front,box,settings){
+    const H=FC.cabinetHandles;
+    if(!front.handleKey||!H)return;
+    const result=H.resolve(cab,front,settings), {x,y,w,h,mirrored}=box;
+    const mark=node(parent,'g',{'data-handle-owner':H.owner(cab)||'', 'data-handle-front':front.handleKey});
+    node(mark,'title',{}).textContent=H.status(result);
+    const placement=result.issue?result.model&&result.proposal:result;
+    if(!placement)return;
+    const vertical=placement.orientation==='vertical';
+    const scale=vertical?h/front.height:w/front.width;
+    const length=result.model.length*scale, cross=result.kind==='hexa'?4.5:8.5;
+    const seam=vertical&&result.kind==='hexa'&&front.paired?placement.edge==='right'?-3.5:3.5:0;
+    const ratio=(placement.x+seam)/front.width;
+    const fx=x+(mirrored?1-ratio:ratio)*w;
+    const fy=y+placement.y/front.height*h;
+    node(mark,'rect',{x:fx-(vertical?cross:length)/2,y:fy-(vertical?length:cross)/2,width:vertical?cross:length,
+      height:vertical?length:cross,rx:Math.min(cross/2,2),fill:result.issue?'#9b6828':'#22282a',
+      'data-opening-system':result.kind,'data-handle-sku':result.model.sku,
+      'data-handle-orientation':placement.orientation});
+  }
+
+  function elevation(group,cab,box,{room,style,showFronts=true,mirrored=false,frontFill,parts,floorTop,handleLayout}={}){
     const A = FC.cabinetAppearance;
     const preferences = A.read();
     const choice = style || preferences[A.key(cab)] || 'technical';
@@ -137,7 +158,8 @@
       for(const pos of [.09,.91])rect(left+width*pos-hanger/2,top+faceHeight*.04,hanger,hanger,'none',{...stroke,'data-cabinet-hanger':'true',opacity:.68});
     }
     if(!showFronts)return;
-    const panels=parts||A.pieces(cab,room);
+    const H=FC.cabinetHandles, settings=handleLayout||H?.get(room,cab);
+    const panels=parts||H?.panelParts(cab,room,floorTop??height+leg*(includesLegs?0:1))||A.pieces(cab,room);
     for(const part of panels){
       const x = left+width*(mirrored?1-part.x-part.w:part.x), y = top+faceHeight*part.y, w = width*part.w, h = faceHeight*part.h;
       if(w<=0||h<=0)continue;
@@ -154,12 +176,13 @@
       const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
       const kind=A.opening(cab);
-      if(kind&&['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(part.kind)){
+      if(H?.series(H.openingCabinet(cab).openingSystem))handle(mark,cab,part,{x,y,w,h,mirrored:part.displayMirrored??mirrored},settings);
+      else if(kind&&['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(part.kind)){
         const attrs={'data-opening-system':kind}, t=Math.min(12,w*.04,h*.09);
         if(kind==='channel'&&cab.details?.channelOrientation==='vertical')
           rect(mirrored?x:x+w-t,y+h*.08,t,h*.84,hardwareColor,attrs);
-        else if(kind==='channel'||kind==='edge'||kind==='hexa')
-          rect(x+w*.04,part.kind==='flap'?y+h-t:y,w*.92,t,hardwareColor,{...attrs,...(kind==='hexa'?{rx:t/2}:{})});
+        else if(kind==='channel'||kind==='edge')
+          rect(x+w*.04,part.kind==='flap'?y+h-t:y,w*.92,t,hardwareColor,attrs);
         else
           rect(x+w*.34,y+h*(part.kind==='flap' ? .78 : .19),w*.32,t,hardwareColor,{...attrs,rx:t/2});
       }
@@ -178,19 +201,40 @@
     elevation(image,cab,{left:0,top:0,right:width,bottom:height},options);
     return image;
   }
-  function plan(group,cab,a,b,style,room){
+  function plan(group,cab,a,b,style,room,item){
     const A = FC.cabinetAppearance;
     const choice = style || A.read()[A.key(cab)] || 'technical';
     const mark = node(group,'g',{'pointer-events':'none','data-cabinet-pattern':A.key(cab),'data-cabinet-appearance':choice,'aria-hidden':'true'});
     const point = t => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
     const kind=A.opening(cab), length=Math.hypot(b.x-a.x,b.y-a.y);
+    const H=FC.cabinetHandles, family=H?.series(H.openingCabinet(cab).openingSystem);
+    if(family&&length){
+      const settings=H.get(room,cab), panels=item?.shared||H.panelParts(cab,room,item?.top);
+      let sharedX=0;
+      for(const front of item?.cornerPart===undefined?panels:[panels[item.cornerPart]]){
+        if(!front?.handleKey)continue;
+        const from=sharedX;
+        if(item?.shared)sharedX+=front.width;
+        const handle=H.resolve(cab,front,settings);
+        if(handle.issue)continue;
+        const vertical=handle.orientation==='vertical';
+        const span=vertical?(family==='hexa'?4.5:8.5):handle.model.length;
+        const x=item?.shared?(from+handle.x)/length:item?.cornerPart===undefined?front.x+front.w*handle.x/front.width:handle.x/front.width;
+        const at=item?.mirrored?x:1-x;
+        const start=point(at-span/(2*length)),end=point(at+span/(2*length)),depth=family==='hexa'?20:27.5;
+        const dx=(b.y-a.y)/length*depth,dy=(a.x-b.x)/length*depth;
+        node(mark,'line',{x1:start.x+dx,y1:start.y+dy,x2:end.x+dx,y2:end.y+dy,stroke:'#22282a','stroke-width':3,
+          'data-opening-system':family,'data-handle-sku':handle.model.sku});
+      }
+      return;
+    }
     if(!length||!kind||!A.pieces(cab,room).some(p=>['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(p.kind)))return;
     const [from,to]=kind==='customer'?[.34,.66]:[.06,.94];
-    const p=point(from),q=point(to),offset=kind==='customer'?20:kind==='hexa'?10:0;
+    const p=point(from),q=point(to),offset=kind==='customer'?20:0;
     const x=(b.y-a.y)/length*offset,y=(a.x-b.x)/length*offset;
     node(mark,'line',{x1:p.x+x,y1:p.y+y,x2:q.x+x,y2:q.y+y,'data-opening-system':kind,
-      stroke:'#364b55','stroke-width':kind==='channel'?2.4:1.6,'stroke-linecap':kind==='hexa'?'round':'butt',
+      stroke:'#364b55','stroke-width':kind==='channel'?2.4:1.6,'stroke-linecap':'butt',
       'stroke-dasharray':kind==='channel'?'5 2':'none','vector-effect':'non-scaling-stroke'});
   }
-  FC.cabinetAppearanceSvg = {elevation,preview,plan,appliancePreview,appliance};
+  FC.cabinetAppearanceSvg = {elevation,preview,plan,handle,appliancePreview,appliance};
 })(typeof window !== 'undefined' ? window : globalThis);

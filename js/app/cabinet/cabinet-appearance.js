@@ -40,7 +40,6 @@
   const applianceKey = kind => 'appliance:'+kind;
   function opening(cab){
     const system=String(cab.openingSystem||'').trim().toLowerCase();
-    if(system.includes('hexa'))return 'hexa';
     if(system==='korytkowy')return 'channel';
     if(system==='uchwyt klienta')return 'customer';
     if(system==='ukw'||system==='podchwyt')return 'edge';
@@ -235,6 +234,17 @@
       }
       return open();
     }
+    if(type==='szuflada_drzwi'){
+      const fronts=fittedFronts(cab,room,'door');
+      if(!fronts.length)return open();
+      const [drawer,...doors]=fronts;
+      let x=0;
+      return [{...drawer,kind:'drawer'},...doors.map(door=>{
+        const placed={...door,x,y:drawer.h};
+        x+=door.w;
+        return placed;
+      })];
+    }
     if(type==='szuflady'){
       const actual = FC.cabinetCutlist?.resolveDrawerFrontGeometry(cab,room || {settings:{legHeight:10}});
       return actual?.ok ? fittedFronts(cab,room,'drawer',{stack:true,gap:actual.gapMm}) : horizontal('drawer',drawers[selected]);
@@ -276,7 +286,7 @@
     if(type==='rogowa_slepa'){
       const blind = Math.min(1,Math.max(0,(Number(d.blindPart)||0)/Number(cab.width)));
       const left = !['1','true','right'].includes(String(d.cornerFlip).toLowerCase());
-      return [...fittedFronts(cab,room,'door',{x:left?blind:0}),panel(selected==='nerka'?'kidney':selected==='magic_corner'?'cargo':'blind',left?0:1-blind,0,blind,1)];
+      return [...fittedFronts(cab,room,'door',{x:left?blind:0}),{...panel(selected==='nerka'?'kidney':selected==='magic_corner'?'cargo':'blind',left?0:1-blind,0,blind,1),handleExcluded:true}];
     }
     if(type==='narozna_l'){
       const fronts = fittedFronts(cab,room,'door');

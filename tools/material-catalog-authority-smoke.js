@@ -60,7 +60,7 @@ async function main(){
   assert.equal(f.laborCatalog.calculateDefinition(row,{quantity:0,hourlyRates:rates}).total,0);
  }
  count++;
- const fronts=[{name:'Front',qty:2,a:30,b:60}],opening={id:'opening',type:'wisząca',subType:'standardowa',width:60,height:82,depth:36,frontCount:2,details:{}};
+ const fronts=[{name:'Front',qty:2,a:40,b:82}],opening={id:'opening',type:'wisząca',subType:'standardowa',width:80,height:82,depth:36,frontCount:2,details:{}};
  const openingInfo=mode=>f.cabinetHardwareRequirements.getOpeningInfo({},Object.assign({},opening,{openingSystem:mode}),fronts);
  assert.equal(openingInfo('uchwyt klienta').handleQty,2);assert.equal(openingInfo('uchwyt klienta').hexaQty,0);
  assert.equal(openingInfo('krawędziowy HEXA GTV').hexaQty,2);
@@ -69,7 +69,39 @@ async function main(){
  assert.equal(f.cabinetHardwareRequirements.getOpeningInfo({},mixed,[{qty:3,a:60,b:20}]).tiponQty,2,'A drawer excludes only its own door plunger; independent doors retain theirs');
  assert.equal(f.cabinetHardwareRequirements.getOpeningInfo({},mixed,[]).code,'OPENING_FRONTS_UNCONFIRMED','A drawer/front mismatch cannot invent a negative count');
  assert.equal(openingInfo('podchwyt').handleQty,0);assert.equal(openingInfo('korytkowy').handleQty,0);
- assert.equal(f.cabinetHardwareRequirements.getOpeningInfo({},Object.assign({},opening,{openingSystem:'krawędziowy HEXA GTV'}),[{qty:1,a:10,b:60}]).code,'OPENING_HANDLE_TOO_WIDE');
+ assert.equal(openingInfo('nakładany UZ-819 GTV').handleQty,2);
+ const H=f.cabinetHandles;
+ for(const [axis,d,hexa,uz] of [['horizontal',300,96,129],['horizontal',450,190,161],['horizontal',600,225,225],
+  ['horizontal',1210,596,439],['vertical',720,290,129],['vertical',2000,796,225],['horizontal',250,96,undefined]]){
+  assert.equal(H.chooseSize('hexa',axis,d)?.model.length,hexa);
+  assert.equal(H.chooseSize('uz',axis,d)?.model.length,uz);
+ }
+ assert.equal(H.chooseSize('hexa','horizontal',300).fallback,true);
+ assert.equal(H.chooseSize('hexa','horizontal',288).model.length,50,'Strictly below the lower bound on fallback');
+ assert.equal(H.chooseSize('hexa','horizontal',600,row=>row.length!==225).model.length,290);
+ const tall={...opening,type:'stojąca',openingSystem:H.HEXA};
+ const tallFront={kind:'door',width:600,height:2000,fromFloor:100,hinge:'left',handleKey:'door-1'};
+ assert.equal(H.resolve(tall,tallFront).issue,'OPENING_HANDLE_TALL_HEXA');
+ assert.equal(H.resolve(tall,tallFront,{orientation:'vertical'}).heightFromFloor,950);
+ assert.equal(H.resolve({...tall,openingSystem:H.UZ},tallFront,{orientation:'vertical'}).x,563);
+ const door={kind:'door',width:600,height:720,fromFloor:100,hinge:'left',handleKey:'door-1'};
+ const uz={...opening,openingSystem:H.UZ};
+ assert.equal(H.resolve(uz,door).y,656);
+ const low={...uz,type:'stojąca'};
+ assert.equal(H.resolve(low,{...door,kind:'drawer'},{orientation:'vertical'}).y,360);
+ assert.equal(H.resolve(low,{...door,kind:'flap'},{hinges:{'door-1':'bottom'}}).y,64);
+ const left=H.resolve(low,door,{orientation:'vertical',hinges:{'door-1':'right'}});
+ assert.equal(left.x,37);
+ assert.equal(left.y-H.mountedSpan(left.model)/2,64);
+ const placed=H.resolve({...low,openingSystem:H.HEXA},{...door,cornerEnd:'left'});
+ assert.equal(placed.range[0],placed.model.length/2+24);
+ const override={center:300,orientation:'horizontal',series:'uz',edge:'top',sku:'UZ-819192-20'};
+ assert.equal(H.resolve(low,door,{overrides:{'door-1':override}}).x,300);
+ assert.equal(H.resolve(low,{...door,width:300},{overrides:{'door-1':override}}).issue,'OPENING_HANDLE_OVERRIDE_CONFLICT');
+ assert.equal(H.resolve(low,door,{orientation:'vertical',overrides:{'door-1':override}}).issue,'OPENING_HANDLE_OVERRIDE_CONFLICT');
+ const narrow={...opening,width:25,frontCount:1,openingSystem:H.UZ};
+ assert.throws(()=>f.cabinetHardwareRequirements.getOpeningRequirements({},narrow,[{qty:1,a:25,b:82}]),
+  error=>error.code==='OPENING_HANDLE_FIT_UNCONFIRMED');
  for(const [id,rate,minutes]of [['labor_handle_layout','assembly',5],['labor_handle_install','assembly',1],['pdf_tipon_drill','workshop',5],['pdf_tipon_insert','workshop',1],['pdf_tipon_plate','assembly',1]]){
   const row=f.laborCatalogDefinitions.DEFAULT_LABOR_DEFINITIONS.find(row=>row.id===id);assert.equal(row.rateType,rate);
   assert.ok(Math.abs(f.laborCatalog.calculateDefinition(row,{quantity:2,hourlyRates:rates}).total-2*minutes/60*rates[rate])<.01);
@@ -83,19 +115,26 @@ async function main(){
  const originalParts=f.cabinetCutlist.getCabinetCutList,originalCabs=f.wycenaCoreSource.selectedCabinets;
  const originalRoomSources=f.roomQuoteSources,originalAccessories=c.getAccessories;
  try{
-  const req=f.cabinetHardwareRequirements.getOpeningRequirements({},Object.assign({},opening,{openingSystem:'krawędziowy HEXA GTV'}),fronts)[0];
+  let req=f.cabinetHardwareRequirements.getOpeningRequirements({},Object.assign({},opening,{openingSystem:'krawędziowy HEXA GTV'}),fronts)[0];
+  const priceId='hw_seed_gtv_hexa_96_black';
+  assert.equal(req.expectedSymbol,'UA-HEXA-96-20M');
   f.roomQuoteSources={enabled:()=>false,input:room=>room};f.wycenaCoreSource.selectedCabinets=()=>[{roomId:'test',roomLabel:'Kuchnia',cabinet:opening}];
   f.cabinetCutlist.getCabinetCutList=()=>[{a:0,b:0,material:req.label,qty:req.qty,hardwareRequirement:req}];
   const records=originalAccessories.call(c);let reads=0;
   c.getAccessories=()=>{reads++;return records;};
   let lines=f.wycenaCoreLines.collectAccessories(['test']);
-  const line=lines.find(row=>row.resolvedHardwareItemId===req.catalogItemId);
+  const line=lines.find(row=>row.resolvedHardwareItemId===priceId);
   assert.ok(line);assert.equal(line.qty,2);assert.ok(line.total>0);assert.equal(reads,1,'One coherent catalog snapshot per synchronous calculation');
-  const live=records.find(row=>row.id===req.catalogItemId);live.price=99;live.quotePriceGross=99;live.pricingMode='manualPrice';live.priceUserEditedAt='2026-11-23';
-  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(row=>row.resolvedHardwareItemId===req.catalogItemId).total,198,'Next calculation reads current private price');
+  const live=records.find(row=>row.id===priceId);live.price=99;live.quotePriceGross=99;live.pricingMode='manualPrice';live.priceUserEditedAt='2026-11-23';
+  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(row=>row.resolvedHardwareItemId===priceId).total,198,'Next calculation reads current private price');
   live.hardwareUnit='kpl.';assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/konkretnego okucia/,'A changed pricing unit cannot silently reuse a per-handle quantity');live.hardwareUnit='szt.';
   records.push({...live});assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/konkretnego okucia/,'Ambiguous ID cannot choose one price');records.pop();
   live.symbol='another handle';assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/konkretnego okucia/,'Changed SKU under the same ID must not bypass the fit proof');
+  req=f.cabinetHardwareRequirements.getOpeningRequirements({}, {...opening,openingSystem:H.UZ},fronts)[0];
+  assert.equal(req.expectedSymbol,'UZ-819128-20');
+  assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/UZ-819128-20/);
+  records.push({...live,id:'confirmed-exact-uz',symbol:req.expectedSymbol});
+  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(line=>line.resolvedHardwareItemId==='confirmed-exact-uz').total,198);
  }finally{f.cabinetCutlist.getCabinetCutList=originalParts;f.wycenaCoreSource.selectedCabinets=originalCabs;f.roomQuoteSources=originalRoomSources;c.getAccessories=originalAccessories;}
  count++;
  const rear={name:'Plecy zewnętrzne 18 mm — PCV dookoła',material:'Laminat korpus 18 mm',backPosition:'external',materialThicknessMm:18,a:60,b:82,qty:1};

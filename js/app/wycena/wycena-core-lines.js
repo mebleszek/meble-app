@@ -474,8 +474,11 @@
       if(!selected)throw selectionApi.createQuoteValidationError('drawer_hardware_unresolved','Sprawdź dobór szuflady','Nie potwierdzono kompletnego zestawu dla wymiarów i sposobu otwierania: '+text(r.label));
       return resolveHardwareRequirement({...r,drawerFit:null,catalogItemId:selected.id,expectedManufacturer:selected.manufacturer,expectedSymbol:selected.sku,expectedUnit:'kpl.'},roomId,rawMaterial,all);
     }
-    if(r && r.catalogItemId){
-      const rows=(catalogRows || getAccessoryCatalogRows().map(normalizeCandidateItem)).filter(item=>item && text(item.id)===text(r.catalogItemId));
+    if(r && (r.catalogItemId||r.exactSymbol)){
+      const rows=(catalogRows || getAccessoryCatalogRows().map(normalizeCandidateItem)).filter(item=>item && (r.catalogItemId
+        ?text(item.id)===text(r.catalogItemId)
+        :norm(item.manufacturer)===norm(r.expectedManufacturer)&&text(item.symbol)===text(r.expectedSymbol)
+          &&item.active!==false&&!['inactive','hidden','archived'].includes(text(item.status))));
       if(r.sourceIssue||rows.length!==1||['inactive','hidden','archived'].includes(text(rows[0].status))||rows[0].active===false||norm(rows[0].manufacturer)!==norm(r.expectedManufacturer)||text(rows[0].symbol)!==text(r.expectedSymbol)||text(rows[0].hardwareUnit)!==text(r.expectedUnit)||!Number.isFinite(Number(rows[0].price))||Number(rows[0].price)<0||(Number(rows[0].price)===0&&!text(rows[0].priceUserEditedAt)))throw selectionApi.createQuoteValidationError('opening_hardware_unresolved','Sprawdź cennik okuć','Nie potwierdzono konkretnego okucia: '+text(r.label));
       return {item:rows[0],preferredProducer,requirement:r,directSourceId:true};
     }

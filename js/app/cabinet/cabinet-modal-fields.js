@@ -59,8 +59,8 @@
     selectEl.innerHTML = '';
     const isHanging = typeVal === 'wisząca';
     const options = isHanging
-      ? ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','korytkowy','UKW']
-      : ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','UKW','korytkowy'];
+      ? ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW']
+      : ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'];
     options.forEach(function(v){
       const o = document.createElement('option');
       o.value = v;

@@ -1,5 +1,15 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 08.12.2026 — uchwyty HEXA i UZ-819 na fizycznych frontach
+
+**Ustalone.** Specyfikacja właściciela „Meble-App — uchwyty HEXA / UZ-819”, 08.12.2026, zawiera katalog techniczny, otwarte przedziały długości, reguły montażu, korektę w elewacji i odrębną zgodę na publikację oraz ceny. Dane produktu i rozstawy pochodzą z [kart GTV HEXA](https://gtv.com.pl/en/produkt/UA-HEXA-96-20M/), [HEXA LONG](https://files.gtv.com.pl/resource/assets/attachments/karta_produktowa/UA-HEXA_LONG__PL-EN-RU-UA__KP.pdf) i [UZ-819](https://gtv.com.pl/en/produkt/UZ-819096-20/).
+
+**Wdrożone w gałęzi.** Ten sam resolver dobiera długość, rozstaw, SKU, położenie i orientację dla fizycznego frontu w karcie szafki, wzorcu, elewacji, scenie 3D i WYCENIE. Wysokie fronty używają środka chwytu na 950 mm nad podłogą, a przy ograniczeniu montażu aplikacja pokazuje propozycję lub konflikt. Samodzielna korekta dotyczy jednego frontu, działa po jednej osi i przechodzi przez istniejący zapis RYSUNKU. Wspólne fronty A/C/D liczą się raz na skrzydło. Profile 3D powstały parametrycznie z danych GTV. WYCENA pobiera cenę dokładnego SKU z cennika okuć i pokazuje brak ceny, gdy pozycja nie została wprowadzona.
+
+**Sprawdzenie lokalne.** Test cennika 20/20, normy 9/9, katalog danych fabrycznych 11/11, eksport i kopiowanie 66/66, RYSUNEK 14/14 oraz statyczny Preflight PASS. Chrome na Windows potwierdził podglądy obu serii w 2D i WebGL, modele AGD oraz dwa wspólne skrzydła w zestawach A/C/D. W syntetycznym projekcie natywne przeciąganie działa poziomo i pionowo, kończy się przy granicy właściwego frontu i zachowuje drugie skrzydło. Anuluj, powrót do automatu oraz Zastosuj przeszły. Po głównym Zapisz i ponownym otwarciu Chrome offline korekta wróciła z projektu, a scena 3D pokazała zapisany układ. Analiza cen dotyczyła syntetycznych pozycji cennika i istniejącej ceny HEXA 150 mm.
+
+**Do wydania.** Pełne CI i odbiór opublikowanej wersji czekają na osobną zgodę. Ceny nowych wariantów wymagają zatwierdzenia przed dodaniem do fabrycznego cennika.
+
 ## 08.12.2026 — proporcje sprzętów 3D i domyślne wymiary
 
 Uchwyt zamrażarki jest blisko górnej krawędzi dolnych drzwi, a uchwyt chłodziarki przy dolnej krawędzi górnych. Wzorce pokazują podział frontów zabudowanej lodówki, poprawione fronty piekarnika i mikrofali, różne korpusy oraz spód okapów, pokrętła gazu, okrągłe drzwi pralki i suszarki oraz detale ekspresu i podgrzewacza. Zlew nadal jest nakładany na blat. Obrzeże, wewnętrzna ścianka, odpływ i armatura pokazują głębię komory bez podblatowej geometrii.
