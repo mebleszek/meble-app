@@ -8,6 +8,8 @@ Na Windows potwierdzono logowanie ze zwykłego Chrome po przeniesieniu okna wybo
 
 Celowany test pełnej ścieżki Rysunku w Chrome na Windows potwierdził renderowanie trójkątów sceny, zmianę kamery przy obrocie, powiększeniu i przesunięciu, reset do początkowych parametrów oraz identyczny stan zapisanego projektu po powrocie do rzutu. Otwarty formularz 2D zachowuje wpis po powrocie z 3D. Scenariusz używał syntetycznego projektu i działania bez sieci.
 
+Pierwszy [Preflight PR #213](https://github.com/mebleszek/meble-app/actions/runs/47949241198) wykrył wyścig w teście zapisu inwestora. Callback Playwright zwracał obietnicę i kończył oczekiwanie także wtedy, gdy odczyt IndexedDB nie zawierał jeszcze potwierdzenia. Test teraz czeka na wynik zakończonego odczytu kolejki, sprawdza tę samą fazę `verified` dla tej samej rewizji serwera i nadal potwierdza dane w drugim profilu. Zmiana dotyczy testu.
+
 ## 08.12.2026 — naliczanie montażu gotowych blatów
 
 Przy tym samym układzie blatów skos 45° zwiększał ilość „Montaż gotowego blatu”, bo wycena sumowała najdłuższe boki formatek. Montaż korzysta teraz z długości prostych odcinków z narożnikiem policzonym raz. Cztery metody połączenia nadal mają własne pozycje robocizny. Długość styku nadal wyznacza liczbę gniazd, a ROZRYS korzysta z gotowego obrysu i naddatków. Zapisane wyceny nie są przeliczane.
