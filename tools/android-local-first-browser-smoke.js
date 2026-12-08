@@ -129,6 +129,24 @@ async function main(){
    })()`);
    assert.equal(sketches.length,17);
    assert.ok(sketches.every(Boolean));
+   const beforeModel=await browser.evaluate('localProof()');
+   for(const name of ['Lodówka wolnostojąca','Lodówka do zabudowy','Zmywarka do zabudowy','Piekarnik wysoki','Piekarnik niski','Mikrofala do zabudowy']){
+    const inspector='.cabinet-pattern-inspector[open]';
+    await tap(`button[aria-label="${name} · podgląd 2D / 3D"]`);
+    await until(`document.querySelector(${JSON.stringify(inspector+' h3')})?.textContent===${JSON.stringify(name)}`);
+    if(await browser.evaluate(`!!document.querySelector('${inspector} canvas')`)){
+     await tap(inspector+' [aria-label="Powiększ 3D"]');
+     assert.ok(await browser.evaluate(`document.querySelector('${inspector} canvas').width>0`));
+    }else{
+     assert.match(await browser.evaluate(`document.querySelector('${inspector} .drawing-3d-message').textContent`),/WebGL/);
+    }
+    await tap(inspector+' .cabinet-pattern-inspector-controls button:first-of-type');
+    assert.ok(await browser.evaluate(`!!document.querySelector('${inspector} [data-appliance-sketch]')&&!document.querySelector('${inspector} canvas')`));
+    await tap(inspector+' .cabinet-pattern-inspector-controls button:nth-of-type(2)');
+    await tap(inspector+' .cabinet-pattern-inspector-controls button:last-of-type');
+    await until('!document.querySelector(".cabinet-pattern-inspector")');
+   }
+   assert.deepEqual(await browser.evaluate('localProof()'),beforeModel,'3D inspection must not change profile or project data');
    await tap('.data-settings-actions .btn-success');
    await tap('.info-box button');
    assert.equal(await browser.evaluate(`window.FC.cabinetAppearanceSvg.preview({type:'stojąca',subType:'lodowkowa',

@@ -80,7 +80,8 @@
       variants(subType).filter(([,d])=>type==='moduł' || d.ovenModule?.appliances[0].kind!=='microwave')
         .filter(([,d])=>type!=='wisząca' || !['nerka','magic_corner','karuzela'].includes(d.cornerOption))
         .map(([name,details,frontCount])=>{
-          const sample = {type,subType,details,width:60,height:subType==='lodowkowa'?190:subType==='piekarnikowa'?110:78,depth:56,frontCount:frontCount ?? (details.ovenModule?1:2)};
+          const sample = {type,subType,details,width:Number(details.dishWasherWidth)||60,
+            height:subType==='lodowkowa'?190:subType==='piekarnikowa'?110:78,depth:56,frontCount:frontCount ?? (details.ovenModule?1:2)};
           return {key:key(sample),type,name:name?title+' · '+name:title,sample};
         })
     ));

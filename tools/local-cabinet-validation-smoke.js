@@ -125,6 +125,24 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
  assert.equal(A.write({[sample.key]:'contrast',invented:'handles'}),true);
  assert.deepEqual(clone(A.read()),{[sample.key]:'contrast'});
  assert.equal(A.key({...sample.sample,width:90,height:95}),sample.key);
+ for(const name of ['ui/drawing-geometry','ui/drawing-3d-scene'])
+  new Function('window',fs.readFileSync('js/app/'+name+'.js','utf8'))(r.s);
+ r.s.document={createElement:()=>({getContext:()=>({fillStyle:'#000000'})})};
+ r.FC.drawingCanvas={cabinetFinish:()=>({color:'#fbfaf5'})};
+ const countertopZ=depth=>depth*10;
+ for(const row of patterns.filter(({sample})=>['lodowkowa','zmywarkowa','piekarnikowa'].includes(sample.subType))){
+  const cab=row.sample,{mesh,center,span}=r.FC.drawing3dScene.sample({cabinet:cab,appearance:{}});
+  assert.ok(mesh.length>36*6&&mesh.every(Number.isFinite)&&center.every(Number.isFinite)&&span>0,row.name);
+  const depths=new Set(mesh.filter((_,index)=>index%6===2));
+  if(cab.subType==='zmywarkowa'){
+   assert.equal(cab.width,Number(A.variant(cab)),'Dishwasher preview follows the selected width');
+   assert.ok(depths.has(countertopZ(cab.depth)+3)&&depths.has(countertopZ(cab.depth)+23),
+    'Appliance face and furniture front must use different planes');
+  }
+  if(cab.subType==='piekarnikowa')assert.ok(depths.has(countertopZ(cab.depth)+29),'Oven handle has an actual projection');
+  if(cab.subType==='lodowkowa'&&A.variant(cab)==='wolnostojaca')
+   assert.ok(depths.has(countertopZ(cab.depth)+31),'The free-standing fridge has its own door and raised handle');
+ }
  for(const presetId of ['A','C','D'])for(const frontCount of [1,2]){
   const project=r.row();for(const value of Object.values(project.projectData))if(value&&Array.isArray(value.cabinets)){value.cabinets=[];value.fronts=[];value.sets=[];delete value.production;delete value.layout;}
   const room=project.projectData.kuchnia,set={id:'set-native',presetId,number:1,frontCount,frontMaterial:'laminat',frontColor:'',params:{presetId,hB:82,hTop:50,...(presetId==='A'?{w1:60,w2:60}:{w:60}),...(presetId==='D'?{hM:70}:{})}};

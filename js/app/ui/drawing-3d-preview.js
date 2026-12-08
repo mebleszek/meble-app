@@ -84,22 +84,23 @@
     const section=node('section',{class:'drawing-3d','aria-label':'Podgląd 3D'});
     host.append(section);
     const note=text=>section.append(node('p',{class:'drawing-3d-message',role:'status'},text));
-    if(!options.walls.length){
+    if(!options.sample&&!options.walls.length){
       note('Dodaj ścianę na rzucie, aby zobaczyć pomieszczenie w 3D.');
       return {dispose:()=>section.remove()};
     }
-    const canvas=node('canvas',{class:'drawing-3d-canvas',tabindex:'0','aria-label':'Model 3D pomieszczenia','aria-describedby':'drawing-3d-help'});
+    const canvas=node('canvas',{class:'drawing-3d-canvas',tabindex:'0','aria-label':options.sample?'Model 3D elementu':'Model 3D pomieszczenia','aria-describedby':options.sample?'cabinet-pattern-3d-help':'drawing-3d-help'});
     const gl=canvas.getContext('webgl',{alpha:false,antialias:true});
-    const scene=gl&&FC.drawing3dScene.build(options);
+    const scene=gl&&(options.sample?FC.drawing3dScene.sample(options.sample):FC.drawing3dScene.build(options));
     let painter=gl&&painting(gl,canvas,scene);
     if(!painter){
-      note('Podgląd 3D wymaga WebGL. Rzut z góry i widoki ścian są dostępne.');
+      note(options.sample?'Podgląd 3D wymaga WebGL. Możesz wrócić do widoku 2D.':'Podgląd 3D wymaga WebGL. Rzut z góry i widoki ścian są dostępne.');
       return {dispose:()=>section.remove()};
     }
     const tools=node('div',{class:'drawing-3d-controls','aria-label':'Sterowanie widokiem 3D'});
-    const help=node('p',{id:'drawing-3d-help',class:'drawing-3d-help'},instructions);
-    const reset=()=>{Object.assign(pose,defaults);frame();};
-    Object.assign(pose,{...defaults,...pose});
+    const help=node('p',{id:canvas.getAttribute('aria-describedby'),class:'drawing-3d-help'},instructions);
+    const start=options.sample?{...defaults,pitch:.25}:defaults;
+    const reset=()=>{Object.assign(pose,start);frame();};
+    Object.assign(pose,{...start,...pose});
     const makeButton=(label,action,ariaLabel=label)=>{
       const button=node('button',{type:'button','aria-label':ariaLabel},label);
       button.addEventListener('click',action);tools.append(button);return button;
@@ -131,7 +132,7 @@
       });
     }
     function zoom(amount){pose.zoom=clamp(pose.zoom*amount,.45,4);frame();}
-    function turn(x,y){pose.yaw-=x*.008;pose.pitch=clamp(pose.pitch+y*.008,.06,1.52);frame();}
+    function turn(x,y){pose.yaw-=x*.008;pose.pitch=clamp(pose.pitch+y*.008,options.sample?-1.42:.06,1.52);frame();}
     function pan(x,y){
       const {right,up}=basis(),factor=scene.span/(Math.min(canvas.clientHeight,canvas.clientWidth)*pose.zoom);
       pose.offset=pose.offset.map((n,i)=>n+(-x*right[i]+y*up[i])*factor);
