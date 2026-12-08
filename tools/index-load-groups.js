@@ -327,6 +327,7 @@ const INDEX_LOAD_GROUPS = [
       "js/app/ui/drawing-3d-preview.js",
       "js/app/ui/drawing-mobile.js",
       "js/app/ui/drawing-editor-controls.js",
+      "js/app/ui/drawing-surface-fixtures.js",
       "js/app/ui/drawing-surface-controls.js",
       "js/app/material/material-cut-allowance-view.js",
       "js/tabs/drawing-editor.js",

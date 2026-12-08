@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..');
 const http=require('node:http');
 const css=fs.readdirSync(path.join(root,'css')).filter(name=>name.endsWith('.css')).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
 const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics',
- 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+ 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
 function check(){
   const assert=(yes,message)=>{if(!yes)throw Error(message);};
   const FC=window.FC,draft={id:'synthetic',type:'stojąca',subType:'standardowa',details:{shelves:4}};

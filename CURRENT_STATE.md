@@ -8,6 +8,8 @@ Nowe cokoły dopasowane do szafek przylegają do linii nóżek cofniętych o 70 
 
 Celowane sprawdzenie pokrywa wysokość uchwytów, odstępy 70 mm, rozdzielenie czół cokołów, głębokość wyposażenia, zapis wzorca i pola kreatora. Chrome na Windows przy szerokości 393 px sprawdził wszystkie 17 podglądów, zestawy A/C/D i 13 regresji RYSUNKU 2D.
 
+Pierwszy Preflight PR #216 wykrył przekroczenie limitu pliku kontrolek powierzchni, niepełny szkic lodówki do zabudowy, założenie o pełnym DOM w podłączonych testach zapisu i nieświeże metadane pochodzenia katalogu do odbudowy. Wydzielono kontrolki zlewu i płyt, uzupełniono kontur lodówki, zawężono kontrolę pól głębokości do obecnych kontrolek formularza i ponownie wygenerowano podpisy źródeł katalogu.
+
 ## 08.12.2026 — pełny katalog wzorców 3D
 
 „Wzorzec szafek” pozwala przełączyć każdy dostępny wariant szafki, wszystkie 17 sprzętów i elementów wyposażenia oraz zestawy A/C/D między 2D i 3D. Ten sam opis frontów, uchwytów i wyposażenia jest używany w podglądzie oraz w RYSUNKU. Zlew i płyty w scenie pokoju korzystają z zapisanych wymiarów i położenia. Nieużywany podgląd zwalnia WebGL. Kolory są oparte na dekorze projektu z przybliżonym odwzorowaniem materiałów bez próbki koloru.

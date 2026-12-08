@@ -146,7 +146,8 @@
       }
       const room = uiState.roomType;
 
-      const invalidDepth=[...document.querySelectorAll('input[data-equipment-depth]')].find(input=>!input.validity.valid);
+      const inputs=document.querySelectorAll?.('input[data-equipment-depth]')||[];
+      const invalidDepth=Array.from(inputs).find(input=>!input.validity.valid);
       if(invalidDepth){invalidDepth.reportValidity();return false;}
       syncDraftFromCabinetModalFormSafe(draft);
       const draftApi = ns.cabinetModalDraft;

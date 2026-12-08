@@ -28,6 +28,7 @@ const versions = Object.freeze({
   "js/app/ui/drawing-3d-preview.js":"20261208_agd_realistic_dimensions_v1",
   "js/app/ui/drawing-mobile.js":"20261207_countertop_workflow_v1",
   "js/app/ui/drawing-editor-controls.js":"20261208_agd_realistic_dimensions_v1",
+  "js/app/ui/drawing-surface-fixtures.js":"20261208_agd_realistic_dimensions_v1",
   "js/app/ui/drawing-surface-controls.js":"20261208_agd_realistic_dimensions_v1",
   "js/tabs/drawing-editor.js":"20261208_agd_realistic_dimensions_v1",
   "js/tabs/rysunek.js":"20261127_drawing_mobile_v1",

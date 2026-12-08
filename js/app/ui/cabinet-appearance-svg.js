@@ -40,7 +40,10 @@
     }else if(kind.endsWith('fridge')){
       const {door,mirrored}=box;
       rect(.5,0,99,100,kind==='free-fridge'?metal:'#e8e4de',1.5);
-      if(!door)path('M.5 66.667H99.5');
+      if(!door){
+        path('M.5 66.667H99.5');
+        path('M4 3H96M4 97H96');
+      }
       if(kind==='free-fridge'){
         function grip(y,hr,role){
           const height=h*hr/100;
