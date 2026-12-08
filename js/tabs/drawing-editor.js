@@ -31,10 +31,11 @@
     const shell = node('section',{class:'drawing2d','aria-label':'Rysunek 2D'});
     host.replaceChildren(shell);
     let room, drawing, walls, wall, visibleWall, items, obstacles, warnings, stage, canvas, paintOptions;
-    let busy = false, message = '', work, observer, camera;
+    let busy = false, message = '', work, observer, camera, preview3d;
     const restoreChrome = mobile.mountChrome(media,()=>draw());
     releaseEditor = ()=>{
       observer?.disconnect();
+      preview3d?.dispose();
       restoreChrome();
     };
     const roomName = root.document.getElementById('drawingRoomName');
@@ -90,6 +91,7 @@
       forms.mount(form,form&&form.dataset.drawingForm+':'+(state.surface?.id||state.surface?.draftKey||state.obstacle?.id||state.obstacle?.kind||state.selected||state.wallFormTarget||state.joint?.joint.id||''));
       work.append(stage,properties);
       shell.append(work,node('p',{class:'drawing2d-status',role:'status'},message));
+      if(state.preview3d||preview3d)show3d(state.preview3d===true);
       if(canvas&&resizeSections&&!state.hiddenLayers.has('countertop')&&form){
         renderer.counterHandles(canvas,{sections:resizeSections,walls,visibleWall,items,surfaces:drawing.surfaces||[],mode:state.snap,
           save(index,section){form.dispatchEvent(new CustomEvent('counter-resize',{detail:{index,section}}));draw(true);}});
@@ -118,6 +120,21 @@
       if(activeView && media.matches){
         const nav = activeView.parentElement;
         nav.scrollLeft = clamp(activeView.offsetLeft-nav.offsetLeft-nav.clientWidth+activeView.offsetWidth+6,0,nav.scrollWidth);
+      }
+    }
+
+    function show3d(open){
+      state.preview3d = open;
+      preview3d?.dispose();
+      preview3d = null;
+      shell.classList.toggle('is-3d',open);
+      const current = String(open?'3d':state.view);
+      const tabs = shell.querySelector('.drawing2d-views');
+      for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.value===current));
+      if(open){
+        preview3d = FC.drawing3dPreview.mount(shell,{walls,items,obstacles,room,surfaces:drawing.surfaces||[]},state.orbit3d??={});
+      }else if(media.matches){
+        camera?.update();
       }
     }
 
@@ -307,7 +324,14 @@
     }
 
     const actions = {
-      view(value){FC.drawingEditorControls.changeView(state,value,forms.dirty()||!!state.surface);},
+      view(value){
+        if(value==='3d'||state.preview3d&&Number(value)===state.view){
+          if(state.preview3d!==(value==='3d'))show3d(value==='3d');
+          return false;
+        }
+        state.preview3d=false;
+        FC.drawingEditorControls.changeView(state,value,forms.dirty()||!!state.surface);
+      },
       mode(value){state.mode=value;},snap(value){state.snap=value;},
       zoom(value){
         if(media.matches){camera?.zoom(state.mobileZoom+Number(value));return false;}

@@ -67,6 +67,26 @@
 #drawingNavigation, .drawing2d-room-context { display: none; }
 .drawing2d-views { overflow-x: auto; }
 .drawing2d-views button { white-space: nowrap; }
+.drawing2d-views [data-value="3d"] { position: sticky; right: 0; }
+.drawing2d.is-3d > .drawing2d-tools, .drawing2d.is-3d > .drawing2d-work,
+body:has(.drawing2d.is-3d) #floatingAdd { display: none !important; }
+.drawing-3d { position: relative; flex: 1; min-height: 0; }
+.drawing-3d-canvas {
+  display: block;
+  height: clamp(360px, 68vh, 840px);
+  width: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.drawing-3d-canvas:active { cursor: grabbing; }
+.drawing-3d-controls { position: absolute; right: 10px; bottom: 36px; display: flex; flex-wrap: wrap; gap: 5px; }
+.drawing-3d-controls button { justify-content: center; min-width: 40px; min-height: 40px; }
+.drawing-3d-help { position: absolute; inset: auto 10px 5px; margin: 0; font-size: .79rem; pointer-events: none; }
+.drawing-3d-message { margin: 0; padding: 18px; }
+@media (max-width: 760px) {
+  .drawing-3d-canvas { position: absolute; inset: 0; height: 100%; }
+  .drawing-3d-controls { bottom: 43px; }
+}
 .drawing2d-menu { position: relative; }
 .drawing2d-menu summary { gap: 6px; list-style: none; }
 .drawing2d-menu summary::-webkit-details-marker { display: none; }

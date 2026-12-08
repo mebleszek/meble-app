@@ -241,6 +241,10 @@ async function main(){
    await tap(action('view',1));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[0]));
    await fill(position+' [name=along]','650');await tap(action('view',0));await tap(action('view',1));
    assert.equal(await browser.evaluate(`document.querySelector(${JSON.stringify(position+' [name=along]')}).value`),'650','Widok zachowuje wpisaną wartość');
+   await tap(action('view','3d'));
+   assert.equal(await browser.evaluate('window.FC.drawingEditor.hasPendingForm()'),true,'Podgląd 3D nadal chroni otwarty formularz');
+   await tap(action('view',1));
+   assert.equal(await browser.evaluate(`document.querySelector(${JSON.stringify(position+' [name=along]')}).value`),'650','Powrót z 3D przywraca ten sam formularz');
    await tap(position+' button[type=submit]');await ready();
    await tap(action('view',2));await tap(action('view',0));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[1]));await ready();
    await tap('.drawing2d-menu summary[aria-label="Obrót"]');await tap(action('rotate',1));await ready();
@@ -617,6 +621,48 @@ async function main(){
    assert.equal(await browser.evaluate('document.querySelectorAll(".drawing2d-canvas [data-cabinet]").length'),3);
    assert.equal(await browser.evaluate('document.querySelectorAll(".drawing2d-canvas [data-obstacle]").length'),3);
    assert.equal(await browser.evaluate('document.querySelectorAll(".drawing2d-canvas [data-surface]").length'),5);
+   phase='read-only 3D navigation';
+   const before3d=await browser.evaluate('localProof()');
+   await tap(action('view','3d'));
+   assert.equal(await browser.evaluate('document.querySelector(".drawing2d-views [aria-pressed=true]").dataset.value'),'3d');
+   assert.equal(await browser.evaluate('document.querySelector(".drawing2d-work").getClientRects().length'),0);
+   if(await browser.evaluate('!!document.querySelector(".drawing-3d-canvas")')){
+    await browser.evaluate(`(()=>{
+      const gl=document.querySelector('.drawing-3d-canvas').getContext('webgl'), write=gl.uniform3fv, draw=gl.drawArrays;
+      window.cameraWitness={vectors:[],triangles:0};
+      gl.uniform3fv=function(location,vector){cameraWitness.vectors.push([...vector]);return write.call(this,location,vector);};
+      gl.drawArrays=function(mode,start,count){cameraWitness.triangles+=count/3;return draw.call(this,mode,start,count);};
+      return true;
+    })()`);
+    const camera=()=>browser.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(cameraWitness.vectors.splice(0).slice(-4)))))');
+    await tap('[aria-label="Dopasuj widok 3D"]');
+    const initial=await camera();
+    assert.equal(initial.length,4);
+    assert.ok(await browser.evaluate('cameraWitness.triangles>12'),'WebGL drew actual triangles for the room');
+    await tap('[aria-label="Powiększ 3D"]');
+    const enlarged=await camera();
+    assert.notDeepEqual(enlarged[0],initial[0],'Zoom moves the camera');
+    await browser.evaluate('document.querySelector(".drawing-3d-canvas").focus();true');
+    await browser.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    await browser.send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    const rotated=await camera();
+    assert.notDeepEqual(rotated[1],enlarged[1],'Rotation changes the right vector');
+    await browser.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40,modifiers:8});
+    await browser.send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40,modifiers:8});
+    const panned=await camera();
+    assert.notDeepEqual(panned[0],rotated[0],'Pan moves the camera');
+    assert.deepEqual(panned[1],rotated[1],'Pan keeps the angle');
+    await tap('[aria-label="Dopasuj widok 3D"]');
+    assert.deepEqual(await camera(),initial,'Fit restores the original camera');
+    await reviewShot('10-podglad-3d');
+    console.log('PASS 3D renders the project and responds to zoom, orbit, pan and fit');
+   }else{
+    assert.match(await browser.evaluate('document.querySelector(".drawing-3d-message").textContent'),/WebGL/);
+   }
+   await tap(action('view',0));
+   assert.equal(await browser.evaluate('!!document.querySelector(".drawing-3d")'),false);
+   assert.deepEqual(await browser.evaluate('localProof()'),before3d,'Navigation must not change the durable state');
+   assert.deepEqual(await browser.evaluate(value),finalDrawing);
    assert.deepEqual(external,[]);console.log('PASS Rysunek 2D: mobilne gesty i formularze, przeszkody, blat w L, panele, Tak/Nie, odmowa zapisu, Cofnij i restart offline.');return;
   }
   if(process.argv.includes('--cabinet-variants-only')||process.argv.includes('--cabinet-base-probe')){

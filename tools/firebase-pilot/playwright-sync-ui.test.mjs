@@ -1,6 +1,7 @@
 import {confirmQuoteSources} from './quote-ui-actions.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -24,6 +25,17 @@ async function image(device) {
   }), device.name);
   assert.equal(result.state.hash, await digest(json(result.state.rows)));
   return result;
+}
+
+async function waitForOutbox(device, predicate, failure) {
+  // waitForFunction checks a returned Promise for truthiness before it resolves.
+  const deadline = performance.now() + 30_000;
+  do {
+    const persisted = await image(device);
+    if (predicate(persisted.queue)) return;
+    await delay(50);
+  } while (performance.now() < deadline);
+  assert.fail(failure);
 }
 
 const rows = (record, key) => JSON.parse(record.state.rows[key] || '[]');
@@ -174,23 +186,8 @@ test('E1 signed DEMO synchronized UI', async t => {
       const remote = await getDoc(head(projectId));
       assert.ok(remote.exists(), 'Project must have a server head');
       const revision=remote.data().currentRevisionId;
-      await writer.page.waitForFunction(({name,scope,revision})=>new Promise((resolve,reject)=>{
-        const request=indexedDB.open('meble-lf-test-normal-'+name);
-        request.onupgradeneeded=()=>request.transaction.abort();
-        request.onerror=()=>reject(request.error);
-        request.onsuccess=()=>{
-          const db=request.result;
-          const read=db.transaction('outbox').objectStore('outbox').getAll();
-          read.onerror=()=>{db.close();reject(read.error);};
-          read.onsuccess=()=>{
-            db.close();
-            resolve(read.result.some(op=>op.scope===scope&&op.phase==='verified'&&op.receipt?.currentRevisionId===revision));
-          };
-        };
-      }),{name:writer.name,scope:projectId,revision});
-      const written = await image(writer);
-      assert.ok(written.queue.some(op => op.scope === projectId && op.phase === 'verified'
-        && op.receipt?.currentRevisionId === remote.data().currentRevisionId), 'Outbox requires a verified ACK for the server revision');
+      await waitForOutbox(writer,queue=>queue.some(op=>op.scope===projectId&&op.phase==='verified'
+        &&op.receipt?.currentRevisionId===revision), 'Outbox requires a verified ACK for the server revision');
       assert.ok(predicate(await image(reader)), 'Second profile must contain the same business record in IndexedDB');
     }
 
@@ -221,11 +218,7 @@ test('E1 signed DEMO synchronized UI', async t => {
       await page.locator('#main-sync').click();
       await page.waitForFunction(()=>['success','error'].includes(document.getElementById('main-sync').dataset.syncState));
       assert.equal(await page.locator('#main-sync').getAttribute('data-sync-state'),'success','Setup requires the real synchronization barrier');
-      await page.waitForFunction(name=>new Promise((resolve,reject)=>{
-        const request=indexedDB.open('meble-lf-test-normal-'+name);request.onerror=()=>reject(request.error);
-        request.onsuccess=()=>{const db=request.result,tx=db.transaction('outbox'),read=tx.objectStore('outbox').getAll();
-          tx.oncomplete=()=>{db.close();resolve(read.result.every(op=>op.phase==='verified'));};tx.onabort=()=>{db.close();reject(tx.error);};};
-      }),phone.name);
+      await waitForOutbox(phone,queue=>queue.every(op=>op.phase==='verified'), 'Quote setup requires a verified outbox');
     }
 
     async function dismissFailure(page, text) {

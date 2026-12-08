@@ -97,6 +97,7 @@
     const nav=node('nav',{class:'drawing2d-views','aria-label':'Widoki rysunku'});
     nav.append(button('Rzut z góry','view',0,!current));
     for(const wall of walls)nav.append(button(FC.drawingGeometry.wallName(wall),'view',wall.id,current===wall.id));
+    nav.append(button('3D','view','3d',current==='3d'));
     return nav;
   }
 

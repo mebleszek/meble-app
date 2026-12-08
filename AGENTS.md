@@ -61,6 +61,8 @@ Nie zgaduj reguł stolarni: WYCENY, materiałów, robocizny, okuć, transportu, 
 
 **Logowanie do Meble-App na Windows — ustalenie właściciela 08.12.2026.** Właściciel udzielił stałej zgody na zwykłe logowanie do Meble-App zapisanym kontem Google w jego dotychczasowym profilu przeglądarki. Użyj zwykłego Chrome lub Edge zgodnie z zadaniem. Najpierw sprawdź otwarte okna, aktywną sesję i możliwości sterowania przeglądarką. Jeśli sesja działa, użyj jej. Gdy aplikacja pokazuje „Zaloguj przez Google”, uruchom logowanie i użyj zapamiętanego konta, jeśli sterowanie pozwala obsłużyć okno Google. Jeśli ten krok wymaga działania właściciela, zostaw otwarte okno Google i poproś tylko o wybór konta lub wykonanie kroku wskazanego przez Google. Po powrocie sprawdź, czy Meble-App się uruchomiła, i kontynuuj zadanie. Zgoda dotyczy istniejącego konta i zwykłego logowania. Zmiana zabezpieczeń, dopuszczanie innego profilu, reset pamięci i włączanie „Zaufany” wymagają osobnej decyzji.
 
+**Potwierdzony przebieg w Chrome przez Computer Use.** Po „Zaloguj przez Google” znajdź osobne okno „Logowanie – Konta Google”. Przenieś je na wierzch akcją `Raise`, pobierz świeży zrzut i wybierz zapisane konto z widocznego wiersza, jeśli okno wskazuje Meble-App. Kliknięcie według współrzędnych ze zrzutu zadziałało, gdy indeks dostępności zgłaszał brak geometrii. Po zamknięciu okna Google poczekaj na listę inwestorów lub Start w karcie aplikacji. Nie proś ponownie o zgodę na ten wybór. Wymaganą przez Google dodatkową weryfikację wykonuje właściciel. W diagnostyce pomijaj pełne adresy przekierowania i parametry logowania.
+
 Szczególnej ostrożności wymagają:
 
 - WYCENA i wszystkie jej źródła danych,
