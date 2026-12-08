@@ -93,12 +93,51 @@
     };
   }
 
-  function cabinet(mesh,item,room,color){
+  const ovenKinds=new Set(['tall','compact','microwave']);
+  const steel=[.67,.71,.73], graphite=[.29,.34,.37], glass=[.15,.22,.26];
+  const dark=[.16,.19,.20], silver=[.79,.82,.83], display=[.64,.85,.85];
+  const finishes=style=>style==='contrast'?{body:graphite,front:[.38,.43,.46]}:{body:steel,front:silver};
+
+  function frontVolume(mesh,edge){
+    const [b,a]=edge, width=Math.hypot(b.x-a.x,b.y-a.y);
+    if(!width)return null;
+    const normal={x:(a.y-b.y)/width,y:(b.x-a.x)/width};
+    const point=(ratio,depth)=>{
+      const p=interpolate(a,b,ratio);
+      return {x:p.x+normal.x*depth,y:p.y+normal.y*depth};
+    };
+    return (from,to,bottom,top,back,front,color)=>{
+      if(to<=from||top<=bottom||back>=front)return;
+      prism(mesh,[point(from,back),point(to,back),point(to,front),point(from,front)],bottom,top,color);
+    };
+  }
+
+  function ovenFace(slab,from,to,bottom,top,kind,style){
+    const x=t=>from+(to-from)*t, y=t=>bottom+(top-bottom)*t;
+    const metal=finishes(style).front, microwave=kind==='microwave';
+    const panel=(l,r,b,t,back,front,color)=>slab(x(l),x(r),y(b),y(t),back,front,color);
+    panel(0,1,0,1,0,5,dark);
+    panel(.02,.98,.79,.98,5,8,metal);
+    panel(.38,.62,.84,.93,8,10,display);
+    for(const start of [.09,.82])panel(start,start+.09,.83,.94,8,14,graphite);
+    panel(.04,microwave?.75:.96,.05,.77,5,8,glass);
+    panel(.10,microwave?.69:.90,.12,.60,8,9,[.22,.30,.34]);
+    if(microwave)panel(.81,.94,.18,.72,5,9,metal);
+    const handleY=microwave?.67:.70;
+    for(const start of [.14,.63])panel(start,start+.05,handleY,handleY+.055,8,21,metal);
+    panel(.12,.70,handleY,handleY+.055,21,29,metal);
+  }
+
+  function cabinet(mesh,item,room,color,appearance){
     const {p,dimensions,shape,box,wall,cabinet:c}=item;
     const A=FC.cabinetAppearance,G=FC.drawingGeometry;
     const floor=G.bottom(p,dimensions),high=p.elevation+dimensions.height;
     const low=Math.min(high-1,floor+A.legsMm(c,room));
-    const body=color(c.bodyColor||c.frontColor,[.64,.71,.70]);
+    const variant=A.variant(c), looseFridge=c.subType==='lodowkowa'&&variant==='wolnostojaca';
+    const dishwasher=c.subType==='zmywarkowa';
+    const style=kind=>appearance[A.applianceKey(kind)];
+    const body=looseFridge?finishes(style('free-fridge')).body:
+      dishwasher?finishes(style('dishwasher')).body:color(c.bodyColor||c.frontColor,[.64,.71,.70]);
     prism(mesh,shape?.outline||rect(box.left,box.top,box.right,box.bottom),low,high,body);
     if(low>floor){
       const support=shape?.boxes[0]||box, step=42;
@@ -113,6 +152,7 @@
       const [b,a]=edge;
       const length=Math.hypot(b.x-a.x,b.y-a.y);
       if(!length)continue;
+      const slab=frontVolume(mesh,edge);
       const gap=Math.min(.01,2/length), height=high-low;
       const dx=(b.y-a.y)/length, dz=-(b.x-a.x)/length;
       const offset=point=>({x:point.x-1.6*dx,y:point.y-1.6*dz});
@@ -124,8 +164,33 @@
         const from=Math.max(0,x+gap),to=Math.min(1,x+part.w-gap);
         const top=Math.min(high,high-part.y*height-2), bottom=Math.max(low,high-(part.y+part.h)*height+2);
         if(to<=from||top<=bottom)continue;
-        const fill=/oven|microwave|dishwasher|free-fridge|hob/.test(part.kind)?[.23,.29,.31]:color(part.color||c.frontColor,[.85,.88,.86]);
-        face(mesh,offset(interpolate(a,b,from)),offset(interpolate(a,b,to)),bottom,top,fill,1);
+        const fill=color(part.color||c.frontColor,[.85,.88,.86]);
+        if(ovenKinds.has(part.kind)){
+          ovenFace(slab,from,to,bottom,top,part.kind,style(part.kind));
+          continue;
+        }
+        if(part.kind==='free-fridge'){
+          const metal=finishes(style(part.kind)).front;
+          slab(from,to,bottom,top,0,15,metal);
+          const handle=p.mirrored?.86:.10;
+          slab(handle,handle+.026,bottom+.21*(top-bottom),bottom+.63*(top-bottom),15,31,graphite);
+          continue;
+        }
+        if(part.kind==='dishwasher'){
+          // The appliance housing and furniture panel occupy distinct depths.
+          const metal=finishes(style(part.kind)).front;
+          const kick=Math.min(105,height*.14), fascia=Math.min(50,height*.08);
+          slab(from,to,bottom,bottom+kick,0,3,dark);
+          slab(from,to,top-fascia,top,0,4,metal);
+          slab(.79,.90,top-fascia*.73,top-fascia*.28,4,6,display);
+          slab(from,to,bottom+kick,top-fascia,0,3,steel);
+          continue;
+        }
+        if(dishwasher&&part.kind==='appliance-front'){
+          slab(from,to,bottom,top,7,23,fill);
+          continue;
+        }
+        face(mesh,offset(interpolate(a,b,from)),offset(interpolate(a,b,to)),bottom,top,/hob/.test(part.kind)?graphite:fill,1);
       }
     }
   }
@@ -144,9 +209,10 @@
 
   function build({walls,items,obstacles,room,surfaces}){
     const mesh=[],G=FC.drawingGeometry,J=FC.drawingCountertopJoints,color=colors();
+    const appearance=FC.cabinetAppearance.read();
     const mapped=J.resolveAll(surfaces,walls), supports=new Map(walls.map(wall=>[wall.id,wall]));
     const wallMeshes=walls.map(wall=>wallMesh(wall,obstacles.filter(item=>item.wall.id===wall.id).map(item=>item.o)));
-    for(const item of items)cabinet(mesh,item,room,color);
+    for(const item of items)cabinet(mesh,item,room,color,appearance);
     for(const {o,wall} of obstacles.filter(item=>item.o.kind==='radiator'))
       prism(mesh,wallBox(wall,o.along,o.along+o.width,6,Math.max(18,o.depth)),o.elevation,o.elevation+o.height,[.90,.92,.93]);
     for(const surface of surfaces){
@@ -178,5 +244,17 @@
     return {mesh,wallMeshes,center:[(left+right)/2,height*.42,(near+far)/2],span:Math.hypot(right-left,height,far-near)};
   }
 
-  FC.drawing3dScene={build,triangles};
+  function sample({cabinet:c,appearance}){
+    const mesh=[], G=FC.drawingGeometry, room={settings:{legHeight:10}};
+    const [wall]=G.walls({walls:[{id:1,length:Math.round(c.width*10),height:Math.round(c.height*10)}]});
+    const dimensions=G.size(c,0,room);
+    const p={wallId:1,along:0,inset:0,rotation:0,elevation:dimensions.floorOffset};
+    const box=G.planBox(wall,p,dimensions),shape=G.planShape(wall,p,dimensions);
+    cabinet(mesh,{cabinet:c,wall,p,dimensions,box,shape},room,colors(),appearance);
+    const high=p.elevation+dimensions.height;
+    return {mesh,wallMeshes:[],center:[(box.left+box.right)/2,high/2,(box.top+box.bottom)/2],
+      span:Math.hypot(box.right-box.left,high,box.bottom-box.top)};
+  }
+
+  FC.drawing3dScene={build,sample,triangles};
 })(window);

@@ -284,6 +284,36 @@ textarea.data-settings-form-control{min-height:90px;resize:vertical;}
   width: 100%;
 }
 
+.cabinet-pattern-model {
+  grid-column: 2 / -1;
+  justify-self: start;
+  min-height: 36px;
+  margin-bottom: 8px;
+}
+
+.cabinet-pattern-inspector {
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: clamp(10px, 3vw, 22px);
+  border: 1px solid #718487;
+  border-radius: 12px;
+  background: #fff;
+  color: #172e40;
+}
+.cabinet-pattern-inspector::backdrop { background: #172e4070; }
+.cabinet-pattern-inspector-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+.cabinet-pattern-inspector-controls [aria-pressed="true"] { background: #d3ece9; border-color: #18776e; }
+.cabinet-pattern-inspector-controls button:last-child { margin-inline-start: auto; }
+.cabinet-pattern-viewer {
+  display: grid;
+  height: clamp(210px, 60dvh, 500px);
+  background: #eff4f4;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cabinet-pattern-viewer > svg { width: 75%; height: 85%; place-self: center; }
+.cabinet-pattern-viewer .drawing-3d-canvas { position: absolute; inset: 0; height: 100%; }
+
 .finance-job-result {
   margin-block: 1rem;
   padding-inline-start: .85rem;

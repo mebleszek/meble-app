@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 08.12.2026 — podgląd wzorców 3D, pakiet próbny AGD
+
+Lodówki, zmywarki, piekarniki i mikrofala korzystają z tych samych wymiarów i podziałów w podglądzie „Wzorca szafek” oraz w scenie RYSUNKU. W trybiku otwiera się jeden podgląd 2D/3D z obrotem i powiększeniem. Zmywarka ma oddzielną płaszczyznę frontu i obudowy, piekarnik ma szybę, sterowanie i uchwyt, a lodówka wolnostojąca własne wykończenie obudowy. Wymiary i dane projektu pozostają źródłem dla obu widoków.
+
+Celowany test 20 wariantów kreatora i zestawów A/C/D przeszedł wraz z kontrolą rzeczywistej głębokości elementów AGD w modelu. Lokalny statyczny Preflight przeszedł. Rozszerzony test przeglądarkowy weryfikuje przełączanie podglądu wzorca i nienaruszalność danych. Odbiór wydanej wersji na Windows jest bramką do dokończenia pozostałych sprzętów.
+
 ## 08.12.2026 — podgląd 3D RYSUNKU
 
 Zakładka 3D wyświetla przestrzenną geometrię obecnego pomieszczenia w WebGL. Pokazuje ściany z otworami, szafki z frontami, blaty z obrysem połączeń, wyposażenie blatów i panele. Ściany od strony kamery ustępują, aby odsłonić wnętrze. Widok ma obrót, przesuwanie, przybliżanie i reset kamery. Działa na danych projektu bez oddzielnego zapisu. Brak WebGL pozostawia rzut i elewacje dostępne.
