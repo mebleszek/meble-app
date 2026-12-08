@@ -81,22 +81,24 @@
   function colors(){
     const context=root.document.createElement('canvas').getContext('2d'), cache=new Map();
     return (name,fallback)=>{
-      const value=FC.drawingCanvas.cabinetFinish({frontColor:name}).color;
-      if(!value||!context)return fallback;
-      if(!cache.has(value)){
+      if(!name||!context)return fallback;
+      if(!cache.has(name)){
+        const material=FC.catalogSelectors?.findSheetMaterial?.(name);
+        const value=FC.drawingCanvas.cabinetFinish({frontColor:material?.name||name}).color;
+        if(!value){cache.set(name,null);return fallback;}
         context.fillStyle='#000000';
         context.fillStyle=value;
         const hex=/^#([0-9a-f]{6})$/i.exec(context.fillStyle);
-        cache.set(value,hex?hex[1].match(/../g).map(c=>parseInt(c,16)/255):null);
+        cache.set(name,hex?hex[1].match(/../g).map(c=>parseInt(c,16)/255):null);
       }
-      return cache.get(value)||fallback;
+      return cache.get(name)||fallback;
     };
   }
 
   const ovenKinds=new Set(['tall','compact','microwave']);
-  const steel=[.67,.71,.73], graphite=[.29,.34,.37], glass=[.15,.22,.26];
-  const dark=[.16,.19,.20], silver=[.79,.82,.83], display=[.64,.85,.85];
-  const finishes=style=>style==='contrast'?{body:graphite,front:[.38,.43,.46]}:{body:steel,front:silver};
+  const E=FC.drawing3dEquipment;
+  const {steel,graphite,glass,dark,display}=E.palette;
+  const {finishes}=E;
 
   function frontVolume(mesh,edge){
     const [b,a]=edge, width=Math.hypot(b.x-a.x,b.y-a.y);
@@ -106,16 +108,47 @@
       const p=interpolate(a,b,ratio);
       return {x:p.x+normal.x*depth,y:p.y+normal.y*depth};
     };
-    return (from,to,bottom,top,back,front,color)=>{
+    const slab=(from,to,bottom,top,back,front,color)=>{
       if(to<=from||top<=bottom||back>=front)return;
       prism(mesh,[point(from,back),point(to,back),point(to,front),point(from,front)],bottom,top,color);
     };
+    slab.disk=(x,y,rx,ry,depth,color)=>{
+      const center=vertex(point(x,depth),y);
+      const rim=E.round(x,y,rx,ry).map(([ratio,height])=>vertex(point(ratio,depth),height));
+      rim.forEach((v,i)=>push(mesh,[center,v,rim[(i+1)%rim.length]],color,1));
+    };
+    return slab;
+  }
+
+  function scaledFront(slab,from,to,bottom,top){
+    const x=t=>from+(to-from)*t, y=t=>bottom+(top-bottom)*t;
+    const panel=(l,r,b,t,back,front,color)=>slab(x(l),x(r),y(b),y(t),back,front,color);
+    panel.disk=(u,v,rx,ry,depth,color)=>slab.disk(x(u),y(v),(to-from)*rx,(top-bottom)*ry,depth,color);
+    return panel;
+  }
+
+  function hardware(slab,c,kind,mirrored,depth,style){
+    const opening=FC.cabinetAppearance.opening(c);
+    if(!opening||!['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(kind))return;
+    const color=style==='contrast'?dark:graphite;
+    if(opening==='channel'&&c.details?.channelOrientation==='vertical'){
+      const x=mirrored?.03:.93;
+      slab(x,x+.04,.08,.92,depth,depth+4,color);
+      return;
+    }
+    if(opening==='channel'||opening==='edge'||opening==='hexa'){
+      const y=kind==='flap'?.025:.93;
+      slab(.05,.95,y,y+.045,depth,depth+(opening==='hexa'?12:4),color);
+      return;
+    }
+    const y=kind==='flap'?.20:.78;
+    for(const x of [.34,.62])slab(x,x+.04,y-.025,y+.025,depth,depth+15,color);
+    slab(.32,.68,y-.025,y+.025,depth+15,depth+22,color);
   }
 
   function ovenFace(slab,from,to,bottom,top,kind,style){
-    const x=t=>from+(to-from)*t, y=t=>bottom+(top-bottom)*t;
     const metal=finishes(style).front, microwave=kind==='microwave';
-    const panel=(l,r,b,t,back,front,color)=>slab(x(l),x(r),y(b),y(t),back,front,color);
+    const panel=scaledFront(slab,from,to,bottom,top);
     panel(0,1,0,1,0,5,dark);
     panel(.02,.98,.79,.98,5,8,metal);
     panel(.38,.62,.84,.93,8,10,display);
@@ -128,7 +161,7 @@
     panel(.12,.70,handleY,handleY+.055,21,29,metal);
   }
 
-  function cabinet(mesh,item,room,color,appearance){
+  function cabinet(mesh,item,room,color,appearance,shared=false){
     const {p,dimensions,shape,box,wall,cabinet:c}=item;
     const A=FC.cabinetAppearance,G=FC.drawingGeometry;
     const floor=G.bottom(p,dimensions),high=p.elevation+dimensions.height;
@@ -136,17 +169,33 @@
     const variant=A.variant(c), looseFridge=c.subType==='lodowkowa'&&variant==='wolnostojaca';
     const dishwasher=c.subType==='zmywarkowa';
     const style=kind=>appearance[A.applianceKey(kind)];
+    const cabinetStyle=appearance[A.key(c)];
+    const direct=G.frontLine(wall,p,dimensions), fronts=shape?.fronts||[direct];
+    const parts=A.pieces(c,room);
     const body=looseFridge?finishes(style('free-fridge')).body:
       dishwasher?finishes(style('dishwasher')).body:color(c.bodyColor||c.frontColor,[.64,.71,.70]);
-    prism(mesh,shape?.outline||rect(box.left,box.top,box.right,box.bottom),low,high,body);
+    const frontSlab=frontVolume(mesh,direct);
+    if(!shape&&!shared&&parts.length===1&&parts[0].kind==='open'){
+      const depth=p.rotation%2?dimensions.span:dimensions.depth;
+      const width=p.rotation%2?dimensions.depth:dimensions.span;
+      const t=Math.min(18,width/4,depth/4,(high-low)/4), edge=t/width;
+      frontSlab(0,1,low,low+t,-depth,0,body);
+      frontSlab(0,1,high-t,high,-depth,0,body);
+      frontSlab(0,edge,low+t,high-t,-depth,0,body);
+      frontSlab(1-edge,1,low+t,high-t,-depth,0,body);
+      frontSlab(edge,1-edge,low+t,high-t,-depth,-depth+Math.min(4,t),body);
+    }else prism(mesh,shape?.outline||rect(box.left,box.top,box.right,box.bottom),low,high,body);
     if(low>floor){
       const support=shape?.boxes[0]||box, step=42;
       if(support.right-support.left>step*3&&support.bottom-support.top>step*3)
         for(const x of [support.left+step,support.right-step-32])for(const y of [support.top+step,support.bottom-step-32])
           prism(mesh,rect(x,y,x+32,y+32),floor,low,[.25,.31,.33]);
     }
-    const direct=G.frontLine(wall,p,dimensions), fronts=shape?.fronts||[direct];
-    const parts=A.pieces(c,room);
+    if(c.type==='wisząca'){
+      const depth=p.rotation%2?dimensions.span:dimensions.depth;
+      for(const x of [.07,.88])frontSlab(x,x+.045,high-35,high-12,-depth-3,-depth,steel);
+    }
+    if(shared)return;
     const blindView=c.subType==='rogowa_slepa';
     for(const edge of blindView?[direct]:fronts){
       const [b,a]=edge;
@@ -154,17 +203,29 @@
       if(!length)continue;
       const slab=frontVolume(mesh,edge);
       const gap=Math.min(.01,2/length), height=high-low;
-      const dx=(b.y-a.y)/length, dz=-(b.x-a.x)/length;
-      const offset=point=>({x:point.x-1.6*dx,y:point.y-1.6*dz});
       const corner=c.subType==='narozna_l';
       const index=fronts.indexOf(edge);
-      const panels=corner?[{...parts[index],x:0,y:0,w:1,h:1}]:parts;
-      for(const part of panels.filter(row=>!row.ghost&&row.kind!=='open')){
+      // The transformed outline can reverse direction after a mirror.
+      // Point the front away from the adjacent occupied rectangle.
+      const midpoint=interpolate(a,b,.5);
+      const outward={x:midpoint.x+(a.y-b.y)/length,y:midpoint.y+(b.x-a.x)/length};
+      const inside=corner&&shape.boxes.some(r=>outward.x>r.left&&outward.x<r.right&&outward.y>r.top&&outward.y<r.bottom);
+      const finishSlab=inside?frontVolume(mesh,[a,b]):slab;
+      const partForEdge=parts[1-index];
+      const panels=corner?(partForEdge?[{...partForEdge,x:0,y:0,w:1,h:1}]:[]):parts;
+      for(const part of panels.filter(row=>row.kind!=='open'&&(!row.ghost||['hood','under-hood'].includes(row.kind)))){
         const x=p.mirrored&&!corner?1-part.x-part.w:part.x;
         const from=Math.max(0,x+gap),to=Math.min(1,x+part.w-gap);
         const top=Math.min(high,high-part.y*height-2), bottom=Math.max(low,high-(part.y+part.h)*height+2);
         if(to<=from||top<=bottom)continue;
         const fill=color(part.color||c.frontColor,[.85,.88,.86]);
+        const panel=scaledFront(finishSlab,from,to,bottom,top);
+        if(part.ghost){
+          const hoodHeight=Math.min(44,high-low);
+          const hood=scaledFront(finishSlab,from,to,low-hoodHeight,low);
+          E.vertical(hood,part.kind,style(part.kind),Number(c.depth)*10);
+          continue;
+        }
         if(ovenKinds.has(part.kind)){
           ovenFace(slab,from,to,bottom,top,part.kind,style(part.kind));
           continue;
@@ -188,23 +249,49 @@
         }
         if(dishwasher&&part.kind==='appliance-front'){
           slab(from,to,bottom,top,7,23,fill);
+          hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
           continue;
         }
-        face(mesh,offset(interpolate(a,b,from)),offset(interpolate(a,b,to)),bottom,top,/hob/.test(part.kind)?graphite:fill,1);
+        if(Object.hasOwn(A.appliances,part.kind)&&!['built-in-fridge','sink','hob','gas-hob'].includes(part.kind)){
+          E.vertical(panel,part.kind,style(part.kind));
+          continue;
+        }
+        finishSlab(from,to,bottom,top,0,18,/hob/.test(part.kind)?graphite:fill);
+        hardware(panel,c,part.kind,p.mirrored,18,cabinetStyle);
       }
     }
   }
 
-  function fixtures(mesh,wall,section){
+  function fixtures(mesh,wall,section,appearance){
     const height=section.elevation+section.height;
     for(const [kind,item] of Object.entries(section.fixtures||{})){
+      if(!E.onCounter(kind))continue;
       const {along,inset,width,depth}=item;
       const left=section.along+along,back=section.inset+inset;
-      const tint=kind==='sink'?[.68,.74,.75]:[.22,.25,.27];
-      prism(mesh,wallBox(wall,left,left+width,back,back+depth),height,height+4,tint);
-      const rim=Math.min(20,width/4,depth/4);
-      if(kind==='sink')prism(mesh,wallBox(wall,left+rim,left+width-rim,back+rim,back+depth-rim),height+4,height+5,[.39,.46,.48]);
+      E.horizontal((points,low,high,tint)=>prism(mesh,points,low,high,tint),
+        (x,y)=>FC.drawingGeometry.toPlan(wall,left+x,back+y),
+        {kind,width,depth,base:height,style:appearance[FC.cabinetAppearance.applianceKey(kind)]});
     }
+  }
+
+  function setFronts(mesh,room,walls,items,color){
+    const G=FC.drawingGeometry, suppressed=new Set();
+    for(const wall of walls){
+      for(const {members,fronts,left,top,height} of FC.drawingCanvas.sharedFronts(room,items.filter(item=>item.wall.id===wall.id),wall)){
+        const width=fronts.reduce((sum,front)=>sum+Math.round(front.width*10),0);
+        const depth=Math.max(...members.map(({p,dimensions})=>p.inset+dimensions.depth));
+        const edge=[G.toPlan(wall,left+width,depth),G.toPlan(wall,left,depth)];
+        const slab=frontVolume(mesh,edge), high=wall.height-top;
+        let x=0;
+        for(const front of fronts){
+          const w=Math.round(front.width*10);
+          slab((x+1)/width,(x+w-1)/width,high-height+1,high-1,0,18,color(front.color,[.85,.88,.86]));
+          x+=w;
+        }
+        for(const member of members)suppressed.add(member);
+      }
+    }
+    return suppressed;
   }
 
   function build({walls,items,obstacles,room,surfaces}){
@@ -212,7 +299,8 @@
     const appearance=FC.cabinetAppearance.read();
     const mapped=J.resolveAll(surfaces,walls), supports=new Map(walls.map(wall=>[wall.id,wall]));
     const wallMeshes=walls.map(wall=>wallMesh(wall,obstacles.filter(item=>item.wall.id===wall.id).map(item=>item.o)));
-    for(const item of items)cabinet(mesh,item,room,color,appearance);
+    const suppressed=setFronts(mesh,room,walls,items,color);
+    for(const item of items)cabinet(mesh,item,room,color,appearance,suppressed.has(item));
     for(const {o,wall} of obstacles.filter(item=>item.o.kind==='radiator'))
       prism(mesh,wallBox(wall,o.along,o.along+o.width,6,Math.max(18,o.depth)),o.elevation,o.elevation+o.height,[.90,.92,.93]);
     for(const surface of surfaces){
@@ -229,7 +317,7 @@
       }
       if(countertop)for(const section of surface.sections){
         const wall=supports.get(section.wallId);
-        if(wall)fixtures(mesh,wall,section);
+        if(wall)fixtures(mesh,wall,section,appearance);
       }
     }
     const points=walls.flatMap(wall=>[G.toPlan(wall,0,0),G.toPlan(wall,wall.length,0)]);
@@ -244,8 +332,45 @@
     return {mesh,wallMeshes,center:[(left+right)/2,height*.42,(near+far)/2],span:Math.hypot(right-left,height,far-near)};
   }
 
-  function sample({cabinet:c,appearance}){
+  function sampleSet(preset,appearance){
+    const mesh=[],G=FC.drawingGeometry,color=colors(),depth=560;
+    const params={w:60,w1:60,w2:60,hB:82,hM:55,hTop:38};
+    const width=preset==='A'?1200:600, high=(params.hB+params.hTop+(preset==='D'?params.hM:0))*10;
+    const set={id:'preview-set',presetId:preset,number:1,params,frontCount:2};
+    const room={sets:[set],settings:{legHeight:10}};
+    room.fronts=FC.frontHardware.deriveSetFrontsFromRecord(room,set.id);
+    const [wall]=G.walls({walls:[{id:1,length:width,height:high}]});
+    const positions=[[0,0,preset==='A'?params.w1:params.w,params.hB,'stojąca']];
+    if(preset==='A')positions.push([600,0,params.w2,params.hB,'stojąca']);
+    if(preset==='D')positions.push([0,820,params.w,params.hM,'moduł']);
+    positions.push([0,high-params.hTop*10,width/10,params.hTop,'moduł']);
+    const items=positions.map(([along,elevation,w,height,type],index)=>{
+      const c={id:'preview-'+index,setId:set.id,type,subType:'standardowa',width:w,height,depth:depth/10,frontCount:0};
+      const dimensions=G.size(c,0,room),p={along,elevation,inset:0,rotation:0,wallId:1};
+      return {p,dimensions,box:G.planBox(wall,p,dimensions),wall,cabinet:c};
+    });
+    const hidden=setFronts(mesh,room,[wall],items,color);
+    for(const item of items)cabinet(mesh,item,room,color,appearance,hidden.has(item));
+    return {mesh,wallMeshes:[],center:[width/2,high/2,depth/2],span:Math.hypot(width,high,depth)};
+  }
+
+  function sample({cabinet:c,equipment,preset,appearance}){
+    if(preset)return sampleSet(preset,appearance);
     const mesh=[], G=FC.drawingGeometry, room={settings:{legHeight:10}};
+    if(equipment){
+      const width=600, dimension=Math.round(width*FC.cabinetAppearance.appliances[equipment].aspect);
+      const style=appearance[FC.cabinetAppearance.applianceKey(equipment)];
+      if(E.onCounter(equipment)){
+        E.horizontal((points,low,high,tint)=>prism(mesh,points,low,high,tint),(x,y)=>({x,y}),
+          {kind:equipment,width,depth:dimension,base:0,style});
+        return {mesh,wallMeshes:[],center:[width/2,36,dimension/2],span:Math.hypot(width,dimension)};
+      }
+      const depth=equipment.startsWith('hood')||equipment==='under-hood'?285:520;
+      const slab=frontVolume(mesh,[{x:width,y:depth},{x:0,y:depth}]);
+      if(!equipment.includes('hood'))prism(mesh,rect(0,0,width,depth),0,dimension,finishes(style).body);
+      E.vertical(scaledFront(slab,0,1,0,dimension),equipment,style);
+      return {mesh,wallMeshes:[],center:[width/2,dimension/2,depth*.69],span:Math.hypot(width,dimension,depth)};
+    }
     const [wall]=G.walls({walls:[{id:1,length:Math.round(c.width*10),height:Math.round(c.height*10)}]});
     const dimensions=G.size(c,0,room);
     const p={wallId:1,along:0,inset:0,rotation:0,elevation:dimensions.floorOffset};

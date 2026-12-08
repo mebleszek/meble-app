@@ -125,14 +125,14 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
  assert.equal(A.write({[sample.key]:'contrast',invented:'handles'}),true);
  assert.deepEqual(clone(A.read()),{[sample.key]:'contrast'});
  assert.equal(A.key({...sample.sample,width:90,height:95}),sample.key);
- for(const name of ['ui/drawing-geometry','ui/drawing-3d-scene'])
+ for(const name of ['ui/drawing-geometry','ui/drawing-canvas','ui/drawing-3d-equipment','ui/drawing-3d-scene'])
   new Function('window',fs.readFileSync('js/app/'+name+'.js','utf8'))(r.s);
  r.s.document={createElement:()=>({getContext:()=>({fillStyle:'#000000'})})};
- r.FC.drawingCanvas={cabinetFinish:()=>({color:'#fbfaf5'})};
+ r.FC.drawingCanvas={...r.FC.drawingCanvas,cabinetFinish:()=>({color:'#fbfaf5'})};
  const countertopZ=depth=>depth*10;
- for(const row of patterns.filter(({sample})=>['lodowkowa','zmywarkowa','piekarnikowa'].includes(sample.subType))){
+ for(const row of patterns){
   const cab=row.sample,{mesh,center,span}=r.FC.drawing3dScene.sample({cabinet:cab,appearance:{}});
-  assert.ok(mesh.length>36*6&&mesh.every(Number.isFinite)&&center.every(Number.isFinite)&&span>0,row.name);
+  assert.ok(mesh.length>=36*6&&mesh.every(Number.isFinite)&&center.every(Number.isFinite)&&span>0,row.name);
   const depths=new Set(mesh.filter((_,index)=>index%6===2));
   if(cab.subType==='zmywarkowa'){
    assert.equal(cab.width,Number(A.variant(cab)),'Dishwasher preview follows the selected width');
@@ -142,6 +142,21 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
   if(cab.subType==='piekarnikowa')assert.ok(depths.has(countertopZ(cab.depth)+29),'Oven handle has an actual projection');
   if(cab.subType==='lodowkowa'&&A.variant(cab)==='wolnostojaca')
    assert.ok(depths.has(countertopZ(cab.depth)+31),'The free-standing fridge has its own door and raised handle');
+ }
+ for(const equipment of Object.keys(A.appliances).filter(kind=>!['free-fridge','built-in-fridge','dishwasher','tall','compact','microwave'].includes(kind))){
+  const {mesh,center,span}=r.FC.drawing3dScene.sample({equipment,appearance:{}});
+  assert.ok(mesh.length>=36*6&&mesh.every(Number.isFinite)&&center.every(Number.isFinite)&&span>0,equipment);
+ }
+ for(const preset of ['A','C','D']){
+  const {mesh}=r.FC.drawing3dScene.sample({preset,appearance:{}});
+  assert.ok(mesh.length>36*6&&mesh.every(Number.isFinite),preset);
+  const frontTriangles=[];
+  for(let n=0;n<mesh.length;n+=18){
+   if([n+2,n+8,n+14].every(i=>mesh[i]===578))
+    frontTriangles.push([n+1,n+7,n+13].map(i=>mesh[i]));
+  }
+  assert.equal(frontTriangles.length,4,'Exactly two shared furniture panels for set '+preset);
+  assert.ok(frontTriangles.every(tri=>Math.min(...tri)===101),'The shared doors cover the set above the feet');
  }
  for(const presetId of ['A','C','D'])for(const frontCount of [1,2]){
   const project=r.row();for(const value of Object.values(project.projectData))if(value&&Array.isArray(value.cabinets)){value.cabinets=[];value.fronts=[];value.sets=[];delete value.production;delete value.layout;}

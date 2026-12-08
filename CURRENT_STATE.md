@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 08.12.2026 — pełny katalog wzorców 3D
+
+„Wzorzec szafek” pozwala przełączyć każdy dostępny wariant szafki, wszystkie 17 sprzętów i elementów wyposażenia oraz zestawy A/C/D między 2D i 3D. Ten sam opis frontów, uchwytów i wyposażenia jest używany w podglądzie oraz w RYSUNKU. Zlew i płyty w scenie pokoju korzystają z zapisanych wymiarów i położenia. Nieużywany podgląd zwalnia WebGL. Kolory są oparte na dekorze projektu z przybliżonym odwzorowaniem materiałów bez próbki koloru.
+
+Pakiet próbny [PR #214](https://github.com/mebleszek/meble-app/pull/214) przeszedł pełny Preflight i kontrolę bajtów Pages. Zwykły Chrome na Windows zaktualizował się przyciskiem „Aktualizuj”. W ustawieniach potwierdzono obrót, powiększenie, przełączenie widoku oraz stabilny obraz lodówki, piekarnika i zmywarki. Wykonano trzy zrzuty z wydania. Produkcyjny pokój Martiki był zajęty przez telefon, więc zamknięto ekran przejęcia i zwolniono własną kartotekę. Rozszerzone próby geometrii obejmują wszystkie wzorce, dodatkowe wyposażenie, wspólne fronty A/C/D i zachowanie dotychczasowej geometrii.
+
+Celowany Chrome na Windows przy szerokości 393 px potwierdził rysowanie w WebGL, obrót, zoom i powrót do 2D dla wszystkich 17 sprzętów. Podglądy zestawów A/C/D działają w obu trybach. RYSUNEK 2D przeszedł 13/13 po uaktualnieniu testu warstw o istniejącą numerację i użyciu aktualnego przycisku po odrysowaniu panelu.
+
 ## 08.12.2026 — podgląd wzorców 3D, pakiet próbny AGD
 
 Lodówki, zmywarki, piekarniki i mikrofala korzystają z tych samych wymiarów i podziałów w podglądzie „Wzorca szafek” oraz w scenie RYSUNKU. W trybiku otwiera się jeden podgląd 2D/3D z obrotem i powiększeniem. Zmywarka ma oddzielną płaszczyznę frontu i obudowy, piekarnik ma szybę, sterowanie i uchwyt, a lodówka wolnostojąca własne wykończenie obudowy. Wymiary i dane projektu pozostają źródłem dla obu widoków.

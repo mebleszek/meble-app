@@ -25,13 +25,15 @@
           const cabinet = list.querySelector('svg [data-cabinet="cab1"]');
           H.assert(cabinet,'Brak tej samej szafki');
           const layers = [...list.querySelectorAll('[data-drawing-action="layer"]')];
-          H.assert(layers.map(layer=>layer.dataset.value).join(',')==='lower,upper,module,countertop,led,wall,finishes,dimensions'&&
-            layers.every(layer=>layer.getAttribute('aria-pressed')==='true'),'Warstwy powinny być domyślnie widoczne');
-          const lower = layers.find(layer=>layer.dataset.value==='lower');
-          lower.click();
-          H.assert(cabinet.style.display==='none'&&lower.getAttribute('aria-pressed')==='false','Warstwa dolnych szafek się nie ukryła');
-          lower.click();
-          H.assert(cabinet.style.display===''&&lower.getAttribute('aria-pressed')==='true','Warstwa nie wróciła');
+          H.assert(layers.map(layer=>layer.dataset.value).join(',')==='lower,upper,module,countertop,led,wall,finishes,dimensions,numbers'&&
+            layers.every(layer=>layer.getAttribute('aria-pressed')===String(layer.dataset.value!=='numbers')),
+            'Domyślnie pokazuj wszystkie warstwy poza numeracją szafek');
+          const lower=()=>list.querySelector('[data-drawing-action="layer"][data-value="lower"]');
+          const visibleCabinet=()=>list.querySelector('svg [data-cabinet="cab1"]');
+          lower().click();
+          H.assert(visibleCabinet().style.display==='none'&&lower().getAttribute('aria-pressed')==='false','Warstwa dolnych szafek się nie ukryła');
+          lower().click();
+          H.assert(visibleCabinet().style.display===''&&lower().getAttribute('aria-pressed')==='true','Warstwa nie wróciła');
           list.querySelector('[data-drawing-action="wall-form"][data-value="edit"]').click();
           const length = list.querySelector('[data-drawing-form="wall"] input[name="length"]');
           H.assert(!FC.drawingEditor.hasPendingForm(),'Czysty formularz nie powinien blokować Wstecz');
@@ -40,7 +42,7 @@
           list.querySelector('[data-drawing-action="cancel-form"]').click();
           H.assert(!FC.drawingEditor.hasPendingForm(),'Anulowany formularz nadal blokuje przejście');
           H.assert(JSON.stringify(root.projectData)===before,'Render zmienił dane');
-        }finally{root.projectData=previous;}
+        }finally{FC.drawingEditor.unmount();root.projectData=previous;}
       }),
       H.makeTest('Rysunek','Wykończenia i moduły w menu Widok','Osobne warstwy działają na rzucie i elewacji, także na wspólnym froncie.',()=>{
         const previous=root.projectData;
