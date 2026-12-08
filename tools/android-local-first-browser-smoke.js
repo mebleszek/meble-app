@@ -130,7 +130,8 @@ async function main(){
    assert.equal(sketches.length,17);
    assert.ok(sketches.every(Boolean));
    const beforeModel=await browser.evaluate('localProof()');
-   for(const name of ['Lodówka wolnostojąca','Lodówka do zabudowy','Zmywarka do zabudowy','Piekarnik wysoki','Piekarnik niski','Mikrofala do zabudowy']){
+   const applianceNames=await browser.evaluate('Object.values(window.FC.cabinetAppearance.appliances).map(row=>row.label)');
+   for(const name of applianceNames){
     const inspector='.cabinet-pattern-inspector[open]';
     await tap(`button[aria-label="${name} · podgląd 2D / 3D"]`);
     await until(`document.querySelector(${JSON.stringify(inspector+' h3')})?.textContent===${JSON.stringify(name)}`);
@@ -146,6 +147,13 @@ async function main(){
     await tap(inspector+' .cabinet-pattern-inspector-controls button:last-of-type');
     await until('!document.querySelector(".cabinet-pattern-inspector")');
    }
+   await tap('details:has([data-cabinet-set-preview]) > summary');
+   await tap('[data-cabinet-set-preview="A"]');
+   await until('document.querySelector(".cabinet-pattern-inspector[open] h3")?.textContent==="Zestaw A"');
+   await tap('.cabinet-pattern-inspector-controls button:first-of-type');
+   assert.ok(await browser.evaluate('!!document.querySelector(".cabinet-pattern-inspector img")'));
+   await tap('.cabinet-pattern-inspector-controls button:last-of-type');
+   await until('!document.querySelector(".cabinet-pattern-inspector")');
    assert.deepEqual(await browser.evaluate('localProof()'),beforeModel,'3D inspection must not change profile or project data');
    await tap('.data-settings-actions .btn-success');
    await tap('.info-box button');

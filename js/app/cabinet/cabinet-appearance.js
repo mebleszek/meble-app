@@ -27,6 +27,14 @@
   });
   const applianceStyles = {technical:'Szkic techniczny',contrast:'Szkic kontrastowy'};
   const applianceKey = kind => 'appliance:'+kind;
+  function opening(cab){
+    const system=String(cab.openingSystem||'').trim().toLowerCase();
+    if(system.includes('hexa'))return 'hexa';
+    if(system==='korytkowy')return 'channel';
+    if(system==='uchwyt klienta')return 'customer';
+    if(system==='ukw'||system==='podchwyt')return 'edge';
+    return '';
+  }
   const applianceSubTypes = Object.freeze({
     okap_podszafkowy:'under-hood',okap_teleskopowy:'hood',okap_kominowy:'hood-chimney',okap_wyspowy:'hood-island',
     mikrofalowka:'microwave',pralka:'washer',suszarka:'dryer',ekspres:'coffee-machine',
@@ -204,5 +212,5 @@
     return device ? [panel(device,0,0,1,1)] : count>0 ? fittedFronts(cab,room,'door') : open();
   }
 
-  FC.cabinetAppearance = {styles,appliances,applianceStyles,applianceKey,catalog,key,variant,read,write,pieces,legsMm,heightIncludesLegs,hoodDrawerDefault};
+  FC.cabinetAppearance = {styles,appliances,applianceStyles,applianceKey,catalog,key,variant,read,write,pieces,opening,legsMm,heightIncludesLegs,hoodDrawerDefault};
 })(typeof window !== 'undefined' ? window : globalThis);

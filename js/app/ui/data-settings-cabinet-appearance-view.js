@@ -24,7 +24,7 @@
       viewer.replaceChildren();
       two.setAttribute('aria-pressed',String(!in3d));
       three.setAttribute('aria-pressed',String(in3d));
-      if(in3d)preview=FC.drawing3dPreview.mount(viewer,{sample:{cabinet:sample,appearance:draft}},pose);
+      if(in3d)preview=FC.drawing3dPreview.mount(viewer,{sample:{...sample,appearance:draft}},pose);
       else viewer.append(render2d());
     }
     const escape=event=>{
@@ -75,24 +75,33 @@
       return row;
     }
     const rows = A.catalog();
-    const supported = sample=>['lodowkowa','zmywarkowa','piekarnikowa'].includes(sample.subType);
+    const pilot = sample=>['lodowkowa','zmywarkowa','piekarnikowa'].includes(sample.subType);
     function applianceSample(kind){
-      const sample=rows.find(({sample})=>supported(sample)
+      const sample=rows.find(({sample})=>pilot(sample)
         &&(sample.subType==='piekarnikowa'?sample.type==='moduł'&&A.variant(sample)===kind
           : sample.subType==='zmywarkowa'?kind==='dishwasher'&&A.variant(sample)==='60'
           : kind===(A.variant(sample)==='wolnostojaca'?'free-fridge':'built-in-fridge')))?.sample;
       const device=sample?.details.ovenModule?.appliances[0];
-      return device?{...sample,height:device.heightMm/10,frontCount:0}:sample;
+      if(!sample)return {equipment:kind};
+      return {cabinet:device?{...sample,height:device.heightMm/10,frontCount:0}:sample};
     }
     for(const [type,label] of [['stojąca','Szafki stojące'],['moduł','Moduły'],['wisząca','Szafki wiszące']]){
       const fields = rows.filter(row=>row.type===type).map(row=>
         patternRow(row.name,row.key,A.styles,style=>FC.cabinetAppearanceSvg.preview(row.sample,{style}),label+' · '+row.name,
-          supported(row.sample)?row.sample:null));
+          {cabinet:row.sample}));
       card.appendChild(makeAccordion(label,fields,{open:type==='stojąca'}));
     }
     const sketches = Object.entries(A.appliances).map(([kind,{label}])=>
       patternRow(label,A.applianceKey(kind),A.applianceStyles,style=>FC.cabinetAppearanceSvg.appliancePreview(kind,style),label,applianceSample(kind)));
     card.appendChild(makeAccordion('Sprzęty i wyposażenie',sketches));
+    const sets=['A','C','D'].map(preset=>{
+      const name='Zestaw '+preset, icon='assets/set-presets/preset-'+preset.toLowerCase()+'.svg';
+      const sketch=()=>h('img',{src:icon,alt:name});
+      const button=h('button',{class:'btn btn-secondary cabinet-pattern-model',type:'button',text:'Podgląd 2D / 3D','aria-label':name+' · podgląd 2D / 3D','data-cabinet-set-preview':preset});
+      button.onclick=()=>{closeModel();disposeModel=showModel(card,name,{preset},draft,sketch);};
+      return h('div',{class:'cabinet-pattern-row'},[h('span',{class:'cabinet-pattern-sample'},[sketch()]),h('span',{text:name}),button]);
+    });
+    card.appendChild(makeAccordion('Zestawy',sets));
     const cancel = h('button',{class:'btn btn-primary',type:'button',text:'Anuluj zmiany'});
     const save = h('button',{class:'btn btn-success',type:'button',text:'Zapisz'});
     cancel.onclick = ()=>{

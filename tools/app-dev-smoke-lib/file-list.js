@@ -94,6 +94,7 @@ const APP_DEV_SMOKE_FILES = [
   'js/app/ui/drawing-surfaces.js',
   'js/app/ui/drawing-storage.js',
   'js/app/ui/drawing-canvas.js',
+  'js/app/ui/drawing-3d-equipment.js',
   'js/app/ui/drawing-3d-scene.js',
   'js/app/ui/drawing-3d-preview.js',
   'js/app/ui/drawing-mobile.js',
