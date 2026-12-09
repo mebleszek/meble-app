@@ -631,6 +631,11 @@
         if(a > 0 && b > 0) return;
         if(!mat) return;
         const req = part && part.hardwareRequirement && typeof part.hardwareRequirement === 'object' ? part.hardwareRequirement : null;
+        if(req?.fitIssue){
+          const cabinetLabel = [cabinet.type,cabinet.subType,`${cabinet.width} × ${cabinet.height} cm`].filter(Boolean).join(' · ');
+          throw selectionApi.createQuoteValidationError(req.fitIssue,'Sprawdź dopasowanie uchwytu',
+            `${rl} · ${cabinetLabel} · ${req.label}. ${FC.cabinetHandles.message(req.fitIssue)}`);
+        }
         const resolved = resolveHardwareRequirement(req, roomId, mat, catalogRows);
         const supportRequirement = req && ['leg','hanger'].includes(req.kind);
         const priceItem = resolved.item || (supportRequirement ? null : (catalog.accessoryPriceLookup(mat) || catalog.accessoryPriceLookup(displayHardwareNameFromPreferences(mat, roomId)))) || null;

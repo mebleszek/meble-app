@@ -4,7 +4,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
   "js/tabs/wywiad.js":"20261208_hexa_uz819_v1",
-  "js/app/cabinet/cabinet-handles.js":"20261208_hexa_uz819_v1",
+  "js/app/cabinet/cabinet-handles.js":"20261209_uz819_bulk_v1",
   "js/app/ui/drawing-handle-controls.js":"20261208_hexa_uz819_v1",
   "js/app/settings/company-finance.js":"20261206_finance_from_quote_v1",
   "js/app/ui/company-finance-view.js":"20261206_finance_from_quote_v1",
@@ -14,7 +14,7 @@ const versions = Object.freeze({
   "js/app/cabinet/oven-module-view.js":"20261208_agd_realistic_dimensions_v1",
   "js/app/ui/data-settings-cabinet-appearance-view.js":"20261208_hexa_uz819_v1",
   "js/app/ui/cabinet-appearance-svg.js":"20261208_hexa_uz819_v1",
-  "js/app/cabinet/cabinet-appearance.js":"20261208_hexa_uz819_v1",
+  "js/app/cabinet/cabinet-appearance.js":"20261209_uz819_bulk_v1",
   "js/app/cabinet/oven-module.js":"20261201_cabinet_patterns_v1",
   "js/app/ui/confirm-box.js":"20261128_drawing_surfaces_v1",
   "js/app/ui/drawing-geometry.js":"20261203_drawing_install_docs_v1",
@@ -194,7 +194,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-core-source.js": "20261129_surface_materials_v1",
   "js/app/wycena/wycena-core-material-plan.js":"20261205_payroll_v1",
   "js/app/wycena/wycena-core-offer.js":"20261111_automation_ci_repair_v1",
-  "js/app/wycena/wycena-core-lines.js":"20261208_hexa_uz819_v1",
+  "js/app/wycena/wycena-core-lines.js":"20261209_uz819_bulk_v1",
   "js/app/wycena/wycena-core-labor.js":"20261129_realization_pricing_v1",
   "js/app/wycena/wycena-core.js":"20261129_realization_pricing_v2",
   "js/app/quote/quote-snapshot-store.js":"20261205_quote_delete_order_v1",

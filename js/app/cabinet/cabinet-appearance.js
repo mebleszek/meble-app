@@ -281,7 +281,7 @@
       const drawer = selected==='z_szufladka';
       const hoodHeight = Math.min(frontHeight,.24,16/cab.height);
       return [...fronts,{...panel(drawer?'hood':'under-hood',.05,frontHeight-hoodHeight,.9,hoodHeight),ghost:true},
-        ...(drawer && frontHeight<1 ? [panel('drawer',0,frontHeight,1,1-frontHeight)] : [])];
+        ...(drawer && frontHeight<1 ? [{...panel('drawer',0,frontHeight,1,1-frontHeight),handleExcluded:true}] : [])];
     }
     if(type==='rogowa_slepa'){
       const blind = Math.min(1,Math.max(0,(Number(d.blindPart)||0)/Number(cab.width)));

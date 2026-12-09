@@ -177,15 +177,17 @@
     const panels=shared?.length?sharedPanels(shared,
       Math.round(shared[0].height*10)-Math.max(...(data.cabinets||[cab]).filter(row=>row.setId===cab.setId).map(row=>FC.cabinetAppearance.legsMm(row,data))),
       ceiling):panelParts(cab,data,ceiling).filter(part=>part.handleKey);
+    // Keep material geometry usable. A fit issue is evidence for quotation validation, not a purchasable part.
+    const unresolved=code=>[{kind:'opening',hardwareGroup:'accessories',label:cab.openingSystem,qty:0,fitIssue:code}];
     if(panels.length!==qty||panels.some(part=>!(part.width>0&&part.height>0))){
-      throw Object.assign(Error(message('OPENING_HANDLE_FIT_UNCONFIRMED')),{code:'OPENING_HANDLE_FIT_UNCONFIRMED'});
+      return unresolved('OPENING_HANDLE_FIT_UNCONFIRMED');
     }
     const layout=get(data,cab);
-    if(orphaned(layout,panels).length)throw Object.assign(Error(message('OPENING_HANDLE_OVERRIDE_CONFLICT')),{code:'OPENING_HANDLE_OVERRIDE_CONFLICT'});
+    if(orphaned(layout,panels).length)return unresolved('OPENING_HANDLE_OVERRIDE_CONFLICT');
     const grouped=new Map();
     for(const panel of panels){
       const result=resolve(cab,panel,layout);
-      if(result.issue)throw Object.assign(Error(message(result.issue)),{code:result.issue});
+      if(result.issue)return unresolved(result.issue);
       const {sku,length}=result.model;
       const row=grouped.get(sku)||{kind:'opening',hardwareGroup:'accessories',category:'Inne',
         exactSymbol:true,expectedManufacturer:'GTV',expectedSymbol:sku,expectedUnit:'szt.',
