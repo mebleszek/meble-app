@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 09.12.2026 — zbiorcza zmiana uchwytów na UZ-819
+
+Walidator zapisu pokoju pobiera listę części do kontroli geometrii. W PR #217 błąd doboru uchwytu przerywał tworzenie tej listy i cofał całą zmianę otwierania. Odtworzono `OPENING_HANDLE_FIT_UNCONFIRMED` na okapie wysuwanym, którego listwa była traktowana jako dodatkowy front, oraz sprawdzono prawidłowe rozpoznanie rzeczywiście wąskiego frontu.
+
+Listwa okapu jest częścią sprzętu. Preferencję otwierania można zapisać z pełnym rozkrojem niezależnie od doboru uchwytu. Przy nierozwiązanym dopasowaniu nowa WYCENA wskazuje pomieszczenie, typ i wymiary szafki oraz przyczynę, bez naliczania zastępczego okucia. Ceny pochodzą z dokładnych SKU, zapisane oferty zachowują dane.
+
+Testy syntetyczne sprawdzają zapis zbiorczy i ponowne otwarcie, zachowanie frontów, dokładny SKU okapu oraz wstrzymanie nowej wyceny do potwierdzenia wariantu. Po korekcie orientacji wąskiego frontu wycena ponownie pobiera cenę dokładnego SKU. Bez zmian projektu Martiki. Pakiet na gałęzi roboczej, publikacja wymaga zgody wydaniowej.
+
 ## 08.12.2026 — uchwyty HEXA i UZ-819 na fizycznych frontach
 
 **Ustalone.** Specyfikacja właściciela „Meble-App — uchwyty HEXA / UZ-819”, 08.12.2026, zawiera katalog techniczny, otwarte przedziały długości, reguły montażu, korektę w elewacji i odrębną zgodę na publikację oraz ceny. Dane produktu i rozstawy pochodzą z [kart GTV HEXA](https://gtv.com.pl/en/produkt/UA-HEXA-96-20M/), [HEXA LONG](https://files.gtv.com.pl/resource/assets/attachments/karta_produktowa/UA-HEXA_LONG__PL-EN-RU-UA__KP.pdf) i [UZ-819](https://gtv.com.pl/en/produkt/UZ-819096-20/).

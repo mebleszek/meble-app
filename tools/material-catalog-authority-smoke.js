@@ -100,8 +100,34 @@ async function main(){
  assert.equal(H.resolve(low,{...door,width:300},{overrides:{'door-1':override}}).issue,'OPENING_HANDLE_OVERRIDE_CONFLICT');
  assert.equal(H.resolve(low,door,{orientation:'vertical',overrides:{'door-1':override}}).issue,'OPENING_HANDLE_OVERRIDE_CONFLICT');
  const narrow={...opening,width:25,frontCount:1,openingSystem:H.UZ};
- assert.throws(()=>f.cabinetHardwareRequirements.getOpeningRequirements({},narrow,[{qty:1,a:25,b:82}]),
-  error=>error.code==='OPENING_HANDLE_FIT_UNCONFIRMED');
+ const ready={...opening,id:'ready',openingSystem:H.UZ};
+ const hood={...ready,id:'hood',subType:'okap',details:{hoodVariant:'z_szufladka',hoodDrawerHeightCm:4.5}};
+ const room={cabinets:[hood,ready,narrow],sets:[],fronts:[],settings:{legHeight:10}};
+ for(const cab of room.cabinets)room.fronts.push(...f.cabinetFronts.previewFrontsForCabinet(room,cab).map(front=>({...front,cabId:cab.id})));
+ const openingParts=cab=>f.cabinetCutlist.getCabinetCutList(cab,room).filter(part=>part.hardwareRequirement?.kind==='opening');
+ const hoodOpening=openingParts(hood);
+ assert.deepEqual(clone(hoodOpening.map(part=>[part.hardwareRequirement.expectedSymbol,part.qty])),[['UZ-819128-20',2]],'The hood pull-out trim is not a furniture front');
+ assert.doesNotThrow(()=>f.projectLocalRoomContract.validate(room),'An unresolved handle must not block saving otherwise valid cabinet geometry');
+ assert.equal(openingParts(narrow)[0].hardwareRequirement.fitIssue,'OPENING_HANDLE_FIT_UNCONFIRMED');
+ assert.equal(openingParts(narrow)[0].qty,0,'An unresolved handle is not purchasable');
+ assert.ok(f.cabinetCutlist.getCabinetCutList(narrow,room).some(part=>part.a>0&&part.b>0&&part.name.includes('Front')),'Cutlist retains the actual front');
+ const batch=fixture();
+ assert.equal(await batch.open(),true);
+ const draft=clone(room);
+ draft.cabinets.forEach(cab=>{cab.openingSystem='uchwyt klienta';});
+ draft.preferences={zones:{upper:{openingSystem:H.UZ}}};
+ batch.s.projectData.room_k=draft;
+ const saveConfirmed=batch.FC.project.saveConfirmed;
+ batch.FC.project.saveConfirmed=(value,options)=>{
+  batch.FC.projectLocalRoomContract.validate(value.room_k);
+  return saveConfirmed(value,options);
+ };
+ const bulkSelection=vm.runInContext('({zones:{upper:true},fields:{opening:true}})',batch.s);
+ const saved=batch.FC.roomPreferencesBulkApply.apply('room_k',bulkSelection);
+ assert.equal(saved.ok,true,JSON.stringify(saved));
+ const reopened=fixture(batch.seed()).record().projectData.room_k;
+ assert.deepEqual(clone(reopened.cabinets.map(cab=>cab.openingSystem)),[H.UZ,H.UZ,H.UZ]);
+ assert.deepEqual(clone(reopened.fronts),draft.fronts,'Changing the handle preserves front dimensions and finishes');
  for(const [id,rate,minutes]of [['labor_handle_layout','assembly',5],['labor_handle_install','assembly',1],['pdf_tipon_drill','workshop',5],['pdf_tipon_insert','workshop',1],['pdf_tipon_plate','assembly',1]]){
   const row=f.laborCatalogDefinitions.DEFAULT_LABOR_DEFINITIONS.find(row=>row.id===id);assert.equal(row.rateType,rate);
   assert.ok(Math.abs(f.laborCatalog.calculateDefinition(row,{quantity:2,hourlyRates:rates}).total-2*minutes/60*rates[rate])<.01);
@@ -135,6 +161,14 @@ async function main(){
   assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/UZ-819128-20/);
   records.push({...live,id:'confirmed-exact-uz',symbol:req.expectedSymbol});
   assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(line=>line.resolvedHardwareItemId==='confirmed-exact-uz').total,198);
+  f.cabinetCutlist.getCabinetCutList=(cab)=>originalParts(cab,room);
+  f.wycenaCoreSource.selectedCabinets=()=>[{roomId:'test',roomLabel:'Kuchnia',cabinet:narrow}];
+  assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),error=>error.quoteValidation&&error.code==='OPENING_HANDLE_FIT_UNCONFIRMED');
+  const narrowSku='UZ-819096-20';
+  records.push({...live,id:'confirmed-vertical-uz',symbol:narrowSku});
+  const correctedRoom={...room,drawing2d:{handleLayouts:{[narrow.id]:{orientation:'vertical'}}}};
+  f.cabinetCutlist.getCabinetCutList=(cab)=>originalParts(cab,correctedRoom);
+  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(line=>line.resolvedHardwareItemId==='confirmed-vertical-uz').total,99);
  }finally{f.cabinetCutlist.getCabinetCutList=originalParts;f.wycenaCoreSource.selectedCabinets=originalCabs;f.roomQuoteSources=originalRoomSources;c.getAccessories=originalAccessories;}
  count++;
  const rear={name:'Plecy zewnętrzne 18 mm — PCV dookoła',material:'Laminat korpus 18 mm',backPosition:'external',materialThicknessMm:18,a:60,b:82,qty:1};
