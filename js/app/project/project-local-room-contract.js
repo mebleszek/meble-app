@@ -19,6 +19,13 @@
    for(const p of parts){for(const r of p.partRoleIds||[])bag.parts.add(r);for(const r of p.sourceGroupRoles||[])if(r.ownerType==='cabinet')bag.groups.add(r.groupRoleId);}
   }
   for(const cab of room.cabinets){
+   if(FC.studioFurniture?.isCabinet(cab)){
+    FC.studioFurniture.validateCabinet(cab);
+    if(room.fronts.some(front=>front.cabId===cab.id))fail('EXPORT_INVALID_GEOMETRY');
+    add(cutlist.getCabinetCutList(clone(cab),room),cab.id);
+    continue;
+   }
+   if(cab.studioFurniture!==undefined)fail('EXPORT_INVALID_FIELD');
    if(!['stojąca','wisząca','moduł'].includes(cab.type)||!fronts.getSubTypeOptionsForType(cab.type).some(option=>option.v===cab.subType))fail('EXPORT_UNSUPPORTED_STRUCTURE');
    const oven = FC.ovenModule?.isModule(cab);
    if(oven && (cab.setId||!FC.ovenModule.layout(cab)))fail('EXPORT_INVALID_GEOMETRY');

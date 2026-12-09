@@ -133,6 +133,10 @@
     const footprint = !wall && item.shape
       ? ['polygon',{points:item.shape.outline.map(({x,y})=>x+','+y).join(' ')}]
       : ['rect',{x:left,y:top,width:right-left,height:bottom-top}];
+    if(FC.studioFurniture?.isCabinet(c)&&wall&&p.rotation===0){
+      FC.studioFurnitureView.elevation(group,c.studioFurniture,{left,right,top,bottom,mode,mirrored:p.mirrored,svg,surface});
+      return;
+    }
     svg(footprint[0],{...footprint[1],class:'drawing2d-cabinet-face'},group);
     if(mode==='texture' && wood){
       svg(footprint[0],{...footprint[1],fill:'url(#drawing2d-grain)',class:'drawing2d-cabinet-grain','pointer-events':'none'},group);

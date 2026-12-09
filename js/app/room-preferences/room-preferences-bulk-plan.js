@@ -197,6 +197,7 @@
     planFinishes(plan,roomData,cabinets);
 
     cabinets.forEach((cab)=>{
+      if(ns.studioFurniture?.isCabinet(cab))return;
       const zoneKey = zoneForCabinet(cab, { setAsLower:true });
       if(!normalized.zones[zoneKey]) return;
       const defaults = resolveZoneDefaults(room, zoneKey, cab);
@@ -209,7 +210,7 @@
     if(normalized.fields.front){
       const cabinetsById = new Map(cabinets.map((cab)=> [String(cab && cab.id || ''), cab]));
       cabinets.forEach((cab)=>{
-        if(!cab || text(cab.setId)) return;
+        if(!cab || text(cab.setId)||ns.studioFurniture?.isCabinet(cab)) return;
         const isFridge = text(cab.type) === 'stojąca' && text(cab.subType) === 'lodowkowa';
         if(isFridge) return;
         const zoneKey = zoneForCabinet(cab, { setAsLower:false });

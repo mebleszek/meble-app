@@ -83,6 +83,12 @@
       <div class="cabinet-header__meta">Front: ${frontMeta}</div>
       <div class="cabinet-header__meta">${cab.width} × ${cab.height} × ${cab.depth}</div>
     `;
+    if(FC.studioFurniture?.isCabinet(cab)){
+      const model=cab.studioFurniture;
+      copy.children[0].textContent=`#${displayIndex} • ${model.name}`;
+      copy.children[1].textContent=model.category+' · Mebel niestandardowy';
+      copy.children[2].textContent=model.parts.length+' formatek';
+    }
     try{
       const laborApi = window.FC && window.FC.wywiadLaborSummary ? window.FC.wywiadLaborSummary : null;
       const laborNode = laborApi && typeof laborApi.renderHeaderSummary === 'function'

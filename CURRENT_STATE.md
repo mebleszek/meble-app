@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 09.12.2026 — Studio mebli M01
+
+Studio mebli na ekranie Start służy do projektowania i zapisywania w bibliotece mebli z formatkami prostokątnymi. Wymaga kategorii i nazwy. W WYWIADZIE opcja „Mebel niestandardowy” otwiera pusty szkic lub niezależną kopię z biblioteki. Model ma jedną listę fizycznych płyt, połączenia, czynności i obsługuje podglądy ortogonalne, projektowy RYSUNEK, rozkrój, PCV na krawędziach i blokadę kierunku słojów. Formatki wchodzą do istniejącej kalkulacji materiałów i rozkroju. Czas i cena wynikają z wybranych pozycji cennika i ilości. Bez nowych norm warsztatowych i bez zmiany zapisanych ofert.
+
+Biblioteka korzysta z istniejącej synchronizacji ustawień konta. Instancja w projekcie używa potwierdzonego zapisu pokoju. Chrome na Windows potwierdził odmowę bez kategorii, obliczenie kosztu i rozkroju, zapis biblioteki, wstawienie niezależnej kopii do projektu oraz ponowny odczyt obu po uruchomieniu offline. Kontrakt synchronizacji sprawdza przeniesienie biblioteki z kierunkiem słojów i PCV. Skosy, CNC, konwersja wszystkich istniejących szafek i parametryczne komory pozostają kolejnymi etapami M01. Bez zmian Firebase LIVE.
+
+Pierwsza próba CI PR #220 ujawniła brak modułu walidacji Studio w izolowanych fixture’ach startu i emulatora oraz próbę przeciągnięcia urządzenia ze współrzędnych bez potwierdzonego trafienia w podglądzie słupka. Fixture’y ładują zależność zgodnie z kontraktem startu. Test słupka potwierdza oba cele na ekranie przed pojedynczym natywnym przeciągnięciem.
+
 ## 09.12.2026 — zbiorcza zmiana uchwytów na UZ-819
 
 Walidator zapisu pokoju pobiera listę części do kontroli geometrii. W PR #217 błąd doboru uchwytu przerywał tworzenie tej listy i cofał całą zmianę otwierania. Odtworzono `OPENING_HANDLE_FIT_UNCONFIRMED` na okapie wysuwanym, którego listwa była traktowana jako dodatkowy front, oraz sprawdzono prawidłowe rozpoznanie rzeczywiście wąskiego frontu.

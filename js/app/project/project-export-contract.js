@@ -100,6 +100,7 @@
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
   const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
+    studioFurniture:(value,p)=>{if(!FC.studioFurniture)fail('EXPORT_DEPENDENCY_UNAVAILABLE',p);FC.studioFurniture.validate(value);},
     ...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['body','front']),details,
     setId:nullable(ident),...fields('setPreset setRole setName',text),setNumber:nullable(count),
     laborItems:array(shape({rateId:ident,qty:numeric},['rateId','qty'])),

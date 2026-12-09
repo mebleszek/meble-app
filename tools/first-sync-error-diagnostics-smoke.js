@@ -11,6 +11,7 @@ function bootstrap(w,modules={}){
  w.FC||={};w.location||={hostname:'localhost'};w.document||={baseURI:'http://localhost/'};
  w.addEventListener||=()=>{};w.document.addEventListener||=()=>{};
  const imports=[];
+ modules={'../cabinet/studio-furniture.js':{},...modules};
  // Replace ESM loading only, preserving the real bootstrap and all error handlers.
  const source=read('js/app/cloud/application-bootstrap.js').replace(/\bimport\(/g,'loadModule(');
  new Function('window','document','localStorage','location','loadModule',source)(w,w.document,w.localStorage,w.location,async path=>{

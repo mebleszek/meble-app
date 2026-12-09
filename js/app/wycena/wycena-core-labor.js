@@ -889,10 +889,22 @@
     const cab = entry && entry.cabinet || {};
     const volumeM3 = cabinetVolumeM3(cab);
     const components = [];
-    addFrontLabor(components, entry, defs, rates, volumeM3);
-    addHingeLabor(components, entry, defs, rates, volumeM3);
-    addGenericQuantitySourceLabor(components, entry, defs, rates, volumeM3);
-    const manual = Array.isArray(cab && cab.laborItems) ? cab.laborItems : [];
+    const studio=FC.studioFurniture?.isCabinet(cab);
+    if(studio){
+      let work;
+      try{work=FC.studioFurniture.labor(cab.studioFurniture,defs,rates);}
+      catch(error){throw FC.wycenaCoreSelection.createQuoteValidationError(error.code,'Sprawdź robociznę w Studio mebli',error.message);}
+      for(const row of work){
+        const component=componentFromCalc(row.calc,{key:`${cab.id}_${row.id}`,allowZero:true,
+          sourceType:'manual-cabinet',sourceLabel:cab.studioFurniture.name,sourceId:cab.id,sourceKind:'manual'});
+        if(component)components.push(component);
+      }
+    }else{
+      addFrontLabor(components, entry, defs, rates, volumeM3);
+      addHingeLabor(components, entry, defs, rates, volumeM3);
+      addGenericQuantitySourceLabor(components, entry, defs, rates, volumeM3);
+    }
+    const manual = !studio&&Array.isArray(cab.laborItems) ? cab.laborItems : [];
     manual.forEach((item, idx)=>{
       const rateId = text(item && (item.rateId || item.id));
       const def = (defs || []).find((row)=> text(row && row.id) === rateId) || null;
@@ -933,7 +945,7 @@
     const hours = components.reduce((sum, row)=> sum + (Number(row.hours) || 0), 0);
     if(!(total > 0) && !components.length) return null;
     const number = Number(entry && entry.cabinetNumber) || 0;
-    const name = `Szafka #${number}${entry.roomLabel ? ' — ' + entry.roomLabel : ''}`;
+    const name = (studio?cab.studioFurniture.name:`Szafka #${number}`)+(entry.roomLabel?' — '+entry.roomLabel:'');
     return {
       key:slug(`${entry.roomId || 'room'}_${cab.id || number}_labor`),
       type:'labor-cabinet',

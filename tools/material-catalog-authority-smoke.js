@@ -176,6 +176,36 @@ async function main(){
  assert.equal(f.materialEdgeStore.edgingMetersForPart(rear,f.materialEdgeStore.defaultEdgesForPart(rear,{})),2.84);
  assert.deepEqual(clone(f.materialEdgeStore.defaultEdgesForPart({...rear,backPosition:'internal'},{})),{w1:false,w2:false,h1:false,h2:false},'Internal backs do not silently inherit external perimeter edging');
  count++;
+ const studio=f.studioFurniture,material=f.catalogSelectors.findSheetMaterial('W1100');
+ const worktop={id:'blat',name:'Blat',plane:'xy',x:0,y:0,z:732,a:1200,b:600,thickness:18,materialId:material.id,
+  grain:'vertical',edges:{w1:true,w2:false,h1:true,h2:false}};
+ const book={id:'desk',name:'Biurko 1200',category:'Biurka',parts:[worktop,
+  {...worktop,id:'left',name:'Lewy bok',plane:'yz',x:0,y:0,z:0,a:600,b:732},
+  {...worktop,id:'right',name:'Prawy bok',plane:'yz',x:1182,y:0,z:0,a:600,b:732}],
+  connections:[{id:'connection',from:'left',to:'blat',rateId:'studio-test-join',qty:2}],operations:[],noWork:false};
+ const object=studio.toCabinet(book,'desk-room-a');
+ assert.deepEqual([object.width,object.height,object.depth],[120,75,60]);
+ assert.throws(()=>studio.validate({...book,category:''}),/kategorię/);
+ assert.throws(()=>studio.validate({...book,parts:book.parts.concat({...worktop,id:'overlap'})}),/przecinają/);
+ const projectRoom={cabinets:[object],fronts:[],sets:[],settings:{},preferences:{}};
+ r.s.TextEncoder=TextEncoder;
+ for(const path of ['js/app/project/project-export-contract.js','js/app/material/material-part-options.js']){
+  vm.runInContext(fs.readFileSync(path,'utf8'),r.s,{filename:path});
+ }
+ assert.equal(f.projectExportContract.validateBusinessOwnedRoom(projectRoom),true);
+ const parts=f.cabinetCutlist.getCabinetCutList(object,projectRoom,{projectId:'test-room',roomId:'test-room'});
+ assert.equal(parts.length,3);assert.equal(parts[0].sourceRefs[0].partRoleId,'studio.blat');
+ const rotated=f.materialPartOptions.resolvePartForRozrys(parts[0]);
+ assert.deepEqual([rotated.w,rotated.h,rotated.grainLocked],[600,1200,true]);
+ assert.equal(f.materialEdgeStore.edgingMetersForPart(parts[0],parts[0].studioEdges),1.8);
+ const requirements=[{id:'studio-test-join',name:'Łączenie — test',rateType:'workshop',pricingMode:'time',quantityMode:'linear',timeBlockHours:.25,active:true}];
+ assert.equal(studio.labor(book,requirements,{workshop:120})[0].calc.total,60);
+ assert.throws(()=>studio.labor(book,[],{workshop:120}),{code:'STUDIO_LABOR_UNCONFIRMED'});
+ let id=0;const duplicate=studio.copy(book,()=> 'copy-'+(++id));
+ assert.notEqual(duplicate.parts[0].id,book.parts[0].id);assert.equal(duplicate.connections[0].to,duplicate.parts[0].id);
+ assert.equal(f.programDefaults.writeStudioFurniture([book]).studioFurniture[0].id,'desk');
+ assert.equal(f.programDefaults.reset().studioFurniture[0].parts.length,3);
+ count++;
  console.log('material-catalog-authority smoke: '+count+'/'+count+' PASS');
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main};

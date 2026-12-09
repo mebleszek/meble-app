@@ -74,6 +74,7 @@
               name: resolved.name,
               sourceSig: resolved.sourceSig,
               grainMode: resolved.direction,
+              ...(resolved.grainLocked?{grainLocked:true}:{}),
               ignoreGrain: !!resolved.ignoreGrain,
               w,
               h,

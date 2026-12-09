@@ -200,6 +200,8 @@ function openCabinetModalForEdit(cabId){
   const cab = projectData[room].cabinets.find(c => String(c.id) === cabId);
   if(!cab) return;
 
+  if(ns.studioFurniture?.isCabinet(cab))return ns.studioFurnitureView.edit(cab);
+
   if(cab.setId){
     openSetWizardForEdit(cab.setId);
     return;
@@ -309,7 +311,8 @@ function renderCabinetTypeChoices(){
     { key:'stojąca', title:'Szafka dolna', sub:'Standardowy dół', ico:'⬇️' },
     { key:'wisząca', title:'Szafka wisząca', sub:'Standardowa góra', ico:'⬆️' },
     { key:'moduł', title:'Moduł', sub:'Wkład / segment', ico:'🧱' },
-    { key:'zestaw', title:'Zestaw', sub:'Standardy na ikonkach', ico:'🧩' }
+    { key:'zestaw', title:'Zestaw', sub:'Standardy na ikonkach', ico:'🧩' },
+    ...(cabinetModalState.mode==='add'&&ns.studioFurnitureView?[{key:'studio',title:'Mebel niestandardowy',sub:'Nowy mebel lub z biblioteki',ico:'＋'}]:[])
   ];
 
   choices.forEach(ch => {
@@ -323,6 +326,7 @@ function renderCabinetTypeChoices(){
       </div>
     `;
     tile.addEventListener('click', () => {
+      if(ch.key==='studio'){closeCabinetModal();return ns.studioFurnitureView.add();}
       cabinetModalState.chosen = ch.key;
 
       if(ch.key !== 'zestaw'){

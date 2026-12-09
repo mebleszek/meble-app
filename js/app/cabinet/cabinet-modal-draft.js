@@ -50,7 +50,7 @@
     const desired = String(typeValue || '');
     for(let i = arr.length - 1; i >= 0; i -= 1){
       const cab = arr[i];
-      if(!cab) continue;
+      if(!cab||ns.studioFurniture?.isCabinet(cab)) continue;
       if(desired && String(cab.type || '') !== desired) continue;
       return cab;
     }

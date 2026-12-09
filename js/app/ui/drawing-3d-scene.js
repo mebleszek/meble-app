@@ -262,6 +262,17 @@
     const {p,dimensions,shape,box,wall,cabinet:c}=item;
     const A=FC.cabinetAppearance,G=FC.drawingGeometry;
     const floor=G.bottom(p,dimensions),high=p.elevation+dimensions.height;
+    if(FC.studioFurniture?.isCabinet(c)){
+      const model=c.studioFurniture,width=FC.studioFurniture.bounds(model).x;
+      const slab=frontVolume(mesh,G.frontLine(wall,p,dimensions));
+      const materials=FC.catalogSelectors?.getSheetMaterials?.()||[];
+      for(const part of model.parts){
+        const size=FC.studioFurniture.size(part),start=(p.mirrored?width-part.x-size.x:part.x)/width;
+        slab(start,start+size.x/width,floor+part.z,floor+part.z+size.z,-part.y-size.y,-part.y,
+          color(materials.find(row=>row.id===part.materialId)?.name,[.64,.71,.70]));
+      }
+      return;
+    }
     const low=Math.min(high-1,floor+A.legsMm(c,room));
     const variant=A.variant(c), looseFridge=c.subType==='lodowkowa'&&variant==='wolnostojaca';
     const dishwasher=c.subType==='zmywarkowa';

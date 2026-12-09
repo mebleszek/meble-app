@@ -4,6 +4,7 @@ const APP_DEV_SMOKE_FILES = [
   'js/app/shared/constants.js',
   'js/app/shared/storage.js',
   'js/app/settings/program-defaults-store.js',
+  'js/app/cabinet/studio-furniture.js',
   'js/app/settings/company-profile-store.js',
   'js/app/settings/business-costs-store.js',
   'js/app/shared/data-storage-classifier.js',

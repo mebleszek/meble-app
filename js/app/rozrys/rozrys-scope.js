@@ -192,7 +192,7 @@
           const materialKey = catalogMaterial?catalogMaterial.name:resolved.materialKey;
           const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.partLabels):'';
           const name = note?resolved.name+' • '+note:resolved.name;
-          const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:'')
+          const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(resolved.grainLocked?'||grain-locked':'')+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:resolved.studioEdges?'||'+JSON.stringify(resolved.studioEdges):'')
             +(FC.cutAllowance?.key(allowance)||'');
           const group = ensureGroup(materialKey);
           group.sourceMaterials.add(sourceMaterial);
@@ -213,6 +213,8 @@
               ...(catalogMaterial?{materialId:catalogMaterial.id,thicknessMm:catalogMaterial.thicknessMm}:{}),
               sourceSig: resolved.sourceSig,
               grainMode: resolved.direction,
+              ...(resolved.grainLocked?{grainLocked:true}:{}),
+              ...(resolved.studioEdges?{studioEdges:resolved.studioEdges}:{}),
               ignoreGrain: !!resolved.ignoreGrain,
             });
           }
