@@ -37,7 +37,9 @@ async function androidGlobalsFixture({deployment,unavailable=()=>false}={}){
    await create('meble-access-profile-v1',[['ownership',null]],tx=>tx.objectStore('ownership').put({version:1,state:'active',uid:${JSON.stringify(uid)},attemptId:${JSON.stringify(attempt)}},'owner'));
    return true;
   })()`);
-  for(const file of ['shared/constants','cabinet/studio-furniture','project/project-export-contract','cloud/global-data-contract','cloud/global-data-diagnostics','shared/backup-archive-format','shared/storage-recovery-export','cloud/auth-access-gate','cloud/local-access-profile','cloud/local-device-access'])await evaluate(await source('js/app/'+file+'.js')+'\ntrue');
+  const bootstrapSource=await source('js/app/cloud/application-bootstrap.js');
+  const studio=bootstrapSource.includes("import('../cabinet/studio-furniture.js')")?['cabinet/studio-furniture']:[];
+  for(const file of ['shared/constants',...studio,'project/project-export-contract','cloud/global-data-contract','cloud/global-data-diagnostics','shared/backup-archive-format','shared/storage-recovery-export','cloud/auth-access-gate','cloud/local-access-profile','cloud/local-device-access'])await evaluate(await source('js/app/'+file+'.js')+'\ntrue');
   if(seed)await evaluate(`FC.localDeviceAccess.createTrust().enroll({uid:${JSON.stringify(uid)},profileAttemptId:${JSON.stringify(attempt)},consent:true,check(){}}).then(()=>true)`);
   await evaluate(`(async()=>{
    if(${registerWorker}){await navigator.serviceWorker.register('/fixture-worker.js');await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));}
@@ -62,7 +64,7 @@ async function androidGlobalsFixture({deployment,unavailable=()=>false}={}){
    };
    return true;
   })()`);
-  const bootstrap=(await source('js/app/cloud/application-bootstrap.js')).replace(/\bimport\(/g,'fixtureImport(');
+  const bootstrap=bootstrapSource.replace(/\bimport\(/g,'fixtureImport(');
   await evaluate('new Function("window","document","localStorage","location","navigator","fixtureImport",'+JSON.stringify(bootstrap)+')(window,document,localStorage,location,navigator,fixtureImport);FC.applicationStartup.configureEmulator({name:'+JSON.stringify(name)+',connections:async()=>({})});true');
   await evaluate(await source('js/main-login.js')+'\ntrue');
   for(let i=0;i<200;i++){if(await evaluate(fatal?'document.body.dataset.authState==="error"&&!document.querySelector("#auth-recovery").hidden':'document.body.dataset.businessState==="ready"'))return;if(i===199)throw Error('ANDROID_FATAL_NOT_READY');await new Promise(resolve=>setTimeout(resolve,20));}
