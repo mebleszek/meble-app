@@ -2,7 +2,13 @@
 
 > **Plan przyszłego kreatora, nie dowód jego wdrożenia.** Aktualny stan sprawdź w [CURRENT_STATE.md](CURRENT_STATE.md) i [ROADMAP.md](ROADMAP.md); nie traktuj historycznej listy jako nowego zlecenia.
 
-Status: plan architektoniczny, bez implementacji kreatora w tej paczce.
+## 09.12.2026 — Studio mebli na ekranie Start
+
+Właściciel zatwierdził panel „Studio mebli” na ekranie Start, obowiązkową kategorię mebla, współdzieloną bibliotekę oraz dodawanie mebla niestandardowego obok szafek dolnych, wiszących, modułów i zestawów. Wybrany mebel z biblioteki jest kopiowany do projektu jako niezależna konstrukcja. Jednorazową konstrukcję nadal można utworzyć bezpośrednio w projekcie.
+
+Pierwszy zakres produkcyjny używa osobnych płyt prostokątnych w trzech płaszczyznach. Płyta ma położenie, wymiar, materiał z katalogu, krawędzie PCV i kierunek słojów. Połączenie wskazuje dwie części, a czynność jedną. Użytkownik wybiera pozycję istniejącego cennika i ilość. Brak technologii pozostawia szkic bez potwierdzonego kosztu. Wycena, rozkrój i PCV mają używać dotychczasowych silników i stawek.
+
+Pełny kreator z prezentacji rozwija dalej adaptery istniejących wzorców, komory z więzami, operacje geometryczne, skosy i kształty nieregularne. Potwierdzenie ich technologii pozostaje warunkiem produkcji. Bieżące wyniki i dowody są w CURRENT_STATE.md.
 
 ## Decyzje
 

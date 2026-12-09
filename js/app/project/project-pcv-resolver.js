@@ -111,7 +111,7 @@
   }
   function planKey(part){
     if(FC.drawingCutParts?.isDrawing(part))return FC.drawingCutParts.signature(part);
-    return part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+'||pcv:'+part.effectivePcv.projectId+':'+part.effectivePcv.key+(FC.cutAllowance?.key(part.cutAllowance)||'');
+    return part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(part.grainLocked?'||grain-locked':'')+'||pcv:'+part.effectivePcv.projectId+':'+part.effectivePcv.key+(FC.cutAllowance?.key(part.cutAllowance)||'');
   }
   function withQuantity(part, offset){
     const row=clone(part),pcv=row.effectivePcv;

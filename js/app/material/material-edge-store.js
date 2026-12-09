@@ -208,6 +208,7 @@
   }
 
   function defaultEdgesForPart(part, cabinet){
+    if(part?.studioEdges)return {...part.studioEdges};
     if(part?.drawerConstructionRole==='side')return {w1:true,w2:true,h1:false,h2:false};
     if(part?.drawerConstructionRole==='crosspiece')return {w1:true,w2:false,h1:false,h2:false};
     if(part?.backPosition==='external'&&part?.materialThicknessMm===18)return {w1:true,w2:true,h1:true,h2:true};

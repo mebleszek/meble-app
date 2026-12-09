@@ -259,12 +259,22 @@
   }
 
   function resolvePartForRozrys(part){
+    if(part?.studioMaterialId){
+      const matches=root.FC.catalogSelectors?.getSheetMaterials().filter(row=>row.id===part.studioMaterialId)||[];
+      const row=matches.length===1?matches[0]:null;
+      if(!row||row.name!==part.material||Number(row.thicknessMm)!==part.materialThicknessMm||!row.sheetWidthMm||!row.sheetHeightMm){
+        throw Object.assign(Error('Sprawdź materiał i grubość formatki „'+part.name+'” w Studio mebli.'),{code:'STUDIO_MATERIAL_UNCONFIRMED'});
+      }
+      if(row.materialType!=='laminat'&&Object.values(part.studioEdges).some(Boolean)){
+        throw Object.assign(Error('Sprawdź PCV formatki „'+part.name+'”. Obecny cennik PCV obsługuje laminat.'),{code:'STUDIO_EDGE_UNCONFIRMED'});
+      }
+    }
     const materialKey = normalizeMaterialKey(part && part.material);
     const name = String((part && part.name) || 'Element');
     const aMm = cmToMm(part && part.a);
     const bMm = cmToMm(part && part.b);
     const sourceSig = signature(materialKey, name, aMm, bMm);
-    const direction = getDirection(sourceSig);
+    const direction = part?.studioGrain||getDirection(sourceSig);
     const dims = resolveDimsMm(aMm, bMm, direction);
     return {
       ...(root.FC.partProvenance ? root.FC.partProvenance.copy(part) : {}),
@@ -272,6 +282,8 @@
       name,
       sourceSig,
       direction,
+      grainLocked:part?.studioGrain==='horizontal'||part?.studioGrain==='vertical',
+      ...(part?.studioEdges?{studioEdges:part.studioEdges}:{}),
       ignoreGrain: direction === 'none',
       w: dims.w,
       h: dims.h,

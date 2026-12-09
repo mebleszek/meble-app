@@ -36,6 +36,7 @@
   }
 
   function isPartRotationAllowed(part, grainOn, overrides){
+    if(part?.grainLocked)return false;
     if(!grainOn) return true;
     if(part && part.ignoreGrain) return true;
     const sig = FC.rozrysPrefs && typeof FC.rozrysPrefs.partSignature === 'function'
@@ -102,8 +103,8 @@
       ? FC.rozrysStock.buildStockSignatureForMaterial(material)
       : '';
     if(parts.some(part=>part.drawingSource))FC.drawingCutParts?.useFullFormat(st,material);
-    const cache = !projectMode && FC.rozrysCache && typeof FC.rozrysCache.loadPlanCache === 'function' ? (FC.rozrysCache.loadPlanCache() || {}) : {};
-    const cacheKey = !projectMode && FC.rozrysCache && typeof FC.rozrysCache.makePlanCacheKey === 'function'
+    const cache = !projectMode && !options?.onStudioPlan && FC.rozrysCache && typeof FC.rozrysCache.loadPlanCache === 'function' ? (FC.rozrysCache.loadPlanCache() || {}) : {};
+    const cacheKey = !projectMode && !options?.onStudioPlan && FC.rozrysCache && typeof FC.rozrysCache.makePlanCacheKey === 'function'
       ? FC.rozrysCache.makePlanCacheKey(st, parts, { partSignature:FC.rozrysPrefs && FC.rozrysPrefs.partSignature, isPartRotationAllowed, loadEdgeStore:FC.rozrysPrefs && FC.rozrysPrefs.loadEdgeStore })
       : '';
     if(cacheKey && cache[cacheKey] && cache[cacheKey].plan){
@@ -370,7 +371,7 @@
     const scope = selectionApi.decodeMaterialScope(selectionOverride);
     const materialsOrdered = source.getScopedMaterials(aggregate, selectionOverride);
     const roomsText = (aggregate && Array.isArray(aggregate.selectedRooms) ? aggregate.selectedRooms : []).map(source.roomLabel).join(', ');
-    const edgeBasis = opts.pcvMode === 'project' ? FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope})) : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope);
+    const edgeBasis = opts.studioEdgeBasis || (opts.pcvMode === 'project' ? FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope})) : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope));
     const lines = [];
     let drawingEdgeMeters=0;
     for(const material of materialsOrdered){
@@ -388,8 +389,15 @@
       const sheet=['laminat','hdf'].includes(String(priceItem.materialType).toLowerCase());
       const mode=sheet && opts.realization ? opts.realization.cutting[priceItem.id]||'supplier' : '';
       const fullProduct=selectedParts.some(part=>part.drawingSource)&&FC.drawingCutParts?.isFullProduct(priceItem);
-      if(fullProduct||(sheet ? mode==='supplier'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet')){
-        try{ planInfo = await computePlanForMaterial(material, selectedParts,opts); }catch(error){ if(opts.pcvMode === 'project')throw error; }
+      if(opts.onStudioPlan||fullProduct||(sheet ? mode==='supplier'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet')){
+        try{ planInfo = await computePlanForMaterial(material, selectedParts,opts); }catch(error){ if(opts.pcvMode === 'project'||opts.onStudioPlan)throw error; }
+      }
+      if(opts.onStudioPlan){
+        const plan=planInfo.plan,sheets=plan?.sheets||[],placed=sheets.flatMap(sheet=>sheet.placements||[]);
+        if(!plan||plan.workerFailed||plan.unsorted?.length||plan.unplaced?.length||placed.some(row=>row.unplaced)||placed.length!==partCount(selectedParts)){
+          throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie udało się rozłożyć wszystkich formatek materiału: '+material);
+        }
+        opts.onStudioPlan(material,plan);
       }
       assertCurrent();
       const line = buildMaterialLine(material, selectedParts, priceItem, planInfo, mode);
@@ -402,7 +410,9 @@
     const rawBodyEdgeMeters = round((Number(edgeSplit.body)||0)+drawingEdgeMeters,3);
     const rawFrontEdgeMeters = round(Number(edgeSplit.front) || 0, 3);
     if(rawBodyEdgeMeters > 0){
-      lines.push(buildEdgeLine({ mode:'body', rawMeters:rawBodyEdgeMeters, priceItem:findEdgePriceItem('body'), roomsText }));
+      const priceItem=findEdgePriceItem('body');
+      if(opts.studioEdgeBasis&&!priceItem)throw Error('Brak ceny PCV standard w cenniku materiałów.');
+      lines.push(buildEdgeLine({ mode:'body', rawMeters:rawBodyEdgeMeters, priceItem, roomsText }));
     }
     if(rawFrontEdgeMeters > 0){
       lines.push(buildEdgeLine({ mode:'front', rawMeters:rawFrontEdgeMeters, priceItem:findEdgePriceItem('front'), roomsText }));

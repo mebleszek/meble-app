@@ -7,7 +7,7 @@ function runtime(){
  const rows=new Map(),calls=[];const storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>{calls.push(['set',k]);rows.set(k,String(v));},removeItem:k=>{calls.push(['remove',k]);rows.delete(k);}};
  const s={console,TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,localStorage:storage,FC:{},setTimeout,clearTimeout};s.window=s;vm.createContext(s);
  const load=file=>vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),s,{filename:file});
- for(const file of ['js/app/shared/constants.js','js/app/shared/storage.js','js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/firebase-global-transport.js'])load(file);
+ for(const file of ['js/app/shared/constants.js','js/app/shared/storage.js','js/app/cabinet/studio-furniture.js','js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/firebase-global-transport.js'])load(file);
  return {s,FC:s.FC,rows,calls,storage,load};
 }
 function model(){return {
@@ -19,7 +19,9 @@ function model(){return {
  hardwareSettings:{defaultSupplierId:'s1',defaultVatRate:23,defaultMarkupPercent:20,defaultQuoteBase:'catalogGross',defaultPricingMode:'markup'},
  labor:[{id:'rate',name:'Synthetic workshop',category:'Stawki godzinowe',price:150,rateKey:'workshop',isHourlyRate:true},{id:'assembly',name:'Synthetic assembly',price:0,rateType:'workshop',pricingMode:'time',timeBlockHours:1}],workshopServices:[{id:'cut',name:'Synthetic cut',price:25}],
  stock:[{id:'sh1',material:'Korpus: laminat • Synthetic white',width:2800,height:2070,qty:3}],
- programDefaults:{version:2,general:{finishStandard:'',blendStandard:''},zones:{lower:{bodyColor:'Synthetic white'},middle:{},upper:{}},hardware:{drawerPreference:{kind:'system',systemKey:'test-system'}}},
+ programDefaults:{version:2,general:{finishStandard:'',blendStandard:''},zones:{lower:{bodyColor:'Synthetic white'},middle:{},upper:{}},hardware:{drawerPreference:{kind:'system',systemKey:'test-system'}},
+  studioFurniture:[{id:'desk',name:'Biurko synchronizacji',category:'Biurka',parts:[{id:'desk-top',name:'Blat',x:0,y:0,z:0,a:1200,b:600,thickness:18,
+   plane:'xy',materialId:'m1',grain:'vertical',edges:{w1:true,w2:false,h1:false,h2:false}}],connections:[],operations:[],noWork:true}]},
  company:{company:{displayName:'Synthetic company',legalName:'Synthetic company',ownerName:'Synthetic owner',nip:'0000000000',regon:'000000000',addressLine:'Synthetic street',postalCode:'00-000',city:'Synthetic city',country:'Synthetic country',phone:'000000000',email:'synthetic@example.invalid',website:'example.invalid',notes:''},transport:{provider:'openrouteservice',profile:'driving-car',billingMode:'round_trip',roundingKm:1,minimumBillableKm:0,attribution:'synthetic'},meta:{updatedAt:'2026-10-17T00:00:00.000Z'}},
  businessCosts:{rows:[{id:'cost1',name:'Synthetic rent',amountNet:'1000',vatRate:23,billingPeriod:'monthly',active:true}],meta:{updatedAt:'2026-10-17T00:00:00.000Z'}}
 };}

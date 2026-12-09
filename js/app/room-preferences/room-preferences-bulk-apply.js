@@ -83,7 +83,7 @@
   function applyCabinetMaterials(room, roomData, selection, counters){
     const cabinets = Array.isArray(roomData.cabinets) ? roomData.cabinets : [];
     cabinets.forEach((cab)=>{
-      if(!cab || typeof cab !== 'object') return;
+      if(!cab || typeof cab !== 'object'||ns.studioFurniture?.isCabinet(cab)) return;
       const zoneKey = zoneForCabinet(cab, { setAsLower:true });
       if(!selection.zones[zoneKey]) return;
       const defaults = resolveZoneDefaults(room, zoneKey, cab);
@@ -98,7 +98,7 @@
     if(!selection.fields.front) return;
     const cabinets = Array.isArray(roomData.cabinets) ? roomData.cabinets : [];
     cabinets.forEach((cab)=>{
-      if(!cab || typeof cab !== 'object' || text(cab.setId)) return;
+      if(!cab || typeof cab !== 'object' || text(cab.setId)||ns.studioFurniture?.isCabinet(cab)) return;
       const isFridge = text(cab.type) === 'stojąca' && text(cab.subType) === 'lodowkowa';
       if(isFridge) return;
       const zoneKey = zoneForCabinet(cab, { setAsLower:false });

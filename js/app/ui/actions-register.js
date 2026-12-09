@@ -180,6 +180,7 @@
     },
 
     'open-furniture-hub': ({event}) => openModeHub('furnitureProjects'),
+    'open-studio-furniture': () => FC.studioFurnitureView?.open(),
     'open-workshop-hub': () => {
       const loading=FC.businessFeatures?.prepare();
       return loading?loading.then(()=>openModeHub('workshopServices')):openModeHub('workshopServices');

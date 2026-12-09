@@ -163,6 +163,7 @@
     return;
    }
    stage='preparing-source';
+   await import('../cabinet/studio-furniture.js');
    if(configuration.localOnly===true||context.restoreCloudCopy)await import('../project/project-export-contract.js');
    await import('./global-data-contract.js');
    const {prepareApplicationBoot}=await import('../../../sync/application-boot.mjs');
