@@ -1,12 +1,20 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 09.12.2026 — zakup i orientacja uchwytów HEXA oraz UZ-819
+
+„Zakup uchwytów” w WYWIADZIE obowiązuje w całym pomieszczeniu. Pokój może wskazać stolarnię lub klienta albo dziedziczyć wybór z trybiku. Domyślna jest stolarnia. W zwykłej wycenie klient nie wymaga ceny zakupu SKU, a dopasowanie i obowiązująca robocizna nadal są sprawdzane. Oferta już zapisana zachowuje wartości. Starszy „Uchwyt klienta” pozostał obsługiwany jako nieokreślony model z dostawą klienta i z dotychczasową robocizną. Nowy wybór z listy wymaga konkretnego dostępnego systemu.
+
+Orientacja dla HEXA i UZ-819 dziedziczy ustawienie odpowiedniej strefy z trybiku, jeżeli pokój nie wybrał własnej. Domyślny kierunek to poziomy. Istniejące szafki można zaktualizować przez „Zastosuj do istniejących szafek i elementów wykończenia” lub wybrać tam poziom albo pion bez zmieniania zapisanej preferencji strefowej. Pole otwierania stosuje jednocześnie wybrany model i orientację. Jeżeli węższy front mieści uchwyt po zmianie osi, RYSUNEK pokazuje szybką zmianę przy szafce. Wymuszenia dla szuflad i klap zachowuje wspólny resolver. Przy konflikcie program przed zbiorczym zapisem pokazuje potwierdzenie, zachowuje wcześniejszą ręczną korektę i sygnalizuje niespójny montaż w RYSUNKU i WYCENIE. Brak rozstrzygniętego dopasowania nadal pozwala na zapis projektu zgodnie z PR #218.
+
+Testy syntetyczne obejmują zmianę stref i kupującego, brak ceny SKU przy zakupie klienta, utrzymanie robocizny, potwierdzenie przy ręcznej korekcie i kontrakt eksportu ustawień. W Chrome na Windows potwierdzono zbiorczą zmianę na UZ-819 w pionie, brak zakupu przy wyborze klienta i zachowanie danych po offline restarcie na szafce dwuskrzydłowej 500 mm. Brak próby na danych produkcyjnych. Pakiet na gałęzi roboczej, przed CI wydaniowym.
+
 ## 09.12.2026 — zbiorcza zmiana uchwytów na UZ-819
 
 Walidator zapisu pokoju pobiera listę części do kontroli geometrii. W PR #217 błąd doboru uchwytu przerywał tworzenie tej listy i cofał całą zmianę otwierania. Odtworzono `OPENING_HANDLE_FIT_UNCONFIRMED` na okapie wysuwanym, którego listwa była traktowana jako dodatkowy front, oraz sprawdzono prawidłowe rozpoznanie rzeczywiście wąskiego frontu.
 
 Listwa okapu jest częścią sprzętu. Preferencję otwierania można zapisać z pełnym rozkrojem niezależnie od doboru uchwytu. Przy nierozwiązanym dopasowaniu nowa WYCENA wskazuje pomieszczenie, typ i wymiary szafki oraz przyczynę, bez naliczania zastępczego okucia. Ceny pochodzą z dokładnych SKU, zapisane oferty zachowują dane.
 
-Testy syntetyczne sprawdzają zapis zbiorczy i ponowne otwarcie, zachowanie frontów, dokładny SKU okapu oraz wstrzymanie nowej wyceny do potwierdzenia wariantu. Po korekcie orientacji wąskiego frontu wycena ponownie pobiera cenę dokładnego SKU. Bez zmian projektu Martiki. Pakiet na gałęzi roboczej, publikacja wymaga zgody wydaniowej.
+Testy syntetyczne sprawdzają zapis zbiorczy i ponowne otwarcie, zachowanie frontów, dokładny SKU okapu oraz wstrzymanie nowej wyceny do potwierdzenia wariantu. Po korekcie orientacji wąskiego frontu wycena ponownie pobiera cenę dokładnego SKU. Bez zmian projektu Martiki. PR #218 opublikowano na `main` `ae1de34b5447acf0526077c7b32d8b14d6c80e9f` po pełnym CI i kontroli publicznych plików.
 
 ## 08.12.2026 — uchwyty HEXA i UZ-819 na fizycznych frontach
 

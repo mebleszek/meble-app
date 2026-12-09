@@ -54,7 +54,21 @@
     const fields = {};
     ZONE_KEYS.forEach((key)=>{ zones[key] = !!zonesRaw[key]; });
     FIELD_KEYS.forEach((key)=>{ fields[key] = !!fieldsRaw[key]; });
-    return { zones, fields };
+    const handleOrientation=['horizontal','vertical'].includes(src.handleOrientation)?src.handleOrientation:'';
+    return { zones, fields, ...(handleOrientation?{handleOrientation}:{}) };
+  }
+
+  function openingChange(roomData,cab,defaults,selection){
+    const H=ns.cabinetHandles;
+    const quick=selection.handleOrientation;
+    const openingSystem=defaults.openingSystem==='uchwyt klienta'?cab.openingSystem:defaults.openingSystem;
+    const modelChanged=different(cab.openingSystem,openingSystem);
+    const layout=H?.get(roomData,cab);
+    const orientation=H?.series(openingSystem)?quick||defaults.handleOrientation||layout?.orientation||'horizontal':null;
+    const orientationChanged=!!orientation&&orientation!==(layout?.orientation||'horizontal');
+    return {cabId:cab.id,previousSystem:cab.openingSystem,openingSystem,orientation,modelChanged,orientationChanged,
+      correctionConflict:(modelChanged||orientationChanged)&&!!Object.keys(roomData?.drawing2d?.handleLayouts?.[cab.setId||cab.id]||{}).length,
+      witness:clone(layout||null)};
   }
 
   function hasAnySelected(map, keys){ return keys.some((key)=> !!(map && map[key])); }
@@ -177,6 +191,8 @@
       total:0,
       byZone:{},
       byField:{},
+      handleOrientationAvailable:false,
+      openingChanges:[],
       finishChanges:[],
       notes:[],
       hasChanges:false
@@ -202,7 +218,14 @@
       const defaults = resolveZoneDefaults(room, zoneKey, cab);
       if(normalized.fields.body && different(cab.bodyColor, defaults.bodyColor)) addCount(plan, zoneKey, 'body', 1);
       if(normalized.fields.back && different(cab.backMaterial, defaults.backMaterial)) addCount(plan, zoneKey, 'back', 1);
-      if(normalized.fields.opening && different(cab.openingSystem, defaults.openingSystem)) addCount(plan, zoneKey, 'opening', 1);
+      if(normalized.fields.opening){
+        const change=openingChange(roomData,cab,defaults,normalized);
+        if(change.orientation)plan.handleOrientationAvailable=true;
+        if(change.modelChanged||change.orientationChanged){
+          plan.openingChanges.push(change);
+          addCount(plan,zoneKey,'opening',1);
+        }
+      }
       if(normalized.fields.pcv && different(cab.bodyPcvMode || 'body', defaults.bodyPcvMode || 'body')) addCount(plan, zoneKey, 'pcv', 1);
     });
 
@@ -232,6 +255,13 @@
     // Zestaw jako rekord techniczny też ma korpus/plecy/otwieranie, ale nie liczymy go drugi raz w sumie.
     if(sets.length && normalized.zones.lower && (normalized.fields.body || normalized.fields.back || normalized.fields.opening || normalized.fields.pcv)){
       plan.notes.push('Zestawy: korpusy, plecy i otwieranie są traktowane jak strefa dolna / stojące.');
+    }
+    if(normalized.fields.opening){
+      const buyer=ns.roomPreferences?.getEffectiveGeneralPreference?.(roomData?.preferences,'handleBuyer')?.value;
+      plan.notes.push('Zakup uchwytów HEXA i UZ-819 w tym pomieszczeniu: '+(buyer==='customer'?'klient. Wycena nadal uwzględnia montaż.':'stolarnia.'));
+      if(plan.openingChanges.some(change=>change.correctionConflict)){
+        plan.notes.push('Zmiana może kolidować z ręcznymi korektami uchwytów. Zostaną zachowane. Sprawdź ich dopasowanie w RYSUNKU przed wyceną.');
+      }
     }
     plan.hasChanges = plan.total > 0;
     if(!plan.hasChanges) plan.notes.push('Brak realnych różnic do zastosowania dla wybranego zakresu.');

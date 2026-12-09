@@ -54,7 +54,8 @@
       cutting:dict(oneOf(['own','supplier'])),
     },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
-  const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});
+  const handleOrientation=oneOf(['horizontal','vertical']);
+  const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),handleOrientation,bodyPcvMode:oneOf(['','body','front'])});
   const drawer=(v,p)=>{
     if(v===null)return null;
     if(!obj(v))bad(p);
@@ -67,7 +68,7 @@
     }else if(!out.manufacturer.trim()||!out.runnerSeries.trim())bad(p);
     return out;
   };
-  const preferences=shape({...fields('finishStandard blendStandard hardwareManufacturer',text),zones:shape({lower:zone,middle:zone,upper:zone}),
+  const preferences=shape({...fields('finishStandard blendStandard hardwareManufacturer',text),handleBuyer:oneOf(['shop','customer']),zones:shape({lower:zone,middle:zone,upper:zone}),
     hardwareProducers:shape(fields('hinges drawers lifts sliding cargo accessories',text)),hardwareDrawerSystems:shape({drawers:text}),drawerPreference:drawer,
     surfaceMaterials:shape({countertop:ident,wall:ident})});
   const materialSource=shape({...fields('source material color',text)});
@@ -100,7 +101,7 @@
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
   const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
-    ...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['body','front']),details,
+    ...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),handleOrientation,bodyPcvMode:oneOf(['body','front']),details,
     setId:nullable(ident),...fields('setPreset setRole setName',text),setNumber:nullable(count),
     laborItems:array(shape({rateId:ident,qty:numeric},['rateId','qty'])),
     // Explicit technical exclusion: any contents remain local and are never projected.

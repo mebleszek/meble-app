@@ -70,10 +70,12 @@
   const PCV_OPTIONS = [{ value:'body', label:'Pod kolor płyty' }, { value:'front', label:'Pod kolor frontu' }];
 
   const OPENING_OPTIONS = {
-    standing: ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'],
-    hanging: ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'],
-    module: ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy']
+    standing: ['TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'],
+    hanging: ['podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'],
+    module: ['TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy']
   };
+  const HANDLE_BUYERS = [{value:'shop',label:'Stolarnia'},{value:'customer',label:'Klient'}];
+  const HANDLE_ORIENTATIONS = [{value:'horizontal',label:'Poziomo'},{value:'vertical',label:'Pionowo'}];
 
   function clone(value){
     try{ if(ns.utils && typeof ns.utils.clone === 'function') return ns.utils.clone(value); }catch(_){ }
@@ -104,6 +106,7 @@
       frontColor: text(src.frontColor || legacySrc.frontColor),
       backMaterial: text(src.backMaterial || legacySrc.backMaterial),
       openingSystem: text(src.openingSystem || legacySrc.openingSystem),
+      ...(HANDLE_ORIENTATIONS.some(row=>row.value===src.handleOrientation)?{handleOrientation:src.handleOrientation}:{}),
       bodyPcvMode: normalizePcvOverride(src.bodyPcvMode || src.pcvMode || src.edgeColorMode || legacySrc.bodyPcvMode || legacySrc.pcvMode || legacySrc.edgeColorMode),
       bodyPcvCustomColor: text(src.bodyPcvCustomColor || legacySrc.bodyPcvCustomColor)
     };
@@ -305,6 +308,7 @@
     const out = {
       finishStandard: text(src.finishStandard),
       blendStandard: text(src.blendStandard),
+      ...(HANDLE_BUYERS.some(row=>row.value===src.handleBuyer)?{handleBuyer:src.handleBuyer}:{}),
       ...(Object.keys(surfaceMaterials).length?{surfaceMaterials}:{}),
       zones: {},
       hardwareProducers: normalizeHardwareProducerPreferences(src.hardwareProducers || src.hardware, src),
@@ -492,6 +496,7 @@
     if(text(src.frontColor)) out.frontColor = text(src.frontColor);
     if(text(src.backMaterial)) out.backMaterial = text(src.backMaterial);
     if(text(src.openingSystem)) out.openingSystem = text(src.openingSystem);
+    if(src.handleOrientation&&ns.cabinetHandles?.series(out.openingSystem)) out.handleOrientation=src.handleOrientation;
     if(text(src.bodyPcvMode || src.pcvMode || src.edgeColorMode)) out.bodyPcvMode = normalizePcvMode(src.bodyPcvMode || src.pcvMode || src.edgeColorMode);
     if(text(src.bodyPcvCustomColor)) out.bodyPcvCustomColor = text(src.bodyPcvCustomColor);
     return out;
@@ -505,6 +510,7 @@
       frontColor: text(src.frontColor || src.color),
       backMaterial: text(src.backMaterial),
       openingSystem: text(src.openingSystem),
+      handleOrientation: text(src.handleOrientation),
       bodyPcvMode: normalizePcvMode(src.bodyPcvMode || src.pcvMode || src.edgeColorMode),
       bodyPcvCustomColor:text(src.bodyPcvCustomColor)
     };
@@ -595,7 +601,8 @@
     const roomValue = text(normalizeRoomPreferences(preferences)[field]);
     if(roomValue) return { value:roomValue, source:'room' };
     const defaults = ns.programDefaults && typeof ns.programDefaults.getGeneralDefaults === 'function' ? ns.programDefaults.getGeneralDefaults() : {};
-    return { value:text(defaults[field]), source:text(defaults[field]) ? 'global' : '' };
+    const value = text(defaults[field]) || (field==='handleBuyer'?'shop':'');
+    return { value, source:value ? 'global' : '' };
   }
 
   function getEffectiveDrawerSystemPreference(preferences){
@@ -678,7 +685,7 @@
     if(z.bodyColor) chunks.push('korpus: ' + z.bodyColor);
     if(z.frontMaterial || z.frontColor) chunks.push('front: ' + [z.frontMaterial, z.frontColor].filter(Boolean).join(' / '));
     if(z.backMaterial) chunks.push('plecy: ' + z.backMaterial);
-    if(z.openingSystem) chunks.push('otwieranie: ' + z.openingSystem);
+    if(z.openingSystem) chunks.push('otwieranie: ' + (z.openingSystem==='uchwyt klienta'?'model uchwytu nieokreślony':z.openingSystem));
     if(z.bodyPcvMode && normalizePcvMode(z.bodyPcvMode) !== 'body') chunks.push('PCV: ' + pcvModeLabel(z.bodyPcvMode));
     return chunks.length ? (ZONE_META[zoneKey].shortLabel + ': ' + chunks.join(', ')) : '';
   }
@@ -722,6 +729,7 @@
     HARDWARE_PRODUCER_GROUPS: clone(HARDWARE_PRODUCER_GROUPS),
     ZONE_KEYS: ZONE_KEYS.slice(),
     OPENING_OPTIONS: clone(OPENING_OPTIONS),
+    HANDLE_BUYERS, HANDLE_ORIENTATIONS,
     FINISH_STANDARDS: FINISH_STANDARDS.slice(),
     BLEND_STANDARDS: BLEND_STANDARDS.slice(),
     PCV_OPTIONS: clone(PCV_OPTIONS),

@@ -125,9 +125,22 @@
     const state = { selection:normalizeSelection(DEFAULT_SELECTION), plan:null };
     const previewHost = h('div', { class:'room-bulk-preview-host' });
     const applyBtn = h('button', { type:'button', class:'btn btn-success', text:'Zastosuj' });
+    const quickOrientation = h('select',{class:'investor-form-input','aria-label':'Szybka zmiana orientacji uchwytów'});
+    for(const row of [{value:'',label:'Z preferencji stref'},...(ns.roomPreferences.HANDLE_ORIENTATIONS||[])]){
+      quickOrientation.appendChild(h('option',{value:row.value,text:row.label}));
+    }
+    const quickField = h('label',{class:'room-bulk-section'},[
+      h('span',{class:'room-bulk-section__title',text:'Szybka zmiana orientacji HEXA i UZ-819'}),quickOrientation
+    ]);
+    quickOrientation.addEventListener('change',()=>{
+      state.selection.handleOrientation=quickOrientation.value;
+      renderPreview();
+    });
 
     const renderPreview = ()=>{
       state.plan = buildPlan(room, state.selection);
+      quickField.hidden=!state.plan.handleOrientationAvailable;
+      quickField.style.display=quickField.hidden?'none':'';
       previewHost.innerHTML = '';
       previewHost.appendChild(buildPlanPreview(state.plan));
       applyBtn.disabled = !(state.plan && state.plan.ready && state.plan.hasChanges);
@@ -156,17 +169,24 @@
     ];
     scroll.appendChild(buildToggleGroup('Zakres stref', zones, state.selection.zones, (key)=>{ state.selection.zones[key] = !state.selection.zones[key]; render(); }));
     scroll.appendChild(buildToggleGroup('Co zmienić', fields, state.selection.fields, (key)=>{ state.selection.fields[key] = !state.selection.fields[key]; render(); }));
+    scroll.appendChild(quickField);
     scroll.appendChild(previewHost);
     content.appendChild(scroll);
 
     const footer = h('div', { class:'panel-box-form__footer rozrys-picker-footer room-bulk-modal__footer' });
     const exitBtn = h('button', { type:'button', class:'btn', text:'Wyjdź' });
     exitBtn.addEventListener('click', close);
-    applyBtn.addEventListener('click', ()=>{
+    applyBtn.addEventListener('click', async ()=>{
       if(applyBtn.disabled) return;
       const api = getApplyApi();
       const preview = JSON.stringify(state.plan);
       const selection = normalizeSelection(state.selection);
+      if(state.plan.openingChanges?.some(change=>change.correctionConflict)){
+        const answer=await ns.choiceBox?.ask({title:'Sprawdź ręczne korekty uchwytów',
+          message:'Zmiana może kolidować z ręcznym ustawieniem uchwytów. Zachowamy korekty. Po zmianie sprawdź ich dopasowanie w RYSUNKU.',
+          dismissValue:'cancel',actions:[{value:'cancel',text:'Anuluj'},{value:'apply',text:'Zastosuj',tone:'success'}]});
+        if(answer!=='apply'||JSON.stringify(state.plan)!==preview)return;
+      }
       ns.roomPreferences.runRoomDraft(room, ()=>{
         if(JSON.stringify(buildPlan(room, selection))!==preview){
           throw Object.assign(Error('LF_ROOM_PREFERENCES_PLAN_CHANGED'),{code:'LF_ROOM_PREFERENCES_PLAN_CHANGED'});
@@ -188,6 +208,7 @@
       ]));
       oldScroll.appendChild(buildToggleGroup('Zakres stref', zones, state.selection.zones, (key)=>{ state.selection.zones[key] = !state.selection.zones[key]; render(); }));
       oldScroll.appendChild(buildToggleGroup('Co zmienić', fields, state.selection.fields, (key)=>{ state.selection.fields[key] = !state.selection.fields[key]; render(); }));
+      oldScroll.appendChild(quickField);
       oldScroll.appendChild(previewHost);
       renderPreview();
     }

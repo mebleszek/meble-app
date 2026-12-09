@@ -118,7 +118,10 @@
       if(typeof onChange === 'function') onChange(draft);
     });
     wrap.appendChild(btn);
-    return { wrap, refresh(){ setChoiceButtonLabel(btn, displayLabel()); } };
+    return { wrap, refresh(){
+      if(cfg.visible){wrap.hidden=!cfg.visible(draft);wrap.style.display=wrap.hidden?'none':'';}
+      setChoiceButtonLabel(btn, displayLabel());
+    } };
   }
 
   function render(scroll){
@@ -170,6 +173,11 @@
       },draft,refreshAll);
       refreshers.push(field.refresh);generalGrid.appendChild(field.wrap);
     }
+    const buyer=makeChoiceField({label:'Zakup uchwytów',get:d=>d.general.handleBuyer||'shop',
+      set:(d,value)=>{d.general.handleBuyer=value;},choices:()=>api.HANDLE_BUYERS,
+      format:value=>api.HANDLE_BUYERS.find(row=>row.value===value)?.label
+    },draft,refreshAll);
+    refreshers.push(buyer.refresh);generalGrid.appendChild(buyer.wrap);
     card.appendChild(dom.makeAccordion('Ogólne', [generalGrid], { open:false }));
 
     api.ZONE_KEYS.forEach((zoneKey)=>{
@@ -180,7 +188,11 @@
         { label:'Materiał frontu', key:'frontMaterial', options:getMaterialTypes, onChange:d=>{ const z = d.zones[zoneKey]; if(!getMaterialNamesByType(z.frontMaterial || 'laminat').includes(z.frontColor)) z.frontColor = ''; } },
         { label:'Kolor frontu', key:'frontColor', options:d=>getMaterialNamesByType(d.zones[zoneKey].frontMaterial || 'laminat') },
         { label:'Plecy', key:'backMaterial', options:BACK_MATERIALS },
-        { label:'Otwieranie', key:'openingSystem', options:api.OPENING_OPTIONS[meta.openingOptionsKey] },
+        { label:'Otwieranie', key:'openingSystem', options:api.OPENING_OPTIONS[meta.openingOptionsKey], catalogOnly:true,
+          format:value=>value==='uchwyt klienta'?'Model uchwytu nieokreślony':value||EMPTY_OPTION },
+        { label:'Orientacja uchwytów', key:'handleOrientation', choices:()=>api.HANDLE_ORIENTATIONS,
+          format:value=>value==='vertical'?'Pionowo':'Poziomo',
+          visible:d=>!!FC.cabinetHandles?.series(d.zones[zoneKey].openingSystem) },
         { label:'PCV korpusu', key:'bodyPcvMode', choices:()=>api.PCV_OPTIONS, format:api.pcvModeTitle }
       ];
       fields.forEach((cfg)=>{

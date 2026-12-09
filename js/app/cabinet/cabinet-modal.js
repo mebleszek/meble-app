@@ -822,7 +822,14 @@ function renderCabinetModal(){
   document.getElementById('cmFrontColor').onchange = e => { draft.frontColor = e.target.value; };
   document.getElementById('cmBackMaterial').onchange = e => { draft.backMaterial = e.target.value; renderCabinetModal(); };
   document.getElementById('cmBodyColor').onchange = e => { draft.bodyColor = e.target.value; };
-  document.getElementById('cmOpeningSystem').onchange = e => { draft.openingSystem = e.target.value; renderCabinetModal(); };
+  document.getElementById('cmOpeningSystem').onchange = e => {
+    draft.openingSystem = e.target.value;
+    if(!draft.handleOrientation&&FC.cabinetHandles?.series(draft.openingSystem)){
+      const prefs=FC.roomPreferences;
+      draft.handleOrientation=prefs.getEffectiveZonePreference(prefs.getRoomPreferences(room),draft.type,'handleOrientation','horizontal').value;
+    }
+    renderCabinetModal();
+  };
   const _cmBodyPcvMode = document.getElementById('cmBodyPcvMode');
   if(_cmBodyPcvMode) _cmBodyPcvMode.onchange = e => { draft.bodyPcvMode = String(e.target.value || '') === 'front' ? 'front' : 'body'; };
 

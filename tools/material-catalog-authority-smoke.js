@@ -169,6 +169,23 @@ async function main(){
   const correctedRoom={...room,drawing2d:{handleLayouts:{[narrow.id]:{orientation:'vertical'}}}};
   f.cabinetCutlist.getCabinetCutList=(cab)=>originalParts(cab,correctedRoom);
   assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(line=>line.resolvedHardwareItemId==='confirmed-vertical-uz').total,99);
+  const savedOrientation={...narrow,handleOrientation:'vertical'};
+  const customerRoom={...room,preferences:{handleBuyer:'customer'}};
+  f.wycenaCoreSource.selectedCabinets=()=>[{roomId:'test',roomLabel:'Kuchnia',cabinet:savedOrientation}];
+  f.cabinetCutlist.getCabinetCutList=cab=>originalParts(cab,customerRoom);
+  records.pop();
+  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).some(line=>line.resolvedHardwareItemId==='confirmed-vertical-uz'),false);
+  assert.equal(f.cabinetHardwareRequirements.getOpeningInfo(customerRoom,savedOrientation,[{qty:1,a:25,b:82}]).handleQty,1);
+  assert.equal(H.get(customerRoom,savedOrientation).orientation,'vertical','The customer uses the same mounted geometry');
+  delete customerRoom.preferences.handleBuyer;
+  const defaults=f.programDefaults.read();defaults.general.handleBuyer='customer';
+  assert.equal(f.programDefaults.write(defaults).general.handleBuyer,'customer');
+  assert.doesNotThrow(()=>f.wycenaCoreLines.collectAccessories(['test']),'The room inherits customer purchase when the exact price is absent');
+  customerRoom.preferences.handleBuyer='shop';
+  assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/UZ-819096-20/,'An explicit shop purchase requires the exact price');
+  const legacy={...savedOrientation,openingSystem:'uchwyt klienta'};
+  assert.equal(f.cabinetHardwareRequirements.getOpeningRequirements(customerRoom,legacy,[{qty:1,a:25,b:82}]).length,0);
+  assert.equal(f.cabinetHardwareRequirements.getOpeningInfo(customerRoom,legacy,[{qty:1,a:25,b:82}]).handleQty,1);
  }finally{f.cabinetCutlist.getCabinetCutList=originalParts;f.wycenaCoreSource.selectedCabinets=originalCabs;f.roomQuoteSources=originalRoomSources;c.getAccessories=originalAccessories;}
  count++;
  const rear={name:'Plecy zewnętrzne 18 mm — PCV dookoła',material:'Laminat korpus 18 mm',backPosition:'external',materialThicknessMm:18,a:60,b:82,qty:1};

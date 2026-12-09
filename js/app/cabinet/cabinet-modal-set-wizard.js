@@ -776,7 +776,8 @@
 
       function finalizeCab(cab){
         const out = cab || {};
-        out.id = priorMembers.find(cab=>cab.setRole===out.setRole)?.id || uidSafe();
+        const prior = priorMembers.find(cab=>cab.setRole===out.setRole);
+        out.id = prior?.id || uidSafe();
         if(!out.details) out.details = cloneSafe(base.details || {});
         out.bodyColor = setMaterials.bodyColor || out.bodyColor || base.bodyColor;
         out.frontMaterial = frontMaterial || out.frontMaterial || base.frontMaterial || 'laminat';
@@ -787,6 +788,9 @@
           out.frontColor = first ? first.name : '';
         }
         out.openingSystem = setMaterials.openingSystem || out.openingSystem || base.openingSystem || 'uchwyt klienta';
+        const orientation = isEdit ? prior?.handleOrientation : getSetBaseDraft(room).handleOrientation;
+        if(orientation&&ns.cabinetHandles?.series(out.openingSystem))out.handleOrientation=orientation;
+        else delete out.handleOrientation;
         out.backMaterial = setMaterials.backMaterial || out.backMaterial || base.backMaterial || 'HDF 3mm biała';
         if(setMaterials.backPosition)out.details.backPosition=setMaterials.backPosition;
         out.setId = setId;

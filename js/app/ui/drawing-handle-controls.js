@@ -58,6 +58,16 @@
       };
       const extras=form.querySelector('.drawing2d-form-extras');
       if(!active){
+        const layout=H.get(room,cab);
+        const opposite=layout.orientation==='vertical'?'horizontal':'vertical';
+        const alternate={...layout,orientation:opposite};
+        const fronts=panels.map(row=>row.front);
+        if(!H.orphaned(layout,fronts).length&&fronts.some(front=>H.resolve(cab,front,layout).issue)
+          &&fronts.every(front=>!H.resolve(cab,front,alternate).issue)){
+          extras.append(makeButton(opposite==='vertical'?'Ustaw uchwyty pionowo':'Ustaw uchwyty poziomo',()=>{
+            save({...drawing,handleLayouts:{...drawing.handleLayouts,[owner]:alternate}},()=>{active=null;});
+          }));
+        }
         extras.append(makeButton('Korekta położenia uchwytów',()=>{
           active={signature,baseline,draft:structuredClone(H.get(room,cab))};
           refresh();
@@ -158,7 +168,7 @@
       const actions=node('div',{class:'drawing2d-handle-actions'});
       const apply=makeButton('Zastosuj',()=>{
         const layouts={...drawing.handleLayouts};
-        if((draft.orientation||'horizontal')==='horizontal'&&!draft.overrides&&!draft.hinges)delete layouts[owner];
+        if((draft.orientation||'horizontal')===(cab.handleOrientation||'horizontal')&&!draft.overrides&&!draft.hinges)delete layouts[owner];
         else layouts[owner]=structuredClone(draft);
         if(JSON.stringify(layouts)===JSON.stringify(drawing.handleLayouts||{})){
           active=null;refresh();return;

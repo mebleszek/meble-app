@@ -80,8 +80,9 @@
     return true;
   }
 
-  function applyCabinetMaterials(room, roomData, selection, counters){
+  function applyCabinetMaterials(room, roomData, selection, counters, openingChanges){
     const cabinets = Array.isArray(roomData.cabinets) ? roomData.cabinets : [];
+    const openingById = new Map(openingChanges.map(change=>[change.cabId,change]));
     cabinets.forEach((cab)=>{
       if(!cab || typeof cab !== 'object') return;
       const zoneKey = zoneForCabinet(cab, { setAsLower:true });
@@ -89,7 +90,16 @@
       const defaults = resolveZoneDefaults(room, zoneKey, cab);
       if(selection.fields.body) counters.body += setIfDifferent(cab, 'bodyColor', defaults.bodyColor);
       if(selection.fields.back) counters.back += setIfDifferent(cab, 'backMaterial', defaults.backMaterial);
-      if(selection.fields.opening) counters.opening += setIfDifferent(cab, 'openingSystem', defaults.openingSystem);
+      const opening=openingById.get(cab.id);
+      if(opening){
+        if(opening.modelChanged)setIfDifferent(cab,'openingSystem',opening.openingSystem);
+        if(opening.orientation){
+          cab.handleOrientation=opening.orientation;
+          const layout=roomData.drawing2d?.handleLayouts?.[cab.setId||cab.id];
+          if(layout&&opening.orientationChanged)layout.orientation=opening.orientation;
+        }
+        counters.opening++;
+      }
       if(selection.fields.pcv) counters.pcv += setIfDifferent(cab, 'bodyPcvMode', defaults.bodyPcvMode || 'body');
     });
   }
@@ -166,7 +176,7 @@
       const defaults = resolveZoneDefaults(room, 'lower', set);
       if(selection.fields.body) setIfDifferent(set, 'bodyColor', defaults.bodyColor);
       if(selection.fields.back) setIfDifferent(set, 'backMaterial', defaults.backMaterial);
-      if(selection.fields.opening) setIfDifferent(set, 'openingSystem', defaults.openingSystem);
+      if(selection.fields.opening&&defaults.openingSystem!=='uchwyt klienta')setIfDifferent(set, 'openingSystem', defaults.openingSystem);
       if(selection.fields.pcv) setIfDifferent(set, 'bodyPcvMode', defaults.bodyPcvMode || 'body');
     });
   }
@@ -200,7 +210,7 @@
       baseline = JSON.parse(JSON.stringify(project));
       const result = api.saveRoomProjectConfirmed(project, ()=>{
         mutated = true;
-        applyCabinetMaterials(room, roomData, normalized, counters);
+        applyCabinetMaterials(room, roomData, normalized, counters, plan.openingChanges||[]);
         applySetRecordMaterials(room, roomData, normalized, counters);
         applyPlainCabinetFronts(room, roomData, normalized, counters);
         applySourceFronts(room, roomData, normalized, counters);

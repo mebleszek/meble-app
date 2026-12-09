@@ -124,6 +124,19 @@ function run(){
   assert(setDefaults.frontMaterial === 'akryl' && setDefaults.frontColor === 'Globalny front', 'Resolver zestawu/strefy nie użył globalnego frontu.', setDefaults);
   assert(setDefaults.backMaterial === 'Globalne plecy', 'Resolver zestawu/strefy nie użył globalnych pleców.', setDefaults);
 
+  const updated=FC.programDefaults.read();
+  updated.general.handleBuyer='customer';
+  updated.zones.lower.handleOrientation='vertical';
+  FC.programDefaults.write(updated);
+  const room=sandbox.projectData.kuchnia;
+  assert(FC.roomPreferences.resolveZoneDefaults('kuchnia','lower').handleOrientation==='vertical','Strefa dziedziczy orientację z trybiku.');
+  room.preferences.zones.lower.handleOrientation='horizontal';
+  assert(FC.roomPreferences.resolveZoneDefaults('kuchnia','lower').handleOrientation==='horizontal','Zapisany wybór strefy wygrywa z trybikiem.');
+  assert(FC.roomPreferences.getEffectiveGeneralPreference(room.preferences,'handleBuyer').value==='customer','Pokój dziedziczy kupującego.');
+  room.preferences.handleBuyer='shop';
+  assert(FC.roomPreferences.getEffectiveGeneralPreference(room.preferences,'handleBuyer').value==='shop','Wybór kupującego w pokoju wygrywa z trybikiem.');
+  assert(Object.values(FC.roomPreferences.OPENING_OPTIONS).every(options=>!options.includes('uchwyt klienta')),'Stary zapis pozostaje obsługiwany poza listą wyboru.');
+
   console.log('Program defaults application smoke: OK');
   console.log('- zapis/odczyt ustawień: OK');
   console.log('- pierwsza szafka: OK');

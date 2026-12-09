@@ -133,10 +133,11 @@
   function makeChoiceField(cfg, rootDraft, onChange){
     const wrap = h('div', { class:'wywiad-zone-field' });
     wrap.appendChild(h('div', { class:'wywiad-zone-field__label', text:cfg.label }));
-    const getOptions = ()=> unique((typeof cfg.options === 'function' ? cfg.options(rootDraft) : (cfg.options || [])).concat(text(cfg.get(rootDraft)) ? [text(cfg.get(rootDraft))] : []));
+    const getOptions = ()=> unique((typeof cfg.options === 'function' ? cfg.options(rootDraft) : (cfg.options || [])).concat(!cfg.catalogOnly&&text(cfg.get(rootDraft)) ? [text(cfg.get(rootDraft))] : []));
     const btn = makeChoiceButton('');
     const sourceMeta = cfg.effective ? h('div', { class:'wywiad-zone-field__source' }) : null;
     const refresh = ()=>{
+      if(cfg.visible){ wrap.hidden=!cfg.visible(rootDraft); wrap.style.display=wrap.hidden?'none':''; }
       const effective = cfg.effective && cfg.effective(rootDraft);
       const value = effective && effective.value ? effective.value : selectedLabel(getOptions(), cfg.get(rootDraft), cfg.emptyLabel || EMPTY_OPTION);
       setChoiceButtonLabel(btn, cfg.format ? cfg.format(value) : value);
@@ -184,7 +185,13 @@
       { key:'frontMaterial', label:'Materiał frontu', title:'Wybierz materiał frontu — ' + (meta.shortLabel || meta.label), get:()=> zone.frontMaterial, set:(d,v)=>{ ensureZone(d, zoneKey).frontMaterial = text(v); }, options:getMaterialTypes, onChange:(d)=>{ const z = ensureZone(d, zoneKey); if(!getMaterialNamesByType(api.getEffectiveZonePreference(d, zoneKey, 'frontMaterial', 'laminat').value).includes(text(z.frontColor))) z.frontColor = ''; } },
       { key:'frontColor', label:'Kolor frontu', title:'Wybierz kolor frontu — ' + (meta.shortLabel || meta.label), get:()=> zone.frontColor, set:(d,v)=>{ ensureZone(d, zoneKey).frontColor = text(v); }, options:()=> getMaterialNamesByType(api.getEffectiveZonePreference(draft, zoneKey, 'frontMaterial', 'laminat').value) },
       { key:'backMaterial', label:'Plecy', title:'Wybierz plecy — ' + (meta.shortLabel || meta.label), get:()=> zone.backMaterial, set:(d,v)=>{ ensureZone(d, zoneKey).backMaterial = text(v); }, options:BACK_MATERIALS },
-      { key:'openingSystem', label:'Otwieranie', title:'Wybierz otwieranie — ' + (meta.shortLabel || meta.label), get:()=> zone.openingSystem, set:(d,v)=>{ ensureZone(d, zoneKey).openingSystem = text(v); }, options:openingOptions },
+      { key:'openingSystem', label:'Otwieranie', title:'Wybierz otwieranie — ' + (meta.shortLabel || meta.label), get:()=> zone.openingSystem, set:(d,v)=>{ ensureZone(d, zoneKey).openingSystem = text(v); }, options:openingOptions, catalogOnly:true,
+        format:value=>value==='uchwyt klienta'?'Model uchwytu nieokreślony':value },
+      { key:'handleOrientation', label:'Orientacja uchwytów', title:'Orientacja uchwytów — '+(meta.shortLabel||meta.label),
+        get:()=>zone.handleOrientation, set:(d,v)=>{ ensureZone(d,zoneKey).handleOrientation=text(v); },
+        choices:()=>[{value:'',label:GLOBAL_OPTION},...api.HANDLE_ORIENTATIONS],
+        format:value=>value==='vertical'?'Pionowo':'Poziomo',
+        visible:d=>!!ns.cabinetHandles?.series(api.getEffectiveZonePreference(d,zoneKey,'openingSystem').value) },
       { key:'bodyPcvMode', label:'PCV korpusu', title:'Wybierz PCV korpusu — ' + (meta.shortLabel || meta.label),
         get:()=>api.getEffectiveZonePreference(draft, zoneKey, 'bodyPcvMode').value,
         set:(d,v)=>{ ensureZone(d, zoneKey).bodyPcvMode = api.pcvOverrideForGlobal(zoneKey, v); },
@@ -193,7 +200,7 @@
     fields.forEach((cfg)=>{
       if(cfg.key){
         cfg.emptyLabel = GLOBAL_OPTION;
-        cfg.effective = (d)=> api.getEffectiveZonePreference(d, zoneKey, cfg.key);
+        cfg.effective = (d)=> api.getEffectiveZonePreference(d, zoneKey, cfg.key, cfg.key==='handleOrientation'?'horizontal':undefined);
       }
       const field = makeChoiceField(cfg, draft, refreshAll);
       refreshers.push(field.refresh);
@@ -227,7 +234,7 @@
     const refreshSummary = ()=>{ summary.innerHTML = '<strong>Materiały i kolory:</strong> ' + escapeHtml(api && typeof api.getSummary === 'function' ? api.getSummary(draft) : 'Brak zapisanych preferencji.'); };
     form.appendChild(summary);
 
-    const note = h('div', { class:'wywiad-room-inline-form__note muted xs', text:'Strefy pokoju mają pierwszeństwo przed globalnymi domyślnymi z trybiku. Istniejące szafki nie są zmieniane w tym etapie.' });
+    const note = h('div', { class:'wywiad-room-inline-form__note muted xs', text:'Strefy pokoju mają pierwszeństwo przed ustawieniami globalnymi. Zakup uchwytów obowiązuje w całym pomieszczeniu. Preferencje stref zastosuj osobno do istniejących szafek.' });
     form.appendChild(note);
 
     const bulkBtn = h('button', { type:'button', class:'btn wywiad-room-inline-form__bulk', text:'Zastosuj do istniejących szafek i elementów wykończenia' });
@@ -273,6 +280,12 @@
       },draft);
       generalGrid.appendChild(field.wrap);
     }
+    const buyer=makeChoiceField({label:'Zakup uchwytów',get:d=>d.handleBuyer,set:(d,value)=>{d.handleBuyer=text(value);},
+      choices:()=>[{value:'',label:GLOBAL_OPTION},...api.HANDLE_BUYERS],
+      effective:d=>api.getEffectiveGeneralPreference(d,'handleBuyer'),
+      format:value=>api.HANDLE_BUYERS.find(row=>row.value===value)?.label||GLOBAL_OPTION
+    },draft);
+    generalGrid.appendChild(buyer.wrap);
     general.appendChild(generalGrid);
     form.appendChild(general);
 

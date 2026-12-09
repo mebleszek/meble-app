@@ -43,6 +43,7 @@
       zones[key] = {
         bodyColor:text(zone.bodyColor), frontMaterial:text(zone.frontMaterial), frontColor:text(zone.frontColor), backMaterial:text(zone.backMaterial),
         openingSystem:text(zone.openingSystem),
+        ...(['horizontal','vertical'].includes(zone.handleOrientation)?{handleOrientation:zone.handleOrientation}:{}),
         bodyPcvMode:zone.bodyPcvMode === 'front' ? 'front' : 'body',
         bodyPcvCustomColor:text(zone.bodyPcvCustomColor)
       };
@@ -50,6 +51,7 @@
     const out = {
       version:2,
       general:{ finishStandard:text(general.finishStandard), blendStandard:text(general.blendStandard),
+        ...(['shop','customer'].includes(general.handleBuyer)?{handleBuyer:general.handleBuyer}:{}),
         ...(text(general.countertopMaterialId)?{countertopMaterialId:text(general.countertopMaterialId)}:{}) },
       zones,
       hardware:{
@@ -106,7 +108,8 @@
     const white=factory?.materialType==='laminat'?factory.name:'';
     const frontMaterial=saved.frontMaterial||'laminat';
     return {...saved,bodyColor:saved.bodyColor||white,frontMaterial,
-      frontColor:saved.frontColor||(frontMaterial==='laminat'?white:''),backMaterial:saved.backMaterial||'HDF 3mm biała'};
+      frontColor:saved.frontColor||(frontMaterial==='laminat'?white:''),backMaterial:saved.backMaterial||'HDF 3mm biała',
+      handleOrientation:saved.handleOrientation||'horizontal'};
   }
   // Compatibility projection; all values still come from the canonical zones.
   function getMaterialDefaults(zone){

@@ -356,6 +356,36 @@ test('Bulk modal waits for the application draft transaction and keeps a refused
   assert.equal(r.ui.saves,1);
   assert.equal(r.s.projectData.kuchnia.cabinets[0].bodyColor,'New body');
 });
+test('Bulk quick orientation confirms the conflict and preserves a manual handle correction',async()=>{
+  const r=runtime();r.load('js/app/cabinet/cabinet-handles.js');
+  const room=r.s.projectData.kuchnia;
+  const UZ=r.FC.cabinetHandles.UZ;
+  room.cabinets[0].subType='standardowa';
+  room.cabinets[0].openingSystem=UZ;
+  room.preferences.zones.lower.openingSystem=UZ;
+  room.preferences.handleBuyer='customer';
+  const override={center:250,series:'uz',edge:'top',orientation:'horizontal'};
+  room.drawing2d={handleLayouts:{drawer:{orientation:'horizontal',overrides:{'door-1':override}}}};
+  r.storage.setItem(PROJECTS,centralRaw(r.s.projectData));
+  let answer='cancel',prompts=0;
+  r.FC.choiceBox={ask:async()=>{prompts++;return answer;}};
+  r.FC.wywiadRoomPreferencesBulk.open('kuchnia');
+  const panel=r.ui.panel.contentNode;
+  for(const name of ['Korpus','Fronty','Blendy, cokoły i boki zakańczające','Otwieranie'])button(panel,name).click();
+  const quick=Array.from(panel.querySelectorAll('select')).find(node=>node.getAttribute('aria-label')==='Szybka zmiana orientacji uchwytów');
+  quick.value='vertical';quick.dispatchEvent({type:'change'});
+  const apply=button(panel,'Zastosuj');
+  assert.equal(apply.disabled,false);
+  await choose(apply);
+  assert.equal(prompts,1);assert.equal(r.ui.saves,0);
+  answer='apply';await choose(apply);
+  const stored=JSON.parse(r.storage.getItem(PROJECTS))[0].projectData.kuchnia;
+  assert.equal(stored.cabinets[0].openingSystem,UZ);
+  assert.equal(stored.cabinets[0].handleOrientation,'vertical');
+  assert.equal(stored.drawing2d.handleLayouts.drawer.orientation,'vertical');
+  assert.deepEqual(stored.drawing2d.handleLayouts.drawer.overrides['door-1'],override);
+  assert.equal(stored.preferences.handleBuyer,'customer');
+});
 (async()=>{
   for(const [name,fn] of tests){ await fn(); console.log('PASS ' + name); }
   console.log(`OK WYWIAD durable room save: ${tests.length}/${tests.length}`);

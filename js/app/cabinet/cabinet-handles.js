@@ -24,7 +24,10 @@
   const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
   const model=(kind,sku)=>catalog[kind]?.find(row=>row.sku===sku);
   const owner=cab=>cab?.setId||cab?.id;
-  const get=(room,cab)=>room?.drawing2d?.handleLayouts?.[owner(cab)]||{};
+  function get(room,cab){
+    const saved=room?.drawing2d?.handleLayouts?.[owner(cab)];
+    return cab?.handleOrientation?{orientation:cab.handleOrientation,...saved}:saved||{};
+  }
   const mountedSpan=row=>row.spacing.reduce((sum,n)=>sum+n,0);
 
   function chooseSize(kind,axis,dimension,fits=()=>true){
@@ -195,7 +198,8 @@
       row.qty++;
       grouped.set(sku,row);
     }
-    return [...grouped.values()];
+    const buyer=FC.roomPreferences?.getEffectiveGeneralPreference?.(data?.preferences,'handleBuyer')?.value;
+    return buyer==='customer'?[]:[...grouped.values()];
   }
 
   function orphaned(layout,panels){

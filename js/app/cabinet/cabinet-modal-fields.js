@@ -59,8 +59,16 @@
     selectEl.innerHTML = '';
     const isHanging = typeVal === 'wisząca';
     const options = isHanging
-      ? ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW']
-      : ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'];
+      ? ['podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW']
+      : ['TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'];
+    if(selected==='uchwyt klienta'){
+      const legacy=document.createElement('option');
+      legacy.value=selected;
+      legacy.textContent='Model uchwytu nieokreślony';
+      legacy.hidden=true;
+      legacy.selected=true;
+      selectEl.appendChild(legacy);
+    }
     options.forEach(function(v){
       const o = document.createElement('option');
       o.value = v;

@@ -19,7 +19,7 @@ function model(){return {
  hardwareSettings:{defaultSupplierId:'s1',defaultVatRate:23,defaultMarkupPercent:20,defaultQuoteBase:'catalogGross',defaultPricingMode:'markup'},
  labor:[{id:'rate',name:'Synthetic workshop',category:'Stawki godzinowe',price:150,rateKey:'workshop',isHourlyRate:true},{id:'assembly',name:'Synthetic assembly',price:0,rateType:'workshop',pricingMode:'time',timeBlockHours:1}],workshopServices:[{id:'cut',name:'Synthetic cut',price:25}],
  stock:[{id:'sh1',material:'Korpus: laminat • Synthetic white',width:2800,height:2070,qty:3}],
- programDefaults:{version:2,general:{finishStandard:'',blendStandard:''},zones:{lower:{bodyColor:'Synthetic white'},middle:{},upper:{}},hardware:{drawerPreference:{kind:'system',systemKey:'test-system'}}},
+ programDefaults:{version:2,general:{finishStandard:'',blendStandard:'',handleBuyer:'customer'},zones:{lower:{bodyColor:'Synthetic white',handleOrientation:'vertical'},middle:{},upper:{}},hardware:{drawerPreference:{kind:'system',systemKey:'test-system'}}},
  company:{company:{displayName:'Synthetic company',legalName:'Synthetic company',ownerName:'Synthetic owner',nip:'0000000000',regon:'000000000',addressLine:'Synthetic street',postalCode:'00-000',city:'Synthetic city',country:'Synthetic country',phone:'000000000',email:'synthetic@example.invalid',website:'example.invalid',notes:''},transport:{provider:'openrouteservice',profile:'driving-car',billingMode:'round_trip',roundingKm:1,minimumBillableKm:0,attribution:'synthetic'},meta:{updatedAt:'2026-10-17T00:00:00.000Z'}},
  businessCosts:{rows:[{id:'cost1',name:'Synthetic rent',amountNet:'1000',vatRate:23,billingPeriod:'monthly',active:true}],meta:{updatedAt:'2026-10-17T00:00:00.000Z'}}
 };}

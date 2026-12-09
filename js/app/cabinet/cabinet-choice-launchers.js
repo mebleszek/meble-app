@@ -254,7 +254,7 @@
   }
 
   function buildOptions(selectEl){
-    return Array.from(selectEl && selectEl.options || []).map((opt)=> ({
+    return Array.from(selectEl && selectEl.options || []).filter(opt=>!opt.hidden).map((opt)=> ({
       value:String(opt && opt.value != null ? opt.value : ''),
       label:String(opt && (opt.textContent || opt.label || opt.value) || ''),
       disabled: !!(opt && opt.disabled),
