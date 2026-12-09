@@ -15,7 +15,7 @@ async function blockedLogin(unavailable=false,startupCode=null){
   w.location.hostname='localhost';const profileDB=w.indexedDB;
   w.indexedDB={...r.w.indexedDB,open(name,version){return name===r.args.name?r.w.indexedDB.open(name,version):profileDB.open(name,version);}};w.FC.globalDataContract=r.c;
   new Function('window',fs.readFileSync('js/app/cloud/global-data-diagnostics.js','utf8'))(w);
-  const modules={'./global-data-contract.js':{},'./global-data-diagnostics.js':{},'./cloud-pilot-contract.js':{},'./firebase-global-transport.js':{},
+  const modules={'../cabinet/studio-furniture.js':{},'./global-data-contract.js':{},'./global-data-diagnostics.js':{},'./cloud-pilot-contract.js':{},'./firebase-global-transport.js':{},
    '../../../sync/application-boot.mjs':{prepareApplicationBoot:async()=>({readNative:r.args.readNative})},
    '../../../sync/local-first-global-diagnostics.mjs':unavailable?{collectGlobalDiagnostics:async()=>{throw Error('PRIVATE_EXCEPTION_TOKEN');}}:reader,
    '../../../sync/application-runtime.mjs':{startApplicationRuntime:async({onStage})=>{starts++;onStage('initial-global-revision');if(startupCode)throw Object.assign(Error('PRIVATE_FAILURE'),{code:startupCode});r.c.capture(r.storage,Object.keys(r.c.sources));}}};
@@ -89,7 +89,7 @@ test('a stalled diagnostic import times out without a late data read or replacem
  const {fixture}=require('./helpers/global-diagnostics-fixture'),r=fixture();let expire,finishImport,reads=0,readerImports=0,cleared=false;
  const w={FC:{globalDataContract:r.c},location:{hostname:'localhost'},localStorage:{getItem:()=>null},document:{baseURI:'http://localhost/',addEventListener(){}},addEventListener(){}};
  const load=async path=>{
-  if(path==='./global-data-contract.js')return {};
+  if(['../cabinet/studio-furniture.js','./global-data-contract.js'].includes(path))return {};
   if(path==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({readNative(){reads++;assert.fail('Late data read');}})};
   if(path==='./global-data-diagnostics.js')return new Promise(resolve=>{finishImport=resolve;});
   readerImports++;assert.fail('Expired import must not load the reader');

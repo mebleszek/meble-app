@@ -37,7 +37,7 @@ async function androidGlobalsFixture({deployment,unavailable=()=>false}={}){
    await create('meble-access-profile-v1',[['ownership',null]],tx=>tx.objectStore('ownership').put({version:1,state:'active',uid:${JSON.stringify(uid)},attemptId:${JSON.stringify(attempt)}},'owner'));
    return true;
   })()`);
-  for(const file of ['shared/constants','project/project-export-contract','cloud/global-data-contract','cloud/global-data-diagnostics','shared/backup-archive-format','shared/storage-recovery-export','cloud/auth-access-gate','cloud/local-access-profile','cloud/local-device-access'])await evaluate(await source('js/app/'+file+'.js')+'\ntrue');
+  for(const file of ['shared/constants','cabinet/studio-furniture','project/project-export-contract','cloud/global-data-contract','cloud/global-data-diagnostics','shared/backup-archive-format','shared/storage-recovery-export','cloud/auth-access-gate','cloud/local-access-profile','cloud/local-device-access'])await evaluate(await source('js/app/'+file+'.js')+'\ntrue');
   if(seed)await evaluate(`FC.localDeviceAccess.createTrust().enroll({uid:${JSON.stringify(uid)},profileAttemptId:${JSON.stringify(attempt)},consent:true,check(){}}).then(()=>true)`);
   await evaluate(`(async()=>{
    if(${registerWorker}){await navigator.serviceWorker.register('/fixture-worker.js');await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));}
@@ -57,7 +57,7 @@ async function androidGlobalsFixture({deployment,unavailable=()=>false}={}){
      catch(error){await boot.release();onFailureQuiescent();throw error;}
     }};
     if(path.startsWith('../../../sync/'))return import('/sync/'+path.split('/').at(-1));
-    if(['./global-data-contract.js','./global-data-diagnostics.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(path))return {};
+    if(['../cabinet/studio-furniture.js','./global-data-contract.js','./global-data-diagnostics.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(path))return {};
     throw Error('Unexpected fixture import');
    };
    return true;

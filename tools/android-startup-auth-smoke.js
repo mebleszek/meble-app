@@ -30,7 +30,7 @@ function startup(w,connect,{restored=false}={}){
    let state=options.writer?'active':'offline';
    return {status:()=>({state}),close(){state='locked';},async resume(){calls.resumes++;state='active';}};
   }};
-  if(['./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
+  if(['../cabinet/studio-furniture.js','./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
   throw Error('UNEXPECTED_STARTUP_MODULE');
  });
  w.FC.applicationStartup.configureEmulator({name:'meble-lf-test-startup-auth',connections:async input=>{

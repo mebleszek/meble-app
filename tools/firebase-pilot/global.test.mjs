@@ -11,7 +11,7 @@ const require=createRequire(import.meta.url),{fixture}=require('../project-selec
 for(const [key,port]of [['FIRESTORE_EMULATOR_HOST',18080],['FIREBASE_AUTH_EMULATOR_HOST',19099]])if(process.env[key]!==`127.0.0.1:${port}`)throw Error('Loopback emulator required');
 const root=new URL('../../',import.meta.url),PROJECT='demo-meble-app',clone=v=>JSON.parse(JSON.stringify(v));
 let env,serial=0,clients=[];
-function runtime(){const r=fixture();for(const name of ['cloud-pilot-contract','firebase-pilot-transport','global-data-contract','firebase-global-transport'])new Function('window',fs.readFileSync(new URL('js/app/cloud/'+name+'.js',root),'utf8'))(r.s);return r;}
+function runtime(){const r=fixture();new Function('window',fs.readFileSync(new URL('js/app/cabinet/studio-furniture.js',root),'utf8'))(r.s);for(const name of ['cloud-pilot-contract','firebase-pilot-transport','global-data-contract','firebase-global-transport'])new Function('window',fs.readFileSync(new URL('js/app/cloud/'+name+'.js',root),'utf8'))(r.s);return r;}
 async function client(sub='synthetic-global-owner',options={}){
  const r=runtime(),handles=await r.FC.firebasePilotTransport.create({target:'emulator',projectId:PROJECT,emulator:{host:'127.0.0.1',authPort:19099,firestorePort:18080},appName:'global-'+(++serial),sdk:{app,auth,firestore:f}});clients.push(handles.transport);
  const jwt=Buffer.from(JSON.stringify({sub,email:sub+'@example.invalid',email_verified:true})).toString('base64url');
