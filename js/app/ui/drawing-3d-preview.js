@@ -5,8 +5,26 @@
   const add=(a,b)=>a.map((n,i)=>n+b[i]);
   const sub=(a,b)=>a.map((n,i)=>n-b[i]);
   const dot=(a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
+  const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
   const defaults={yaw:.52,pitch:.65,zoom:1,offset:[0,0,0]};
   const instructions='Przeciągnij, aby obrócić. Użyj kółka lub dwóch palców, aby przybliżyć.';
+
+  function pickStudio(scene,eye,direction){
+    let best=Infinity,chosen;
+    for(const {id,start,end} of scene.ranges||[]){
+      for(let index=start;index<end;index+=18){
+        const a=scene.mesh.slice(index,index+3),b=scene.mesh.slice(index+6,index+9),c=scene.mesh.slice(index+12,index+15);
+        const ab=sub(b,a),ac=sub(c,a),h=cross(direction,ac),det=dot(ab,h);
+        if(Math.abs(det)<1e-8)continue;
+        const offset=sub(eye,a),q=cross(offset,ab);
+        const u=dot(offset,h)/det,v=dot(direction,q)/det;
+        if(u<0||v<0||u+v>1)continue;
+        const depth=dot(ac,q)/det;
+        if(depth>0&&depth<best){best=depth;chosen=id;}
+      }
+    }
+    return chosen;
+  }
 
   const vertexSource=`
     attribute vec3 position;
@@ -84,16 +102,18 @@
     const section=node('section',{class:'drawing-3d','aria-label':'Podgląd 3D'});
     host.append(section);
     const note=text=>section.append(node('p',{class:'drawing-3d-message',role:'status'},text));
-    if(!options.sample&&!options.walls.length){
+    if(!options.sample&&!options.studio&&!options.walls.length){
       note('Dodaj ścianę na rzucie, aby zobaczyć pomieszczenie w 3D.');
       return {dispose:()=>section.remove()};
     }
-    const canvas=node('canvas',{class:'drawing-3d-canvas',tabindex:'0','aria-label':options.sample?'Model 3D elementu':'Model 3D pomieszczenia','aria-describedby':options.sample?'cabinet-pattern-3d-help':'drawing-3d-help'});
+    const isolated=options.sample||options.studio;
+    const canvas=node('canvas',{class:'drawing-3d-canvas',tabindex:'0','aria-label':isolated?'Model 3D elementu':'Model 3D pomieszczenia','aria-describedby':isolated?'cabinet-pattern-3d-help':'drawing-3d-help'});
     const gl=canvas.getContext('webgl',{alpha:false,antialias:true});
-    const scene=gl&&(options.sample?FC.drawing3dScene.sample(options.sample):FC.drawing3dScene.build(options));
+    const scene=gl&&(options.studio?FC.drawing3dScene.studioSample(options.studio,options.selectedPartId):
+      options.sample?FC.drawing3dScene.sample(options.sample):FC.drawing3dScene.build(options));
     let painter=gl&&painting(gl,canvas,scene);
     if(!painter){
-      note(options.sample?'Podgląd 3D wymaga WebGL. Możesz wrócić do widoku 2D.':'Podgląd 3D wymaga WebGL. Rzut z góry i widoki ścian są dostępne.');
+      note(isolated?'Podgląd 3D wymaga WebGL. Możesz wrócić do widoku 2D.':'Podgląd 3D wymaga WebGL. Rzut z góry i widoki ścian są dostępne.');
       return {dispose:()=>section.remove()};
     }
     const tools=node('div',{class:'drawing-3d-controls','aria-label':'Sterowanie widokiem 3D'});
@@ -121,6 +141,10 @@
       const sin=Math.sin(pose.yaw),cos=Math.cos(pose.yaw),sp=Math.sin(pose.pitch),cp=Math.cos(pose.pitch);
       return {right:[cos,0,-sin],up:[-sin*sp,cp,-cos*sp],forward:[-sin*cp,-sp,-cos*cp]};
     };
+    const camera=aspect=>{
+      const vectors=basis(),distance=scene.span*1.14/(Math.min(1,aspect)*pose.zoom);
+      return {...vectors,eye:add(add(scene.center,pose.offset),vectors.forward.map(n=>-n*distance)),focal,aspect};
+    };
     function frame(){
       if(raf)return;
       raf=root.requestAnimationFrame(()=>{
@@ -128,10 +152,7 @@
         const ratio=Math.min(2,root.devicePixelRatio||1),width=Math.round(canvas.clientWidth*ratio),height=Math.round(canvas.clientHeight*ratio);
         if(!painter||!width||!height)return;
         if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-        const aspect=width/height,vectors=basis();
-        const distance=scene.span*1.14/(Math.min(1,aspect)*pose.zoom);
-        const eye=add(add(scene.center,pose.offset),vectors.forward.map(n=>-n*distance));
-        painter.draw({...vectors,eye,focal,aspect});
+        painter.draw(camera(width/height));
       });
     }
     function zoom(amount){pose.zoom=clamp(pose.zoom*amount,.45,4);frame();}
@@ -143,15 +164,18 @@
     }
     function pinch([a,b]){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};}
     const pointers=new Map();
+    let press;
     canvas.addEventListener('pointerdown',event=>{
       if(event.button!==0&&event.button!==2)return;
       pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      press=pointers.size===1&&event.button===0?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove',event=>{
       const point=pointers.get(event.pointerId);
       if(!point)return;
       const next={x:event.clientX,y:event.clientY}, before=[...pointers.values()];
+      if(press&&Math.hypot(next.x-press.x,next.y-press.y)>=4)press=null;
       pointers.set(event.pointerId,next);
       if(before.length>=2){
         const a=pinch(before),b=pinch([...pointers.values()]);
@@ -160,7 +184,17 @@
       }else if(panning()||event.shiftKey||event.buttons===2)pan(next.x-point.x,next.y-point.y);
       else turn(next.x-point.x,next.y-point.y);
     });
-    for(const kind of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(kind,event=>pointers.delete(event.pointerId));
+    for(const kind of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(kind,event=>{
+      if(kind==='pointerup'&&press?.id===event.pointerId&&options.onSelect&&canvas.clientWidth&&canvas.clientHeight){
+        const rect=canvas.getBoundingClientRect(),aspect=canvas.clientWidth/canvas.clientHeight;
+        const {eye,right,up,forward}=camera(aspect);
+        const x=((event.clientX-rect.x)/rect.width*2-1)*aspect/focal,y=(1-(event.clientY-rect.y)/rect.height*2)/focal;
+        const id=pickStudio(scene,eye,forward.map((n,i)=>n+x*right[i]+y*up[i]));
+        if(id)options.onSelect(id);
+      }
+      if(press?.id===event.pointerId)press=null;
+      pointers.delete(event.pointerId);
+    });
     canvas.addEventListener('contextmenu',event=>event.preventDefault());
     canvas.addEventListener('wheel',event=>{event.preventDefault();zoom(Math.exp(clamp(-event.deltaY,-180,180)*.002));},{passive:false});
     canvas.addEventListener('keydown',event=>{

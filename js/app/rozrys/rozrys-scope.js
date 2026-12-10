@@ -187,13 +187,14 @@
           if(!(w > 0 && h > 0)) continue;
           const qty = resolved.qty;
           if(!(qty > 0)) continue;
-          const isFront = (String(resolved.name || '').trim() === 'Front') || !!(typeof cfg.isFrontMaterialKey === 'function' && cfg.isFrontMaterialKey(sourceMaterial));
+          const isFront = p.studioPartKind?p.studioPartKind==='front':
+            (String(resolved.name || '').trim() === 'Front') || !!(typeof cfg.isFrontMaterialKey === 'function' && cfg.isFrontMaterialKey(sourceMaterial));
           const catalogMaterial=FC.catalogSelectors?.findSheetMaterial(resolved.materialKey);
           const materialKey = catalogMaterial?catalogMaterial.name:resolved.materialKey;
           const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.partLabels):'';
           const name = note?resolved.name+' • '+note:resolved.name;
           const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(resolved.grainLocked?'||grain-locked':'')+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:resolved.studioEdges?'||'+JSON.stringify(resolved.studioEdges):'')
-            +(FC.cutAllowance?.key(allowance)||'');
+            +(FC.cutAllowance?.key(allowance)||'')+(p.studioProfileKey||'');
           const group = ensureGroup(materialKey);
           group.sourceMaterials.add(sourceMaterial);
           group.rooms.add(room);
@@ -215,6 +216,7 @@
               grainMode: resolved.direction,
               ...(resolved.grainLocked?{grainLocked:true}:{}),
               ...(resolved.studioEdges?{studioEdges:resolved.studioEdges}:{}),
+              ...(p.studioProfileKey?{studioProfileKey:p.studioProfileKey}:{}),
               ignoreGrain: !!resolved.ignoreGrain,
             });
           }

@@ -61,11 +61,12 @@
               const resolved=memo.get(key);
               if(resolved.ok!==true)fail(resolved.code,{address:target});
               const mode=cabSplit.mode,edges=resolved.edges;
-              const meters=FC.materialEdgeStore.edgingMetersForPart({a,b,qty:count},edges);
+              const profile=original.studioProfileKey?{studioProfileKey:original.studioProfileKey,studioProfilePcvMm:original.studioProfilePcvMm}:{};
+              const meters=FC.materialEdgeStore.edgingMetersForPart({...profile,a,b,qty:count},edges);
               const allowance=resolved.cutAllowance;
-              const contribution={address:target,qty:count,aCm:a,bCm:b,edges:clone(edges),mode,meters,source:resolved.source,
+              const contribution={...profile,address:target,qty:count,aCm:a,bCm:b,edges:clone(edges),mode,meters,source:resolved.source,
                 ...(allowance?{cutAllowance:clone(allowance)}:{})};
-              const pcvKey=mode+':'+bits(edges),bucketKey=pcvKey+(FC.cutAllowance?.key(allowance)||'');
+              const pcvKey=mode+':'+bits(edges),bucketKey=pcvKey+(FC.cutAllowance?.key(allowance)||'')+(original.studioProfileKey||'');
               let row=buckets.get(bucketKey);
               if(!row){
                 row=Object.assign({},clone(original),{qty:0,sourceRefs:[],sourceGroups:[],sourceIssues:[],
@@ -111,7 +112,7 @@
   }
   function planKey(part){
     if(FC.drawingCutParts?.isDrawing(part))return FC.drawingCutParts.signature(part);
-    return part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(part.grainLocked?'||grain-locked':'')+'||pcv:'+part.effectivePcv.projectId+':'+part.effectivePcv.key+(FC.cutAllowance?.key(part.cutAllowance)||'');
+    return part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(part.grainLocked?'||grain-locked':'')+'||pcv:'+part.effectivePcv.projectId+':'+part.effectivePcv.key+(FC.cutAllowance?.key(part.cutAllowance)||'')+(part.studioProfileKey||'');
   }
   function withQuantity(part, offset){
     const row=clone(part),pcv=row.effectivePcv;
@@ -128,7 +129,7 @@
     const kept=[];
     for(const c of pcv.contributions){
       const drop=Math.min(skip,c.qty);skip-=drop;c.qty=Math.min(c.qty-drop,remaining);remaining-=c.qty;
-      if(c.qty){c.meters=FC.materialEdgeStore.edgingMetersForPart({a:c.aCm,b:c.bCm,qty:c.qty},c.edges);kept.push(c);}
+      if(c.qty){c.meters=FC.materialEdgeStore.edgingMetersForPart({a:c.aCm,b:c.bCm,qty:c.qty,studioProfilePcvMm:c.studioProfilePcvMm},c.edges);kept.push(c);}
     }
     pcv.contributions=kept;pcv.body=0;pcv.front=0;pcv.total=0;row.sourceRefs=[];row.sourceGroups=[];
     for(const c of kept){
@@ -169,12 +170,13 @@
         if(!memo.has(key))memo.set(key,FC.projectPcvOverrides.getForCalculation(c.address));
         const resolved=memo.get(key);
         if(resolved.ok!==true)fail(resolved.code,{address:c.address});
-        const geometry=resolved.geometries.filter(g=>g.aCm===c.aCm&&g.bCm===c.bCm&&g.material===part.material&&g.mode===c.mode);
+        const geometry=resolved.geometries.filter(g=>g.aCm===c.aCm&&g.bCm===c.bCm&&g.material===part.material&&g.mode===c.mode
+          &&g.studioProfileKey===c.studioProfileKey&&g.studioProfileKey===part.studioProfileKey&&g.studioProfilePcvMm===c.studioProfilePcvMm);
         if(!geometry.length)fail('STALE_GEOMETRY');
         const quantityKey=key+'|'+c.aCm+'|'+c.bCm+'|'+c.mode;
         used.set(quantityKey,(used.get(quantityKey)||0)+c.qty);
         if(used.get(quantityKey)>geometry.reduce((n,g)=>n+g.qty,0))fail('QUANTITY_MISMATCH');
-        const meters=FC.materialEdgeStore.edgingMetersForPart({a:c.aCm,b:c.bCm,qty:c.qty},resolved.edges);
+        const meters=FC.materialEdgeStore.edgingMetersForPart({a:c.aCm,b:c.bCm,qty:c.qty,studioProfilePcvMm:geometry[0].studioProfilePcvMm},resolved.edges);
         if(!Number.isFinite(c.meters)||Math.abs(meters-c.meters)>1e-9)fail('METERS_MISMATCH');
         if(bits(resolved.edges)!==bits(c.edges)||bits(pcv.edges)!==bits(c.edges)||pcv.key!==c.mode+':'+bits(c.edges))fail('STALE_EDGES');
         const w=Math.round(c.aCm*10),h=Math.round(c.bCm*10),vertical=part.grainMode==='vertical';

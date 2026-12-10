@@ -1,5 +1,17 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 10.12.2026 — rozszerzenie Studio mebli
+
+Właściciel zatwierdził rozwój Studio z prezentacji M01 i wyłączył eksport CNC. Edytor umożliwia przesuwanie formatek myszą, dotykiem i klawiaturą w trzech rzutach, przyciąganie do krawędzi, cofanie i ponawianie, powiększanie, wybór formatki oraz interaktywny podgląd 3D.
+
+Sześć wzorców generuje formatki korpusów, komór, półek, frontów i skrzynki szuflady. Zmiana gabarytów zachowuje grubość płyt oraz identyfikatory formatek, a wstawienie mebla z biblioteki do zespołu kopiuje go z niezależnymi identyfikatorami. Kopiowanie zwykłej szafki odczytuje jej formatki z dotychczasowego generatora. Położenie, połączenia i okucia takiej kopii wymagają ułożenia w Studio.
+
+Własne kontury, skosy, wcięcia, otwory prostokątne i okrągłe oraz naddatki na krawędziach mają wspólną geometrię. ROZRYS planuje prostokątny półfabrykat z naddatkami, PCV liczy zaznaczoną długość gotowego konturu, a normy i dokładne okucia pochodzą z cenników. Karta formatki i dokumentacja mebla dostępne do zapisu jako PDF. Stare meble pozostają zgodne z tym samym kontraktem.
+
+Odbiór na Windows: Chrome i Edge potwierdziły przeciąganie myszą i dotykiem, cofanie, WebGL, kontur, naddatek, PCV, okucie, treść wydruku i ponowny odczyt wyceny po otwarciu offline. Osobna próba złożenia regału i kopii mebla ujawniła nieaktualną początkową pozycję X. Domyślne X jest odczytywane z aktualnego obrysu przy otwarciu i dodawaniu, wpis ręczny ma pierwszeństwo. Chrome i Edge potwierdziły zespół i przeliczenie jego szerokości z zachowaniem przypisań. Chrome potwierdził kopiowanie wszystkich dziewięciu formatek standardowej szafki, w tym frontów z rozpoznaniem dekoru z cennika i osobnego zakresu wyceny.
+
+Pełna automatyczna konwersja geometrii oraz reguł okuć i obróbki wszystkich typów szafek wymaga osobnych adapterów i dowodów zgodności. Studio nie przyjmuje nowych domyślnych norm warsztatowych.
+
 ## 09.12.2026 — Studio mebli M01
 
 Studio mebli na ekranie Start służy do projektowania i zapisywania w bibliotece mebli z formatkami prostokątnymi. Wymaga kategorii i nazwy. W WYWIADZIE opcja „Mebel niestandardowy” otwiera pusty szkic lub niezależną kopię z biblioteki. Model ma jedną listę fizycznych płyt, połączenia, czynności i obsługuje podglądy ortogonalne, projektowy RYSUNEK, rozkrój, PCV na krawędziach i blokadę kierunku słojów. Formatki wchodzą do istniejącej kalkulacji materiałów i rozkroju. Czas i cena wynikają z wybranych pozycji cennika i ilości. Bez nowych norm warsztatowych i bez zmiany zapisanych ofert.

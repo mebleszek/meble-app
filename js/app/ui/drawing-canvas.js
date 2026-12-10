@@ -137,6 +137,10 @@
       FC.studioFurnitureView.elevation(group,c.studioFurniture,{left,right,top,bottom,mode,mirrored:p.mirrored,svg,surface});
       return;
     }
+    if(FC.studioFurniture?.isCabinet(c)&&!wall){
+      FC.studioFurnitureView.plan(group,c.studioFurniture,item,{mode,svg,surface});
+      return;
+    }
     svg(footprint[0],{...footprint[1],class:'drawing2d-cabinet-face'},group);
     if(mode==='texture' && wood){
       svg(footprint[0],{...footprint[1],fill:'url(#drawing2d-grain)',class:'drawing2d-cabinet-grain','pointer-events':'none'},group);
