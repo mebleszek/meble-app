@@ -265,12 +265,7 @@
     if(FC.studioFurniture?.isCabinet(c)){
       const model=c.studioFurniture,width=FC.studioFurniture.bounds(model).x;
       const slab=frontVolume(mesh,G.frontLine(wall,p,dimensions));
-      const materials=FC.catalogSelectors?.getSheetMaterials?.()||[];
-      for(const part of model.parts){
-        const size=FC.studioFurniture.size(part),start=(p.mirrored?width-part.x-size.x:part.x)/width;
-        slab(start,start+size.x/width,floor+part.z,floor+part.z+size.z,-part.y-size.y,-part.y,
-          color(materials.find(row=>row.id===part.materialId)?.name,[.64,.71,.70]));
-      }
+      if(slab)studioMesh(mesh,model,(x,y,z)=>vertex(slab.point((p.mirrored?width-x:x)/width,-y),floor+z),color);
       return;
     }
     const low=Math.min(high-1,floor+A.legsMm(c,room));
@@ -540,5 +535,35 @@
       span:Math.hypot(box.right-box.left,high,box.bottom-box.top)};
   }
 
-  FC.drawing3dScene={build,sample,triangles,sampleSetElevation};
+  function studioMesh(mesh,model,transform,color,selected,ranges){
+    const api=FC.studioFurniture,materials=FC.catalogSelectors?.getSheetMaterials?.()||[];
+    for(const part of model.parts){
+      if(![part.x,part.y,part.z,part.a,part.b,part.thickness].every(Number.isFinite))continue;
+      const start=mesh.length;
+      const tint=part.id===selected?[.40,.73,.68]:color(materials.find(row=>row.id===part.materialId)?.name,[.64,.71,.70]);
+      const axes=[...part.plane,'xyz'.replace(new RegExp('['+part.plane+']','g'),'')];
+      const point=([a,b],offset)=>{
+        const values={x:part.x,y:part.y,z:part.z};
+        [a,b,offset].forEach((value,i)=>{values[axes[i]]+=value;});
+        return transform(values.x,values.y,values.z);
+      };
+      for(const [a,b,c,d] of api.tiles(part)){
+        for(const depth of [0,part.thickness]){
+          const vertices=[a,b,c,a,c,d].map(p=>point(p,depth));
+          push(mesh,vertices,tint,depth?.68:1);
+        }
+      }
+      for(const outline of api.outlines(part))outline.forEach((a,i)=>{
+        const b=outline[(i+1)%outline.length],t=part.thickness;
+        push(mesh,[point(a,0),point(b,0),point(a,t),point(a,t),point(b,0),point(b,t)],tint,.80);
+      });
+      ranges?.push({id:part.id,start,end:mesh.length});
+    }
+  }
+  function studioSample(model,selected){
+    const mesh=[],ranges=[],{x,y,z}=FC.studioFurniture.bounds(model);
+    studioMesh(mesh,model,(a,b,c)=>[a,c,-b],colors(),selected,ranges);
+    return {mesh,ranges,wallMeshes:[],center:[(x||0)/2,(z||0)/2,-(y||0)/2],span:Math.hypot(x||1,y||1,z||1)};
+  }
+  FC.drawing3dScene={build,sample,triangles,sampleSetElevation,studioSample};
 })(window);

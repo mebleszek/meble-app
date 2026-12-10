@@ -145,6 +145,7 @@
     }
     if(!matches.length) return failure('ROLE_NOT_FOUND');
     if(info.space === 'partOverrides' && matches.reduce((n,row)=>n+row.count,0)!==1) return failure('ROLE_AMBIGUOUS');
+    const shape=matches[0].part.studioProfileKey;
     const eligible=FC.materialEdgeStore.isPcvEligiblePart(matches[0].part);
     if(matches.some(row=>FC.materialEdgeStore.isPcvEligiblePart(row.part)!==eligible)) return failure('DEFAULTS_AMBIGUOUS');
     const defaults=eligible ? FC.materialEdgeStore.defaultEdgesForPart(matches[0].part,matches[0].cabinet) : {w1:false,w2:false,h1:false,h2:false};
@@ -165,15 +166,17 @@
         }
       }
     }
-    return {ok:true,address,info,project,record,defaults,entry,eligible,matches,edges:clone(eligible && entry && entry.edges || defaults)};
+    return {ok:true,address,info,project,record,defaults,entry,eligible,matches,shape,edges:clone(!shape&&eligible&&entry&&entry.edges||defaults)};
   }
   function get(address, calculation, allowanceOnly=false){
     try{
       const state=context(address,calculation,allowanceOnly);
       if(!state.ok) return state;
-      return Object.assign({ok:true,edges:state.edges,defaults:clone(state.defaults),source:state.eligible ? (state.entry && has(state.entry,'edges') ? 'override' : 'default') : 'ineligible',eligible:state.eligible},
-        state.entry?.cutAllowance?{cutAllowance:clone(state.entry.cutAllowance)}:{},
-        calculation?{geometries:state.matches.map(row=>({aCm:Number(row.part.a),bCm:Number(row.part.b),qty:row.qty,material:FC.materialEdgeStore.normalizeMaterialKey(row.part.material),mode:FC.materialEdgeStore.getCabinetPcvMode(row.cabinet)}))}:{});
+      const {part}=state.matches[0],allowance=part.studioAllowance||state.entry?.cutAllowance;
+      return Object.assign({ok:true,edges:state.edges,defaults:clone(state.defaults),source:state.shape?'studio':state.eligible ? (state.entry && has(state.entry,'edges') ? 'override' : 'default') : 'ineligible',eligible:state.eligible&&!state.shape},
+        allowance?{cutAllowance:clone(allowance)}:{},
+        calculation?{geometries:state.matches.map(row=>({aCm:Number(row.part.a),bCm:Number(row.part.b),qty:row.qty,material:FC.materialEdgeStore.normalizeMaterialKey(row.part.material),mode:FC.materialEdgeStore.getCabinetPcvMode(row.cabinet),
+          ...(row.part.studioProfileKey?{studioProfileKey:row.part.studioProfileKey,studioProfilePcvMm:row.part.studioProfilePcvMm}:{})}))}:{});
     }catch(error){return failure(error && error.code === 'INVALID_DRAWER_FRONT_GEOMETRY' ? error.code : 'READ_FAILED');}
   }
   function baselineProduction(session,address){
@@ -192,6 +195,7 @@
       const isAllowance=field==='cutAllowance';
       const state=context(address,false,isAllowance);
       if(!state.ok) return state;
+      if(isAllowance?state.matches[0].part.studioAllowance:state.shape)return failure('EDIT_IN_STUDIO');
       const ui=window.uiState, session=FC.session;
       if(!ui || ui.roomType !== address.roomId || !session || typeof session.begin !== 'function'
         || (session.active && (session.projectId !== address.projectId || session.roomId !== address.roomId))) return failure('EDIT_CONTEXT_MISMATCH');

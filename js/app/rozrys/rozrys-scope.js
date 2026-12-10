@@ -193,7 +193,7 @@
           const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.partLabels):'';
           const name = note?resolved.name+' • '+note:resolved.name;
           const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(resolved.grainLocked?'||grain-locked':'')+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:resolved.studioEdges?'||'+JSON.stringify(resolved.studioEdges):'')
-            +(FC.cutAllowance?.key(allowance)||'');
+            +(FC.cutAllowance?.key(allowance)||'')+(p.studioProfileKey||'');
           const group = ensureGroup(materialKey);
           group.sourceMaterials.add(sourceMaterial);
           group.rooms.add(room);
@@ -215,6 +215,7 @@
               grainMode: resolved.direction,
               ...(resolved.grainLocked?{grainLocked:true}:{}),
               ...(resolved.studioEdges?{studioEdges:resolved.studioEdges}:{}),
+              ...(p.studioProfileKey?{studioProfileKey:p.studioProfileKey}:{}),
               ignoreGrain: !!resolved.ignoreGrain,
             });
           }

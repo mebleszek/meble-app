@@ -579,6 +579,18 @@
     return parts;
   }
 
+  function addStudioEquipment(rows,model,catalogRows,roomLabel){
+    for(const {row,item} of FC.studioFurniture.hardwareRows(model,catalogRows)){
+      addAccessoryMapRow(rows,{item,qty:row.qty,roomLabel,note:model.name});
+    }
+  }
+
+  function studioEquipment(model){
+    const rows=new Map();
+    addStudioEquipment(rows,model,getAccessoryCatalogRows().map(row=>normalizeCandidateItem(row)),model.name);
+    return Array.from(rows.values());
+  }
+
   function findRequirementSourceCandidates(req, rows, preferredProducer){
     const ids = Array.isArray(req && req.catalogOptionSourceItemIds)
       ? req.catalogOptionSourceItemIds.map(text).filter(Boolean)
@@ -623,6 +635,10 @@
     const catalogRows = sourceCatalog.map(row=>normalizeCandidateItem(row,context));
     const cabs = source.selectedCabinets(selectedRooms);
     cabs.forEach(({ roomId, roomLabel:rl, cabinet })=>{
+      if(FC.studioFurniture?.isCabinet(cabinet)){
+        addStudioEquipment(rows,cabinet.studioFurniture,catalogRows,rl);
+        return;
+      }
       const parts = collectAccessoryPartsForCabinet(roomId, cabinet);
       parts.forEach((part)=>{
         const a = Number(part && part.a) || 0;
@@ -948,6 +964,7 @@
 
   FC.wycenaCoreLines = {
     collectAccessories,
+    studioEquipment,
     collectBuiltInAppliances,
     collectElementLines,
     collectClientPdfDetails,

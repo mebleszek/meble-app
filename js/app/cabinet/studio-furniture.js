@@ -10,14 +10,132 @@
   const edgeKeys=['w1','w2','h1','h2'];
   const planes=['xy','xz','yz'];
   const dimensions=['x','y','z'];
+  const emptyEdges=()=>({w1:false,w2:false,h1:false,h2:false});
+  const recipes={bookcase:'Regał',cabinet:'Szafka',wardrobe:'Szafa',desk:'Biurko z kontenerkiem',table:'Stół z bokami',drawer:'Skrzynka szuflady'};
   const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
   const invalid=message=>fail('STUDIO_INVALID_MODEL',message);
   const isCabinet=cab=>cab?.subType===subtype;
   const id=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
   const name=value=>typeof value==='string'&&value.trim().length>0&&value.length<=160;
   const mm=(value,min)=>Number.isSafeInteger(value)&&value>=min&&value<=20000;
-  const closed=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)
-    &&keys.every(key=>Object.hasOwn(value,key))&&Object.keys(value).length===keys.length;
+  const closed=(value,keys,optional=[])=>value&&typeof value==='object'&&!Array.isArray(value)
+    &&keys.every(key=>Object.hasOwn(value,key))&&Object.keys(value).every(key=>keys.includes(key)||optional.includes(key));
+
+  const rectangle=(a,b,x=0,y=0)=>[[x,y],[x+a,y],[x+a,y+b],[x,y+b]];
+  const edgesOf=outline=>outline.map((point,index)=>[point,outline[(index+1)%outline.length]]);
+  const cross=([ax,ay],[bx,by],[cx,cy])=>(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+  const insideSegment=(p,[a,b])=>p.every((n,i)=>n>=Math.min(a[i],b[i])&&n<=Math.max(a[i],b[i]));
+  function intersects([a,b],[c,d]){
+    const ab=cross(a,b,c),ad=cross(a,b,d),ca=cross(c,d,a),cb=cross(c,d,b);
+    return ab*ad<0&&ca*cb<0||(!ab&&insideSegment(c,[a,b]))||(!ad&&insideSegment(d,[a,b]))
+      ||(!ca&&insideSegment(a,[c,d]))||(!cb&&insideSegment(b,[c,d]));
+  }
+  function inside(point,outline){
+    const [x,y]=point;
+    return edgesOf(outline).reduce((yes,[[a,b],[c,d]])=>(b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a?!yes:yes,false);
+  }
+  function holeOutline(hole,clearance=1){
+    if(hole.diameter===undefined)return rectangle(hole.a,hole.b,hole.x,hole.y);
+    const radius=hole.diameter*clearance/2;
+    return Array.from({length:32},(_,i)=>{
+      const angle=i*Math.PI/16;
+      return [hole.x+radius*Math.cos(angle),hole.y+radius*Math.sin(angle)];
+    });
+  }
+  function outlines(part){
+    return part.profile?[part.profile.outline,...part.profile.holes.map(h=>holeOutline(h))]:[rectangle(part.a,part.b)];
+  }
+  function validateProfile(part){
+    const {profile,a,b}=part;
+    if(!closed(profile,['outline','holes','pcv'])||!Array.isArray(profile.outline)||profile.outline.length<3||profile.outline.length>32
+      ||!Array.isArray(profile.holes)||profile.holes.length>12||!Array.isArray(profile.pcv)
+      ||profile.pcv.length!==profile.outline.length||Array.from(profile.pcv).some(value=>typeof value!=='boolean')){
+      invalid('Sprawdź kontur i krawędzie formatki „'+part.name+'”.');
+    }
+    const {outline,holes}=profile;
+    if(Array.from(outline).some(point=>!Array.isArray(point)||point.length!==2||!mm(point[0],0)||point[0]>a||!mm(point[1],0)||point[1]>b)
+      ||!outline.some(p=>p[0]===0)||!outline.some(p=>p[0]===a)||!outline.some(p=>p[1]===0)||!outline.some(p=>p[1]===b)){
+      invalid('Obrys „'+part.name+'” musi mieścić się w polu A × B i dotykać jego czterech boków.');
+    }
+    const sides=edgesOf(outline);
+    if(new Set(outline.map(point=>point.join(','))).size!==outline.length||sides.some(([p,q],i)=>!cross(p,q,outline[(i+2)%outline.length]))
+      ||sides.some((edge,i)=>sides.slice(i+2).some((other,j)=>!(i===0&&j===sides.length-3)&&intersects(edge,other)))){
+      invalid('Kontur „'+part.name+'” musi być prostą zamkniętą linią bez przecięć.');
+    }
+    const inner=[];
+    for(const hole of holes){
+      const rectangular=closed(hole,['x','y','a','b'])&&mm(hole.a,1)&&mm(hole.b,1);
+      const round=closed(hole,['x','y','diameter'])&&mm(hole.diameter,1);
+      if((!rectangular&&!round)||!mm(hole.x,1)||!mm(hole.y,1))invalid('Podaj pełne wymiary otworu w „'+part.name+'”.');
+      // The circumscribed margin makes the boundary check conservative for a circle.
+      const loop=holeOutline(hole,1/Math.cos(Math.PI/32)),edges=edgesOf(loop);
+      if(!loop.every(point=>inside(point,outline))||edges.some(edge=>sides.some(side=>intersects(edge,side)))
+        ||inner.some(previous=>inside(previous[0],loop)||inside(loop[0],previous)
+          ||edgesOf(previous).some(side=>edges.some(edge=>intersects(edge,side))))){
+        invalid('Otwory w „'+part.name+'” nie mogą się stykać, przecinać ani wychodzić za obrys.');
+      }
+      inner.push(loop);
+    }
+  }
+  function validateGeometry(part){
+    if(part.profile!==undefined)validateProfile(part);
+    if(part.allowance!==undefined&&!closedAllowance(part.allowance))invalid('Sprawdź naddatki formatki „'+part.name+'”.');
+  }
+  function edgeLength(part){
+    return part.profile?edgesOf(part.profile.outline).reduce((total,[[x,y],[a,b]],i)=>
+      total+(part.profile.pcv[i]?Math.hypot(a-x,b-y):0),0):0;
+  }
+
+  // Trapezoids split the finished contour into a solid face without filling holes.
+  function tiles(part){
+    const loops=outlines(part);
+    const cuts=[...new Set(loops.flatMap(loop=>loop.map(p=>p[0])))].sort((a,b)=>a-b);
+    const segments=loops.flatMap(edgesOf);
+    const crossAt=([[ax,ay],[bx,by]],x)=>ay+(x-ax)*(by-ay)/(bx-ax);
+    return cuts.slice(1).flatMap((right,i)=>{
+      const left=cuts[i],x=(left+right)/2;
+      const spans=segments.filter(([[a],[b]])=>Math.min(a,b)<x&&Math.max(a,b)>x).sort((a,b)=>crossAt(a,x)-crossAt(b,x));
+      const pieces=[];
+      for(let j=0;j+1<spans.length;j+=2){
+        const [bottom,top]=spans.slice(j,j+2);
+        pieces.push([[left,crossAt(bottom,left)],[right,crossAt(bottom,right)],[right,crossAt(top,right)],[left,crossAt(top,left)]]);
+      }
+      return pieces;
+    });
+  }
+
+  function overlap(a,b){
+    if(!dimensions.every(axis=>a[axis]<b[axis]+size(b)[axis]&&b[axis]<a[axis]+size(a)[axis]))return false;
+    if(!a.profile&&!b.profile)return true;
+    const world=part=>tiles(part).map(tile=>tile.map(point=>point.map((n,i)=>n+part[part.plane[i]])));
+    const aa=world(a),bb=world(b),range=items=>[Math.min(...items),Math.max(...items)];
+    const intersect=([l,r],[s,t])=>Math.min(r,t)-Math.max(l,s)>1e-8;
+    if(a.plane===b.plane)return aa.some(c=>bb.some(d=>[...edgesOf(c),...edgesOf(d)].every(([[x,y],[u,v]])=>{
+      if(x===u&&y===v)return true;
+      const project=points=>range(points.map(([p,q])=>(y-v)*p+(u-x)*q));
+      return intersect(project(c),project(d));
+    })));
+    const shared=[...a.plane].find(axis=>b.plane.includes(axis));
+    function segments(part,other,polygons){
+      const own=part.plane.replace(shared,''),sharedIndex=part.plane.indexOf(shared),ownIndex=1-sharedIndex;
+      const low=other[own],high=low+other.thickness;
+      return polygons.flatMap(tile=>{
+        const [start,end]=range(tile.map(p=>p[ownIndex]));
+        if(!intersect([start,end],[low,high]))return [];
+        const values=tile.filter(p=>p[ownIndex]>=low&&p[ownIndex]<=high).map(p=>p[sharedIndex]);
+        for(const [p,q] of edgesOf(tile)){
+          if(p[ownIndex]===q[ownIndex])continue;
+          for(const boundary of [low,high]){
+            const ratio=(boundary-p[ownIndex])/(q[ownIndex]-p[ownIndex]);
+            if(ratio>0&&ratio<1)values.push(p[sharedIndex]+ratio*(q[sharedIndex]-p[sharedIndex]));
+          }
+        }
+        return [range(values)];
+      });
+    }
+    const left=segments(a,b,aa),right=segments(b,a,bb);
+    return left.some(c=>right.some(d=>intersect(c,d)));
+  }
 
   function size(part){
     const {plane,a,b,thickness}=part;
@@ -27,25 +145,25 @@
   }
 
   function validate(model){
-    if(!closed(model,['id','name','category','parts','connections','operations','noWork'])||!id(model.id)||!name(model.name)){
+    if(!closed(model,['id','name','category','parts','connections','operations','noWork'],['recipe','hardware'])||!id(model.id)||!name(model.name)){
       invalid('Podaj nazwę mebla.');
     }
     if(!categories.includes(model.category))invalid('Wybierz kategorię mebla.');
     if(!Array.isArray(model.parts)||!model.parts.length||model.parts.length>100)invalid('Dodaj od 1 do 100 formatek.');
     const ids=new Set();
     for(const part of model.parts){
-      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'])
+      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'],['profile','allowance','role'])
         ||!id(part.id)||ids.has(part.id)||!name(part.name)||!id(part.materialId)||!planes.includes(part.plane)
         ||!dimensions.every(axis=>mm(part[axis],0))||![part.a,part.b,part.thickness].every(n=>mm(n,1))
         ||!['default','horizontal','vertical','none'].includes(part.grain)||!closed(part.edges,edgeKeys)
         ||!edgeKeys.every(key=>typeof part.edges[key]==='boolean'))invalid('Sprawdź dane formatki: '+(part?.name||'bez nazwy')+'.');
       ids.add(part.id);
+      validateGeometry(part);
+      if(part.role!==undefined&&!id(part.role))invalid('Sprawdź rolę formatki „'+part.name+'”.');
     }
-    const solids=model.parts.map(part=>({part,lens:size(part)}));
-    for(const [index,left] of solids.entries()){
-      const overlap=solids.slice(index+1).find(right=>dimensions.every(axis=>left.part[axis]<right.part[axis]+right.lens[axis]
-        &&right.part[axis]<left.part[axis]+left.lens[axis]));
-      if(overlap)invalid('Formatki „'+left.part.name+'” i „'+overlap.part.name+'” przecinają się.');
+    for(const [index,left] of model.parts.entries()){
+      const conflict=model.parts.slice(index+1).find(right=>overlap(left,right));
+      if(conflict)invalid('Formatki „'+left.name+'” i „'+conflict.name+'” przecinają się.');
     }
     for(const [key,endpoints] of [['connections',['from','to']],['operations',['partId']]]){
       if(!Array.isArray(model[key])||model[key].length>200)invalid('Sprawdź liczbę połączeń i czynności.');
@@ -63,7 +181,126 @@
       }
     }
     if(typeof model.noWork!=='boolean'||(model.noWork&&(model.connections.length||model.operations.length)))invalid('Sprawdź zakres robocizny.');
+    if(model.recipe!==undefined)validateRecipe(model.recipe);
+    if(model.hardware!==undefined){
+      if(!Array.isArray(model.hardware)||model.hardware.length>100)invalid('Sprawdź listę okuć.');
+      const used=new Set();
+      for(const row of model.hardware){
+        if(!closed(row,['id','partId','sku','qty'])||!id(row.id)||used.has(row.id)||!ids.has(row.partId)||!id(row.sku)
+          ||!Number.isSafeInteger(row.qty)||row.qty<1||row.qty>10000)invalid('Wskaż konkretne okucie, formatkę i liczbę sztuk.');
+        used.add(row.id);
+      }
+    }
     return model;
+  }
+
+  const allowanceEdges=['start','end','near','far'];
+  const closedAllowance=value=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length>0
+    &&Object.entries(value).every(([key,amount])=>allowanceEdges.includes(key)&&mm(amount,1));
+
+  function validateRecipe(value){
+    if(!closed(value,['kind','width','depth','height','thickness','materialId','bays','shelves','fronts','gap','pedestal'])
+      ||!Object.hasOwn(recipes,value.kind)||!id(value.materialId)||![value.width,value.depth,value.height,value.thickness].every(n=>mm(n,1))
+      ||!mm(value.bays,1)||value.bays>8||!mm(value.shelves,0)||value.shelves>12||!mm(value.fronts,0)||value.fronts>8
+      ||!mm(value.gap,0)||!mm(value.pedestal,0))invalid('Sprawdź wymiary, materiał i podziały wzorca.');
+    return value;
+  }
+
+  function generate(recipe,uid,existing=[]){
+    const {kind,width:w,depth:d,height:h,thickness:t,materialId,bays,shelves,fronts,gap,pedestal}=validateRecipe(recipe);
+    const parts=[];
+    function add(role,name,plane,x,y,z,a,b){
+      if(parts.length>=100||![a,b,t].every(n=>mm(n,1))||![x,y,z].every(n=>mm(n,0))){
+        invalid('Te wymiary nie mieszczą podziałów wzorca lub przekraczają 100 formatek.');
+      }
+      const prior=existing.find(part=>part.role===role);
+      if(prior?.profile&&(prior.a!==a||prior.b!==b))invalid('Przed zmianą wymiarów wzorca usuń kontur formatki „'+prior.name+'” albo odłącz wzorzec.');
+      parts.push({...prior,id:prior?.id||uid(),name:prior?.name||name,role,plane,x,y,z,a,b,thickness:t,materialId,
+        grain:prior?.grain||'default',edges:prior?.edges||emptyEdges()});
+    }
+    function body(width,depth,height,y,rooms,shelfCount,doors,back){
+      const clear=width-(rooms+1)*t,openHeight=height-2*t,usable=depth-(back?t:0);
+      if(clear<rooms||openHeight<1||usable<1)invalid('Brakuje miejsca na korpus i wybrane podziały.');
+      add('left','Bok lewy','yz',0,y,0,depth,height);
+      add('right','Bok prawy','yz',width-t,y,0,depth,height);
+      add('bottom','Wieniec dolny','xy',t,y,0,width-2*t,usable);
+      add('top','Wieniec górny','xy',t,y,height-t,width-2*t,usable);
+      if(back)add('back','Plecy','xz',t,y+usable,0,width-2*t,height);
+      for(let room=0;room<rooms;room++){
+        const begin=(room+1)*t+Math.floor(room*clear/rooms);
+        const end=(room+1)*t+Math.floor((room+1)*clear/rooms);
+        if(room+1<rooms)add('divider-'+room,'Przegroda '+(room+1),'yz',end,y,t,usable,openHeight);
+        const rise=openHeight-shelfCount*t;
+        if(rise<shelfCount+1)invalid('Brakuje wysokości na półki.');
+        for(let index=0;index<shelfCount;index++){
+          add('shelf-'+room+'-'+index,'Półka '+(room+1)+'.'+(index+1),'xy',begin,y,t+index*t+Math.floor((index+1)*rise/(shelfCount+1)),end-begin,usable);
+        }
+      }
+      const leaves=width-(doors+1)*gap;
+      for(let index=0;index<doors;index++){
+        const from=Math.floor(index*leaves/doors),to=Math.floor((index+1)*leaves/doors);
+        add('front-'+index,'Front '+(index+1),'xz',gap*(index+1)+from,y-t,gap,to-from,height-2*gap);
+      }
+    }
+    if(kind==='desk'||kind==='table'){
+      const y=kind==='desk'&&fronts?t:0;
+      if(d-y<=0)invalid('Brakuje miejsca na kontenerek pod blatem.');
+      if(kind==='desk'){
+        if(pedestal<=2*t||pedestal+t>=w)invalid('Podaj szerokość kontenerka, która zostawia miejsce na nogi.');
+        body(pedestal,d-y,h-t,y,1,shelves,fronts,false);
+      }else add('left','Podpora lewa','yz',0,0,0,d,h-t);
+      add('support','Podpora prawa','yz',w-t,0,0,d,h-t);
+      add('worktop','Blat','xy',0,0,h-t,w,d);
+    }else if(kind==='drawer'){
+      add('bottom','Dno szuflady','xy',0,0,0,w,d);
+      add('left','Bok lewy','yz',0,0,t,d,h-t);
+      add('right','Bok prawy','yz',w-t,0,t,d,h-t);
+      add('front','Ścianka przednia','xz',t,0,t,w-2*t,h-t);
+      add('back','Ścianka tylna','xz',t,d-t,t,w-2*t,h-t);
+    }else body(w,d-(fronts?t:0),h,fronts?t:0,bays,shelves,fronts,kind!=='bookcase');
+    return parts;
+  }
+
+  function resize(model,target){
+    const box=bounds(validate(model));
+    if(!dimensions.every(axis=>mm(target[axis],1)))invalid('Podaj nowe wymiary w pełnych milimetrach.');
+    const transform={};
+    for(const axis of dimensions){
+      const ranges=model.parts.filter(part=>!part.plane.includes(axis))
+        .map(part=>[part[axis],part[axis]+part.thickness]).sort((a,b)=>a[0]-b[0]);
+      const fixed=[];
+      for(const range of ranges){
+        const previous=fixed.at(-1);
+        if(previous&&range[0]<=previous[1])previous[1]=Math.max(previous[1],range[1]);
+        else fixed.push(range);
+      }
+      const total=fixed.reduce((sum,[a,b])=>sum+b-a,0),free=box[axis]-total;
+      if(target[axis]<total||(!free&&target[axis]!==box[axis]))invalid('Wymiar '+axis.toUpperCase()+' koliduje z grubością płyt.');
+      transform[axis]=n=>{
+        const preserved=fixed.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(n,b)-a),0);
+        return preserved+Math.round((n-preserved)*(free?(target[axis]-total)/free:1));
+      };
+    }
+    const parts=model.parts.map(part=>{
+      const [x,y,z]=dimensions.map(axis=>transform[axis](part[axis]));
+      const [aAxis,bAxis]=part.plane;
+      const convert=(axis,delta)=>transform[axis](part[axis]+delta)-transform[axis](part[axis]);
+      const a=convert(aAxis,part.a),b=convert(bAxis,part.b);
+      const next={...part,x,y,z,a,b};
+      delete next.role;
+      if(part.profile){
+        const {outline,holes,pcv}=part.profile;
+        next.profile={outline:outline.map(([i,j])=>[convert(aAxis,i),convert(bAxis,j)]),pcv:[...pcv],
+          holes:holes.map(hole=>{
+            const x1=convert(aAxis,hole.x),y1=convert(bAxis,hole.y);
+            return hole.diameter!==undefined?{x:x1,y:y1,diameter:hole.diameter}:
+              {x:x1,y:y1,a:convert(aAxis,hole.x+hole.a)-x1,b:convert(bAxis,hole.y+hole.b)-y1};
+          })};
+      }
+      return next;
+    });
+    const next={...model,parts};delete next.recipe;
+    return validate(next);
   }
 
   function bounds(model){
@@ -96,12 +333,14 @@
       if(requireMaterials&&(!catalog||Number(catalog.thicknessMm)!==part.thickness||!catalog.sheetWidthMm||!catalog.sheetHeightMm)){
         fail('STUDIO_MATERIAL_UNCONFIRMED','Sprawdź materiał i grubość formatki „'+part.name+'” w Studio mebli.');
       }
-      if(requireMaterials&&catalog.materialType!=='laminat'&&Object.values(part.edges).some(Boolean)){
+      if(requireMaterials&&catalog.materialType!=='laminat'&&(Object.values(part.edges).some(Boolean)||edgeLength(part)>0)){
         fail('STUDIO_EDGE_UNCONFIRMED','Sprawdź PCV formatki „'+part.name+'”. Obecny cennik PCV obsługuje laminat.');
       }
-      return {name:part.name,qty:1,a:part.a/10,b:part.b/10,dims:part.a+' × '+part.b+' mm',
+      const shaped=part.profile?{studioProfileKey:JSON.stringify(part.profile),studioProfilePcvMm:edgeLength(part)}:{};
+      return {...shaped,name:part.name,qty:1,a:part.a/10,b:part.b/10,dims:part.a+' × '+part.b+' mm',
         material:catalog?.name||part.materialId,materialThicknessMm:part.thickness,studioMaterialId:part.materialId,
-        studioEdges:part.edges,studioGrain:part.grain,partRoleIds:['studio.'+part.id]};
+        studioEdges:part.profile?emptyEdges():part.edges,studioGrain:part.grain,partRoleIds:['studio.'+part.id],
+        ...(part.allowance?{studioAllowance:part.allowance,cutAllowance:part.allowance}:{})};
     });
   }
 
@@ -113,6 +352,10 @@
 
   function labor(model,defs,rateTable){
     validate(model);
+    if(model.parts.some(part=>part.profile&&!model.operations.some(row=>row.partId===part.id))
+      &&!model.noWork){
+      fail('STUDIO_LABOR_UNCONFIRMED','Przypisz operację obróbki do każdej formatki z obrysem lub otworem albo potwierdź brak dodatkowych prac.');
+    }
     if(!model.noWork&&!model.connections.length&&!model.operations.length){
       fail('STUDIO_LABOR_UNCONFIRMED','Dodaj połączenie lub czynność dla „'+model.name+'” albo potwierdź brak dodatkowych prac.');
     }
@@ -135,6 +378,7 @@
     for(const part of out.parts)part.id=map.get(part.id);
     out.connections=out.connections.map(row=>({...row,id:newId(),from:map.get(row.from),to:map.get(row.to)}));
     out.operations=out.operations.map(row=>({...row,id:newId(),partId:map.get(row.partId)}));
+    if(out.hardware)out.hardware=out.hardware.map(row=>({...row,id:newId(),partId:map.get(row.partId)}));
     return out;
   }
 
@@ -146,6 +390,21 @@
     return rows;
   }
 
-  FC.studioFurniture={subtype,categories,planes,edgeKeys,isCabinet,validate,validateCabinet,validateLibrary,bounds,size,
-    toCabinet,cutParts,laborDefinitions,labor,copy};
+  function hardwareCatalog(rows){
+    const source=rows||FC.catalogStore?.getAccessories?.()||[];
+    return source.filter(item=>item&&id(item.id)&&item.active!==false&&!['inactive','hidden','archived'].includes(item.status));
+  }
+  function hardwareRows(model,rows){
+    const items=hardwareCatalog(rows);
+    return (model.hardware||[]).map(row=>{
+      const matches=items.filter(item=>item.id===row.sku);
+      if(matches.length!==1||!Number.isFinite(Number(matches[0].price))||Number(matches[0].price)<0
+        ||(Number(matches[0].price)===0&&!matches[0].priceUserEditedAt)){
+        fail('STUDIO_HARDWARE_UNCONFIRMED','Sprawdź pozycję cennika okuć „'+row.sku+'” dla „'+model.name+'”.');
+      }
+      return {row,item:matches[0]};
+    });
+  }
+  FC.studioFurniture={subtype,categories,planes,edgeKeys,recipes,isCabinet,validate,validateCabinet,validateLibrary,bounds,size,
+    toCabinet,cutParts,laborDefinitions,labor,copy,outlines,tiles,generate,resize,overlap,validateGeometry,hardwareCatalog,hardwareRows};
 })(typeof window!=='undefined'?window:globalThis);

@@ -10,6 +10,10 @@ Pierwszy zakres produkcyjny używa osobnych płyt prostokątnych w trzech płasz
 
 Pełny kreator z prezentacji rozwija dalej adaptery istniejących wzorców, komory z więzami, operacje geometryczne, skosy i kształty nieregularne. Potwierdzenie ich technologii pozostaje warunkiem produkcji. Bieżące wyniki i dowody są w CURRENT_STATE.md.
 
+## 10.12.2026 — rozszerzenie Studio bez CNC
+
+Rozszerzenie obejmuje edycję graficzną, wzorce z przeliczaniem formatek, zespoły z biblioteki, kontury i otwory, naddatki oraz dokumentację warsztatową PDF. Właściciel wyłączył CNC. Przy kopiowaniu zwykłej szafki źródłem formatek jest obecny generator. Automatyczne przenoszenie geometrii montażowej i reguł okuć wszystkich typów wymaga potwierdzonych adapterów.
+
 ## Decyzje
 
 1. Kreator nietypowego korpusu ma być dostępny w WYWIADZIE przy dodawaniu szafki, obok obecnych wyborów typu dolna, górna, moduł i zestaw.

@@ -206,6 +206,41 @@ async function main(){
  assert.equal(f.programDefaults.writeStudioFurniture([book]).studioFurniture[0].id,'desk');
  assert.equal(f.programDefaults.reset().studioFurniture[0].parts.length,3);
  count++;
+ const profile={outline:[[0,0],[1200,0],[1200,400],[1000,600],[0,600]],
+  holes:[{x:100,y:100,a:300,b:200},{x:800,y:250,diameter:60}],pcv:[false,false,true,false,false]};
+ const shaped={...worktop,profile,allowance:{start:10,end:15,near:3}};
+ const sample={...book,parts:[shaped,...book.parts.slice(1)]};
+ assert.equal(studio.validate(sample),sample);
+ assert.equal(studio.overlap(shaped,{...worktop,id:'inside-cutout',x:200,y:120,a:100,b:100}),false);
+ assert.equal(studio.overlap(shaped,{...worktop,id:'inside-slope',x:1170,y:550,a:25,b:20}),false);
+ assert.equal(studio.overlap(shaped,{...worktop,id:'overlap-slope',x:1140,y:430,a:40,b:50}),true);
+ assert.equal(studio.overlap(shaped,{...worktop,plane:'xz',x:120,y:150,z:700,a:200,b:100}),false);
+ assert.equal(studio.overlap(shaped,{...worktop,plane:'xz',x:90,y:150,z:700,a:200,b:100}),true);
+ assert.throws(()=>studio.validate({...sample,parts:[{...shaped,profile:{...profile,holes:[{x:1195,y:1,a:10,b:10}]}},...book.parts.slice(1)]}),/Otwory|Otwór/);
+ const panel=studio.cutParts(sample)[0];
+ assert.ok(Math.abs(f.materialEdgeStore.edgingMetersForPart(panel,panel.studioEdges)-Math.sqrt(.08))<1e-10);
+ assert.equal(panel.cutAllowance.end,15);
+ const resized=studio.resize(sample,{x:1600,y:600,z:850});
+ assert.equal(resized.parts[0].a,1600);
+ assert.equal(resized.parts[0].thickness,18);
+ assert.equal(resized.parts[0].id,'blat');
+ assert.equal(resized.parts[1].b,832);
+ assert.equal(resized.parts.at(-1).x,1582);
+ assert.equal(resized.parts[0].profile.holes[1].diameter,60);
+ const params={kind:'bookcase',width:1800,depth:350,height:2100,thickness:18,materialId:material.id,bays:3,shelves:2,fronts:0,gap:0,pedestal:0};
+ for(const kind of Object.keys(studio.recipes)){
+  const recipe={...params,kind,pedestal:400,fronts:['table','drawer','bookcase'].includes(kind)?0:2};
+  const pieces=studio.generate(recipe,()=> 'generated-'+(++id));
+  assert.equal(studio.validate({...book,parts:pieces,connections:[],recipe}).parts.length,pieces.length);
+  assert.deepEqual(clone(studio.bounds({parts:pieces})),{x:recipe.width,y:recipe.depth,z:recipe.height});
+ }
+ const assigned={...sample,hardware:[{id:'fit1',partId:'blat',sku:'test-hw',qty:2}]};
+ const hw={id:'test-hw',status:'active',price:12,hardwareUnit:'szt.'};
+ assert.equal(studio.hardwareRows(assigned,[hw])[0].row.qty,2);
+ assert.throws(()=>studio.hardwareRows(assigned,[{...hw,status:'inactive'}]),{code:'STUDIO_HARDWARE_UNCONFIRMED'});
+ const assignedCopy=studio.copy(assigned,()=> 'copy-'+(++id));
+ assert.equal(assignedCopy.hardware[0].partId,assignedCopy.parts[0].id);
+ count++;
  console.log('material-catalog-authority smoke: '+count+'/'+count+' PASS');
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main};

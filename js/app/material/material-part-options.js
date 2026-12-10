@@ -265,7 +265,7 @@
       if(!row||row.name!==part.material||Number(row.thicknessMm)!==part.materialThicknessMm||!row.sheetWidthMm||!row.sheetHeightMm){
         throw Object.assign(Error('Sprawdź materiał i grubość formatki „'+part.name+'” w Studio mebli.'),{code:'STUDIO_MATERIAL_UNCONFIRMED'});
       }
-      if(row.materialType!=='laminat'&&Object.values(part.studioEdges).some(Boolean)){
+      if(row.materialType!=='laminat'&&(Object.values(part.studioEdges).some(Boolean)||part.studioProfilePcvMm>0)){
         throw Object.assign(Error('Sprawdź PCV formatki „'+part.name+'”. Obecny cennik PCV obsługuje laminat.'),{code:'STUDIO_EDGE_UNCONFIRMED'});
       }
     }
