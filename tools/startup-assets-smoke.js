@@ -64,6 +64,17 @@ async function scriptCases(){
  assert.deepEqual(warmed.w.evalLog,['held.js','one.js','two.js','rozrys-print-layout.js','three.js']);
  assert.equal(requests.length,5,'No duplicate supplemental fetch');
  console.log('PASS background warm-up starts without a click and early navigation shares the same ordered load');
+ const fetched=[],graphics=fixture(async url=>{
+  const file=new URL(url).pathname.split('/').at(-1);fetched.push(file);return new Response('window.evalLog.push('+JSON.stringify(file)+')');
+ });
+ const presentation=['equipment','scene','preview'].map(name=>({src:'js/app/ui/drawing-3d-'+name+'.js',group:'tabs-quote-wycena'}));
+ await graphics.loader.start([...manifest,...presentation]);
+ assert.deepEqual(fetched,['held.js'],'3D leaves the startup barrier');
+ graphics.w.FC.presentationFeatures.warm();await graphics.advance(0);await graphics.advance(32);
+ await graphics.w.FC.presentationFeatures.prepare();
+ assert.deepEqual(graphics.w.evalLog,['held.js',...presentation.map(p=>p.src.split('/').at(-1))]);
+ assert.equal(fetched.length,4,'Entering 3D must reuse the scheduled modules');
+ console.log('PASS 3D loads after Start in original order without a duplicate download');
 }
 async function styleCases(){
  for(const succeeds of [false,true]){

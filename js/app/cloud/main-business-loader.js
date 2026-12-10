@@ -76,9 +76,15 @@
     }
     function background(manifest){
       let pending,urgent=false,index=0;
-      const yieldToUi=()=>new Promise(resolve=>setTimeout(resolve,0));
+      let wake;
+      const yieldToUi=()=>new Promise(resolve=>{
+        const idle=typeof window.requestIdleCallback==='function';
+        const finish=()=>{wake=null;resolve();};
+        const timer=idle?window.requestIdleCallback(finish,{timeout:250}):setTimeout(finish,32);
+        wake=()=>{if(idle)window.cancelIdleCallback(timer);else clearTimeout(timer);finish();};
+      });
       function prepare(prioritize=true){
-        if(prioritize)urgent=true;
+        if(prioritize){urgent=true;wake?.();}
         if(index===manifest.length)return;
         return pending||=(async()=>{
           while(index<manifest.length){
@@ -97,9 +103,12 @@
           restored=JSON.parse(window.sessionStorage.getItem(restoreKey)||'null')?.uiState;
         }catch(_){}
         const needsFeatures=[restored,view].some(state=>['magazyn','rozrys','wycena'].includes(state?.activeTab)||state?.workMode==='workshopServices');
-        const supplemental=entry=>!needsFeatures&&(entry.group==='optimizer-and-stock'||entry.src.split('?')[0]==='js/app/rozrys/rozrys-print-layout.js');
+        const path=entry=>entry.src.split('?')[0];
+        const supplemental=entry=>!needsFeatures&&(entry.group==='optimizer-and-stock'||path(entry)==='js/app/rozrys/rozrys-print-layout.js');
+        const three=entry=>/^js\/app\/ui\/drawing-3d-(equipment|scene|preview)\.js$/.test(path(entry));
         FC.businessFeatures=background(manifest.filter(supplemental));
-        await batch(manifest.filter(entry=>!supplemental(entry)));
+        FC.presentationFeatures=background(manifest.filter(three));
+        await batch(manifest.filter(entry=>!supplemental(entry)&&!three(entry)));
       },
       abort(){aborted=true;controller.abort();}
     };

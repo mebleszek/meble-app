@@ -245,7 +245,7 @@
     try{
       startupStage='preparing-source';
       await FC.applicationStartup?.beforeBusiness({...syncContext(undefined,existingCopyOnly),restoreCloudCopy:!!restoreOwner});
-      if(started){await FC.applicationStartup?.start(syncContext(undefined,existingCopyOnly));showBusiness(true);FC.businessFeatures?.warm();FC.applicationStartup?.connectAfterLocalStart?.();return;}
+      if(started){await FC.applicationStartup?.start(syncContext(undefined,existingCopyOnly));showBusiness(true);FC.businessFeatures?.warm();FC.designTools?.warm();FC.applicationStartup?.connectAfterLocalStart?.();return;}
       const template=el('business-template'),fragment=template.content.cloneNode(true);
       const manifest=Array.from(fragment.querySelectorAll('script[src]'),node=>({src:node.getAttribute('src'),group:node.getAttribute('data-load-group')}));
       fragment.querySelectorAll('script').forEach(node=>node.remove());
@@ -270,7 +270,7 @@
       assert();if(window.__APP_STARTED__!==true)throw Error('AUTH_STARTUP_UNCONFIRMED');
       startupStage='starting-local-first';
       await FC.applicationStartup?.start(syncContext(initialIdentity&&!existingCopyOnly?()=>renewStartupLease(initialIdentity,localEpoch):null,existingCopyOnly));
-      assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);FC.businessFeatures?.warm();
+      assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);FC.businessFeatures?.warm();FC.designTools?.warm();
       FC.applicationStartup?.connectAfterLocalStart?.();
     }catch(error){starting=false;throw error;}
   }

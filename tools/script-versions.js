@@ -8,7 +8,7 @@ const versions = Object.freeze({
   "js/app/cabinet/studio-furniture-parametric.js":"20261210_studio_interiors_v1",
   "js/app/ui/studio-furniture-tools.js":"20261210_studio_interiors_v1",
   "js/app/cabinet/studio-furniture.js":"20261210_studio_interiors_v1",
-  "js/app/ui/studio-furniture-view.js":"20261210_studio_interiors_v1",
+  "js/app/ui/studio-furniture-view.js":"20261210_design_tools_v1",
   "js/tabs/wywiad.js":"20261209_studio_m01_v1",
   "js/app/cabinet/cabinet-handles.js":"20261209_uz819_bulk_v1",
   "js/app/ui/drawing-handle-controls.js":"20261208_hexa_uz819_v1",
@@ -18,7 +18,7 @@ const versions = Object.freeze({
   "js/app/settings/business-costs-store.js":"20261206_finance_from_quote_v1",
   "js/app/wycena/wycena-tab-preview.js":"20261206_finance_from_quote_v1",
   "js/app/cabinet/oven-module-view.js":"20261208_agd_realistic_dimensions_v1",
-  "js/app/ui/data-settings-cabinet-appearance-view.js":"20261208_hexa_uz819_v1",
+  "js/app/ui/data-settings-cabinet-appearance-view.js":"20261210_design_tools_v1",
   "js/app/ui/cabinet-appearance-svg.js":"20261208_hexa_uz819_v1",
   "js/app/cabinet/cabinet-appearance.js":"20261209_uz819_bulk_v1",
   "js/app/cabinet/oven-module.js":"20261201_cabinet_patterns_v1",
@@ -33,13 +33,14 @@ const versions = Object.freeze({
   "js/app/ui/drawing-storage.js":"20261207_countertop_workflow_v1",
   "js/app/ui/drawing-canvas.js":"20261210_studio_editor_v1",
   "js/app/ui/drawing-3d-equipment.js":"20261208_agd_realistic_dimensions_v1",
-  "js/app/ui/drawing-3d-scene.js":"20261210_studio_editor_v1",
-  "js/app/ui/drawing-3d-preview.js":"20261210_studio_editor_v1",
+  "js/app/ui/drawing-3d-scene.js":"20261210_design_tools_v1",
+  "js/app/ui/design-tools-loader.js":"20261210_design_tools_v1",
+  "js/app/ui/drawing-3d-preview.js":"20261210_design_tools_v1",
   "js/app/ui/drawing-mobile.js":"20261207_countertop_workflow_v1",
-  "js/app/ui/drawing-editor-controls.js":"20261208_agd_realistic_dimensions_v1",
+  "js/app/ui/drawing-editor-controls.js":"20261210_design_tools_v1",
   "js/app/ui/drawing-surface-fixtures.js":"20261208_agd_realistic_dimensions_v1",
   "js/app/ui/drawing-surface-controls.js":"20261208_agd_realistic_dimensions_v1",
-  "js/tabs/drawing-editor.js":"20261208_hexa_uz819_v1",
+  "js/tabs/drawing-editor.js":"20261210_design_tools_v1",
   "js/tabs/rysunek.js":"20261127_drawing_mobile_v1",
   "js/app/catalog/hardware-technical-read-snapshot.js":"20261125_quote_preparation_v1",
   "js/app/cabinet/cabinet-modal-standing.js":"20261125_quote_preparation_v1",
@@ -129,7 +130,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-tab-selection-render.js":"20261107_delivery_services_v1",
   "js/app/wycena/wycena-tab-selection-bridge.js":"20261107_delivery_services_v1",
   "js/app/wycena/wycena-tab-manual-labor.js":"20261115_e1_durable_settings_v1",
-  "js/app/wycena/wycena-work-plan-view.js":"20261129_realization_pricing_v2",
+  "js/app/wycena/wycena-work-plan-view.js":"20261210_design_tools_v2",
   "js/app/pricing/realization-quote.js":"20261208_countertop_installation_v1",
   "js/app/pricing/labor-work-plan.js":"20261129_realization_pricing_v1",
   "js/tabs/czynnosci.js":"20261129_realization_pricing_v2",
@@ -183,7 +184,7 @@ const versions = Object.freeze({
   "js/app/material/price-modal-item-form.js":"20261129_surface_materials_v1",
   "js/app/material/price-modal-list.js":"20261108_material_catalog_authority_v1",
   "js/app/cabinet/cabinet-cutlist.js": "20261209_studio_m01_v1",
-  "js/app/project/project-export-contract.js":"20261209_studio_m01_v1",
+  "js/app/project/project-export-contract.js":"20261210_design_tools_v1",
   "js/app/cabinet/cabinet-hardware-requirements.js":"20261208_hexa_uz819_v1",
   "js/app/pricing/work-quantity-prepared.js":"20261126_shared_quantities_v1",
   "js/app/pricing/work-quantity-facts.js":"20261210_studio_interiors_v1",
@@ -211,7 +212,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-tab-shell.js":"20261203_drawing_install_docs_v1"
 });
 const authVersions=Object.freeze({
-  "js/app/cloud/main-business-loader.js":"20261205_startup_workspace_v1",
+  "js/app/cloud/main-business-loader.js":"20261210_design_tools_v1",
   "js/app/cloud/application-release.js":"20261121_p0b_signed_release_v1",
   "js/app/cloud/application-sync-actions.js":"20261118_room_quote_v1",
   "js/app/cloud/auth-access-gate.js": "20261113_incremental_access_v3",
@@ -219,7 +220,7 @@ const authVersions=Object.freeze({
   "js/app/cloud/offline-shell.js": "20261205_startup_workspace_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
   "js/app/cloud/application-bootstrap.js":"20261209_studio_m01_v1",
-  "js/main-login.js":"20261206_cloud_copy_recovery_v1"
+  "js/main-login.js":"20261210_design_tools_v1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

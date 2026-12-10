@@ -1,0 +1,108 @@
+(function(root){
+  'use strict';
+  const FC=root.FC=root.FC||{};
+  const intersects=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.d&&b.y<a.y+a.d;
+  const mm=(n,min=1)=>Number.isInteger(n)&&n>=min&&n<=20000;
+  function pack(vehicle,groups){
+    const {w,d,h,doorW,doorH,doorX,wheels}=vehicle;
+    if(![w,d,h,doorW,doorH].every(n=>mm(n))||!mm(doorX,0)||doorW+doorX>w||doorH>h)throw Error('Sprawdź wymiary wnętrza i otworu drzwiowego.');
+    if(!Array.isArray(wheels)||wheels.length>2||wheels.some(o=>![o.w,o.d,o.h].every(n=>mm(n))||!mm(o.x,0)||!mm(o.y,0)||o.x+o.w>w||o.y+o.d>d||o.h>h))throw Error('Sprawdź położenie i wymiary nadkoli.');
+    if(!groups.length||groups.some(row=>!row.name.trim()||![row.w,row.d,row.h,row.qty].every(n=>mm(n))||row.qty>80)
+      ||groups.reduce((sum,row)=>sum+row.qty,0)>80)throw Error('Wpisz poprawne wymiary i liczbę sztuk lub paczek (maksymalnie 80).');
+    const trips=[],unloaded=[];
+    const units=groups.flatMap((row,index)=>Array.from({length:row.qty},(_,unit)=>({...row,id:`${index}-${unit}`,
+      label:row.qty>1?`${row.name} ${unit+1}`:row.name}))).sort((a,b)=>b.d*b.w-a.d*a.w||b.h-a.h);
+    function find(row,trip){
+      const orientations=[[row.w,row.d],...(row.rotate&&row.w!==row.d?[[row.d,row.w]]:[])];
+      const blocks=[...wheels,...trip];
+      for(const [width,length] of orientations){
+        if(width>doorW||row.h>doorH||length>d)continue;
+        const xs=[...new Set([doorX,doorX+doorW-width,...blocks.flatMap(o=>[o.x-width,o.x+o.w])])];
+        const ys=[...new Set([d-length,0,...blocks.map(o=>o.y-length)])].sort((a,b)=>b-a);
+        for(const y of ys)for(const x of xs){
+          if(x<doorX||x+width>doorX+doorW||y<0||y+length>d)continue;
+          // A straight route from the door has to stay free for the full initial footprint.
+          const route={x,y:0,w:width,d:y+length};
+          if(!blocks.some(o=>intersects(route,o)))return {...row,x,y,w:width,d:length};
+        }
+      }
+      return null;
+    }
+    for(const row of units){
+      const existing=trips.find(trip=>{const place=find(row,trip);if(!place)return false;trip.push(place);return true;});
+      if(existing)continue;
+      const place=find(row,[]);
+      if(place)trips.push([place]);
+      else unloaded.push({label:row.label,reason:row.h>doorH?'Wyższa niż otwór drzwiowy':'Wymiary, przewężenie drzwi lub nadkola blokują przejazd w wybranych orientacjach'});
+    }
+    return {trips,unloaded};
+  }
+
+  function open({selection}={}){
+    const {node,field}=FC.drawingEditorControls;
+    const content=node('div',{class:'panel-box-form'}),scroll=node('div',{class:'panel-box-form__scroll'}),settings=node('form',{class:'studio-grid'});
+    const rows=node('div'),result=node('div',{role:'status'}),actions=node('div',{class:'panel-box-form__footer'});
+    const dimensions=[['w','Szerokość wnętrza'],['d','Długość wnętrza'],['h','Wysokość wnętrza'],['doorW','Szerokość tylnych drzwi'],['doorH','Wysokość tylnych drzwi'],['doorX','Lewa krawędź drzwi od lewej ściany auta']];
+    for(const [key,label] of dimensions)field(settings,label,key,key==='doorX'?0:'',key==='doorX'?0:1);
+    for(const side of ['lewe','prawe']){
+      const box=node('fieldset',{class:'studio-grid'});box.append(node('legend',{},'Nadkole '+side));
+      for(const [key,label] of [['w','Wystaje od boku'],['d','Długość'],['h','Wysokość'],['y','Od tylnych drzwi']])field(box,label,side+key,0,0);
+      settings.append(box);
+    }
+    const addRow=(initial={})=>{
+      const row=node('fieldset',{class:'studio-grid'});row.append(node('legend',{},'Sztuka albo paczka w folii'));
+      const name=node('input',{type:'text',name:'name','aria-label':'Nazwa',placeholder:'Np. paczka boków',maxlength:100});name.value=initial.name||'';row.append(name);
+      for(const [key,label] of [['w','Szerokość'],['d','Długość'],['h','Wysokość po owinięciu']])field(row,label,key,initial[key]||'',1);
+      const qty=node('input',{type:'number',name:'qty',min:1,max:80,'aria-label':'Liczba takich sztuk lub paczek'});qty.value=1;
+      const quantity=node('label',{},'Liczba sztuk lub paczek');quantity.append(qty);
+      const rotate=node('input',{type:'checkbox',name:'rotate'}),rotation=node('label',{},'Można obrócić na podłodze o 90°');rotation.append(rotate);
+      const remove=node('button',{type:'button',class:'btn'},'Usuń');remove.onclick=()=>row.remove();
+      row.append(quantity,rotation,remove);rows.append(row);
+    };
+    const fromProject=node('button',{type:'button',class:'btn'},'Dodaj złożone korpusy z wyceny');
+    fromProject.onclick=()=>{
+      const entries=FC.wycenaCoreSource.selectedCabinets(selection?.selectedRooms||[]);
+      if(!entries.length){result.textContent='W bieżącym zakresie wyceny nie ma korpusów.';return;}
+      for(const {cabinet:c,roomLabel} of entries)addRow({name:`${roomLabel} · ${c.studioFurniture?.name||c.subType}`,w:Math.round(c.width*10),d:Math.round(c.depth*10),h:Math.round(c.height*10)});
+      fromProject.disabled=true;
+    };
+    const add=node('button',{type:'button',class:'btn'},'Dodaj sztukę lub paczkę');add.onclick=()=>addRow();
+    const simulate=node('button',{type:'button',class:'btn btn-success'},'Sprawdź załadunek');
+    simulate.onclick=()=>{
+      result.replaceChildren();
+      try{
+        const values=new FormData(settings),read=key=>Number(values.get(key));
+        const vehicle=Object.fromEntries(dimensions.map(([key])=>[key,read(key)]));
+        vehicle.wheels=['lewe','prawe'].flatMap(side=>{
+          const [w,d,h,y]=['w','d','h','y'].map(key=>read(side+key));
+          return w||d||h||y?[{w,d,h,y,x:side==='lewe'?0:vehicle.w-w}]:[];
+        });
+        const units=[...rows.children].map(element=>Object.fromEntries([...element.querySelectorAll('input')].map(e=>[e.name,e.type==='checkbox'?e.checked:e.type==='number'?Number(e.value):e.value])));
+        const output=pack(vehicle,units);
+        result.append(node('h3',{},'Kursy z rozmieszczeniem · '+output.trips.length));
+        for(const [i,trip] of output.trips.entries()){
+          const group=node('details',{});group.open=i===0;group.append(node('summary',{},`Kurs ${i+1} · ${trip.length} szt.`));
+          group.append(plan(vehicle,trip),...trip.map((item,k)=>node('p',{},`${k+1}. ${item.label} · X ${item.x}, Y ${item.y} mm`)));
+          result.append(group);
+        }
+        if(output.unloaded.length)result.append(node('h3',{},'Sztuki bez przydziału'),...output.unloaded.map(x=>node('p',{},`${x.label} · ${x.reason}`)));
+      }catch(error){result.textContent=error.message;}
+    };
+    scroll.append(node('p',{},'Podaj wymiary gotowej paczki w folii lub pojedynczego elementu. Układ jest liczony na podłodze, bez piętrowania. Sprawdź osobno udźwig i mocowanie.'),settings,fromProject,add,rows,result);
+    actions.append(simulate);content.append(scroll,actions);
+    FC.panelBox.open({title:'Symulator załadunku',contentNode:content,boxClass:'panel-box--rozrys'});
+  }
+
+  function plan(vehicle,trip){
+    const add=tag=>root.document.createElementNS('http://www.w3.org/2000/svg',tag),svg=add('svg');
+    svg.setAttribute('viewBox',`-25 -25 ${vehicle.w+50} ${vehicle.d+50}`);svg.setAttribute('width','100%');svg.setAttribute('height','250');
+    svg.setAttribute('aria-label','Rzut auta od tylnych drzwi');
+    const box=(item,fill)=>{const rect=add('rect');for(const [k,v] of Object.entries({x:item.x,y:item.y,width:item.w,height:item.d,fill,stroke:'#21494b','stroke-width':12}))rect.setAttribute(k,v);svg.append(rect);};
+    box({x:0,y:0,w:vehicle.w,d:vehicle.d},'#f0f3f5');
+    for(const wheel of vehicle.wheels)box(wheel,'#516873');
+    for(const item of trip)box(item,'#91d5c6');
+    box({x:vehicle.doorX,y:-14,w:vehicle.doorW,d:14},'#f0ae59');
+    return svg;
+  }
+  FC.deliverySimulator={open,pack};
+})(window);

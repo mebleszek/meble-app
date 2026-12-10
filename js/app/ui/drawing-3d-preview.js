@@ -29,20 +29,39 @@
   const vertexSource=`
     attribute vec3 position;
     attribute vec3 color;
+    attribute vec2 finish;
     uniform vec3 eye, right, up, forward;
     uniform vec4 projection;
     varying vec3 tint;
+    varying vec3 surface;
+    varying vec2 effect;
     void main() {
       vec3 point = position - eye;
       float depth = dot(point, forward);
       gl_Position = vec4(dot(point, right) * projection.x, dot(point, up) * projection.y,
         depth * projection.z + projection.w, depth);
       tint = color;
+      surface = position * 0.001;
+      effect = finish;
     }`;
   const fragmentSource=`
     precision mediump float;
     varying vec3 tint;
-    void main() { gl_FragColor = vec4(tint, 1.0); }`;
+    varying vec3 surface;
+    varying vec2 effect;
+    uniform float appearance;
+    void main() {
+      vec3 color = tint;
+      if (appearance > .5) {
+        float band = surface.x * 47.0 + surface.z * 36.0 + sin(surface.y * 8.0) * .17;
+        float pores = sin(band * 5.1 + sin(surface.y * 16.0) * .22);
+        float grain = 1.0 + (sin(band) * .048 + pores * .014) * effect.x;
+        color = tint * grain;
+        if (appearance > 1.5) color = mix(color * vec3(.43,.48,.62), vec3(.98,.77,.41), effect.y * .92);
+        else color = color * vec3(1.02,1.01,.98);
+      }
+      gl_FragColor = vec4(color, 1.0);
+    }`;
 
   function program(gl){
     const result=gl.createProgram();
@@ -63,8 +82,8 @@
     const pipeline=program(gl);
     if(!pipeline)return null;
     gl.useProgram(pipeline);
-    const position=gl.getAttribLocation(pipeline,'position'),color=gl.getAttribLocation(pipeline,'color');
-    const uniforms=Object.fromEntries(['eye','right','up','forward','projection'].map(key=>[key,gl.getUniformLocation(pipeline,key)]));
+    const position=gl.getAttribLocation(pipeline,'position'),color=gl.getAttribLocation(pipeline,'color'),finish=gl.getAttribLocation(pipeline,'finish');
+    const uniforms=Object.fromEntries(['eye','right','up','forward','projection','appearance'].map(key=>[key,gl.getUniformLocation(pipeline,key)]));
     function upload(mesh){
       const buffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -72,6 +91,11 @@
       return {buffer,count:mesh.length/6};
     }
     const model=upload(scene.mesh), walls=scene.wallMeshes.map(w=>({...w,...upload(w.mesh)}));
+    const finishBuffer=gl.createBuffer(),finishData=new Float32Array(model.count*2);
+    for(const {start,end,grain,led} of scene.marks||[])for(let i=start/6;i<end/6;i++){
+      finishData[i*2]=Number(!!grain);finishData[i*2+1]=Number(!!led);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.bufferData(gl.ARRAY_BUFFER,finishData,gl.STATIC_DRAW);
     gl.enable(gl.DEPTH_TEST);
     gl.enableVertexAttribArray(position);
     gl.enableVertexAttribArray(color);
@@ -81,18 +105,22 @@
       gl.vertexAttribPointer(color,3,gl.FLOAT,false,24,12);
       gl.drawArrays(gl.TRIANGLES,0,count);
     }
-    function draw({eye,right,up,forward,focal,aspect}){
+    function draw({eye,right,up,forward,focal,aspect},style=0){
       const near=Math.max(1,scene.span/400),far=scene.span*20;
       gl.viewport(0,0,canvas.width,canvas.height);
-      gl.clearColor(.94,.96,.96,1);
+      gl.clearColor(...(style===2?[.16,.19,.25,1]:[.94,.96,.96,1]));
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       for(const [name,value] of Object.entries({eye,right,up,forward}))gl.uniform3fv(uniforms[name],value);
       gl.uniform4f(uniforms.projection,focal/aspect,focal,(far+near)/(far-near),-2*far*near/(far-near));
+      gl.uniform1f(uniforms.appearance,style);
+      gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.enableVertexAttribArray(finish);gl.vertexAttribPointer(finish,2,gl.FLOAT,false,0,0);
       drawBatch(model);
+      gl.disableVertexAttribArray(finish);gl.vertexAttrib2f(finish,0,0);
       for(const wall of walls)if(dot(sub(eye,wall.origin),wall.normal)>0)drawBatch(wall);
     }
-    return {draw,dispose(){
+    return {draw,replace(mesh){gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));},dispose(){
       for(const {buffer} of [model,...walls])gl.deleteBuffer(buffer);
+      gl.deleteBuffer(finishBuffer);
       gl.deleteProgram(pipeline);
     }};
   }
@@ -135,7 +163,41 @@
     const panning=()=>panToggle.getAttribute('aria-pressed')==='true';
     panToggle.setAttribute('aria-pressed','false');
     section.append(canvas,tools,help);
-    let raf=0;
+    let raf=0,style=0,capture=null,mode='',disposed=false,ar;
+    if(!isolated){
+      const optionsBox=node('div',{class:'drawing-3d-special'});optionsBox.hidden=true;section.append(optionsBox);
+      const toggleMotion=makeButton('Otwieranie',()=>setMode(mode==='motion'?'':'motion'));
+      const togglePresent=makeButton('Wizualizacja',()=>setMode(mode==='present'?'':'present'));
+      const changeControls=()=>{
+        toggleMotion.setAttribute('aria-pressed',String(mode==='motion'));
+        togglePresent.setAttribute('aria-pressed',String(mode==='present'));
+      };
+      function setMode(next){
+        mode=next;changeControls();painter?.replace(scene.mesh);style=next==='present'?1:0;frame();
+        optionsBox.replaceChildren();optionsBox.hidden=!mode;if(!mode)return;
+        if(mode==='motion'){
+          optionsBox.append(node('p',{role:'status'},'Przygotowanie podglądu otwierania…'));
+          void FC.designTools.prepare('motion').then(api=>{
+            if(mode==='motion'&&!disposed)optionsBox.replaceChildren(api.controls(scene,options,mesh=>{painter?.replace(mesh);frame();}));
+          }).catch(()=>{if(mode==='motion'&&!disposed)optionsBox.textContent='Podgląd otwierania jest chwilowo niedostępny.';});
+          return;
+        }
+        const night=node('button',{type:'button','aria-pressed':'false'},'Tryb nocny');
+        night.onclick=()=>{style=style===2?1:2;night.setAttribute('aria-pressed',String(style===2));frame();};
+        const screenshot=node('button',{type:'button'},'Zapisz obraz');
+        screenshot.onclick=()=>{capture=()=>canvas.toBlob(blob=>{
+          if(!blob)return;
+          const link=node('a',{download:'Meble-App-wizualizacja.png',href:URL.createObjectURL(blob)});link.click();root.setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+        },'image/png');frame();};
+        optionsBox.append(night,screenshot,node('p',{},'Kolor i faktura poglądowe.'));
+        void FC.designTools.prepare('ar').then(api=>{
+          if(mode!=='present'||disposed)return;
+          ar??=api.create(scene);
+          optionsBox.append(ar.controls());
+        }).catch(()=>{});
+      }
+      changeControls();
+    }
     const focal=1.8;
     const basis=()=>{
       const sin=Math.sin(pose.yaw),cos=Math.cos(pose.yaw),sp=Math.sin(pose.pitch),cp=Math.cos(pose.pitch);
@@ -152,7 +214,8 @@
         const ratio=Math.min(2,root.devicePixelRatio||1),width=Math.round(canvas.clientWidth*ratio),height=Math.round(canvas.clientHeight*ratio);
         if(!painter||!width||!height)return;
         if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-        painter.draw(camera(width/height));
+        painter.draw(camera(width/height),style);
+        if(capture){const finish=capture;capture=null;finish();}
       });
     }
     function zoom(amount){pose.zoom=clamp(pose.zoom*amount,.45,4);frame();}
@@ -216,6 +279,7 @@
     observer.observe(canvas);
     frame();
     return {dispose(){
+      disposed=true;ar?.dispose();
       observer.disconnect();root.cancelAnimationFrame(raf);
       painter?.dispose();section.remove();
       gl.getExtension('WEBGL_lose_context')?.loseContext();

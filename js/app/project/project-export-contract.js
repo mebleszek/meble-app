@@ -162,6 +162,9 @@
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3]),mirrored:boolean},
       ['cabinetId','wallId','along','inset','elevation','rotation'])),
     obstacles:array(obstacle),surfaces:array(surface),
+    survey:shape({readings:array(shape({id:ident,wallId:wallMeasure,kind:oneOf(['width','floor','ceiling','offset','side-a','side-b','diagonal','utility']),
+      along:wallOffset,depth:wallOffset,height:wallOffset,value:millimeters,source:oneOf(['manual','laser']),note:text},
+      ['id','wallId','kind','along','depth','height','value','source','note'])),revisions:array(wallMeasure)},['readings','revisions']),
     handleLayouts:dict(shape({orientation:oneOf(['horizontal','vertical']),hinges:dict(oneOf(['top','bottom','left','right'])),overrides:dict(shape({
       center:(v,p)=>positive(number(v,p),p),series:oneOf(['hexa','uz']),orientation:oneOf(['horizontal','vertical']),
       sku:ident,topology:text,edge:oneOf(['top','bottom','left','right','center'])
@@ -393,6 +396,13 @@
   function checkDrawingReferences(value,cabinets,p,sets){
     for(const key of Object.keys(value.handleLayouts||{}))if(!cabinets.has(key)&&!sets.has(key))fail('EXPORT_INVALID_REFERENCE',p);
     const walls=new Set(value.walls.map(wall=>wall.id));
+    if(value.survey){
+      const {readings,revisions}=value.survey;
+      if(readings.length>160||revisions.length>160||revisions.some((n,i)=>n<=0||n>readings.length||i&&n<=revisions[i-1]))bad(p+'.survey');
+      if(readings.some(r=>!walls.has(r.wallId)||r.note.length>160||[r.along,r.depth,r.height,Math.abs(r.value)].some(n=>n>99999)||r.value===0&&['width','side-a','side-b','diagonal'].includes(r.kind)
+        ||r.kind!=='offset'&&r.value<0))bad(p+'.survey');
+      unique(readings.map(row=>row.id),p+'.survey');
+    }
     if(!walls.size&&value.finish&&!value.placements.length&&!value.obstacles?.length&&!value.surfaces?.length)return;
     if(!walls.has(1)||walls.size!==value.walls.length)fail('EXPORT_INVALID_REFERENCE',p);
     if(!Number.isSafeInteger(value.walls.reduce((length,wall)=>length+wall.length,0)))bad(p);
