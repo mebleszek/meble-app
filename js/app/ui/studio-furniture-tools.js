@@ -101,14 +101,19 @@
     box.append(make('summary','Dodaj mebel z biblioteki do zespołu'));
     const fields=make('div','','studio-grid'),rows=library();
     const position={x:studio.bounds(draft).x,y:0,z:0};
-    let selected='';
+    let selected='',manualX=false;
     fields.append(select('Mebel',[['','Wybierz mebel'],...rows.map(row=>[row.id,row.name+' · '+row.category])],'',value=>{selected=value;}));
     for(const [axis,label] of [['x','Od lewej X (mm)'],['y','Od przodu Y (mm)'],['z','Od dołu Z (mm)']]){
-      fields.append(input(label,position[axis],value=>{position[axis]=value;},'number'));
+      const control=input(label,position[axis],value=>{position[axis]=value;if(axis==='x')manualX=true;},'number');
+      if(axis==='x')box.addEventListener('toggle',()=>{
+        if(box.open&&!manualX)control.querySelector('input').value=position.x=studio.bounds(draft).x;
+      });
+      fields.append(control);
     }
     fields.append(button('Dodaj do zespołu',()=>{
       const source=rows.find(row=>row.id===selected);
       if(!source){report('Wybierz zapisany mebel.');return;}
+      if(!manualX)position.x=studio.bounds(draft).x;
       try{apply(combine(draft,source,position,uid));}catch(error){report(error.message);}
     },'btn btn-success'));
     box.append(fields);return box;
