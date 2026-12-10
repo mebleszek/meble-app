@@ -266,8 +266,14 @@ async function main(){
    assert.deepEqual(await browser.evaluate('window.FC.drawingGeometry.walls('+value+').map(({x,y,dx,dy})=>[x,y,dx,dy])'),[[0,0,1,0],[3200,0,0,1]]);
    await require('./helpers/local-design-tools-cases')({browser,tap,fill,until,ready,reviewShot,action,value});
    await tap(action('view',1));await tap(action('panel','cabinet-list'));
-   assert.equal(await browser.evaluate('document.querySelectorAll("[data-drawing-action=cabinet]").length'),0);
-   await tap(action('view',0));await tap(action('cabinet',cabinetIds[0]));await ready();
+   const listedCabinets='[...document.querySelectorAll("[data-drawing-action=cabinet]")].map(e=>e.dataset.value)';
+   assert.deepEqual(await browser.evaluate(listedCabinets),cabinetIds,'Unplaced cabinets are available on the first wall');
+   await tap(action('view',2));await tap(action('cabinet',cabinetIds[0]));await ready();
+   assert.equal(await browser.evaluate('('+value+').placements[0].wallId'),2,'Clicking places the cabinet on the current wall');
+   await tap(action('view',1));await tap(action('panel','cabinet-list'));
+   assert.deepEqual(await browser.evaluate(listedCabinets),cabinetIds.slice(1),'Keep cabinets placed on other walls out of the list');
+   await tap(action('undo'));await ready();
+   await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[0]));await ready();
    await tap(action('view',1));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[0]));
    await fill(position+' [name=along]','650');await tap(action('view',0));await tap(action('view',1));
    assert.equal(await browser.evaluate(`document.querySelector(${JSON.stringify(position+' [name=along]')}).value`),'650','Widok zachowuje wpisaną wartość');

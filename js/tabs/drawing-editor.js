@@ -179,7 +179,7 @@
     }
 
     function cabinetVisible(cab,item){
-      return !state.hiddenLayers.has(FC.drawingEditorControls.cabinetLayer(cab)) && (!visibleWall||item?.p.wallId===visibleWall.id);
+      return !state.hiddenLayers.has(FC.drawingEditorControls.cabinetLayer(cab)) && (!visibleWall||!item||item.p.wallId===visibleWall.id);
     }
 
     function cabinetList(){

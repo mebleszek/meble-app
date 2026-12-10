@@ -53,32 +53,68 @@
   }
 
   function controls(scene,options,update){
-    const {node}=FC.drawingEditorControls,box=node('div',{class:'drawing-3d-special'});
+    const {node}=FC.drawingEditorControls,box=node('div');
     const select=node('select',{'aria-label':'Front do sprawdzenia'});
-    const slider=node('input',{type:'range',min:0,max:0,value:0,step:1,'aria-label':'Kąt otwarcia w stopniach'});
+    const slider=node('input',{type:'range',min:1,max:180,value:90,step:1,'aria-label':'Kąt otwarcia w stopniach'});
+    const button=node('button',{type:'button'});
     const status=node('output',{role:'status'});
-    const proofs=new Map();let sight=null;
+    const settings=new Map(),proofs=new Map(),opened=new Map();
     scene.motions.forEach(({item},i)=>select.append(node('option',{value:i},`#${item.number} · ${item.label} · front ${scene.motions.slice(0,i+1).filter(row=>row.item===item).length}`)));
-    function selectFront(){
-      update(scene.mesh);slider.value=0;
-      const row=scene.motions[Number(select.value)];
-      if(!row){slider.disabled=true;status.textContent='W tym pomieszczeniu brak zwykłych frontów drzwiowych do sprawdzenia.';return;}
+    function setting(index){
+      if(settings.has(index))return settings.get(index);
+      const row=scene.motions[index];
       if(!proofs.has(row.item))proofs.set(row.item,confirmedAngle(options.roomId,row.item.cabinet));
       const proof=proofs.get(row.item);
-      if(!proof){slider.disabled=true;status.textContent='Brak potwierdzonego kąta konkretnego zawiasu.';return;}
-      slider.disabled=false;slider.max=proof.angle;
-      sight=limits(scene.mesh,row,blockers(options,row.item),proof.angle);
-      status.textContent=`0° / ${proof.angle}° · ${proof.symbol||'zawias z cennika'}${sight?' · możliwy styk od '+sight.value+'° z '+sight.label:''}`;
+      const max=proof?.angle??180;
+      const value={proof,max,target:Math.min(90,max),sight:limits(scene.mesh,row,blockers(options,row.item),max)};
+      settings.set(index,value);
+      return value;
+    }
+    function render(){
+      const index=Number(select.value);
+      select.disabled=slider.disabled=button.disabled=!scene.motions.length;
+      if(!scene.motions.length){button.textContent='Otwórz front';status.textContent='Brak zwykłych frontów drzwiowych do sprawdzenia.';return;}
+      const {proof,max,target,sight}=setting(index),angle=opened.get(index)||0;
+      slider.max=max;
+      slider.value=target;
+      button.textContent=angle?'Zamknij front':'Otwórz front';
+      const source=proof?(proof.symbol||'zawias z cennika'):'Kąt poglądowy · brak potwierdzonego kąta zawiasu';
+      status.textContent=`Otwarcie ${angle}° · ustawiony kąt ${target}° · ${source}${sight?' · możliwy styk od '+sight.value+'° z '+sight.label:''}`;
+    }
+    function apply(){
+      const mesh=scene.mesh.slice();
+      for(const [index,angle] of opened){
+        const row=scene.motions[index];
+        vertices(scene.mesh,row,angle).forEach(({x,y},i)=>{const offset=row.start+i*6;mesh[offset]=x;mesh[offset+2]=y;});
+      }
+      update(mesh);
+      render();
+    }
+    function toggle(index){
+      if(index<0||!scene.motions[index])return;
+      select.value=String(index);
+      if(opened.has(index))opened.delete(index);
+      else opened.set(index,setting(index).target);
+      apply();
     }
     slider.oninput=()=>{
-      const row=scene.motions[Number(select.value)],value=Number(slider.value),mesh=scene.mesh.slice();
-      vertices(scene.mesh,row,value).forEach(({x,y},i)=>{const index=row.start+i*6;mesh[index]=x;mesh[index+2]=y;});
-      const proof=proofs.get(row.item),hit=sight&&value>=sight.value;
-      status.textContent=`${value}° / ${proof.angle}° · ${hit?'możliwy styk z '+sight.label:proof.symbol||'zawias z cennika'}`;
-      update(mesh);
+      const index=Number(select.value),value=Number(slider.value);
+      setting(index).target=value;
+      if(opened.has(index)){opened.set(index,value);apply();}
+      else render();
     };
-    select.onchange=selectFront;box.append(select,slider,status,node('p',{},'Tor poglądowy wokół krawędzi drzwi. Test obejmuje widoczne korpusy, kaloryfery i ściany.'));
-    selectFront();return box;
+    button.onclick=()=>toggle(Number(select.value));
+    select.onchange=render;
+    box.append(select,slider,button,status,node('p',{},'Kliknij front lub szafkę, aby otworzyć albo zamknąć. Tor ruchu jest poglądowy.'));
+    render();
+    return {box,toggleHit(item,offset){
+      const current=Number(select.value);
+      let index=scene.motions.findIndex(row=>row.item===item&&offset>=row.start&&offset<row.end);
+      if(index<0)index=scene.motions.findIndex((row,i)=>row.item===item&&opened.has(i));
+      if(index<0&&scene.motions[current]?.item===item)index=current;
+      if(index<0)index=scene.motions.findIndex(row=>row.item===item);
+      toggle(index);
+    }};
   }
   FC.drawing3dMotion={controls,vertices,limits};
 })(window);

@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 11.12.2026 — lista szafek i otwieranie frontów w RYSUNKU
+
+Lista „Szafki z projektu” na każdej ścianie pokazuje szafki już na niej ustawione oraz szafki bez położenia. Kliknięcie pozycji „Na rysunek” wstawia szafkę na wybranej ścianie. Filtry warstw nadal działają.
+
+Kliknięcie widocznego frontu lub korpusu w 3D otwiera front pod wybranym kątem. Kolejne kliknięcie go zamyka, zachowując ustawiony kąt. Przeciąganie nadal obraca scenę. Wybór frontu i przycisk w trybie „Otwieranie” umożliwiają również obsługę klawiaturą. Potwierdzony kąt zawiasu ogranicza zakres. Bez danych zawiasu kąt jest opisany jako poglądowy. Otwarcie nie zmienia projektu.
+
 ## 10.12.2026 — pomiary, warianty RYSUNKU, widoki 3D i załadunek
 
 Właściciel zatwierdził narzędzia po przeglądzie M01–M10. Zapis pomiarów znajduje się w RYSUNEK → Ściany → Pomiar pomieszczenia. Zachowuje surowe odczyty, kolejne zatwierdzenia, źródło, lokalizację i notatki. Pokazuje minimum próbek wnęki, zakres między skrajnymi poziomami podłogi i sufitu oraz kąt obliczony z trzech zgodnych odczytów. Wymiary rysunku zachowują własne wartości. „Zaproponuj układ” porównuje rozstaw wybranych istniejących prostych dolnych korpusów na jednej ścianie. Rysunek zmienia się dopiero po wybraniu wariantu, przez istniejący zapis.

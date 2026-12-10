@@ -445,8 +445,12 @@
     const appearance=FC.cabinetAppearance.read();
     const mapped=J.resolveAll(surfaces,walls), supports=new Map(walls.map(wall=>[wall.id,wall]));
     const wallMeshes=walls.map(wall=>wallMesh(wall,obstacles.filter(item=>item.wall.id===wall.id).map(item=>item.o)));
-    const suppressed=setFronts(mesh,room,walls,items,color);
-    for(const item of items)cabinet(mesh,item,room,color,appearance,suppressed.has(item),kitchen,false,details);
+    const suppressed=setFronts(mesh,room,walls,items,color),cabinetRanges=[];
+    for(const item of items){
+      const start=mesh.length;
+      cabinet(mesh,item,room,color,appearance,suppressed.has(item),kitchen,false,details);
+      cabinetRanges.push({item,start,end:mesh.length});
+    }
     for(const surface of surfaces){
       const materialId=FC.drawingMaterials.reference(surface,room);
       const material=materialId&&FC.catalogSelectors?.findSheetMaterial?.({materialId});
@@ -478,7 +482,7 @@
     const [left,right]=axis(extent(0,'x'),900),[near,far]=axis(extent(2,'y'),900);
     const height=Math.max(900,...walls.map(w=>w.height),...items.map(({p,dimensions})=>p.elevation+dimensions.height));
     prism(mesh,rect(left-140,near-140,right+140,far+140),-32,-5,[.78,.82,.81]);
-    return {mesh,wallMeshes,contentsEnd,marks:details.marks,motions:details.motions,center:[(left+right)/2,height*.42,(near+far)/2],span:Math.hypot(right-left,height,far-near)};
+    return {mesh,wallMeshes,contentsEnd,cabinetRanges,marks:details.marks,motions:details.motions,center:[(left+right)/2,height*.42,(near+far)/2],span:Math.hypot(right-left,height,far-near)};
   }
 
   function sampleSetLayout({preset,opening,handleLayout}){

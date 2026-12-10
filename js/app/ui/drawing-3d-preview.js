@@ -9,21 +9,27 @@
   const defaults={yaw:.52,pitch:.65,zoom:1,offset:[0,0,0]};
   const instructions='Przeciągnij, aby obrócić. Użyj kółka lub dwóch palców, aby przybliżyć.';
 
-  function pickStudio(scene,eye,direction){
-    let best=Infinity,chosen;
-    for(const {id,start,end} of scene.ranges||[]){
-      for(let index=start;index<end;index+=18){
-        const a=scene.mesh.slice(index,index+3),b=scene.mesh.slice(index+6,index+9),c=scene.mesh.slice(index+12,index+15);
-        const ab=sub(b,a),ac=sub(c,a),h=cross(direction,ac),det=dot(ab,h);
-        if(Math.abs(det)<1e-8)continue;
-        const offset=sub(eye,a),q=cross(offset,ab);
-        const u=dot(offset,h)/det,v=dot(direction,q)/det;
-        if(u<0||v<0||u+v>1)continue;
-        const depth=dot(ac,q)/det;
-        if(depth>0&&depth<best){best=depth;chosen=id;}
-      }
+  function rayHit(mesh,eye,direction){
+    let best=Infinity,offset=-1;
+    for(let index=0;index<mesh.length;index+=18){
+      const a=mesh.slice(index,index+3),b=mesh.slice(index+6,index+9),c=mesh.slice(index+12,index+15);
+      const ab=sub(b,a),ac=sub(c,a),h=cross(direction,ac),det=dot(ab,h);
+      if(Math.abs(det)<1e-8)continue;
+      const fromVertex=sub(eye,a),q=cross(fromVertex,ab);
+      const u=dot(fromVertex,h)/det,v=dot(direction,q)/det;
+      if(u<0||v<0||u+v>1)continue;
+      const depth=dot(ac,q)/det;
+      if(depth>0&&depth<best){best=depth;offset=index;}
     }
-    return chosen;
+    return {depth:best,offset};
+  }
+
+  function pickRoom(scene,mesh,eye,direction){
+    const hit=rayHit(mesh,eye,direction);
+    const cabinet=scene.cabinetRanges.find(({start,end})=>hit.offset>=start&&hit.offset<end);
+    if(!cabinet)return null;
+    const hidden=scene.wallMeshes.some(wall=>dot(sub(eye,wall.origin),wall.normal)>0&&rayHit(wall.mesh,eye,direction).depth<hit.depth);
+    return hidden?null:{item:cabinet.item,offset:hit.offset};
   }
 
   const vertexSource=`
@@ -163,7 +169,12 @@
     const panning=()=>panToggle.getAttribute('aria-pressed')==='true';
     panToggle.setAttribute('aria-pressed','false');
     section.append(canvas,tools,help);
-    let raf=0,style=0,capture=null,mode='',disposed=false,ar;
+    let raf=0,style=0,capture=null,mode='',disposed=false,ar,motion,openMotion,model=scene.mesh;
+    function replace(mesh){
+      model=mesh;
+      painter?.replace(mesh);
+      frame();
+    }
     if(!isolated){
       const optionsBox=node('div',{class:'drawing-3d-special'});optionsBox.hidden=true;section.append(optionsBox);
       const toggleMotion=makeButton('Otwieranie',()=>setMode(mode==='motion'?'':'motion'));
@@ -172,14 +183,23 @@
         toggleMotion.setAttribute('aria-pressed',String(mode==='motion'));
         togglePresent.setAttribute('aria-pressed',String(mode==='present'));
       };
-      function setMode(next){
-        mode=next;changeControls();painter?.replace(scene.mesh);style=next==='present'?1:0;frame();
+      openMotion=(api,hit)=>{
+        if(mode!=='motion')setMode('motion',api);
+        if(hit)motion?.toggleHit(hit.item,hit.offset);
+      };
+      function setMode(next,motionApi){
+        mode=next;motion=null;changeControls();style=next==='present'?1:0;replace(scene.mesh);
         optionsBox.replaceChildren();optionsBox.hidden=!mode;if(!mode)return;
         if(mode==='motion'){
+          const mountMotion=api=>{
+            if(mode!=='motion'||disposed||motion)return;
+            motion=api.controls(scene,options,replace);
+            optionsBox.replaceChildren(motion.box);
+          };
+          if(motionApi){mountMotion(motionApi);return;}
           optionsBox.append(node('p',{role:'status'},'Przygotowanie podglądu otwierania…'));
-          void FC.designTools.prepare('motion').then(api=>{
-            if(mode==='motion'&&!disposed)optionsBox.replaceChildren(api.controls(scene,options,mesh=>{painter?.replace(mesh);frame();}));
-          }).catch(()=>{if(mode==='motion'&&!disposed)optionsBox.textContent='Podgląd otwierania jest chwilowo niedostępny.';});
+          void FC.designTools.prepare('motion').then(mountMotion)
+            .catch(()=>{if(mode==='motion'&&!disposed)optionsBox.textContent='Podgląd otwierania jest chwilowo niedostępny.';});
           return;
         }
         const night=node('button',{type:'button','aria-pressed':'false'},'Tryb nocny');
@@ -226,6 +246,27 @@
       frame();
     }
     function pinch([a,b]){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};}
+    function selectAt(event){
+      const rect=canvas.getBoundingClientRect();
+      if(!rect.width||!rect.height)return;
+      const aspect=rect.width/rect.height,{eye,right,up,forward}=camera(aspect);
+      const x=((event.clientX-rect.x)/rect.width*2-1)*aspect/focal,y=(1-(event.clientY-rect.y)/rect.height*2)/focal;
+      const direction=forward.map((n,i)=>n+x*right[i]+y*up[i]);
+      if(options.onSelect){
+        const {offset}=rayHit(scene.mesh,eye,direction);
+        const part=scene.ranges?.find(({start,end})=>offset>=start&&offset<end);
+        if(part)options.onSelect(part.id);
+        return;
+      }
+      if(!openMotion||panning()||event.shiftKey||mode==='present')return;
+      const hit=pickRoom(scene,model,eye,direction);
+      if(!hit||!scene.motions.some(row=>row.item===hit.item))return;
+      if(motion){motion.toggleHit(hit.item,hit.offset);return;}
+      const previousMode=mode;
+      void FC.designTools.prepare('motion').then(api=>{
+        if(!disposed&&(mode===previousMode||mode==='motion'))openMotion(api,hit);
+      }).catch(()=>{});
+    }
     const pointers=new Map();
     let press;
     canvas.addEventListener('pointerdown',event=>{
@@ -248,13 +289,7 @@
       else turn(next.x-point.x,next.y-point.y);
     });
     for(const kind of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(kind,event=>{
-      if(kind==='pointerup'&&press?.id===event.pointerId&&options.onSelect&&canvas.clientWidth&&canvas.clientHeight){
-        const rect=canvas.getBoundingClientRect(),aspect=canvas.clientWidth/canvas.clientHeight;
-        const {eye,right,up,forward}=camera(aspect);
-        const x=((event.clientX-rect.x)/rect.width*2-1)*aspect/focal,y=(1-(event.clientY-rect.y)/rect.height*2)/focal;
-        const id=pickStudio(scene,eye,forward.map((n,i)=>n+x*right[i]+y*up[i]));
-        if(id)options.onSelect(id);
-      }
+      if(kind==='pointerup'&&press?.id===event.pointerId)selectAt(event);
       if(press?.id===event.pointerId)press=null;
       pointers.delete(event.pointerId);
     });
@@ -273,7 +308,7 @@
     canvas.addEventListener('webglcontextrestored',()=>{
       if(!section.isConnected)return;
       painter=painting(gl,canvas,scene);
-      if(painter){help.textContent=instructions;frame();}
+      if(painter){help.textContent=instructions;replace(model);}
     });
     const observer=new ResizeObserver(frame);
     observer.observe(canvas);
