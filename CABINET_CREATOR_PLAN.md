@@ -16,6 +16,8 @@ Rozszerzenie obejmuje edycję graficzną, wzorce z przeliczaniem formatek, zespo
 
 Pierwszy adapter układu obsługuje prostokątne szafki, których fizyczne części potwierdzają generator i wygląd frontów. Przenosi potwierdzone okucia i normy szafki. Narożniki, zestawy ze wspólnymi frontami oraz warianty bez potwierdzonego układu zachowują ścieżkę kopiowania formatek do ręcznego ułożenia. Dowody i ograniczenia są w [CURRENT_STATE.md](CURRENT_STATE.md).
 
+Komory otrzymały podziały w trzech osiach ze stałym wymiarem lub proporcją, niezależne półki i fronty, wybór wieńców i pleców oraz skos z dwóch wpisanych wysokości. Przesuwalne podzespoły przechowują ID formatek, a koszt i materiały korzystają z płaskiej fizycznej listy. Złożone wyposażenie i rozbudowa adapterów wymagają zweryfikowanej geometrii i mapowania założeń na istniejący katalog. Wydruk pozostaje dokumentacją warsztatową bez CNC.
+
 ## Decyzje
 
 1. Kreator nietypowego korpusu ma być dostępny w WYWIADZIE przy dodawaniu szafki, obok obecnych wyborów typu dolna, górna, moduł i zestaw.

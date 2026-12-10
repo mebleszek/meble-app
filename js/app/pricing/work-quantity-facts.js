@@ -92,12 +92,9 @@
     }catch(_){ }
     return null;
   }
-  function isMaterialPart(part){
-    return (Number(part && part.a) || 0) > 0 && (Number(part && part.b) || 0) > 0;
-  }
   function materialPartCountFromParts(parts){
     return (Array.isArray(parts) ? parts : []).reduce((sum, part)=> {
-      if(!isMaterialPart(part)) return sum;
+      if(!(Number(part?.a)>0&&Number(part?.b)>0)) return sum;
       return sum + Math.max(0, Math.round(number(part && part.qty, 0)));
     }, 0);
   }
@@ -141,6 +138,7 @@
 
   function getFrontParts(roomId, cabinet){
     try{
+      if(FC.studioFurniture?.isCabinet(cabinet))return getCabinetCutListParts(roomId,cabinet)?.filter(part=>part.studioPartKind==='front')||null;
       const hw = frontHardware();
       if(hw && typeof hw.getCabinetFrontCutListForMaterials === 'function'){
         const safeCabinet = clone(cabinet || {});
@@ -153,10 +151,6 @@
   function frontQty(part){ return Math.max(0, Math.round(number(part && part.qty, 0))); }
   function frontCountFromParts(parts){
     return (Array.isArray(parts) ? parts : []).reduce((sum, part)=> sum + frontQty(part), 0);
-  }
-  function frontCountFallback(cabinet){
-    const n = Math.max(0, Math.round(number(cabinet && cabinet.frontCount, 0)));
-    return n;
   }
   function frontDimensionsFromParts(parts){
     const rows = [];
@@ -373,6 +367,10 @@
       return makeFact('hinge.requirement', label, { hasValue:!!label, source:'wymagania zawiasów' });
     },
     'shelf.count':(roomId, cabinet)=> {
+      if(FC.studioFurniture?.isCabinet(cabinet)){
+        const qty=cabinet.studioFurniture.parts.filter(part=>part.shelf||part.role?.startsWith('shelf-')).length;
+        return makeFact('shelf.count',qty,{displayValue:`${qty} szt.`,source:'fizyczne półki Studio mebli'});
+      }
       const parts = getCabinetCutListParts(roomId, cabinet);
       const qty = Array.isArray(parts)&&parts.length ? parts.filter(part=>text(part.name) === 'Półka').reduce((sum, part)=>sum + Math.max(0, number(part.qty, 0)), 0) : shelfCount(cabinet);
       return makeFact('shelf.count', qty, { displayValue:`${qty} szt.`, source:'efektywne półki z MATERIAŁU' });
@@ -522,7 +520,7 @@
       site.standing_level=standing&&q?.legs>0?1:0;site.legs=site.standing_level?q.legs:0;site.hanging_level=q?.hanging&&q.hangers>0?1:0;
       const agd={};
       for(const key of ['dishwasher','oven','microwave'])agd[key]=FACT_CALCULATORS['appliance.'+key+'.count'](roomId,cabinet,cache).value;
-      agd.dishwasher_fronts=agd.dishwasher?frontCountFromParts(cache.frontParts || []) || frontCountFallback(cabinet):0;
+      agd.dishwasher_fronts=agd.dishwasher?frontCountFromParts(cache.frontParts || []) || frontQty({qty:cabinet.frontCount}):0;
       const workshop={hood:['okap','okap_podszafkowy','okap_teleskopowy'].includes(text(cabinet.subType))?1:0};
       const lift=cache.liftFacts||(cache.liftFacts=FC.hardwareLiftCatalog?.laborFacts(roomId,cabinet,frontCountFromParts(cache.frontParts || []))||{}),cargo=cache.cargoFacts||(cache.cargoFacts=FC.hardwareCargoCatalog?.laborFacts(roomId,cabinet)||{});
       const drawer=code.startsWith('labor.drawer.'),value=drawer?(unknown?null:n[code.slice(13)]):code.startsWith('labor.agd.')?agd[code.slice(10)]:code.startsWith('labor.workshop.')?workshop[code.slice(15)]:code.startsWith('labor.lift.')?lift[code.slice(11)]:code.startsWith('labor.cargo.')?cargo[code.slice(12)]:site[code.slice(11)];

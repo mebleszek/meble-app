@@ -117,13 +117,20 @@
     }
     function updateView(invalidate=true){
       preview3d?.dispose();preview3d=null;diagram.replaceChildren();
-      if(view==='3d'){
-        try{preview3d=FC.drawing3dPreview.mount(diagram,{studio:draft,selectedPartId:selected,
-          onSelect:id=>{const part=draft.parts.find(p=>p.id===id);if(part)selectPart(part);}},pose);}
-        catch(error){diagram.append(make('p',error.message));}
-      }else{
-        const svg=drawing.render(draft,view,{selected,zoom,editing:true});
-        diagram.append(svg);drawing.attach(svg,draft,view,{select:selectPart,move:positionReadout,commit:movePart,active:()=>!busy,snapEnabled:()=>snap.checked});
+      const model=showFronts.checked?draft:{...draft,parts:draft.parts.filter(part=>part.kind!=='front'&&!part.role?.startsWith('front-'))};
+      const modes=view==='four'?['front','top','side','3d']:view==='two'?['front','top']:[view];
+      diagram.classList.toggle('studio-multiple',modes.length>1);
+      for(const mode of modes){
+        const holder=make('div');diagram.append(holder);
+        if(modes.length>1)holder.append(make('strong',({front:'Przód',top:'Rzut',side:'Bok','3d':'3D'})[mode]));
+        if(mode==='3d'){
+          try{preview3d=FC.drawing3dPreview.mount(holder,{studio:model,selectedPartId:selected,
+            onSelect:id=>{const part=draft.parts.find(p=>p.id===id);if(part)selectPart(part);}},pose);}
+          catch(error){holder.append(make('p',error.message));}
+        }else{
+          const svg=drawing.render(model,mode,{selected,zoom,editing:true});
+          holder.append(svg);drawing.attach(svg,model,mode,{select:selectPart,move:positionReadout,commit:movePart,active:()=>!busy,snapEnabled:()=>snap.checked});
+        }
       }
       if(invalidate)result.replaceChildren();
       positionReadout(draft.parts.find(p=>p.id===selected));
@@ -152,17 +159,23 @@
       if(keyboard)diagram.querySelector('[aria-pressed=true]')?.focus();
     }
     const viewTools=make('div','','studio-actions');
-    for(const [mode,label] of [['front','Przód'],['top','Rzut'],['side','Bok'],['3d','3D']]){
+    for(const [mode,label] of [['front','Przód'],['top','Rzut'],['side','Bok'],['3d','3D'],['two','Dwa widoki'],['four','Cztery widoki']]){
       const action=button(label,()=>{view=mode;for(const btn of viewTools.children)btn.setAttribute('aria-pressed',String(btn===action));updateView(false);});
       action.setAttribute('aria-pressed',String(mode===view));viewTools.append(action);
     }
     const control=make('div','','studio-actions studio-edit-actions');
     const undoBtn=button('Cofnij',()=>restore(undo,redo)),redoBtn=button('Ponów',()=>restore(redo,undo));
     const snap=make('input');snap.type='checkbox';snap.checked=true;
+    const showFronts=make('input');showFronts.type='checkbox';showFronts.checked=true;showFronts.onchange=()=>updateView(false);
+    content.addEventListener('keydown',event=>{
+      if(!(event.ctrlKey||event.metaKey)||!['z','y'].includes(event.key.toLowerCase())||event.target.closest('input,textarea,select,[contenteditable=true]'))return;
+      event.preventDefault();
+      if(event.shiftKey||event.key.toLowerCase()==='y')restore(redo,undo);else restore(undo,redo);
+    });
     const magnify=scale=>{zoom=Math.min(4,Math.max(.4,zoom*scale));updateView(false);};
     const minus=button('−',()=>magnify(.8)),plus=button('+',()=>magnify(1.25));
     minus.setAttribute('aria-label','Oddal rysunek');plus.setAttribute('aria-label','Przybliż rysunek');
-    control.append(minus,plus,button('Dopasuj',()=>{zoom=1;updateView(false);}),undoBtn,redoBtn,field('Przyciąganie',snap));
+    control.append(minus,plus,button('Dopasuj',()=>{zoom=1;updateView(false);}),undoBtn,redoBtn,field('Przyciąganie',snap),field('Pokaż fronty',showFronts));
     right.append(viewTools,control,diagram,position,result);updateHistory();
 
     const nameField=input('Nazwa mebla',draft.name,value=>{draft.name=value;});
@@ -173,20 +186,25 @@
     const parts=make('div','','studio-parts');
     const work=make('div','','studio-work');
     fields.append(builder,resize,parts,work);columns.append(fields,right);scroll.append(columns);
+    const applyModel=next=>{
+      remember();draft=next;selected=draft.parts.some(part=>part.id===selected)?selected:draft.parts.at(-1)?.id;
+      renderBuilder();renderParts(selected);renderWork();updateView();report('');
+    };
     function renderBuilder(){
       builder.replaceChildren(tools.builder(draft,{...helpers,materials:materialOptions,apply:async recipe=>{
-        const generated=studio.generate(recipe,uid,draft.parts.filter(p=>p.role));
+        const generated=studio.generate(recipe,uid,draft.parts.filter(p=>p.role),draft.recipe);
         const stale=draft.parts.filter(part=>part.role&&!generated.some(next=>next.id===part.id));
         if(stale.some(part=>references(part.id)))throw Error('Usuń powiązania formatek, które mają zniknąć po zmianie wzorca.');
-        if(draft.recipe&&!(await FC.confirmBox.ask({title:'Przeliczyć formatki wzorca?',message:'Wymiary i położenie części wzorca zostaną przeliczone. Części dodane osobno zostaną zachowane.',confirmText:'Przelicz',cancelText:'Wróć'})))return;
+        const parts=[...generated,...draft.parts.filter(p=>!p.role)];
+        studio.validate({...draft,parts,recipe,name:draft.name||'Szkic mebla',category:draft.category||'Szafki'});
+        if(draft.recipe&&!(await FC.confirmBox.ask({title:'Przeliczyć formatki wzorca?',message:'Wymiary, położenie i obrys wynikający ze skosu zostaną przeliczone. Części dodane osobno zostaną zachowane.',confirmText:'Przelicz',cancelText:'Wróć'})))return;
         remember();draft.recipe=recipe;
-        draft.parts=[...generated,...draft.parts.filter(p=>!p.role)];
+        draft.parts=parts;
         selected=generated[0]?.id;renderParts(selected);renderWork();updateView();report('');
       },detach:()=>{
         remember();delete draft.recipe;for(const part of draft.parts)delete part.role;
-      }}),tools.components(draft,{...helpers,library:readLibrary,uid,apply:next=>{
-        remember();draft=next;selected=draft.parts.at(-1)?.id;renderBuilder();renderParts(selected);renderWork();updateView();report('');
-      }}));
+      }}),tools.components(draft,{...helpers,library:readLibrary,uid,apply:applyModel}));
+      if(draft.groups?.length)builder.append(tools.groupForm(draft,{...helpers,apply:applyModel}));
     }
     function renderResize(){
       if(!draft.parts.length){resize.replaceChildren();return;}
@@ -200,7 +218,7 @@
       resize.replaceChildren(form);form.open=!!wasOpen;
     }
     const references=partId=>draft.connections.some(row=>row.from===partId||row.to===partId)||draft.operations.some(row=>row.partId===partId)
-      ||draft.hardware?.some(row=>row.partId===partId);
+      ||draft.hardware?.some(row=>row.partId===partId)||draft.imports?.some(row=>row.members.some(member=>member.partId===partId));
 
     function renderWork(){
       const references=[['','Wybierz formatkę'],...draft.parts.map(part=>[part.id,part.name])];
@@ -298,6 +316,11 @@
           if(!profile)delete part.profile;
           if(!allowance)delete part.allowance;
           renderParts(part.id);updateView();report('');
+        }}),tools.transformForm(draft,part,{...helpers,apply:next=>{
+          if([next.x,next.y,next.z].some(value=>value<0||value>20000)){report('Formatka wychodzi poza dostępny obszar.');return;}
+          remember();Object.assign(part,next);renderParts(part.id);updateView();
+          const collision=draft.parts.find(other=>other!==part&&studio.overlap(other,part));
+          report(collision?'Formatka przecina element „'+collision.name+'”.':'');
         }}),button('Karta formatki PDF',()=>{
           try{tools.print(draft,part,helpers);}catch(error){report(error.message);}
         }),button('Powiel formatkę',()=>{
@@ -309,7 +332,9 @@
             report('Najpierw usuń połączenia, czynności i okucia tej formatki.');return;
           }
           remember();
-          draft.parts=draft.parts.filter(item=>item!==part);renderParts();renderWork();updateView();
+          draft.parts=draft.parts.filter(item=>item!==part);
+          if(draft.groups)draft.groups=draft.groups.map(group=>({...group,partIds:group.partIds.filter(id=>id!==part.id)})).filter(group=>group.partIds.length);
+          renderBuilder();renderParts();renderWork();updateView();
         }));
         details.append(grid);parts.append(details);
       }
