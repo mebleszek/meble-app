@@ -81,8 +81,10 @@
         if(model.opening)model.cabinet.openingSystem=model.opening;
         if(!model.kind)FC.cabinetAppearance.applyCabinetSize(model.cabinet,draft);
       }
-      if(in3d)preview=FC.drawing3dPreview.mount(viewer,{sample:model},pose);
-      else if(model.preset&&model.opening)viewer.append(FC.drawing3dScene.sampleSetElevation(model));
+      if(in3d)preview=FC.designTools.mount3d(viewer,{sample:model},pose);
+      else if(model.preset&&model.opening)preview=FC.designTools.withPresentation(viewer,()=>{
+        viewer.append(FC.drawing3dScene.sampleSetElevation(model));
+      });
       else viewer.append(render2d(model.cabinet,model.handleLayout));
     }
     const escape=event=>{

@@ -135,7 +135,7 @@
       const tabs = shell.querySelector('.drawing2d-views');
       for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.value===current));
       if(open){
-        preview3d = FC.drawing3dPreview.mount(shell,{walls,items,obstacles,room,surfaces:drawing.surfaces||[],
+        preview3d = FC.designTools.mount3d(shell,{walls,items,obstacles,room,roomId,surfaces:drawing.surfaces||[],
           kitchen:roomId==='kuchnia'||roomId==='kitchen'},state.orbit3d??={});
       }else if(media.matches){
         camera?.update();
@@ -231,7 +231,7 @@
     async function commit(next,complete,alignedSurface){
       if(next)next=surfaces.pruneConnections(next);
       const after = JSON.stringify(next);
-      if(busy || JSON.stringify(room.drawing2d)===after) return;
+      if(busy || JSON.stringify(room.drawing2d)===after) return false;
       const before = structuredClone(room.drawing2d);
       busy = true;
       shell.setAttribute('aria-busy','true');
@@ -256,6 +256,7 @@
           complete?.();
           FC.views?.refreshSessionButtons?.();
           message = '';
+          return true;
         }
       }catch(error){
         message = 'Zmiana układu nie została zapisana.';
@@ -265,6 +266,7 @@
         shell.removeAttribute('aria-busy');
         draw();
       }
+      return false;
     }
 
     function finishUndo(){
@@ -471,20 +473,10 @@
       if(handleEditor.dirty()&&!['zoom','fit','panel-size'].includes(el.dataset.drawingAction)){
         FC.infoBox?.open({title:'Korekta położenia uchwytów',message:'Zastosuj albo anuluj korektę przed zmianą widoku.',okOnly:true});return;
       }
-      if(el.dataset.drawingAction==='layer'){
-        const layer=el.dataset.value, visible=state.hiddenLayers.delete(layer);
-        if(!visible)state.hiddenLayers.add(layer);
-        el.setAttribute('aria-pressed',String(visible));
-        setLayer(canvas,layer,visible);
-        if(['lower','upper','module','countertop'].includes(layer)){
-          draw(true);
-          const toggle=shell.querySelector(`[data-drawing-action=layer][data-value=${layer}]`);
-          toggle.closest('details').open=true;
-          toggle.focus({preventScroll:true});
-        }
-        return;
-      }
+      if(el.dataset.drawingAction==='layer')return FC.drawingEditorControls.toggleLayer(shell,el,state,canvas,draw);
       el.closest('details')?.removeAttribute('open');
+      if(['survey','suggest-layout'].includes(el.dataset.drawingAction))return FC.drawingEditorControls.openDesignTool(el.dataset.drawingAction,{
+        walls,wall,drawing,room,getRoom:()=>root.projectData[roomId],current:()=>shell.isConnected&&!busy&&storage.current(owner),dirty:()=>activeForm?.dirty(),save:commit});
       if(actions[el.dataset.drawingAction](el.dataset.value)!==false) draw();
     });
     shell.addEventListener('toggle',event=>{

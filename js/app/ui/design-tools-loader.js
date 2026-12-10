@@ -1,0 +1,44 @@
+(function(root){
+  'use strict';
+  const FC=root.FC=root.FC||{};
+  const moduleUrl=path=>new URL('js/app/'+path,document.baseURI).href;
+  const sources={
+    survey:()=>import(moduleUrl('ui/drawing-survey.js')).then(()=>FC.drawingSurvey),
+    load:()=>import(moduleUrl('investor/delivery-simulator.js')).then(()=>FC.deliverySimulator),
+    layouts:()=>import(moduleUrl('ui/drawing-layout-suggestions.js')).then(()=>FC.drawingLayoutSuggestions),
+    motion:()=>import(moduleUrl('ui/drawing-3d-motion.js')).then(()=>FC.drawing3dMotion),
+    ar:()=>import(moduleUrl('ui/drawing-3d-ar.js')).then(()=>FC.drawingRoomAr),
+  };
+  const requests=new Map();let warming=false;
+  const allowed=()=>root.__FC_MAIN_ACCESS__?.isValid()!==false;
+  function prepare(key){
+    if(!allowed())return Promise.reject(Error('Sesja już nie jest aktywna.'));
+    if(!requests.has(key))requests.set(key,sources[key]().catch(error=>{requests.delete(key);throw error;}));
+    return requests.get(key);
+  }
+  const idle=callback=>root.requestIdleCallback?root.requestIdleCallback(callback,{timeout:350}):root.setTimeout(callback,45);
+  function warm(){
+    if(warming)return;
+    FC.presentationFeatures?.warm();
+    const remaining=Object.keys(sources);warming=true;
+    function next(){
+      if(!allowed()||!remaining.length){warming=false;return;}
+      void prepare(remaining.shift()).catch(()=>{}).finally(()=>idle(next));
+    }
+    root.requestAnimationFrame(()=>idle(next));
+  }
+  async function open(key,show,isCurrent){
+    try{const api=await prepare(key);if(allowed()&&isCurrent())show(api);}
+    catch(error){if(allowed()&&isCurrent())FC.infoBox.open({title:'Nie udało się otworzyć narzędzia',message:error.message,okOnly:true});}
+  }
+  function withPresentation(host,create){
+    if(FC.drawing3dPreview)return create();
+    const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='Przygotowanie podglądu…';host.append(loading);
+    let active=true,preview;
+    Promise.resolve(FC.presentationFeatures?.prepare()).then(()=>{
+      if(active&&allowed()&&loading.isConnected){loading.remove();preview=create();}
+    }).catch(()=>{if(active)loading.textContent='Podgląd 3D jest obecnie niedostępny.';});
+    return {dispose(){active=false;loading.remove();preview?.dispose();}};
+  }
+  FC.designTools={warm,prepare,open,withPresentation,mount3d:(host,options,pose)=>withPresentation(host,()=>FC.drawing3dPreview.mount(host,options,pose))};
+})(window);

@@ -264,6 +264,7 @@ async function main(){
    assert.equal(await browser.evaluate('!!document.querySelector(".drawing2d-join")'),true,'The connected endpoint must be marked before adding a wall');
    await fill(wallForm+' [name=length]','2400');await tap(wallForm+' button[type=submit]');await ready();
    assert.deepEqual(await browser.evaluate('window.FC.drawingGeometry.walls('+value+').map(({x,y,dx,dy})=>[x,y,dx,dy])'),[[0,0,1,0],[3200,0,0,1]]);
+   await require('./helpers/local-design-tools-cases')({browser,tap,fill,until,ready,reviewShot,action,value});
    await tap(action('view',1));await tap(action('panel','cabinet-list'));
    assert.equal(await browser.evaluate('document.querySelectorAll("[data-drawing-action=cabinet]").length'),0);
    await tap(action('view',0));await tap(action('cabinet',cabinetIds[0]));await ready();

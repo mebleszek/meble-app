@@ -124,7 +124,7 @@
         const holder=make('div');diagram.append(holder);
         if(modes.length>1)holder.append(make('strong',({front:'Przód',top:'Rzut',side:'Bok','3d':'3D'})[mode]));
         if(mode==='3d'){
-          try{preview3d=FC.drawing3dPreview.mount(holder,{studio:model,selectedPartId:selected,
+          try{preview3d=FC.designTools.mount3d(holder,{studio:model,selectedPartId:selected,
             onSelect:id=>{const part=draft.parts.find(p=>p.id===id);if(part)selectPart(part);}},pose);}
           catch(error){holder.append(make('p',error.message));}
         }else{

@@ -1,5 +1,15 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 10.12.2026 — pomiary, warianty RYSUNKU, widoki 3D i załadunek
+
+Właściciel zatwierdził narzędzia po przeglądzie M01–M10. Zapis pomiarów znajduje się w RYSUNEK → Ściany → Pomiar pomieszczenia. Zachowuje surowe odczyty, kolejne zatwierdzenia, źródło, lokalizację i notatki. Pokazuje minimum próbek wnęki, zakres między skrajnymi poziomami podłogi i sufitu oraz kąt obliczony z trzech zgodnych odczytów. Wymiary rysunku zachowują własne wartości. „Zaproponuj układ” porównuje rozstaw wybranych istniejących prostych dolnych korpusów na jednej ścianie. Rysunek zmienia się dopiero po wybraniu wariantu, przez istniejący zapis.
+
+W RYSUNEK → 3D są tryby „Otwieranie” i „Wizualizacja”. Otwieranie odczytuje kąt konkretnego zawiasu dla obsługiwanych zwykłych drzwi, przesuwa fizyczny front z uchwytem i pokazuje potencjalny styk według poglądowego toru. Nieznany kąt wyłącza suwak. Wizualizacja ma poglądową fakturę materiału, dzień i noc, zaznaczenie LED oraz zapis PNG. WebXR osadza meble w skali nominalnej 1:1 na poziomej powierzchni. Na urządzeniach bez obsługi pozostaje podgląd 3D. Rzeczywista kamera wymaga odbioru na kompatybilnym urządzeniu.
+
+Symulator załadunku przy Dostawie w WYCENIE układa na podłodze pojedyncze elementy, korpusy i ręcznie opisane grupy w folii. Ma niezależne lewe i prawe nadkole, otwór drzwiowy z przesunięciem, dozwolony obrót oraz listę kursów i sztuk, które nie przeszły. Symulacja obejmuje prostą drogę od drzwi i raportuje ograniczenia. Profil auta, piętrowanie oraz wpływ na koszt dostawy pozostają osobnymi rozszerzeniami.
+
+Renderer 3D oraz nowe narzędzia przygotowują się w tle po pokazaniu aplikacji. Wcześniejsze wejście współdzieli przygotowanie, a zasoby opublikowanego pakietu nadal korzystają ze zweryfikowanego cache urządzenia. Nowe moduły bez osobnej infrastruktury i bez zmian Firebase LIVE. Dokumentacja mebla dostępna na dole Studio, karta PDF przy każdej formatce.
+
 ## 10.12.2026 — komory i zespoły w Studio mebli
 
 Wzorzec korpusu może zawierać indywidualne, zagnieżdżone komory. Podziały w trzech osiach tworzą po jednej fizycznej przegrodzie i mogą być równe, proporcjonalne lub ustawione na stały wymiar. Każda komora ma własne półki, luzy i układ frontów. Ustawienia obejmują wieńce między bokami lub nakładane, plecy wewnętrzne, zewnętrzne lub ich brak. Wpis dwóch wysokości pozwala zaprojektować otwartą górą zabudowę pod skosem z ukośnymi frontami. Skosy wymagają zatwierdzonej obróbki przed wyceną.

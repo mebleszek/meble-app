@@ -48,6 +48,11 @@
       option.appendChild(chips);list.appendChild(option);body.append(list,notice);footer.appendChild(actions);body.appendChild(footer);update();
       FC.panelBox.open({title:'Zakres usług',contentNode:body,width:'820px',boxClass:'panel-box--rozrys',dismissOnOverlay:false,beforeClose:discard});
     });
+    if(current.delivery){
+      const simulation=el('button','Symulator załadunku','btn');simulation.type='button';
+      simulation.onclick=()=>FC.designTools.open('load',api=>api.open({selection:draft.selection}),()=>simulation.isConnected);
+      card.append(simulation);
+    }
   }
   function accordion(card,title){
     // Copy the complete ROZRYS pattern, including its shared animation/group behavior.
