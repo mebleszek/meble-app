@@ -141,6 +141,7 @@
 
   function getFrontParts(roomId, cabinet){
     try{
+      if(FC.studioFurniture?.isCabinet(cabinet))return getCabinetCutListParts(roomId,cabinet)?.filter(part=>part.studioPartKind==='front')||null;
       const hw = frontHardware();
       if(hw && typeof hw.getCabinetFrontCutListForMaterials === 'function'){
         const safeCabinet = clone(cabinet || {});
@@ -373,6 +374,10 @@
       return makeFact('hinge.requirement', label, { hasValue:!!label, source:'wymagania zawiasów' });
     },
     'shelf.count':(roomId, cabinet)=> {
+      if(FC.studioFurniture?.isCabinet(cabinet)){
+        const qty=cabinet.studioFurniture.parts.filter(part=>part.shelf||part.role?.startsWith('shelf-')).length;
+        return makeFact('shelf.count',qty,{displayValue:`${qty} szt.`,source:'fizyczne półki Studio mebli'});
+      }
       const parts = getCabinetCutListParts(roomId, cabinet);
       const qty = Array.isArray(parts)&&parts.length ? parts.filter(part=>text(part.name) === 'Półka').reduce((sum, part)=>sum + Math.max(0, number(part.qty, 0)), 0) : shelfCount(cabinet);
       return makeFact('shelf.count', qty, { displayValue:`${qty} szt.`, source:'efektywne półki z MATERIAŁU' });

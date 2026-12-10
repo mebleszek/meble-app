@@ -13,6 +13,61 @@
     ['drawer','Skrzynka szuflady',500,450,180,1,0,0,0]
   ];
 
+  function interiorForm(recipe,{make,button,input,select}){
+    const api=FC.studioParametric,section=make('details','','studio-tools');
+    section.append(make('summary','Konstrukcja i komory indywidualne'));
+    const settings=make('div','','studio-grid'),tree=make('div');
+    const base=recipe.kind==='bookcase'||recipe.kind==='desk'?'none':'internal';
+    settings.append(select('Wieńce',[['','Ze wzorca'],['inside','Między bokami'],['overlay','Na bokach i pod bokami']],recipe.crowns||'',v=>{
+      if(v)recipe.crowns=v;else delete recipe.crowns;
+    }),select('Plecy',[['','Ze wzorca'],['none','Bez pleców'],['internal','Wewnątrz'],['external','Nakładane']],recipe.back||'',v=>{
+      if(v)recipe.back=v;else delete recipe.back;
+    }));
+    if(recipe.kind!=='desk')settings.append(input('Wysokość po prawej pod skosem (mm, 0 = bez skosu)',recipe.topHeightRight||0,v=>{
+      if(v>0)recipe.topHeightRight=v;else delete recipe.topHeightRight;
+    },'number'),make('p','Dla zabudowy pod skosem wybierz „Bez pleców”. Górna przestrzeń zostaje otwarta.'));
+    const uid=()=>root.crypto.randomUUID().slice(0,18);
+    function renderNode(node,replace,path){
+      const box=make('details','','studio-tools');box.open=path==='1';
+      box.append(make('summary',(node.axis?'Podział ':'Komora ')+path));
+      const grid=make('div','','studio-grid');
+      const axis=select('Przegroda',[['x','Pionowa lewo / prawo'],['z','Pozioma dół / góra'],['y','Pionowa przód / tył']],node.axis||'x',v=>{
+        if(node.axis)node.axis=v;
+      });
+      grid.append(axis);
+      if(node.axis){
+        grid.append(input('Stały wymiar pierwszej komory (mm, 0 = proporcja)',node.fixedMm,v=>{node.fixedMm=v;},'number'),
+          input('Udział pierwszej komory (%, 0 = równe komory)',node.share,v=>{node.share=v;},'number'));
+        box.append(grid,renderNode(node.first,v=>{node.first=v;},path+'.1'),renderNode(node.second,v=>{node.second=v;},path+'.2'));
+      }else{
+        grid.append(input('Półki',node.shelves,v=>{node.shelves=v;},'number'),
+          input('Cofnięcie półek od przodu (mm)',node.inset,v=>{node.inset=v;},'number'),
+          input('Luz półek po każdej stronie (mm)',node.clearance,v=>{node.clearance=v;},'number'),
+          select('Front komory',[['none','Otwarta'],...Object.entries(api.frontNames)],node.front,v=>{node.front=v;}),
+          input('Liczba drzwi lub frontów szuflad',node.fronts,v=>{node.fronts=v;},'number'),
+          button('Podziel tę komorę',()=>{
+            replace({id:uid(),axis:axis.querySelector('select').value,fixedMm:0,share:0,first:node,second:api.leaf(uid())});
+            render();
+          }));
+        box.append(grid);
+      }
+      return box;
+    }
+    function render(){
+      tree.replaceChildren();
+      if(recipe.interior)tree.append(renderNode(recipe.interior,v=>{recipe.interior=v;},'1'),
+        button('Wróć do równych komór wzorca',async()=>{
+          if(!await FC.confirmBox.ask({title:'Wrócić do równych komór?',message:'Własne podziały i fronty komór znikną po zastosowaniu wzorca.',confirmText:'Wróć do równych',cancelText:'Anuluj'}))return;
+          delete recipe.interior;render();
+        }));
+      else tree.append(button('Ustaw komory osobno',()=>{
+        recipe.interior=api.defaultInterior(recipe.kind==='desk'?1:Math.max(1,Math.min(8,Number(recipe.bays)||1)),Number(recipe.shelves)||0);
+        recipe.back??=base;render();
+      }));
+    }
+    section.append(settings,tree);render();return section;
+  }
+
   function builder(draft,{make,button,input,select,materials,apply,detach,report}){
     const form=make('details','','studio-tools');
     form.append(make('summary','Korpusy i wzorce wymiarowe'));
@@ -32,6 +87,7 @@
       if(['bookcase','cabinet','wardrobe'].includes(recipe.kind))dimensions.push(['bays','Komory'],['shelves','Półki na komorę'],['fronts','Fronty'],['gap','Szczelina frontów (mm)']);
       if(recipe.kind==='desk')dimensions.push(['pedestal','Szerokość kontenerka (mm)'],['shelves','Półki kontenerka'],['fronts','Fronty kontenerka'],['gap','Szczelina frontów (mm)']);
       for(const [key,label] of dimensions)fields.append(input(label,recipe[key],value=>{recipe[key]=value;},'number'));
+      if(['bookcase','cabinet','wardrobe','desk'].includes(recipe.kind))fields.append(interiorForm(recipe,{make,button,input,select}));
       fields.append(button('Zastosuj wzorzec',async()=>{
         try{await apply(copy(recipe));render();}catch(error){report(error.message);}
       },'btn btn-success'));
@@ -69,9 +125,69 @@
     const next={...model,parts:[...model.parts,...inserted.parts],connections:[...model.connections,...inserted.connections],
       operations:[...model.operations,...inserted.operations],hardware:[...(model.hardware||[]),...(inserted.hardware||[])],
       imports:[...(model.imports||[]),...(inserted.imports||[])],edgeMode:model.parts.length?model.edgeMode||'body':inserted.edgeMode||'body',
+      groups:[...(model.groups||[]),{id:uid(),name:inserted.name,partIds:inserted.parts.map(part=>part.id)}],
       noWork:model.parts.length?model.noWork&&inserted.noWork:inserted.noWork};
     studio.validate({...next,name:next.name||'Szkic zespołu',category:next.category||'Meble modułowe'});
     return next;
+  }
+  function moveGroup(draft,group,position){
+    const axes=['x','y','z'],members=draft.parts.filter(part=>group.partIds.includes(part.id));
+    const origin=Object.fromEntries(axes.map(axis=>[axis,Math.min(...members.map(part=>part[axis]))]));
+    const parts=draft.parts.map(part=>members.includes(part)?{...part,...Object.fromEntries(axes.map(axis=>[axis,part[axis]-origin[axis]+position[axis]]))}:part);
+    const next={...draft,parts};studio.validate({...next,name:next.name||'Szkic zespołu',category:next.category||'Meble modułowe'});
+    return next;
+  }
+  function groupForm(draft,{make,button,input,apply,report}){
+    const section=make('details','','studio-tools');section.append(make('summary','Podzespoły mebla'));
+    for(const group of draft.groups||[]){
+      const fields=make('fieldset','','studio-grid');fields.append(make('legend',group.name+' · '+group.partIds.length+' formatek'));
+      const position={};
+      for(const [axis,label] of [['x','Od lewej X (mm)'],['y','Od przodu Y (mm)'],['z','Od dołu Z (mm)']]){
+        position[axis]=Math.min(...draft.parts.filter(part=>group.partIds.includes(part.id)).map(part=>part[axis]));
+        fields.append(input(label,position[axis],value=>{position[axis]=value;},'number'));
+      }
+      fields.append(button('Przesuń podzespół',()=>{
+        try{apply(moveGroup(draft,group,position));}catch(error){report(error.message);}
+      }));section.append(fields);
+    }
+    return section;
+  }
+
+  function mirror(part,axis){
+    const across=axis==='a',span=part[axis],key=across?'x':'y',pos=across?0:1;
+    const edgeKeys=across?['h1','h2']:['w1','w2'],allowanceKeys=across?['start','end']:['near','far'];
+    const result=copy(part);
+    [result.edges[edgeKeys[0]],result.edges[edgeKeys[1]]]=[result.edges[edgeKeys[1]],result.edges[edgeKeys[0]]];
+    if(result.allowance){
+      const old=result.allowance;
+      [old[allowanceKeys[0]],old[allowanceKeys[1]]]=[old[allowanceKeys[1]],old[allowanceKeys[0]]];
+      for(const field of allowanceKeys)if(old[field]===undefined)delete old[field];
+    }
+    if(result.relief)result.relief[key]=span-result.relief[key]-result.relief[axis];
+    if(result.profile){
+      const shape=result.profile;
+      for(const point of shape.outline)point[pos]=span-point[pos];
+      for(const hole of shape.holes)hole[key]=span-hole[key]-(hole.diameter??hole[axis]);
+    }
+    studio.validateGeometry(result);
+    return result;
+  }
+
+  function transformForm(draft,part,{make,button,select,apply,report}){
+    const section=make('details','','studio-tools studio-profile');section.append(make('summary','Wyrównaj lub odbij formatkę'));
+    let ref='',axis='x',mode='near';
+    const grid=make('div','','studio-grid');
+    grid.append(select('Względem formatki',[['','Wybierz'],...draft.parts.filter(row=>row!==part).map(row=>[row.id,row.name])],'',v=>{ref=v;}),
+      select('Oś',[['x','X · lewa / prawa'],['y','Y · przód / tył'],['z','Z · dół / góra']],axis,v=>{axis=v;}),
+      select('Wyrównanie',[['near','Początek'],['mid','Środek'],['far','Koniec']],mode,v=>{mode=v;}),button('Wyrównaj',()=>{
+        const target=draft.parts.find(row=>row.id===ref);if(!target){report('Wybierz formatkę odniesienia.');return;}
+        const offset=(studio.size(target)[axis]-studio.size(part)[axis])*({near:0,mid:.5,far:1})[mode];
+        apply({...part,[axis]:Math.round(target[axis]+offset)});
+      }));
+    for(const direction of ['a','b'])grid.append(button('Odbij wzdłuż '+direction.toUpperCase(),()=>{
+      try{apply(mirror(part,direction));}catch(error){report(error.message);}
+    }));
+    section.append(grid);return section;
   }
   function components(draft,{make,button,field,select,input,library,apply,report,uid}){
     const box=make('details','','studio-tools');
@@ -225,5 +341,5 @@
       '<style>body{font:15px system-ui;margin:28px}svg{display:block;width:100%;height:22vh}dl{display:grid;grid-template-columns:10em 1fr;gap:8px}dd{margin:0;overflow-wrap:anywhere}dt{font-weight:bold}section{break-before:page}</style>'+document.outerHTML,
       {openInfo:(title,message)=>FC.infoBox.open({title,message,okOnly:true})});
   }
-  FC.studioFurnitureTools={builder,resizeForm,profileForm,card,print,components};
+  FC.studioFurnitureTools={builder,resizeForm,profileForm,card,print,components,groupForm,transformForm,moveGroup,mirror};
 })(window);

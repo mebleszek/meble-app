@@ -279,6 +279,50 @@ async function main(){
   assert.equal(JSON.stringify(upperRoom),safeBefore);
  }finally{f.projectPcvGuard=oldGuard;}
  count++;
+ for(const path of ['js/app/cabinet/studio-furniture-parametric.js','js/app/ui/studio-furniture-tools.js']){
+  vm.runInContext(fs.readFileSync(path,'utf8'),r.s,{filename:path});
+ }
+ const parametric=f.studioParametric,interior=parametric.defaultInterior(3,2);
+ interior.second.first.shelves=3;
+ const recipe={...params,kind:'bookcase',back:'none',interior};
+ const domain={...book,connections:[],noWork:true,recipe,parts:studio.generate(recipe,nextId)};
+ assert.equal(studio.validate(domain).parts.length,13);
+ assert.deepEqual(clone(domain.parts.filter(x=>x.role.startsWith('shelf-')).map(x=>x.a)),Array(7).fill(576));
+ assert.deepEqual(clone(domain.parts.filter(x=>x.role.startsWith('divider-')).map(x=>x.b)),[2064,2064]);
+ const pinned={...recipe,width:1200,interior:{id:'pin',axis:'x',fixedMm:400,share:0,first:parametric.leaf('l',1),second:parametric.leaf('r',1)}};
+ const before={...domain,recipe:pinned,parts:studio.generate(pinned,nextId)};
+ const resizedPinned=studio.resize(before,{x:1400,y:350,z:2100});
+ assert.deepEqual(clone(before.parts.filter(x=>x.role.startsWith('shelf-')).map(x=>x.a)),[400,746]);
+ assert.deepEqual(clone(resizedPinned.parts.filter(x=>x.role.startsWith('shelf-')).map(x=>x.a)),[400,946]);
+ assert.deepEqual(clone(resizedPinned.parts.map(x=>x.id)),clone(before.parts.map(x=>x.id)));
+ assert.throws(()=>studio.resize(before,{x:420,y:350,z:2100}),/Podział/);
+ const mixedInterior={...pinned.interior,second:{id:'right-vertical',axis:'z',fixedMm:500,share:0,
+  first:{...parametric.leaf('drawer-fronts'),front:'drawers',fronts:3},second:{...parametric.leaf('flap'),front:'flap'}}};
+ const mixedRecipe={...pinned,interior:mixedInterior,gap:2,crowns:'overlay',back:'external'};
+ const mixedModel=studio.validate({...domain,recipe:mixedRecipe,parts:studio.generate(mixedRecipe,nextId)});
+ assert.equal(mixedModel.parts.filter(x=>x.kind==='front').length,4);
+ assert.equal(mixedModel.parts.find(x=>x.role==='bottom').a,1200);
+ assert.equal(mixedModel.parts.find(x=>x.role==='back').a,1200);
+ const factsCabinet=studio.toCabinet(mixedModel,'mixed-studio');
+ const factsRoom={cabinets:[factsCabinet],fronts:[],settings:{},sets:[]};
+ assert.equal(f.workQuantityFacts.getCabinetFact(factsRoom,factsCabinet,'front.count').value,4);
+ assert.equal(f.workQuantityFacts.getCabinetFact(factsRoom,factsCabinet,'shelf.count').value,1);
+ const slope={...recipe,width:2400,height:1000,topHeightRight:2200,fronts:3};
+ const under=studio.validate({...domain,recipe:slope,parts:studio.generate(slope,nextId)});
+ assert.equal(under.parts.filter(x=>x.profile).length,3);
+ assert.equal(under.parts.some(x=>x.role==='top'),false);
+ const desk={...params,kind:'desk',width:1600,depth:700,height:750,pedestal:400,interior:parametric.leaf('pedestal')};
+ const deskParts=studio.generate(desk,nextId);
+ assert.equal(deskParts.find(x=>x.role==='support').x-400,1182);
+ const layout=f.studioFurnitureTools,grouped={...before,groups:[{id:'one',name:'Zespół',partIds:before.parts.map(row=>row.id)}]};
+ const copied=studio.copy(grouped,nextId),movedGroup=layout.moveGroup(copied,copied.groups[0],{x:60,y:30,z:10});
+ assert.equal(movedGroup.parts[0].x,60);
+ assert.notEqual(copied.groups[0].partIds[0],grouped.groups[0].partIds[0]);
+ assert.equal(copied.groups[0].partIds[0],movedGroup.parts[0].id);
+ assert.deepEqual(clone(layout.mirror(layout.mirror(shaped,'a'),'a')),clone(shaped));
+ const localParts=before.parts.map((part,index)=>index?part:{...part,materialId:'local-decor'});
+ assert.equal(studio.generate({...pinned,width:1400},nextId,localParts,pinned)[0].materialId,'local-decor');
+ count++;
  console.log('material-catalog-authority smoke: '+count+'/'+count+' PASS');
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main};

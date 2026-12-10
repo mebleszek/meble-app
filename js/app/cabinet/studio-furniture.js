@@ -163,7 +163,7 @@
   }
 
   function validate(model){
-    if(!closed(model,['id','name','category','parts','connections','operations','noWork'],['recipe','hardware','imports','edgeMode'])||!id(model.id)||!name(model.name)){
+    if(!closed(model,['id','name','category','parts','connections','operations','noWork'],['recipe','hardware','imports','edgeMode','groups'])||!id(model.id)||!name(model.name)){
       invalid('Podaj nazwę mebla.');
     }
     if(!categories.includes(model.category))invalid('Wybierz kategorię mebla.');
@@ -171,7 +171,7 @@
     if(!Array.isArray(model.parts)||!model.parts.length||model.parts.length>100)invalid('Dodaj od 1 do 100 formatek.');
     const ids=new Set();
     for(const part of model.parts){
-      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'],['profile','allowance','role','kind','relief'])
+      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'],['profile','allowance','role','kind','relief','shelf'])
         ||!id(part.id)||ids.has(part.id)||!name(part.name)||!id(part.materialId)||!planes.includes(part.plane)
         ||!dimensions.every(axis=>mm(part[axis],0))||![part.a,part.b,part.thickness].every(n=>mm(n,1))
         ||!['default','horizontal','vertical','none'].includes(part.grain)||!closed(part.edges,edgeKeys)
@@ -180,6 +180,7 @@
       validateGeometry(part);
       if(part.role!==undefined&&!id(part.role))invalid('Sprawdź rolę formatki „'+part.name+'”.');
       if(part.kind!==undefined&&!['front','body'].includes(part.kind))invalid('Sprawdź rodzaj formatki „'+part.name+'”.');
+      if(part.shelf!==undefined&&part.shelf!==true)invalid('Sprawdź przeznaczenie półki „'+part.name+'”.');
     }
     for(const [index,left] of model.parts.entries()){
       const conflict=model.parts.slice(index+1).find(right=>overlap(left,right));
@@ -212,6 +213,19 @@
       }
     }
     if(model.imports!==undefined)validateImports(model);
+    if(model.groups!==undefined){
+      const members=new Set(),groups=new Set();
+      if(!Array.isArray(model.groups)||model.groups.length>50)invalid('Sprawdź strukturę zespołu.');
+      for(const row of model.groups){
+        if(!closed(row,['id','name','partIds'])||!id(row.id)||groups.has(row.id)||!name(row.name)
+          ||!Array.isArray(row.partIds)||!row.partIds.length)invalid('Sprawdź podzespoły mebla.');
+        groups.add(row.id);
+        for(const member of row.partIds){
+          if(!ids.has(member)||members.has(member))invalid('Każda formatka może należeć do jednego podzespołu.');
+          members.add(member);
+        }
+      }
+    }
     return model;
   }
 
@@ -278,24 +292,49 @@
   const closedAllowance=value=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length>0
     &&Object.entries(value).every(([key,amount])=>allowanceEdges.includes(key)&&mm(amount,1));
 
+  function validateInterior(root){
+    const seen=new Set();
+    function visit(node,depth){
+      if(depth>6||seen.size>=45||!id(node?.id)||node.id.length>32||seen.has(node.id))invalid('Sprawdź strukturę komór wzorca.');
+      seen.add(node.id);
+      if(node.axis!==undefined){
+        if(!closed(node,['id','axis','first','second','fixedMm','share'])||!dimensions.includes(node.axis)
+          ||!mm(node.fixedMm,0)||!Number.isInteger(node.share)||node.share<0||node.share>99)invalid('Sprawdź podział komory.');
+        visit(node.first,depth+1);visit(node.second,depth+1);
+      }else if(!closed(node,['id','shelves','inset','clearance','front','fronts'])||!mm(node.shelves,0)||node.shelves>12
+        ||!mm(node.inset,0)||!mm(node.clearance,0)||!['none','left','right','flap','drawers','fixed','doors'].includes(node.front)
+        ||!mm(node.fronts,1)||node.fronts>8)invalid('Sprawdź wyposażenie komory.');
+    }
+    visit(root,0);
+  }
+
   function validateRecipe(value){
-    if(!closed(value,['kind','width','depth','height','thickness','materialId','bays','shelves','fronts','gap','pedestal'])
+    if(!closed(value,['kind','width','depth','height','thickness','materialId','bays','shelves','fronts','gap','pedestal'],['interior','crowns','back','topHeightRight'])
       ||!Object.hasOwn(recipes,value.kind)||!id(value.materialId)||![value.width,value.depth,value.height,value.thickness].every(n=>mm(n,1))
       ||!mm(value.bays,1)||value.bays>8||!mm(value.shelves,0)||value.shelves>12||!mm(value.fronts,0)||value.fronts>8
       ||!mm(value.gap,0)||!mm(value.pedestal,0))invalid('Sprawdź wymiary, materiał i podziały wzorca.');
+    if(value.interior!==undefined)validateInterior(value.interior);
+    if(value.crowns!==undefined&&!['inside','overlay'].includes(value.crowns)
+      ||value.back!==undefined&&!['none','internal','external'].includes(value.back)
+      ||value.topHeightRight!==undefined&&!mm(value.topHeightRight,1))invalid('Sprawdź budowę korpusu wzorca.');
     return value;
   }
 
-  function generate(recipe,uid,existing=[]){
+  function generate(recipe,uid,existing=[],previous){
     const {kind,width:w,depth:d,height:h,thickness:t,materialId,bays,shelves,fronts,gap,pedestal}=validateRecipe(recipe);
     const parts=[];
-    function add(role,name,plane,x,y,z,a,b){
+    function add(role,name,plane,x,y,z,a,b,profile){
       if(parts.length>=100||![a,b,t].every(n=>mm(n,1))||![x,y,z].every(n=>mm(n,0))){
         invalid('Te wymiary nie mieszczą podziałów wzorca lub przekraczają 100 formatek.');
       }
-      const prior=existing.find(part=>part.role===role);
-      if(prior?.profile&&(prior.a!==a||prior.b!==b))invalid('Przed zmianą wymiarów wzorca usuń kontur formatki „'+prior.name+'” albo odłącz wzorzec.');
-      parts.push({...prior,id:prior?.id||uid(),name:prior?.name||name,role,plane,x,y,z,a,b,thickness:t,materialId,
+      const historicalRole=role.replace(/^divider-split-(\d+)$/,'divider-$1').replace(/^shelf-bay-(\d+-\d+)$/,'shelf-$1');
+      const prior=existing.find(part=>part.role===role)||existing.find(part=>part.role===historicalRole);
+      const localMaterial=prior&&previous&&prior.materialId!==previous.materialId;
+      if(localMaterial&&prior.thickness!==t)invalid('Grubość materiału formatki „'+prior.name+'” musi odpowiadać wzorcowi.');
+      if(!profile&&prior?.profile&&(prior.a!==a||prior.b!==b))invalid('Przed zmianą wymiarów wzorca usuń kontur formatki „'+prior.name+'” albo odłącz wzorzec.');
+      const shape=profile?{profile:{...profile,holes:prior?.profile?.holes||[],pcv:prior?.profile?.pcv||profile.pcv}}:{};
+      parts.push({...prior,...shape,id:prior?.id||uid(),name:prior?.name||name,role,plane,x,y,z,a,b,thickness:t,materialId:localMaterial?prior.materialId:materialId,
+        ...(role.startsWith('shelf-')?{shelf:true}:{}),
         kind:prior?.kind||(role.startsWith('front-')?'front':'body'),
         grain:prior?.grain||'default',edges:prior?.edges||emptyEdges()});
     }
@@ -323,7 +362,10 @@
         add('front-'+index,'Front '+(index+1),'xz',gap*(index+1)+from,y-t,gap,to-from,height-2*gap);
       }
     }
-    if(kind==='desk'||kind==='table'){
+    if(recipe.interior||recipe.crowns||recipe.back||recipe.topHeightRight){
+      if(!['bookcase','cabinet','wardrobe','desk'].includes(kind))invalid('Ten wzorzec nie ma komór korpusu.');
+      FC.studioParametric.build(recipe,add,invalid);
+    }else if(kind==='desk'||kind==='table'){
       const y=kind==='desk'&&fronts?t:0;
       if(d-y<=0)invalid('Brakuje miejsca na kontenerek pod blatem.');
       if(kind==='desk'){
@@ -345,6 +387,15 @@
   function resize(model,target){
     const box=bounds(validate(model));
     if(!dimensions.every(axis=>mm(target[axis],1)))invalid('Podaj nowe wymiary w pełnych milimetrach.');
+    if(model.recipe&&(model.recipe.interior||model.recipe.crowns||model.recipe.back||model.recipe.topHeightRight)){
+      if(model.recipe.topHeightRight)invalid('Zmień wysokość lewą i prawą w parametrach zabudowy pod skosem.');
+      const recipe={...model.recipe,width:target.x,depth:target.y,height:target.z};
+      const generateId=()=>fail('STUDIO_INVALID_MODEL','Użyj parametrów wzorca, żeby dodać brakujące formatki.');
+      const next={...model,recipe,parts:[...generate(recipe,generateId,model.parts,model.recipe),...model.parts.filter(part=>!part.role)]};
+      const result=bounds(next);
+      if(dimensions.some(axis=>result[axis]!==target[axis]))invalid('Części dodane osobno wykraczają poza nowy wymiar mebla.');
+      return validate(next);
+    }
     const transform={};
     for(const axis of dimensions){
       const ranges=model.parts.filter(part=>!part.plane.includes(axis))
@@ -467,6 +518,7 @@
     out.connections=out.connections.map(row=>({...row,id:newId(),from:map.get(row.from),to:map.get(row.to)}));
     out.operations=out.operations.map(row=>({...row,id:newId(),partId:map.get(row.partId)}));
     if(out.hardware)out.hardware=out.hardware.map(row=>({...row,id:newId(),partId:map.get(row.partId)}));
+    if(out.groups)out.groups=out.groups.map(row=>({...row,id:newId(),partIds:row.partIds.map(id=>map.get(id))}));
     if(out.imports){
       out.imports=out.imports.map(entry=>({...entry,id:newId(),members:entry.members.map(member=>({...member,
         partId:map.get(member.partId)||newId()}))}));

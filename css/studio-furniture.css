@@ -14,6 +14,8 @@
 .studio-preview-shape { width: 100%; height: 280px; display: block; background: #ecf2ef; border: 1px solid #c5d5ce; }
 .studio-views [aria-pressed=true] { border-color: #087c71; background: #d7eee8; }
 .studio-diagram { margin-top: 8px; }
+.studio-multiple { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.studio-multiple .studio-preview-shape, .studio-multiple .drawing-3d { height: 190px; min-height: 0; }
 .studio-result, .studio-status { overflow-wrap: anywhere; }
 .studio-result > div { padding: 5px 0; }
 .studio-status { margin-top: 12px; color: #73350d; }
@@ -32,4 +34,6 @@
   .studio-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .studio-views { grid-row: 1; }
   .studio-preview-shape { height: 180px; }
+  .studio-multiple { grid-template-columns: minmax(0, 1fr); }
+  .studio-tools .studio-tools { margin-inline: -4px; padding-inline: 5px; }
 }

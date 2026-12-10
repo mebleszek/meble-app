@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 10.12.2026 — komory i zespoły w Studio mebli
+
+Wzorzec korpusu może zawierać indywidualne, zagnieżdżone komory. Podziały w trzech osiach tworzą po jednej fizycznej przegrodzie i mogą być równe, proporcjonalne lub ustawione na stały wymiar. Każda komora ma własne półki, luzy i układ frontów. Ustawienia obejmują wieńce między bokami lub nakładane, plecy wewnętrzne, zewnętrzne lub ich brak. Wpis dwóch wysokości pozwala zaprojektować otwartą górą zabudowę pod skosem z ukośnymi frontami. Skosy wymagają zatwierdzonej obróbki przed wyceną.
+
+Kopie z biblioteki mają przesuwalne podzespoły ze stabilnymi ID. Edytor zawiera wyrównanie i odbicie formatek, dwa lub cztery widoki, ukrywanie frontów oraz skróty cofania i ponawiania. Wspólne fakty robocze odczytują fizyczne fronty i półki modelu. Koszt materiałów, PCV, okuć i czasu nadal wynika z istniejących danych i reguł. Ręczne przypisanie technologii pozostaje wymagane, gdy konstrukcja nie ma potwierdzonej normy. Front szufladowy opisuje fizyczną płytę frontu. Automatyczny dobór i ułożenie pełnego systemu szuflady oraz kompletne adaptery narożników i zestawów pozostają osobnym zakresem.
+
+Chrome i Edge na Windows: indywidualne komory regału 2/3/2, 13 fizycznych formatek, cztery widoki ze wspólnym zaznaczeniem, obliczenie kosztu i rozkroju, zapis oraz identyczna biblioteka po ponownym uruchomieniu offline. Regresje sprawdzają szerokość każdej komory 576 mm, zmianę wolnego wymiaru z 746 na 946 mm przy zachowaniu komory 400 mm, wycentrowany podzespół z własnymi ID, rozstaw 1182 mm w biurku, fronty, skosy, fakty, geometrię odbicia i przenoszenie nowych pól przez kontrakt danych wspólnych.
+
 ## 10.12.2026 — konwersja szafki do Studio mebli
 
 „Kopiuj z pomieszczenia” ma dwie ścieżki. Automatyczna kopia obsługiwanego prostokątnego korpusu układa boki, wieńce, trawersy, półki, plecy i fronty. Odczytuje deski, kierunek słojów, przypisania PCV i naddatki z istniejących danych produkcyjnych. Przenosi potwierdzone pozycje i ilości okuć oraz normy robocizny szafki. Jeżeli zmieniono konstrukcję, wycena w Studio wymaga świadomego odłączenia norm źródłowych i podania właściwych czynności.

@@ -29,6 +29,14 @@ const tests=[],test=(n,f)=>tests.push([n,f]),code=c=>e=>e.code===c;
 test('All 14 domains roundtrip exactly; stable identities, order, references and hashes survive',async()=>{
  const r=runtime(),c=r.FC.globalDataContract,m=model();
  m.businessCosts.rows.push({id:'cost2',name:'Synthetic electricity budget',amountGrossBudget:'210'});
+ r.load('js/app/cabinet/studio-furniture-parametric.js');
+ const desk=m.programDefaults.studioFurniture[0],interior=r.FC.studioParametric.defaultInterior(2,2);
+ interior.first.shelves=1;interior.fixedMm=400;
+ const recipe={kind:'bookcase',width:1200,height:2100,depth:350,thickness:18,materialId:'m1',bays:2,shelves:2,fronts:0,gap:0,pedestal:0,back:'none',interior};
+ let index=0;
+ const parts=r.FC.studioFurniture.generate(recipe,()=> 'bookcase-'+(++index));
+ m.programDefaults.studioFurniture.push(clone({...desk,id:'bookcase',category:'Regały',recipe,parts,
+  groups:[{id:'sample-unit',name:'Podzespół',partIds:[parts[0].id]}]}));
  const before=JSON.stringify(m),p=await c.pack('synthetic-owner',m);
  const out=await c.unpack('synthetic-owner',p.directory,p.records);assert.deepEqual(clone(out.model),m);assert.equal(JSON.stringify(m),before);assert.equal((await c.pack('synthetic-owner',clone(m))).directoryHash,p.directoryHash);
  const other=await c.pack('synthetic-other',m);assert.notEqual(other.directoryHash,p.directoryHash);assert.deepEqual(r.calls,[]);
