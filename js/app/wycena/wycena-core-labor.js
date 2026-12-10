@@ -896,7 +896,7 @@
       catch(error){throw FC.wycenaCoreSelection.createQuoteValidationError(error.code,'Sprawdź robociznę w Studio mebli',error.message);}
       for(const row of work){
         const component=componentFromCalc(row.calc,{key:`${cab.id}_${row.id}`,allowZero:true,
-          sourceType:'manual-cabinet',sourceLabel:cab.studioFurniture.name,sourceId:cab.id,sourceKind:'manual'});
+          sourceType:'manual-cabinet',sourceLabel:cab.studioFurniture.name,sourceId:cab.id,sourceKind:row.imported?'automatic':'manual'});
         if(component)components.push(component);
       }
     }else{
@@ -1003,6 +1003,18 @@
     return components.map(row=>Object.assign({},row,{qty:row.quantity,category:'Montaż AGD',sourceType:'appliance',sourceRole:'appliance-labor',note:'Automat AGD: '+row.laborCode+' • '+row.note}));
   }
 
+  function studioSourceWork(roomId,cabinetId){
+    const entry=enumerateSelectedCabinets([roomId]).find(row=>row.cabinet.id===cabinetId);
+    if(!entry)throw Error('Nie odnaleziono szafki w potwierdzonym projekcie.');
+    const defs=laborDefs();
+    const line=buildCabinetLaborLine(entry,defs,hourlyRates(defs));
+    const rows=line?.details||[];
+    if(rows.some(row=>!row.laborDefinitionId||row.sourceKind==='automatic-blocked'||row.warnings?.length)){
+      throw Error('Sprawdź robociznę szafki źródłowej przed przeniesieniem jej norm do Studio.');
+    }
+    return rows.map(row=>({rateId:row.laborDefinitionId,qty:row.quantity,volumeM3:row.volumeM3}));
+  }
+
   FC.wycenaCoreLabor = {
     evaluateConditions,
     collectApplianceLabor,
@@ -1010,7 +1022,7 @@
     cabinetVolumeM3,
     cabinetBodyHeightCm,
     cabinetBodyVolumeM3,
-    collectCabinetLabor,
+    collectCabinetLabor,studioSourceWork,
     collectProjectPreparationLines,
     collectCarryingLines,
   };

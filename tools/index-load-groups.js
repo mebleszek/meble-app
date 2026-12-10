@@ -271,6 +271,7 @@ const INDEX_LOAD_GROUPS = [
       "js/app/ui/wywiad-room-preferences.js",
       "js/app/ui/wywiad-room-preferences-bulk-modal.js",
       "js/app/ui/studio-furniture-interaction.js",
+      "js/app/cabinet/studio-cabinet-import.js",
       "js/app/ui/studio-furniture-tools.js",
       "js/app/ui/studio-furniture-view.js",
       "js/app/rozrys/rozrys-project-source.js",

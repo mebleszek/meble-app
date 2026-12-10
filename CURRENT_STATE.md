@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 10.12.2026 — konwersja szafki do Studio mebli
+
+„Kopiuj z pomieszczenia” ma dwie ścieżki. Automatyczna kopia obsługiwanego prostokątnego korpusu układa boki, wieńce, trawersy, półki, plecy i fronty. Odczytuje deski, kierunek słojów, przypisania PCV i naddatki z istniejących danych produkcyjnych. Przenosi potwierdzone pozycje i ilości okuć oraz normy robocizny szafki. Jeżeli zmieniono konstrukcję, wycena w Studio wymaga świadomego odłączenia norm źródłowych i podania właściwych czynności.
+
+Druga ścieżka kopiuje same formatki. Geometria wariantu, której nie potwierdza adapter, wymaga ręcznego ułożenia i sprawdzenia technologii. Element zestawu ze wspólnymi frontami korzysta wyłącznie z kopiowania formatek. Automatyczna kopia uwzględnia robociznę samej szafki. Wyposażenie, prace AGD i zadania całego pomieszczenia mają osobne kalkulacje. Kopia jest niezależna od oryginału i historii jego ofert.
+
+Regresja materiałów obejmuje szafkę wiszącą z plecami HDF we wpustach, stawki i ilości po przeniesieniu i przesunięciu całego korpusu, odmowę po zmianie części oraz wariant samych formatek. Dane z próby na Windows: standardowa dolna szafka, dziewięć formatek w tym dwa boki i dwa fronty, podstawa korpusu 100 mm nad podłogą, zgodne pozycje i ilości okuć oraz norm, zapis i ponowne otwarcie offline.
+
 ## 10.12.2026 — rozszerzenie Studio mebli
 
 Właściciel zatwierdził rozwój Studio z prezentacji M01 i wyłączył eksport CNC. Edytor umożliwia przesuwanie formatek myszą, dotykiem i klawiaturą w trzech rzutach, przyciąganie do krawędzi, cofanie i ponawianie, powiększanie, wybór formatki oraz interaktywny podgląd 3D.

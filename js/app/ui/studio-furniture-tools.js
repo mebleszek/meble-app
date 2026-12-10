@@ -54,37 +54,12 @@
     element.append(fields);return element;
   }
 
-  function fromProject(cabinet,room,uid){
-    if(studio.isCabinet(cabinet))return studio.copy(cabinet.studioFurniture,uid);
-    const choices=FC.catalogSelectors.getSheetMaterials();
-    const parts=[],raw=FC.cabinetCutlist.getCabinetCutList(cabinet,room);
-    let x=0;
-    for(const row of raw){
-      if(!(row.a>0&&row.b>0))continue;
-      const {direction,materialKey}=FC.materialPartOptions.resolvePartForRozrys(row);
-      const selected=FC.catalogSelectors.findSheetMaterial(materialKey,choices);
-      const material=choices.find(item=>item.id===selected?.id);
-      if(!material?.sheetWidthMm||!material.sheetHeightMm||!material.thicknessMm
-        ||(row.materialThicknessMm && Number(material.thicknessMm)!==Number(row.materialThicknessMm))){
-        throw Error('Uzupełnij materiał formatki „'+row.name+'” w szafce źródłowej.');
-      }
-      for(let index=0;index<row.qty;index++){
-        const a=Math.round(row.a*10),b=Math.round(row.b*10);
-        parts.push({id:uid(),name:row.name+(row.qty>1?' '+(index+1):''),x,y:0,z:0,a,b,plane:'xy',
-          materialId:material.id,thickness:Number(material.thicknessMm),grain:direction||'default',
-          kind:FC.materialTabData.isFrontPart(row)?'front':'body',
-          edges:FC.materialEdgeStore.defaultEdgesForPart(row,cabinet)});
-        x+=a;
-      }
-    }
-    const model={id:uid(),name:'Kopia formatek · '+cabinet.type+' · '+cabinet.subType,category:'',parts,connections:[],operations:[],noWork:false};
-    studio.validate({...model,category:'Szafki'});
-    return model;
-  }
-
   function combine(model,component,position,uid){
-    if(!component.noWork&&!component.connections.length&&!component.operations.length){
+    if(!component.noWork&&!component.connections.length&&!component.operations.length&&!component.imports?.length){
       throw Error('Potwierdź robociznę lub brak dodatkowych prac w meblu z biblioteki przed wstawieniem do zespołu.');
+    }
+    if(model.parts.length&&(model.edgeMode||'body')!==(component.edgeMode||'body')){
+      throw Error('Meble w zespole muszą korzystać z tego samego sposobu wyceny PCV.');
     }
     const inserted=studio.copy(component,uid);
     for(const part of inserted.parts){
@@ -93,6 +68,7 @@
     }
     const next={...model,parts:[...model.parts,...inserted.parts],connections:[...model.connections,...inserted.connections],
       operations:[...model.operations,...inserted.operations],hardware:[...(model.hardware||[]),...(inserted.hardware||[])],
+      imports:[...(model.imports||[]),...(inserted.imports||[])],edgeMode:model.parts.length?model.edgeMode||'body':inserted.edgeMode||'body',
       noWork:model.parts.length?model.noWork&&inserted.noWork:inserted.noWork};
     studio.validate({...next,name:next.name||'Szkic zespołu',category:next.category||'Meble modułowe'});
     return next;
@@ -222,6 +198,8 @@
       ['Usłojenie',grain[part.grain]],['Naddatki',FC.cutAllowance.note(part.allowance,FC.cutAllowance.partLabels)||'Brak'],
       ['Krawędzie',edges||'Bez PCV'],['PCV',FC.materialEdgeStore.edgingMetersForPart(prepared,prepared.studioEdges).toFixed(3)+' m'],
       ['Otwory',part.profile?.holes.map(h=>(h.diameter===undefined?h.a+' × '+h.b:'Ø '+h.diameter)+' mm, od A '+h.x+' mm, od B '+h.y+' mm').join(' / ')||'Brak'],
+      ['Wpust',part.relief?part.relief.a+' × '+part.relief.b+' mm, od A '+part.relief.x+' mm, od B '+part.relief.y+' mm, gł. '+part.relief.depth+
+        ' mm, '+(part.relief.face==='high'?'strona dodatnia osi grubości':'strona zerowa osi grubości'):'Brak'],
       ['Okucia',(draft.hardware||[]).filter(row=>row.partId===part.id).map(row=>{
         const item=studio.hardwareCatalog().find(item=>item.id===row.sku);
         return [item?.name||'Brak potwierdzonej pozycji',item?.symbol||row.sku,String(row.qty)+' szt.'].join(' · ');
@@ -247,5 +225,5 @@
       '<style>body{font:15px system-ui;margin:28px}svg{display:block;width:100%;height:22vh}dl{display:grid;grid-template-columns:10em 1fr;gap:8px}dd{margin:0;overflow-wrap:anywhere}dt{font-weight:bold}section{break-before:page}</style>'+document.outerHTML,
       {openInfo:(title,message)=>FC.infoBox.open({title,message,okOnly:true})});
   }
-  FC.studioFurnitureTools={builder,resizeForm,profileForm,card,print,fromProject,components};
+  FC.studioFurnitureTools={builder,resizeForm,profileForm,card,print,components};
 })(window);

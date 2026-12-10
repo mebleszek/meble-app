@@ -14,6 +14,8 @@ Pełny kreator z prezentacji rozwija dalej adaptery istniejących wzorców, komo
 
 Rozszerzenie obejmuje edycję graficzną, wzorce z przeliczaniem formatek, zespoły z biblioteki, kontury i otwory, naddatki oraz dokumentację warsztatową PDF. Właściciel wyłączył CNC. Przy kopiowaniu zwykłej szafki źródłem formatek jest obecny generator. Automatyczne przenoszenie geometrii montażowej i reguł okuć wszystkich typów wymaga potwierdzonych adapterów.
 
+Pierwszy adapter układu obsługuje prostokątne szafki, których fizyczne części potwierdzają generator i wygląd frontów. Przenosi potwierdzone okucia i normy szafki. Narożniki, zestawy ze wspólnymi frontami oraz warianty bez potwierdzonego układu zachowują ścieżkę kopiowania formatek do ręcznego ułożenia. Dowody i ograniczenia są w [CURRENT_STATE.md](CURRENT_STATE.md).
+
 ## Decyzje
 
 1. Kreator nietypowego korpusu ma być dostępny w WYWIADZIE przy dodawaniu szafki, obok obecnych wyborów typu dolna, górna, moduł i zestaw.
