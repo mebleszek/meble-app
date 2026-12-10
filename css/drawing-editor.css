@@ -81,7 +81,7 @@ body:has(.drawing2d.is-3d) #floatingAdd { display: none !important; }
 .drawing-3d-canvas:active { cursor: grabbing; }
 .drawing-3d-controls { position: absolute; right: 10px; bottom: 36px; display: flex; flex-wrap: wrap; gap: 5px; }
 .drawing-3d-controls button { justify-content: center; min-width: 40px; min-height: 40px; }
-.drawing-3d-help { position: absolute; inset: auto 10px 5px; margin: 0; font-size: .79rem; pointer-events: none; }
+.drawing-3d-help { position: absolute; inset: auto 10px 5px; width: fit-content; max-width: calc(100% - 20px); margin: 0; padding: 2px 6px; border-radius: 4px; background: #f0f3f5; color: #233039; font-size: .79rem; pointer-events: none; }
 .drawing-3d-message { margin: 0; padding: 18px; }
 .drawing-3d > .drawing-3d-special { position: absolute; inset: 10px auto auto 10px; max-width: min(460px, calc(100% - 20px)); }
 .drawing-3d-special, .drawing-ar-overlay { padding: 10px; border-radius: 8px; background: #f5faf9; color: #142a2a; }

@@ -130,7 +130,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-tab-selection-render.js":"20261107_delivery_services_v1",
   "js/app/wycena/wycena-tab-selection-bridge.js":"20261107_delivery_services_v1",
   "js/app/wycena/wycena-tab-manual-labor.js":"20261115_e1_durable_settings_v1",
-  "js/app/wycena/wycena-work-plan-view.js":"20261210_design_tools_v1",
+  "js/app/wycena/wycena-work-plan-view.js":"20261210_design_tools_v2",
   "js/app/pricing/realization-quote.js":"20261208_countertop_installation_v1",
   "js/app/pricing/labor-work-plan.js":"20261129_realization_pricing_v1",
   "js/tabs/czynnosci.js":"20261129_realization_pricing_v2",

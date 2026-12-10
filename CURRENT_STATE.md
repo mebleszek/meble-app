@@ -10,6 +10,8 @@ Symulator załadunku przy Dostawie w WYCENIE układa na podłodze pojedyncze ele
 
 Renderer 3D oraz nowe narzędzia przygotowują się w tle po pokazaniu aplikacji. Wcześniejsze wejście współdzieli przygotowanie, a zasoby opublikowanego pakietu nadal korzystają ze zweryfikowanego cache urządzenia. Nowe moduły bez osobnej infrastruktury i bez zmian Firebase LIVE. Dokumentacja mebla dostępna na dole Studio, karta PDF przy każdej formatce.
 
+Preflight PR #224 wykrył niezgodność podłączenia przycisku załadunku z istniejącym testem sekcji WYCENY. Przycisk dołącza teraz ta sama metoda DOM co pozostałe elementy tej sekcji. Podpowiedź sterowania 3D ma jasne tło także w trybie nocnym.
+
 ## 10.12.2026 — komory i zespoły w Studio mebli
 
 Wzorzec korpusu może zawierać indywidualne, zagnieżdżone komory. Podziały w trzech osiach tworzą po jednej fizycznej przegrodzie i mogą być równe, proporcjonalne lub ustawione na stały wymiar. Każda komora ma własne półki, luzy i układ frontów. Ustawienia obejmują wieńce między bokami lub nakładane, plecy wewnętrzne, zewnętrzne lub ich brak. Wpis dwóch wysokości pozwala zaprojektować otwartą górą zabudowę pod skosem z ukośnymi frontami. Skosy wymagają zatwierdzonej obróbki przed wyceną.

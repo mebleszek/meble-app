@@ -51,7 +51,7 @@
     if(current.delivery){
       const simulation=el('button','Symulator załadunku','btn');simulation.type='button';
       simulation.onclick=()=>FC.designTools.open('load',api=>api.open({selection:draft.selection}),()=>simulation.isConnected);
-      card.append(simulation);
+      card.appendChild(simulation);
     }
   }
   function accordion(card,title){
