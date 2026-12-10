@@ -152,7 +152,7 @@
     if(!Array.isArray(model.parts)||!model.parts.length||model.parts.length>100)invalid('Dodaj od 1 do 100 formatek.');
     const ids=new Set();
     for(const part of model.parts){
-      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'],['profile','allowance','role'])
+      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'],['profile','allowance','role','kind'])
         ||!id(part.id)||ids.has(part.id)||!name(part.name)||!id(part.materialId)||!planes.includes(part.plane)
         ||!dimensions.every(axis=>mm(part[axis],0))||![part.a,part.b,part.thickness].every(n=>mm(n,1))
         ||!['default','horizontal','vertical','none'].includes(part.grain)||!closed(part.edges,edgeKeys)
@@ -160,6 +160,7 @@
       ids.add(part.id);
       validateGeometry(part);
       if(part.role!==undefined&&!id(part.role))invalid('Sprawdź rolę formatki „'+part.name+'”.');
+      if(part.kind!==undefined&&!['front','body'].includes(part.kind))invalid('Sprawdź rodzaj formatki „'+part.name+'”.');
     }
     for(const [index,left] of model.parts.entries()){
       const conflict=model.parts.slice(index+1).find(right=>overlap(left,right));
@@ -216,6 +217,7 @@
       const prior=existing.find(part=>part.role===role);
       if(prior?.profile&&(prior.a!==a||prior.b!==b))invalid('Przed zmianą wymiarów wzorca usuń kontur formatki „'+prior.name+'” albo odłącz wzorzec.');
       parts.push({...prior,id:prior?.id||uid(),name:prior?.name||name,role,plane,x,y,z,a,b,thickness:t,materialId,
+        kind:prior?.kind||(role.startsWith('front-')?'front':'body'),
         grain:prior?.grain||'default',edges:prior?.edges||emptyEdges()});
     }
     function body(width,depth,height,y,rooms,shelfCount,doors,back){
@@ -339,6 +341,7 @@
       const shaped=part.profile?{studioProfileKey:JSON.stringify(part.profile),studioProfilePcvMm:edgeLength(part)}:{};
       return {...shaped,name:part.name,qty:1,a:part.a/10,b:part.b/10,dims:part.a+' × '+part.b+' mm',
         material:catalog?.name||part.materialId,materialThicknessMm:part.thickness,studioMaterialId:part.materialId,
+        studioPartKind:part.kind||(part.role?.startsWith('front-')?'front':'body'),
         studioEdges:part.profile?emptyEdges():part.edges,studioGrain:part.grain,partRoleIds:['studio.'+part.id],
         ...(part.allowance?{studioAllowance:part.allowance,cutAllowance:part.allowance}:{})};
     });

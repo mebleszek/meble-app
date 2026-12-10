@@ -8,7 +8,7 @@ Sześć wzorców generuje formatki korpusów, komór, półek, frontów i skrzyn
 
 Własne kontury, skosy, wcięcia, otwory prostokątne i okrągłe oraz naddatki na krawędziach mają wspólną geometrię. ROZRYS planuje prostokątny półfabrykat z naddatkami, PCV liczy zaznaczoną długość gotowego konturu, a normy i dokładne okucia pochodzą z cenników. Karta formatki i dokumentacja mebla dostępne do zapisu jako PDF. Stare meble pozostają zgodne z tym samym kontraktem.
 
-Odbiór na Windows: Chrome i Edge potwierdziły przeciąganie myszą i dotykiem, cofanie, WebGL, kontur, naddatek, PCV, okucie, treść wydruku i ponowny odczyt wyceny po otwarciu offline. Osobna próba złożenia regału i kopii mebla ujawniła nieaktualną początkową pozycję X. Domyślne X jest odczytywane z aktualnego obrysu przy otwarciu i dodawaniu, wpis ręczny ma pierwszeństwo. Chrome potwierdził zespół i przeliczenie jego szerokości z zachowaniem przypisań.
+Odbiór na Windows: Chrome i Edge potwierdziły przeciąganie myszą i dotykiem, cofanie, WebGL, kontur, naddatek, PCV, okucie, treść wydruku i ponowny odczyt wyceny po otwarciu offline. Osobna próba złożenia regału i kopii mebla ujawniła nieaktualną początkową pozycję X. Domyślne X jest odczytywane z aktualnego obrysu przy otwarciu i dodawaniu, wpis ręczny ma pierwszeństwo. Chrome i Edge potwierdziły zespół i przeliczenie jego szerokości z zachowaniem przypisań. Chrome potwierdził kopiowanie wszystkich dziewięciu formatek standardowej szafki, w tym frontów z rozpoznaniem dekoru z cennika i osobnego zakresu wyceny.
 
 Pełna automatyczna konwersja geometrii oraz reguł okuć i obróbki wszystkich typów szafek wymaga osobnych adapterów i dowodów zgodności. Studio nie przyjmuje nowych domyślnych norm warsztatowych.
 

@@ -67,7 +67,7 @@ const versions = Object.freeze({
   "js/app/cabinet/cabinet-drawer-selection.js":"20261123_drawer_construction_v1",
   "js/app/catalog/hardware-drawer-catalog.js":"20261126_catalog_dependencies_v1",
   "js/app/project/project-pcv-resolver.js":"20261210_studio_editor_v1",
-  "js/app/material/material-tab-data.js":"20261123_drawer_construction_v1",
+  "js/app/material/material-tab-data.js":"20261210_studio_editor_v1",
   "js/app/catalog/hardware-catalog-seed-data.js":"20261207_countertop_workflow_v1",
   "js/app/ui/realization-drawing-view.js":"20261207_countertop_workflow_v1",
   "js/app/cabinet/cabinet-modal.js":"20261209_studio_m01_v1",

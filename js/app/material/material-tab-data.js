@@ -84,6 +84,7 @@
   }
 
   function isFrontPart(part){
+    if(part?.studioPartKind)return part.studioPartKind==='front';
     const name = String(part && part.name || '').trim().toLowerCase();
     const material = String(part && part.material || '').trim();
     return name === 'front' || /^\s*front\s*:/i.test(material);
@@ -225,7 +226,7 @@
     collectRoomMaterials,
     collectEdgeMetersForRooms,
     isFrontPart,
-    partMatchesScope,
+    isFrontPart,partMatchesScope,
     normalizeMaterialScope,
     addChannelEdges,
   };

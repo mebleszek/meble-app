@@ -61,17 +61,18 @@
     let x=0;
     for(const row of raw){
       if(!(row.a>0&&row.b>0))continue;
-      const selected=FC.catalogSelectors.findSheetMaterial(row.material);
+      const {direction,materialKey}=FC.materialPartOptions.resolvePartForRozrys(row);
+      const selected=FC.catalogSelectors.findSheetMaterial(materialKey,choices);
       const material=choices.find(item=>item.id===selected?.id);
       if(!material?.sheetWidthMm||!material.sheetHeightMm||!material.thicknessMm
         ||(row.materialThicknessMm && Number(material.thicknessMm)!==Number(row.materialThicknessMm))){
         throw Error('Uzupełnij materiał formatki „'+row.name+'” w szafce źródłowej.');
       }
-      const {direction}=FC.materialPartOptions.resolvePartForRozrys(row);
       for(let index=0;index<row.qty;index++){
         const a=Math.round(row.a*10),b=Math.round(row.b*10);
         parts.push({id:uid(),name:row.name+(row.qty>1?' '+(index+1):''),x,y:0,z:0,a,b,plane:'xy',
           materialId:material.id,thickness:Number(material.thicknessMm),grain:direction||'default',
+          kind:FC.materialTabData.isFrontPart(row)?'front':'body',
           edges:FC.materialEdgeStore.defaultEdgesForPart(row,cabinet)});
         x+=a;
       }

@@ -187,7 +187,8 @@
           if(!(w > 0 && h > 0)) continue;
           const qty = resolved.qty;
           if(!(qty > 0)) continue;
-          const isFront = (String(resolved.name || '').trim() === 'Front') || !!(typeof cfg.isFrontMaterialKey === 'function' && cfg.isFrontMaterialKey(sourceMaterial));
+          const isFront = p.studioPartKind?p.studioPartKind==='front':
+            (String(resolved.name || '').trim() === 'Front') || !!(typeof cfg.isFrontMaterialKey === 'function' && cfg.isFrontMaterialKey(sourceMaterial));
           const catalogMaterial=FC.catalogSelectors?.findSheetMaterial(resolved.materialKey);
           const materialKey = catalogMaterial?catalogMaterial.name:resolved.materialKey;
           const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.partLabels):'';

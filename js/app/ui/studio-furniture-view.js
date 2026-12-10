@@ -56,10 +56,12 @@
     const groups=Object.create(null);
     let edges=0;
     for(const part of parts){
-      const row=FC.materialPartOptions.resolvePartForRozrys(part),group=groups[row.materialKey]||={corpusParts:[],frontParts:[],hasCorpus:true,hasFronts:false};
+      const row=FC.materialPartOptions.resolvePartForRozrys(part),group=groups[row.materialKey]||={corpusParts:[],frontParts:[],allParts:[],hasCorpus:false,hasFronts:false};
       [row.w,row.h]=FC.cutAllowance.blank(row.w,row.h,part.cutAllowance,row.direction==='vertical');
-      group.corpusParts.push({...row,material:row.materialKey,grainMode:row.direction});
-      group.allParts=group.corpusParts;
+      const resolved={...row,material:row.materialKey,grainMode:row.direction};
+      const isFront=part.studioPartKind==='front';
+      group[isFront?'frontParts':'corpusParts'].push(resolved);group.allParts.push(resolved);
+      group[isFront?'hasFronts':'hasCorpus']=true;
       edges+=FC.materialEdgeStore.edgingMetersForPart(part,part.studioEdges);
     }
     const layouts=[];
@@ -266,6 +268,9 @@
           grid.append(control);
         }
         grid.append(select('Kierunek słojów',[['default','Z materiału'],['horizontal','Wzdłuż A'],['vertical','Wzdłuż B'],['none','Dowolny obrót']],part.grain,value=>{part.grain=value;updateView();}));
+        grid.append(select('Rodzaj formatki',[['body','Korpus'],['front','Front']],part.kind||(part.role?.startsWith('front-')?'front':'body'),value=>{
+          remember();part.kind=value;updateView();
+        }));
         const edges=make('fieldset','','studio-edges');edges.append(make('legend','PCV na krawędziach'));
         for(const [key,label] of [['w1','A1'],['w2','A2'],['h1','B1'],['h2','B2']]){
           const check=make('input');check.type='checkbox';check.checked=part.edges[key];

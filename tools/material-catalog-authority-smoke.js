@@ -220,6 +220,9 @@ async function main(){
  const panel=studio.cutParts(sample)[0];
  assert.ok(Math.abs(f.materialEdgeStore.edgingMetersForPart(panel,panel.studioEdges)-Math.sqrt(.08))<1e-10);
  assert.equal(panel.cutAllowance.end,15);
+ const typedFront=studio.cutParts({...sample,parts:[{...shaped,kind:'front'},...sample.parts.slice(1)]})[0];
+ assert.equal(f.materialTabData.isFrontPart(typedFront),true);
+ assert.equal(f.materialTabData.isFrontPart(panel),false);
  const resized=studio.resize(sample,{x:1600,y:600,z:850});
  assert.equal(resized.parts[0].a,1600);
  assert.equal(resized.parts[0].thickness,18);
