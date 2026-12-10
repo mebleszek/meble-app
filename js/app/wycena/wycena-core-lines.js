@@ -621,19 +621,19 @@
     });
   }
 
-  function collectAccessories(selectedRooms,onCatalogRead){
+  function collectAccessories(selectedRooms,onCatalogRead,cabinetId){
     const parent=technicalRead,definitions=getHardwareTechnicalDefinitions();
     technicalRead=FC.hardwareTechnicalParams?.createReadSnapshot?.(definitions)||null;
-    try{ return collectAccessoriesCurrent(selectedRooms,onCatalogRead); }
+    try{ return collectAccessoriesCurrent(selectedRooms,onCatalogRead,cabinetId); }
     finally{ technicalRead=parent; }
   }
-  function collectAccessoriesCurrent(selectedRooms,onCatalogRead){
+  function collectAccessoriesCurrent(selectedRooms,onCatalogRead,cabinetId){
     const rows = new Map();
     const definitions=getHardwareTechnicalDefinitions(),context={hardwareTechnicalParams:definitions,hardwareSuppliers:[],describeTechnical:FC.hardwareTechnicalParams?.createLegacyDescriber?.(definitions)}; // One synchronous snapshot, never retained across edits/await.
     const sourceCatalog = getAccessoryCatalogRows();
     onCatalogRead?.(sourceCatalog);
     const catalogRows = sourceCatalog.map(row=>normalizeCandidateItem(row,context));
-    const cabs = source.selectedCabinets(selectedRooms);
+    const cabs = source.selectedCabinets(selectedRooms).filter(row=>!cabinetId||row.cabinet.id===cabinetId);
     cabs.forEach(({ roomId, roomLabel:rl, cabinet })=>{
       if(FC.studioFurniture?.isCabinet(cabinet)){
         addStudioEquipment(rows,cabinet.studioFurniture,catalogRows,rl);
@@ -964,6 +964,7 @@
 
   FC.wycenaCoreLines = {
     collectAccessories,
+    studioSourceHardware:(roomId,cabinetId)=>collectAccessories([roomId],null,cabinetId),
     studioEquipment,
     collectBuiltInAppliances,
     collectElementLines,

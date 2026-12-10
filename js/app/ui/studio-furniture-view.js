@@ -65,8 +65,9 @@
       edges+=FC.materialEdgeStore.edgingMetersForPart(part,part.studioEdges);
     }
     const layouts=[];
+    const edgeMetersByMode=draft.edgeMode==='front'?{front:edges,body:0}:{front:0,body:edges};
     const lines=await FC.wycenaCoreMaterialPlan.collectMaterialLines({materials:Object.keys(groups),groups,selectedRooms:[]},
-      {},{studioEdgeBasis:{edgeMeters:edges},onStudioPlan:(material,plan)=>layouts.push({material,plan})});
+      {},{studioEdgeBasis:{edgeMetersByMode},onStudioPlan:(material,plan)=>layouts.push({material,plan})});
     const hours=labor.reduce((sum,row)=>sum+row.calc.pricedHours,0);
     const hardware=FC.wycenaCoreLines.studioEquipment(draft);
     return {lines:[...lines,...hardware],layouts,edges,hours,labor:labor.reduce((sum,row)=>sum+row.calc.total,0)};
@@ -205,6 +206,17 @@
       const references=[['','Wybierz formatkę'],...draft.parts.map(part=>[part.id,part.name])];
       const definitions=[['','Wybierz czynność z cennika'],...studio.laborDefinitions().map(row=>[row.id,row.name])];
       work.replaceChildren(make('h3','Połączenia i czynności'));
+      for(const entry of draft.imports||[]){
+        const source=make('fieldset','','studio-grid');
+        source.append(make('legend',entry.label),make('p',entry.unresolved||
+          'Normy i ilości przejęte z szafki: '+entry.work.length+'.'),button('Odłącz robociznę źródłową',async()=>{
+          if(!await FC.confirmBox.ask({title:'Odłączyć robociznę źródłową?',
+            message:'Czynności przejęte z tej szafki przestaną być naliczane. Sprawdź okucia i przypisz właściwą robociznę w Studio.',
+            confirmText:'Odłącz',cancelText:'Wróć'}))return;
+          remember();draft.imports=draft.imports.filter(row=>row!==entry);renderWork();updateView();
+        }));
+        work.append(source);
+      }
       for(const [key,title,refs] of [['connections','Połączenie',[['from','Pierwsza formatka'],['to','Druga formatka']]],
         ['operations','Czynność',[['partId','Formatka']]]]){
         for(const row of draft[key]){
@@ -223,7 +235,7 @@
         draft.noWork=false;draft.operations.push({id:uid(),partId:'',rateId:'',qty:1});renderWork();updateView();
       });
       link.disabled=draft.parts.length<2;operation.disabled=!draft.parts.length;add.append(link,operation);work.append(add);
-      if(!draft.connections.length&&!draft.operations.length){
+      if(!draft.connections.length&&!draft.operations.length&&!draft.imports?.length){
         const check=make('input');check.type='checkbox';check.checked=draft.noWork;
         check.onchange=()=>{draft.noWork=check.checked;updateView();};work.append(field('Bez dodatkowych połączeń i czynności',check));
       }
@@ -354,7 +366,8 @@
     };
     filters.append(select('Kategorie',[['','Wszystkie'],...studio.categories.map(category=>[category,category])],'',render));
     if(chosen){
-      const room=FC.roomPreferences.getSharedProjectData()?.[root.uiState.roomType];
+      const roomId=root.uiState.roomType,projectId=FC.projectStore.getCurrentProjectId();
+      const room=FC.roomPreferences.getSharedProjectData()?.[roomId];
       const cabinets=room?.cabinets||[];
       if(cabinets.length){
         const imports=make('details','','studio-tools');
@@ -362,15 +375,30 @@
         const message=make('p','');
         message.setAttribute('role','status');
         const options=cabinets.map((cab,index)=>[cab.id,cab.studioFurniture?.name||
-          'Formatki szafki #'+(index+1)+' · '+cab.type+' · '+cab.subType]);
+          'Szafka #'+(index+1)+' · '+cab.type+' · '+cab.subType]);
         let picked='';
-        imports.append(select('Źródło',[['','Wybierz mebel'],...options],'',value=>{picked=value;}),
-          make('p','Ze zwykłej szafki kopiujesz płyty do ułożenia. Połączenia i okucia przypisujesz w Studio.'),
-          button('Utwórz kopię',()=>{
+        let copying=false;
+        const convert=async assembled=>{
+            if(copying)return;
             const cab=cabinets.find(item=>item.id===picked);
             if(!cab){message.textContent='Wybierz mebel.';return;}
-            try{chosen(tools.fromProject(cab,room,uid));}catch(error){message.textContent=error.message;}
-          }),message);
+            const witness=JSON.stringify(room);
+            copying=true;
+            try{
+              if(assembled&&!studio.isCabinet(cab))await FC.businessFeatures?.prepare();
+              if(!content.isConnected||roomId!==root.uiState.roomType||projectId!==FC.projectStore.getCurrentProjectId())return;
+              const latest=FC.roomPreferences.getSharedProjectData()?.[roomId];
+              if(!latest||JSON.stringify(latest)!==witness)throw Error('Pomieszczenie się zmieniło. Otwórz wybór mebla ponownie.');
+              const result=FC.studioCabinetImport.convert(cab,latest,{roomId,projectId,uid,assembled,
+                work:()=>FC.wycenaCoreLabor.studioSourceWork(roomId,cab.id),
+                accessories:()=>FC.wycenaCoreLines.studioSourceHardware(roomId,cab.id)});
+              chosen(result.model);
+            }catch(error){message.textContent=error.message;}
+            finally{copying=false;}
+        };
+        imports.append(select('Źródło',[['','Wybierz mebel'],...options],'',value=>{picked=value;}),
+          make('p','Kopia przenosi układ obsługiwanej szafki oraz potwierdzone okucia i normy. Możesz też zacząć od samych formatek.'),
+          button('Utwórz kopię',()=>convert(true)),button('Kopiuj tylko formatki',()=>convert(false)),message);
         content.append(imports);
       }
     }

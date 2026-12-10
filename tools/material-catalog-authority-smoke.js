@@ -189,7 +189,7 @@ async function main(){
  assert.throws(()=>studio.validate({...book,parts:book.parts.concat({...worktop,id:'overlap'})}),/przecinają/);
  const projectRoom={cabinets:[object],fronts:[],sets:[],settings:{},preferences:{}};
  r.s.TextEncoder=TextEncoder;
- for(const path of ['js/app/project/project-export-contract.js','js/app/material/material-part-options.js']){
+ for(const path of ['js/app/project/project-export-contract.js','js/app/material/material-part-options.js','js/app/cabinet/studio-cabinet-import.js']){
   vm.runInContext(fs.readFileSync(path,'utf8'),r.s,{filename:path});
  }
  assert.equal(f.projectExportContract.validateBusinessOwnedRoom(projectRoom),true);
@@ -243,6 +243,41 @@ async function main(){
  assert.throws(()=>studio.hardwareRows(assigned,[{...hw,status:'inactive'}]),{code:'STUDIO_HARDWARE_UNCONFIRMED'});
  const assignedCopy=studio.copy(assigned,()=> 'copy-'+(++id));
  assert.equal(assignedCopy.hardware[0].partId,assignedCopy.parts[0].id);
+ count++;
+ const nextId=()=> 'import-'+(++id);
+ const imported={...book,connections:[],imports:[{id:'source',label:'Szafka źródłowa',members:studio.importMembers(book.parts),
+  work:[{rateId:requirements[0].id,qty:2,volumeM3:.3}]}]};
+ assert.equal(studio.labor(imported,requirements,{workshop:120})[0].calc.total,60);
+ const moved={...imported,parts:imported.parts.map(part=>({...part,x:part.x+30,y:part.y+80,z:part.z+50}))};
+ assert.equal(studio.labor(studio.copy(moved,nextId),requirements,{workshop:150})[0].calc.total,75);
+ assert.throws(()=>studio.labor({...moved,parts:[{...moved.parts[0],z:moved.parts[0].z+15},...moved.parts.slice(1)]},requirements,{workshop:120}),{code:'STUDIO_IMPORT_CHANGED'});
+ assert.throws(()=>studio.labor({...moved,parts:[{...moved.parts[0],grain:'default'},...moved.parts.slice(1)]},requirements,{workshop:120}),{code:'STUDIO_IMPORT_CHANGED'});
+ const upper={...ready,id:'studio-upper',bodyColor:material.name,frontColor:material.name,backMaterial:'HDF 3mm biała',details:{shelves:2}};
+ const upperRoom={...room,cabinets:[upper],fronts:f.cabinetFronts.previewFrontsForCabinet(room,upper).map(front=>({...front,cabId:upper.id}))};
+ c.savePriceList('materials',c.getSheetMaterials().map(row=>row.id===hdf.id?hdf:row));
+ const safeBefore=JSON.stringify(upperRoom),oldGuard=f.projectPcvGuard;
+ const options={roomId:'room',projectId:'project',uid:nextId,work:()=>imported.imports[0].work,accessories:()=>[
+  {resolvedHardwareItemId:'test-hw',unitPrice:0,priceUserEditedAt:'2026-12-10',qty:2,warnings:['Akcesorium ma 0 zł — sprawdź cenę w katalogu okuć.']}]};
+ try{
+  f.projectPcvGuard={read:()=>({ok:false,code:'RAM_DIVERGENCE',projectModeRequired:true})};
+  assert.throws(()=>f.studioCabinetImport.convert(upper,upperRoom,options),/RAM_DIVERGENCE/);
+  f.projectPcvGuard={read:()=>({ok:true,mode:'legacy'})};
+  const result=f.studioCabinetImport.convert(upper,upperRoom,options);
+  assert.equal(result.assembled,true);
+  assert.equal(result.model.imports[0].unresolved,undefined);
+  assert.equal(result.model.hardware[0].qty,2);
+  const sides=result.model.parts.filter(part=>part.plane==='yz');
+  const back=result.model.parts.find(part=>part.materialId===hdf.id);
+  assert.equal(sides.length,2);
+  assert.ok(sides.every(part=>part.relief?.depth===10));
+  assert.ok(sides.every(side=>!studio.overlap(side,back)));
+  assert.ok(studio.overlap(sides[0],{...back,y:back.y+1}),'A misplaced back intersects the side outside its groove');
+  const raw=f.studioCabinetImport.convert(upper,upperRoom,{...options,assembled:false});
+  assert.equal(raw.model.parts.length,result.model.parts.length);
+  assert.equal(raw.model.imports,undefined);
+  assert.ok(raw.model.parts.every(part=>part.plane==='xy'&&part.z===0));
+  assert.equal(JSON.stringify(upperRoom),safeBefore);
+ }finally{f.projectPcvGuard=oldGuard;}
  count++;
  console.log('material-catalog-authority smoke: '+count+'/'+count+' PASS');
 }

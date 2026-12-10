@@ -80,6 +80,11 @@
   function validateGeometry(part){
     if(part.profile!==undefined)validateProfile(part);
     if(part.allowance!==undefined&&!closedAllowance(part.allowance))invalid('Sprawdź naddatki formatki „'+part.name+'”.');
+    const r=part.relief;
+    if(r!==undefined&&(!closed(r,['x','y','a','b','face','depth'])||!mm(r.x,0)||!mm(r.y,0)||!mm(r.a,1)||!mm(r.b,1)
+      ||r.x+r.a>part.a||r.y+r.b>part.b||!['low','high'].includes(r.face)||!mm(r.depth,1)||r.depth>=part.thickness)){
+      invalid('Sprawdź wpust formatki „'+part.name+'”.');
+    }
   }
   function edgeLength(part){
     return part.profile?edgesOf(part.profile.outline).reduce((total,[[x,y],[a,b]],i)=>
@@ -105,7 +110,20 @@
   }
 
   function overlap(a,b){
-    if(!dimensions.every(axis=>a[axis]<b[axis]+size(b)[axis]&&b[axis]<a[axis]+size(a)[axis]))return false;
+    const aaSize=size(a),bbSize=size(b);
+    if(!dimensions.every(axis=>a[axis]<b[axis]+bbSize[axis]&&b[axis]<a[axis]+aaSize[axis]))return false;
+    function fitsRelief(part){
+      const relief=part.relief;
+      if(!relief)return false;
+      const [u,v]=part.plane,normal=dimensions.find(axis=>axis!==u&&axis!==v);
+      const offset=relief.face==='high'?part.thickness-relief.depth:0;
+      const pocket={[u]:[relief.x,relief.a],[v]:[relief.y,relief.b],[normal]:[offset,relief.depth]};
+      return dimensions.every(axis=>{
+        const [from,length]=pocket[axis],start=part[axis]+from;
+        return Math.max(a[axis],b[axis])>=start&&Math.min(a[axis]+aaSize[axis],b[axis]+bbSize[axis])<=start+length;
+      });
+    }
+    if(fitsRelief(a)||fitsRelief(b))return false;
     if(!a.profile&&!b.profile)return true;
     const world=part=>tiles(part).map(tile=>tile.map(point=>point.map((n,i)=>n+part[part.plane[i]])));
     const aa=world(a),bb=world(b),range=items=>[Math.min(...items),Math.max(...items)];
@@ -145,14 +163,15 @@
   }
 
   function validate(model){
-    if(!closed(model,['id','name','category','parts','connections','operations','noWork'],['recipe','hardware'])||!id(model.id)||!name(model.name)){
+    if(!closed(model,['id','name','category','parts','connections','operations','noWork'],['recipe','hardware','imports','edgeMode'])||!id(model.id)||!name(model.name)){
       invalid('Podaj nazwę mebla.');
     }
     if(!categories.includes(model.category))invalid('Wybierz kategorię mebla.');
+    if(model.edgeMode!==undefined&&!['body','front'].includes(model.edgeMode))invalid('Sprawdź sposób rozliczenia PCV.');
     if(!Array.isArray(model.parts)||!model.parts.length||model.parts.length>100)invalid('Dodaj od 1 do 100 formatek.');
     const ids=new Set();
     for(const part of model.parts){
-      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'],['profile','allowance','role','kind'])
+      if(!closed(part,['id','name','x','y','z','a','b','thickness','plane','materialId','grain','edges'],['profile','allowance','role','kind','relief'])
         ||!id(part.id)||ids.has(part.id)||!name(part.name)||!id(part.materialId)||!planes.includes(part.plane)
         ||!dimensions.every(axis=>mm(part[axis],0))||![part.a,part.b,part.thickness].every(n=>mm(n,1))
         ||!['default','horizontal','vertical','none'].includes(part.grain)||!closed(part.edges,edgeKeys)
@@ -192,7 +211,67 @@
         used.add(row.id);
       }
     }
+    if(model.imports!==undefined)validateImports(model);
     return model;
+  }
+
+  function validateImports(model){
+    if(!Array.isArray(model.imports)||model.imports.length>30||model.noWork&&model.imports.length)invalid('Sprawdź przypisania robocizny z szafek.');
+    const assigned=new Set(),names=new Set();
+    for(const entry of model.imports){
+      if(!closed(entry,['id','label','members','work'],['unresolved'])||!id(entry.id)||names.has(entry.id)||!name(entry.label)
+        ||!Array.isArray(entry.members)||!entry.members.length||entry.members.length>100||!Array.isArray(entry.work)||entry.work.length>200){
+        invalid('Sprawdź dane szafki przeniesionej do Studio.');
+      }
+      names.add(entry.id);
+      if(entry.unresolved!==undefined&&!name(entry.unresolved))invalid('Sprawdź komunikat konwersji.');
+      for(const row of entry.members){
+        if(!closed(row,['partId','materialId','plane','kind','a','b','thickness','x','y','z','finish'])||!id(row.partId)||assigned.has(row.partId)
+          ||!id(row.materialId)||!planes.includes(row.plane)||!['front','body'].includes(row.kind)
+          ||!name(row.finish)
+          ||![row.a,row.b,row.thickness].every(n=>mm(n,1))||!dimensions.every(axis=>mm(row[axis],0))){
+          invalid('Nieprawidłowa formatka w przeniesionej robociźnie.');
+        }
+        assigned.add(row.partId);
+      }
+      for(const row of entry.work){
+        if(!closed(row,['rateId','qty','volumeM3'])||!id(row.rateId)||!Number.isFinite(row.qty)||row.qty<0||row.qty>10000
+          ||!Number.isFinite(row.volumeM3)||row.volumeM3<0||row.volumeM3>64000){
+          invalid('Niepotwierdzona ilość robocizny źródłowej.');
+        }
+      }
+    }
+  }
+  function importMembers(parts){
+    const origin=Object.fromEntries(dimensions.map(axis=>[axis,Math.min(...parts.map(part=>part[axis]))]));
+    return parts.map(part=>({
+      partId:part.id,materialId:part.materialId,plane:part.plane,kind:part.kind||'body',a:part.a,b:part.b,thickness:part.thickness,
+      x:part.x-origin.x,y:part.y-origin.y,z:part.z-origin.z,
+      finish:JSON.stringify([part.grain,edgeKeys.map(key=>part.edges[key]),allowanceEdges.map(key=>part.allowance?.[key]||0),
+        part.relief&&['x','y','a','b','face','depth'].map(key=>part.relief[key])])
+    }));
+  }
+  function importMatches(model,entry){
+    const parts=entry.members.map(member=>model.parts.find(part=>part.id===member.partId));
+    if(parts.some(part=>!part||part.profile))return false;
+    return importMembers(parts).every((part,index)=>Object.keys(part).every(key=>part[key]===entry.members[index][key]));
+  }
+  function importedLabor(model,defs,api,rates){
+    const catalog=defs.map(row=>api.normalizeDefinition(row));
+    return (model.imports||[]).flatMap(entry=>{
+      if(entry.unresolved)fail('STUDIO_IMPORT_UNCONFIRMED',entry.unresolved);
+      if(!importMatches(model,entry)){
+        fail('STUDIO_IMPORT_CHANGED','Zmieniono konstrukcję „'+entry.label+'”. Odłącz robociznę źródłową i przypisz właściwe czynności.');
+      }
+      return entry.work.map((row,index)=>{
+        const matches=catalog.filter(def=>def.id===row.rateId&&def.active!==false&&!def.isHourlyRate);
+        const calc=matches.length===1&&api.calculateDefinition(matches[0],{quantity:row.qty,volumeM3:row.volumeM3,hourlyRates:rates});
+        if(!calc||!Number.isFinite(calc.total)||!Number.isFinite(calc.pricedHours)){
+          fail('STUDIO_LABOR_UNCONFIRMED','Sprawdź normę „'+row.rateId+'” przeniesioną z szafki.');
+        }
+        return {id:entry.id+'-'+index,calc,imported:true};
+      });
+    });
   }
 
   const allowanceEdges=['start','end','near','far'];
@@ -290,6 +369,10 @@
       const a=convert(aAxis,part.a),b=convert(bAxis,part.b);
       const next={...part,x,y,z,a,b};
       delete next.role;
+      if(part.relief){
+        const r=part.relief,rx=convert(aAxis,r.x),ry=convert(bAxis,r.y);
+        next.relief={...r,x:rx,y:ry,a:convert(aAxis,r.x+r.a)-rx,b:convert(bAxis,r.y+r.b)-ry};
+      }
       if(part.profile){
         const {outline,holes,pcv}=part.profile;
         next.profile={outline:outline.map(([i,j])=>[convert(aAxis,i),convert(bAxis,j)]),pcv:[...pcv],
@@ -317,7 +400,7 @@
   function toCabinet(model,ownerId,previous){
     const {x,y,z}=bounds(validate(model));
     return {...previous,id:ownerId,type:'stojąca',subType:subtype,width:x/10,height:z/10,depth:y/10,
-      frontCount:0,backMaterial:'brak',bodyPcvMode:'body',details:{legHeightCm:0},studioFurniture:model};
+      frontCount:0,backMaterial:'brak',bodyPcvMode:model.edgeMode||'body',details:{legHeightCm:0},studioFurniture:model};
   }
 
   function validateCabinet(cab){
@@ -359,12 +442,13 @@
       &&!model.noWork){
       fail('STUDIO_LABOR_UNCONFIRMED','Przypisz operację obróbki do każdej formatki z obrysem lub otworem albo potwierdź brak dodatkowych prac.');
     }
-    if(!model.noWork&&!model.connections.length&&!model.operations.length){
+    if(!model.noWork&&!model.connections.length&&!model.operations.length&&!model.imports?.length){
       fail('STUDIO_LABOR_UNCONFIRMED','Dodaj połączenie lub czynność dla „'+model.name+'” albo potwierdź brak dodatkowych prac.');
     }
-    const api=FC.laborCatalog,available=laborDefinitions(defs),rates=rateTable||api.buildHourlyRates(defs||FC.catalogSelectors.getQuoteRates());
+    const api=FC.laborCatalog,definitionRows=defs||FC.catalogSelectors.getQuoteRates();
+    const available=laborDefinitions(definitionRows),rates=rateTable||api.buildHourlyRates(definitionRows);
     const {x,y,z}=bounds(model),volumeM3=x*y*z/1e9;
-    return [...model.connections,...model.operations].map(row=>{
+    const work=[...model.connections,...model.operations].map(row=>{
       const matches=available.filter(def=>def.id===row.rateId);
       if(matches.length!==1)fail('STUDIO_LABOR_UNCONFIRMED','Sprawdź pozycję cennika „'+row.rateId+'” dla „'+model.name+'”.');
       const calc=api.calculateDefinition(matches[0],{quantity:row.qty,volumeM3,hourlyRates:rates});
@@ -373,6 +457,7 @@
       }
       return {id:row.id,calc};
     });
+    return [...importedLabor(model,definitionRows,api,rates),...work];
   }
 
   function copy(model,newId){
@@ -382,6 +467,10 @@
     out.connections=out.connections.map(row=>({...row,id:newId(),from:map.get(row.from),to:map.get(row.to)}));
     out.operations=out.operations.map(row=>({...row,id:newId(),partId:map.get(row.partId)}));
     if(out.hardware)out.hardware=out.hardware.map(row=>({...row,id:newId(),partId:map.get(row.partId)}));
+    if(out.imports){
+      out.imports=out.imports.map(entry=>({...entry,id:newId(),members:entry.members.map(member=>({...member,
+        partId:map.get(member.partId)||newId()}))}));
+    }
     return out;
   }
 
@@ -409,5 +498,6 @@
     });
   }
   FC.studioFurniture={subtype,categories,planes,edgeKeys,recipes,isCabinet,validate,validateCabinet,validateLibrary,bounds,size,
-    toCabinet,cutParts,laborDefinitions,labor,copy,outlines,tiles,generate,resize,overlap,validateGeometry,hardwareCatalog,hardwareRows};
+    toCabinet,cutParts,laborDefinitions,labor,copy,outlines,tiles,generate,resize,overlap,validateGeometry,hardwareCatalog,hardwareRows,
+    importMembers,importMatches};
 })(typeof window!=='undefined'?window:globalThis);
