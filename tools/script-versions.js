@@ -83,7 +83,7 @@ const versions = Object.freeze({
   "js/app/investor/investor-ui-status-flow.js":"20261118_room_quote_v1",
   "js/app/project/project-model.js":"20261123_drawer_construction_v1",
   "js/app/shared/room-registry-definitions.js":"20261118_room_quote_v1",
-  "js/app/shared/room-registry-modals-manage-remove.js":"20261118_room_quote_v1",
+  "js/app/shared/room-registry-modals-manage-remove.js":"20261211_room_rename_focus_v1",
   "js/app/shared/room-registry-project-sync.js":"20261118_room_quote_v1",
   "js/app/wycena/wycena-room-availability.js":"20261118_room_quote_v1",
   "js/app/wycena/wycena-tab-selection-scope.js":"20261118_room_quote_v1",
