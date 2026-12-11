@@ -532,7 +532,7 @@
     });
   }
 
-  function printInstallation(room,name){
+  function printInstallation(room,name,hiddenLayers){
     const drawing=room.drawing2d;
     if(!drawing?.walls.length)return false;
     const G=FC.drawingGeometry,M=FC.drawingSurfaces;
@@ -548,7 +548,7 @@
       element(page,'h1','Dokumentacja montażowa · '+name);
       element(page,'h2',wall?G.wallName(wall):'Rzut z góry');
       const canvas=paint(page,{walls,wall,items,obstacles,room,appearance:FC.cabinetAppearance.read(),surfaces,warnings,mode:'outline',zoom:100});
-      canvas.removeAttribute('style');
+      canvas.removeAttribute('style');if(hiddenLayers?.has('opening'))FC.drawingEditorControls.setLayer(canvas,'opening',false);
       if(wall){
         sheets.splice(0,sheets.length,...items.filter(row=>row.wall.id===wall.id).map(({p,dimensions,cabinet,label})=>
           [label,p.along,G.bottom(p,dimensions),dimensions.span+' × '+dimensions.depth+' × '+dimensions.height,p.inset,
@@ -585,7 +585,7 @@
       section+section{break-before:page}h1{font-size:17pt;margin:0 0 6pt}h2{font-size:13pt;margin:0}
       svg.drawing2d-canvas{display:block;width:100%;height:105mm;--drawing2d-label-size:85px}
       svg text{font:bold var(--drawing2d-label-size) Arial;fill:#162f38}svg line{stroke:#31434d;stroke-width:2;vector-effect:non-scaling-stroke}
-      .drawing2d-wall{stroke-width:3}.drawing2d-elevation-wall,.drawing2d-cabinet-face{fill:#fff;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
+      .drawing2d-wall{stroke-width:3}[data-opening-direction]{stroke:#182b34;stroke-width:1.75}.drawing2d-elevation-wall,.drawing2d-cabinet-face{fill:#fff;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
       .drawing2d-obstacle-face{fill:#e9f1f3;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
       .drawing2d-surface-face{fill:#7771;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
       .drawing2d-cut-allowance-edge,.has-warning .drawing2d-surface-face{stroke:#873d27;stroke-dasharray:6 4}

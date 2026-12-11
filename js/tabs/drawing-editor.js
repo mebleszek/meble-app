@@ -371,7 +371,7 @@
       },
       'add-obstacle'(kind){selectObstacle({kind});},
       'surface-list'(){state.panel='surface-list';state.mobilePanel=true;},
-      'installation-pdf'(){renderer.printInstallation(room,roomName?.textContent||'Pomieszczenie');return false;},
+      'installation-pdf'(){renderer.printInstallation(room,roomName?.textContent||'Pomieszczenie',state.hiddenLayers);return false;},
       'realization-finish'(){state.panel='realization-finish';state.mobilePanel=true;},
       'add-surface'(kind){openSurface(surfaceUI.create(room,wall.id,kind,state.selected));},
       'add-counter-section':id=>editCounterSections(id,false),

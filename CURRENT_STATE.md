@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 11.12.2026 — poprawki otwierania 3D, elewacji i AR
+
+W RYSUNKU 3D „Otwieranie” uruchamia domyślnie wyłączony tryb i pokazuje wartość procentową. Przejście do przesuwania lub wizualizacji zamyka fronty. Wysuw obejmuje skrzynkę szuflady z frontem, dnem, bokami i tyłem. Stałe wnętrza korzystają z konfiguracji półek i znanych szuflad wewnętrznych. Zabudowana zmywarka obraca cały front, razem z uchwytem, na wysokości ponad cokołem.
+
+Znak kierunku biegnie od narożników do środka przeciwległej krawędzi. Dokumentacja montażowa PDF korzysta z tej samej geometrii i respektuje ustawienie warstwy „Kierunki otwierania”.
+
+AR wykorzystuje wykryty poziom podłogi i położenie telefonu do ustawienia środka projektu. Perspektywa wynika z rzeczywistej pozycji i wysokości telefonu. Są korekty obrotu o 5°, przesunięcia o 5 cm w czterech kierunkach i zmiany skali co 5 punktów procentowych.
+
 ## 11.12.2026 — kompletne szuflady, kopiowanie zestawów i otwieranie 3D
 
 Studio dobiera do komory z frontami formatki, okucia i normy szuflad według istniejącego katalogu. Kopia zestawu A, C lub D przenosi korpusy oraz wspólny front jeden raz. Kopia obsługiwanego narożnika przenosi jego obrys i formatki. Docinka i PCV na krawędziach ręcznie dopasowywanego konturu wymagają zatwierdzenia technologii w Studio.

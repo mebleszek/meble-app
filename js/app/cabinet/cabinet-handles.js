@@ -148,7 +148,7 @@
     if(part.ghost||part.handleExcluded)return null;
     const saved=get(room,cab).hinges?.[part.handleKey];
     if(['drawer','cargo'].includes(part.kind))return {axis:'slide',mark:'drawer'};
-    if(part.kind==='appliance-front'&&cab.subType==='zmywarkowa')return {axis:'bottom',mark:'up'};
+    if(['appliance-front','dishwasher'].includes(part.kind)&&cab.subType==='zmywarkowa')return {axis:'bottom',mark:'up'};
     if(part.kind==='flap'){
       const axis=saved==='bottom'?'bottom':'top';
       return {axis,mark:cab.subType==='uchylne'||cab.subType==='barkowa'||axis==='bottom'?'up':'down'};

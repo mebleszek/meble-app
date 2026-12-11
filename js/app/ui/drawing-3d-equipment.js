@@ -129,5 +129,92 @@
     }
   }
 
-  FC.drawing3dEquipment={palette,finishes,onCounter,round,vertical,horizontal};
+  function casework(slab,cab,room,{width,depth,low,high,tint,drawerOnly}){
+    const t=Math.min(18,width/4,depth/4,(high-low)/4),edge=t/width;
+    const back=FC.cabinetCutlist.backGeometry(cab,room);
+    const board=back.ok?back.materialThicknessMm:0;
+    const rear=-depth,insideRear=back.ok?-Math.min(depth,back.usableDepthMm):rear;
+    slab(0,1,low,low+t,rear,0,tint);
+    slab(0,1,high-t,high,rear,0,tint);
+    slab(0,edge,low+t,high-t,rear,0,tint);
+    slab(1-edge,1,low+t,high-t,rear,0,tint);
+    slab(edge,1-edge,low+t,high-t,insideRear-board,insideRear,tint);
+    const shelves=drawerOnly?0:Math.min(12,FC.cabinetCutlist.shelfCount(cab));
+    const gap=(high-low-2*t-shelves*t)/(shelves+1);
+    if(gap>0)for(let i=1;i<=shelves;i++){
+      const z=low+i*(t+gap);
+      slab(edge,1-edge,z,z+t,insideRear+5,0,tint);
+    }
+  }
+
+  function drawerGroups(cab,room){
+    const groups=new Map();
+    for(const row of FC.cabinetCutlist.previewDrawerParts(cab,room)){
+      const {source,index,role}=row.drawerAssembly,key=source+':'+index;
+      if(!groups.has(key))groups.set(key,{source});
+      groups.get(key)[role]=row;
+    }
+    return Array.from(groups.values()).filter(group=>group.bottom);
+  }
+
+  function drawerBox(slab,parts,{from,to,low,high,length,depth,tint,floorTint=tint,front=0,railsOnly=false}){
+    const bottom=parts?.bottom,back=parts?.back,side=parts?.side,cross=parts?.['construction-front'];
+    const geometry=bottom?.drawerAssembly.geometry;
+    const bottomT=bottom?.materialThicknessMm||10,sideT=side?.materialThicknessMm||10;
+    const baseWidth=bottom?bottom.a*10:(to-from)*length-64;
+    const width=Math.min((to-from)*length-6,geometry?.outerWidthMm??baseWidth+2*sideT);
+    const boxDepth=Math.min(depth-4,bottom?bottom.b*10:depth-28);
+    const sideH=Math.min(high-low-4,side?side.b*10:back?back.b*10:high-low-32);
+    if(width<=2*sideT||boxDepth<=20||sideH<=bottomT)return depth;
+    const mid=(from+to)/2,edge=width/2/length,t=sideT/length;
+    const left=mid-edge,right=mid+edge,rear=front-boxDepth,bottomZ=low+(geometry?.bottomRecessMm||0);
+    const trim=side?t:0,backT=back?.materialThicknessMm||12;
+    const sides=side?tint:steel;
+    if(railsOnly){
+      if(bottom){
+        const rail=5/length,railTop=bottomZ+Math.min(16,sideH);
+        slab(left-rail,left,bottomZ,railTop,rear,front,graphite);
+        slab(right,right+rail,bottomZ,railTop,rear,front,graphite);
+      }
+      return;
+    }
+    slab(left,right,bottomZ,bottomZ+bottomT,rear,front,floorTint);
+    slab(left,left+t,low,low+sideH,rear,front,sides);
+    slab(right-t,right,low,low+sideH,rear,front,sides);
+    slab(left+trim,right-trim,bottomZ+bottomT,Math.min(high,low+(back?back.b*10:sideH)),rear,rear+backT,tint);
+    if(cross)slab(left+t,right-t,bottomZ+bottomT,Math.min(high,bottomZ+bottomT+cross.b*10),front-cross.materialThicknessMm,front,tint);
+    return geometry?.lengthMm||boxDepth;
+  }
+
+  function dishwasherFrame(slab,{floor,high,kick,rear,setback,tint}){
+    const z=floor+kick;
+    slab(0,.033,z,high,rear,0,tint);
+    slab(.967,1,z,high,rear,0,tint);
+    slab(.033,.967,z,z+9,rear,-3,tint);
+    slab(.033,.967,high-8,high,rear,0,tint);
+    slab(.033,.967,z+9,high-8,rear,rear+5,graphite);
+    slab(.028,.972,floor,z,rear,Math.max(rear+1,-setback),dark);
+  }
+
+  function freeFridgeDoor(slab,{from,to,bottom,top,length,metal,mirrored,door}){
+    const inset=Math.min(.016,5/length);
+    slab(from,to,bottom,top,0,2,graphite);
+    slab(from+inset,to-inset,bottom+1,top-1,0,19,metal);
+    slab(from,to,bottom+4,top-4,0,13,metal);
+    const x=mirrored?.92:.052,grip=FC.cabinetAppearance.freeFridgeGrip(top-bottom,door);
+    const thickness=Math.min(.034,20/length),start=bottom+grip.from,end=bottom+grip.to,mount=Math.min(13,(end-start)*.20);
+    slab(x,x+thickness,start,start+mount,19,36,graphite);
+    slab(x,x+thickness,end-mount,end,19,36,graphite);
+    slab(x,x+thickness,start,end,31,40,[.24,.30,.33]);
+  }
+
+  function dishwasherDoor(slab,tint,metal,integrated){
+    slab(0,1,0,1,7,23,tint);
+    slab(0,1,.95,1,0,4,metal);
+    slab(.79,.90,.96,.985,4,6,display);
+    if(!integrated)slab(.29,.71,.83,.88,23,36,graphite);
+  }
+
+  FC.drawing3dEquipment={palette,finishes,onCounter,round,vertical,horizontal,casework,drawerGroups,drawerBox,
+    dishwasherFrame,dishwasherDoor,freeFridgeDoor};
 })(window);

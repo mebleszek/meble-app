@@ -182,8 +182,8 @@
       const drawerSource=(roles,count)=>singleton ? {partRoleIds:roles.map(role=>'drawer.'+req.source+'.'+role)}
         : knownSource ? {sourceGroupRoles:[{ownerType:'cabinet',groupRoleId:'drawer.'+req.source+'.'+(roles.length===2?'sides':roles[0]),qty:count*roles.length}]}
         : {sourceFamily:'drawer.'+String(req.source||'manual'),sourceReason:'ambiguous_drawer_requirement'};
-      const assembly=(index,role,geometry)=>includeAssembly&&knownSource&&req.source==='front_drawers'
-        ? {drawerAssembly:{index,role,geometry}} : {};
+      const assembly=(index,role,geometry,front)=>includeAssembly&&knownSource&&(req.source==='front_drawers'||includeAssembly==='preview')
+        ? {drawerAssembly:{index,role,geometry,...(includeAssembly==='preview'?{source:req.source,front}:{})}} : {};
 
       if(tech.drawerKind !== 'box'){
         const result=FC.cabinetDrawerSelection.frontsForRequirement(room,cab,req,offset);
@@ -202,7 +202,7 @@
             parts.push({name:label,qty:1,a:0,b:0,dims:'komplet modułu L+P',material:'Okucia: otwieranie szuflady',hardwareRequirement:{kind:'drawer-motion',hardwareGroup:'drawers',category:'Inne',catalogItemId:addon.id,expectedManufacturer:addon.manufacturer,expectedSymbol:addon.sku,expectedUnit:'kpl.',label,qty:1}});
           }
           const panels=selected.panels;
-          parts.push({name:'Dno szuflady systemowej16 mm'+(panels.bottomProcessing?' — '+panels.bottomProcessing:''),group:'Szuflady systemowe',...drawerSource(['bottom'],1),...assembly(index,'bottom'),qty:1,a:panels.bottomWidthMm/10,b:panels.bottomLengthMm/10,dims:fmt(panels.bottomWidthMm/10)+' × '+fmt(panels.bottomLengthMm/10),material:panelMaterial,materialThicknessMm:16,pcvEligible:false});
+          parts.push({name:'Dno szuflady systemowej16 mm'+(panels.bottomProcessing?' — '+panels.bottomProcessing:''),group:'Szuflady systemowe',...drawerSource(['bottom'],1),...assembly(index,'bottom',includeAssembly==='preview'?{lengthMm:selected.selected.lengthMm}:undefined,front),qty:1,a:panels.bottomWidthMm/10,b:panels.bottomLengthMm/10,dims:fmt(panels.bottomWidthMm/10)+' × '+fmt(panels.bottomLengthMm/10),material:panelMaterial,materialThicknessMm:16,pcvEligible:false});
           parts.push({name:'Tył szuflady systemowej16 mm',group:'Szuflady systemowe',...drawerSource(['back'],1),...assembly(index,'back'),qty:1,a:panels.backWidthMm/10,b:panels.backHeightMm/10,dims:fmt(panels.backWidthMm/10)+' × '+fmt(panels.backHeightMm/10),material:panelMaterial,materialThicknessMm:16,drawerConstructionRole:'crosspiece'});
         }
         return;
@@ -225,7 +225,7 @@
         parts.push({name:'Bok szuflady skrzynkowej'+sourceLabel,group,...drawerSource(['side.left','side.right'],n),...assembly(index,'side',geometry),qty:2,a:boxDepth,b:height,dims:fmt(boxDepth)+' × '+fmt(height),material:bodyMat,materialThicknessMm:18,drawerConstructionRole:'side'});
         parts.push({name:'Tył szuflady skrzynkowej'+sourceLabel,group,...drawerSource(['back'],n),...assembly(index,'back',geometry),qty:n,a:backWidth,b:crossHeight,dims:fmt(backWidth)+' × '+fmt(crossHeight),material:bodyMat,materialThicknessMm:18,drawerConstructionRole:'crosspiece'});
         const bw=geometry.bottomWidthMm/10,bd=geometry.bottomLengthMm/10;
-        parts.push({name:'Dno szuflady skrzynkowej '+geometry.bottomThicknessMm+' mm'+sourceLabel,group,...drawerSource(['bottom'],n),...assembly(index,'bottom',geometry),qty:n,a:bw,b:bd,dims:fmt(bw)+' × '+fmt(bd),material:construction?bottomMaterial:'HDF',materialThicknessMm:geometry.bottomThicknessMm,pcvEligible:false});
+        parts.push({name:'Dno szuflady skrzynkowej '+geometry.bottomThicknessMm+' mm'+sourceLabel,group,...drawerSource(['bottom'],n),...assembly(index,'bottom',geometry,front),qty:n,a:bw,b:bd,dims:fmt(bw)+' × '+fmt(bd),material:construction?bottomMaterial:'HDF',materialThicknessMm:geometry.bottomThicknessMm,pcvEligible:false});
         if(inner){
           const w=front.frontWidthMm/10,h=front.heightMm/10;
           parts.push({name:'Front wewnętrzny szuflady skrzynkowej'+sourceLabel,group,...drawerSource(['inner-front'],n),qty:n,a:w,b:h,dims:fmt(w)+' × '+fmt(h),material:bodyMat,materialThicknessMm:18});
@@ -403,9 +403,8 @@
       else parts.push({ name:`Trawers górny (${fmt(topTraverseDepth)} cm)`, partRoleIds:['body.top-traverse.a','body.top-traverse.b'], qty:2, a:wIn, b:topTraverseDepth, dims:`${fmt(wIn)} × ${fmt(topTraverseDepth)}`, material: bodyMat });
     }
 
-    const shelves = parseInt((cab && cab.details && cab.details.shelves) ?? 0, 10);
-    const isStandingDrawerCabinet = cab?.subType==='cargo'||(effType === 'stojąca' && String(cab && cab.subType || '') === 'szuflady');
-    if(!isStandingDrawerCabinet && Number.isFinite(shelves) && shelves > 0){
+    const shelves = shelfCount(cab,effType);
+    if(shelves > 0){
       let shelfDepth = d;
       shelfDepth = Math.max(0,Math.round(back.usableDepthMm-5)/10);
       parts.push({ name:'Półka', sourceGroupRoles:[{ownerType:'cabinet',groupRoleId:'body.shelves',qty:shelves}], qty:shelves, a:wIn, b:shelfDepth, dims:`${fmt(wIn)} × ${fmt(shelfDepth)}`, material: bodyMat });
@@ -487,6 +486,18 @@
 
   window.FC.cabinetCutlist = window.FC.cabinetCutlist || {};
   window.FC.cabinetCutlist.getCabinetCutList = getCabinetCutList;
+  function shelfCount(cab,type=cab?.type){
+    if(cab?.subType==='cargo'||type==='stojąca'&&cab?.subType==='szuflady')return 0;
+    return Math.max(0,parseInt(cab?.details?.shelves??0,10)||0);
+  }
+  window.FC.cabinetCutlist.shelfCount = shelfCount;
+  window.FC.cabinetCutlist.previewDrawerParts = function(cab,room){
+    const parts=[],back=backGeometry(cab,room);
+    if(!back.ok)return parts;
+    try{addDrawerHardwareAndBoxParts(parts,room,cab,{wIn:Number(cab.width)-2*boardThicknessCm(),depth:back.usableDepthMm/10},'preview');}
+    catch(_){ /* Keep confirmed boxes already resolved even when another option has no catalog match. */ }
+    return parts.filter(row=>row.drawerAssembly);
+  };
   window.FC.cabinetCutlist.studioDrawerParts = function(cab,insideWidthMm,depthMm){
     const parts=[];
     addDrawerHardwareAndBoxParts(parts,{settings:{legHeight:0}},cab,{wIn:insideWidthMm/10,depth:depthMm/10},true);

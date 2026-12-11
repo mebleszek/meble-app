@@ -198,11 +198,16 @@
     makeButton('−',()=>zoom(.83),'Pomniejsz 3D');
     makeButton('+',()=>zoom(1.2),'Powiększ 3D');
     makeButton('Dopasuj',reset,'Dopasuj widok 3D');
-    const panToggle=makeButton('Przesuń',()=>panToggle.setAttribute('aria-pressed',String(!panning())),'Tryb przesuwania 3D');
+    let stopOpening=()=>{};
+    const panToggle=makeButton('Przesuń',()=>{
+      const active=!panning();
+      if(active)stopOpening();
+      panToggle.setAttribute('aria-pressed',String(active));
+    },'Tryb przesuwania 3D');
     const panning=()=>panToggle.getAttribute('aria-pressed')==='true';
     panToggle.setAttribute('aria-pressed','false');
     section.append(canvas,tools,help);
-    let raf=0,style=0,capture=null,mode='',disposed=false,ar,motion,openMotion,model=scene.mesh;
+    let raf=0,style=0,capture=null,mode='',modeRevision=0,disposed=false,ar,motion,openMotion,model=scene.mesh;
     function replace(mesh){
       model=mesh;
       painter?.replace(mesh);
@@ -210,19 +215,26 @@
     }
     if(!isolated){
       const optionsBox=node('div',{class:'drawing-3d-special'});optionsBox.hidden=true;section.append(optionsBox);
+      const toggleOpening=scene.motions.length?makeButton('Otwieranie',()=>setMode(mode==='opening'?'':'opening')):null;
       const togglePresent=makeButton('Wizualizacja',()=>setMode(mode==='present'?'':'present'));
       const percent=node('input',{type:'number',min:0,max:100,step:1,value:100,inputmode:'numeric','aria-label':'Otwarcie frontów w procentach'});
-      const opening=node('label',{class:'drawing-3d-opening'});
+      const opening=node('label',{class:'drawing-3d-opening',hidden:''});
       opening.append(percent,node('span',{'aria-hidden':'true'},'%'));
       if(scene.motions.length)section.append(opening);
       openMotion=(api,hit)=>{
         motion??=api.controls(scene,options,replace,percent);
         motion.toggleHit(hit.item,hit.offset);
       };
+      stopOpening=()=>{if(mode==='opening')setMode('');};
       function setMode(next){
-        mode=next;togglePresent.setAttribute('aria-pressed',String(!!mode));style=next==='present'?1:0;frame();
-        opening.hidden=!!mode;
-        optionsBox.replaceChildren();optionsBox.hidden=!mode;if(!mode)return;
+        if(mode==='opening'&&next!=='opening')motion?.reset();
+        mode=next;modeRevision++;
+        const openingActive=mode==='opening',present=mode==='present';
+        if(openingActive)panToggle.setAttribute('aria-pressed','false');
+        toggleOpening?.setAttribute('aria-pressed',String(openingActive));
+        togglePresent.setAttribute('aria-pressed',String(present));style=present?1:0;frame();
+        opening.hidden=!openingActive;
+        optionsBox.replaceChildren();optionsBox.hidden=!present;if(!present)return;
         const night=node('button',{type:'button','aria-pressed':'false'},'Tryb nocny');
         night.onclick=()=>{style=style===2?1:2;night.setAttribute('aria-pressed',String(style===2));frame();};
         const screenshot=node('button',{type:'button'},'Zapisz obraz');
@@ -237,6 +249,7 @@
           optionsBox.append(ar.controls());
         }).catch(()=>{});
       }
+      toggleOpening?.setAttribute('aria-pressed','false');
       togglePresent.setAttribute('aria-pressed','false');
     }
     const focal=1.8;
@@ -279,13 +292,13 @@
         if(part)options.onSelect(part.id);
         return;
       }
-      if(!openMotion||panning()||event.shiftKey||mode==='present')return;
+      if(!openMotion||panning()||event.shiftKey||mode!=='opening')return;
       const hit=pickRoom(scene,model,eye,direction);
       if(!hit||!scene.motions.some(row=>row.item===hit.item))return;
       if(motion){motion.toggleHit(hit.item,hit.offset);return;}
-      const previousMode=mode;
+      const revision=modeRevision;
       void FC.designTools.prepare('motion').then(api=>{
-        if(!disposed&&mode===previousMode)openMotion(api,hit);
+        if(!disposed&&modeRevision===revision)openMotion(api,hit);
       }).catch(()=>{});
     }
     const pointers=new Map();

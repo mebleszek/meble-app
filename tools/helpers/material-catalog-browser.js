@@ -1,8 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {tmpdir}=require('node:os'),{join}=require('node:path');
 module.exports=async({browser,tap,until,fill,abortNextProjectWrite,reopenOffline})=>{
  const evaluate=code=>browser.evaluate(code),app=p=>p.tables.control.find(x=>x.key==='application').rows;
- await evaluate(`(async()=>{const f=window.FC,data=await f.wycenaCore.collectQuoteData({selection:{selectedRooms:[f.investors.readAll()[0].rooms[0].id]}}),snap=f.quoteSnapshot.buildSnapshot(data);snap.id='material-frozen';await f.applicationWrite.project(()=>{f.quoteSnapshotStore.save(snap);return true;});return true;})()`);
+ // Like opening WYCENA, promote the optimizer load after a cold offline restart.
+ const quoteData=`async()=>{const f=window.FC;await f.businessFeatures?.prepare();return f.wycenaCore.collectQuoteData({selection:{selectedRooms:[f.investors.readAll()[0].rooms[0].id]}});}`;
+ await evaluate(`(async()=>{const f=window.FC,data=await (${quoteData})(),snap=f.quoteSnapshot.buildSnapshot(data);snap.id='material-frozen';await f.applicationWrite.project(()=>{f.quoteSnapshotStore.save(snap);return true;});return true;})()`);
  await evaluate(`window.FC.applicationWrite.globals(()=>{const f=window.FC,rows=f.catalogStore.getSheetMaterials().map(row=>{const old={...row};for(const key of ['purchasePrice','pricingMode','markupPercent','aliases','billingIncrement','sheetWidthMm','sheetHeightMm','thicknessMm'])delete old[key];if(old.id==='m4')old.name='HDF biały 3 mm';if(old.id==='m5')old.price=3;if(old.id==='m7')old.price=5;return old;});localStorage.setItem('fc_sheet_materials_v1',JSON.stringify(rows));localStorage.setItem('fc_materials_v1',JSON.stringify(rows));return true;})`);
  browser=await reopenOffline();
  assert.deepEqual(await evaluate('window.FC.catalogStore.getSheetMaterials().filter(x=>["m5","m7"].includes(x.id)).map(x=>x.price)'),[10,20]);
@@ -12,14 +15,14 @@ module.exports=async({browser,tap,until,fill,abortNextProjectWrite,reopenOffline
  await fill('#formName','HDF test');await fill('#formMaterialPurchasePrice','12');await tap('#formMaterialPricingModeLaunch button');await until('document.querySelectorAll(".rozrys-choice-option").length===2');await tap('.rozrys-choice-option:last-child');await fill('#formMaterialMarkup','25');await fill('#formMaterialSheetWidth','2500');await fill('#formMaterialSheetHeight','1250');
  assert.equal(await evaluate('document.getElementById("formPrice").value'),'18','Markup preview must not overwrite the saved/manual input');assert.match(await evaluate('document.getElementById("formMaterialPricePreview").textContent'),/15.00 PLN/);assert.equal(await evaluate('document.getElementById("formPrice").readOnly'),true);
  await browser.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- const shot=await browser.send('Page.captureScreenshot',{format:'png'});require('node:fs').writeFileSync('/tmp/material-catalog-ui.png',Buffer.from(shot.data,'base64'));
+ const shot=await browser.send('Page.captureScreenshot',{format:'png'});require('node:fs').writeFileSync(join(tmpdir(),'material-catalog-ui.png'),Buffer.from(shot.data,'base64'));
  const before=await evaluate('localProof()'),preview=await evaluate('window.FC.wycenaTabDebug.getHistoryPreviewState()');
  await abortNextProjectWrite();await tap('#priceItemSaveBtn');await until('!!document.querySelector(".confirm-box")');await tap('.confirm-box .is-success');await until('window.actionAbortObserved&&!!document.querySelector(".info-box")&&!window.FC.applicationStartup.inspect().transactionPending');
  assert.deepEqual(await evaluate('localProof()'),before);assert.deepEqual(await evaluate('window.FC.wycenaTabDebug.getHistoryPreviewState()'),preview);assert.equal(await evaluate('document.getElementById("priceItemModal").style.display'),'flex');assert.equal(await evaluate('document.getElementById("formMaterialMarkup").value'),'25');await tap('.info-box button');
  await tap('#priceItemSaveBtn');await until('!!document.querySelector(".confirm-box")');await tap('.confirm-box .is-success');await until('document.getElementById("priceItemModal").style.display!=="flex"&&!window.FC.applicationStartup.inspect().transactionPending');
  const row=await evaluate('window.FC.catalogSelectors.findSheetMaterial("HDF 3mm biała")');assert.equal(row.id,'m4');assert.equal(row.name,'HDF test');assert.equal(row.price,15);assert.equal(row.sheetWidthMm,2500);assert.equal(row.billingIncrement,'m2');
  await tap('#priceModal [data-action="close-price"]');await until('document.getElementById("priceModal").style.display!=="flex"');
- const quote=await evaluate(`window.FC.wycenaCore.collectQuoteData({selection:{selectedRooms:[window.FC.investors.readAll()[0].rooms[0].id]}}).then(q=>q.materialLines.find(row=>row.materialId==='m4'))`);
+ const quote=await evaluate(`(${quoteData})().then(q=>q.materialLines.find(row=>row.materialId==='m4'))`);
  assert.ok(quote);assert.equal(quote.realization.mode,'supplier');assert.equal(quote.unit,'ark.');
  const areaPerSheet=2.5*1.25;
  assert.equal(quote.unitPrice,15*areaPerSheet,'Use the same saved customer price per m² for the full supplier sheet');

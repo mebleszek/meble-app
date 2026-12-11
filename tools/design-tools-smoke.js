@@ -66,6 +66,22 @@ function main(){
   assert.equal(drawing3dMotion.limits(wide,slide,[{label:'Bok',low:0,high:1000,box:{left:100,right:320,top:150,bottom:400}}],480).value,134);
   const ar=Array.from(drawingRoomAr.meters({mesh,contentsEnd:mesh.length}));
   assert.equal(ar[6]-ar[0],.5);assert.ok(Math.abs(ar[7]-.7)<1e-6);assert.deepEqual(mesh,[0,100,0,1,1,1,500,700,0,1,1,1]);
+  const horizontal=(x,y,z,normal=1)=>({position:{x,y,z},matrix:[1,0,0,0,0,normal,0,0,0,0,1,0,0,0,0,1]});
+  const floor=horizontal(5,-.05,-6),desk=horizontal(5,.85,-6),wall=horizontal(5,0,-6,0),viewer=horizontal(3,1.65,-4);
+  assert.equal(drawingRoomAr.floorTarget([desk,wall],0,.25),null);
+  assert.equal(drawingRoomAr.floorTarget([desk,wall,floor],0,.25),floor);
+  const centered=drawingRoomAr.placement(floor,viewer,drawingRoomAr.heading(viewer));
+  assert.deepEqual(Array.from(centered.anchor),[3,-.05,-4]);
+  assert.equal(centered.scale,100);
+  assert.equal(drawingRoomAr.adjusted(centered,'grow',0).scale,105);
+  assert.equal(drawingRoomAr.adjusted(centered,'shrink',0).scale,95);
+  assert.equal(drawingRoomAr.adjusted(centered,'turnRight',0).angle,Math.PI/36);
+  assert.equal(drawingRoomAr.adjusted(centered,'turnLeft',0).angle,-Math.PI/36);
+  assert.deepEqual(Array.from(drawingRoomAr.adjusted(centered,'right',0).anchor),[3.05,-.05,-4]);
+  assert.deepEqual(Array.from(drawingRoomAr.adjusted(centered,'down',0).anchor),[3,-.1,-4]);
+  assert.deepEqual(Array.from(centered.anchor),[3,-.05,-4]);
+  const lookingDown={matrix:[1,0,0,0,0,0,-1,0,0,1,0,0,0,0,0,1]};
+  assert.ok(Math.abs(drawingRoomAr.heading(lookingDown))<1e-12);
   console.log('PASS design tools: survey references/revisions, collision-free layout, wheel arches and wrapped bundles, door sweep and AR scale');
 }
 if(require.main===module)main();
