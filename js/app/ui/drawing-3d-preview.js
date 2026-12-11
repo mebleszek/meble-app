@@ -38,16 +38,24 @@
     attribute vec2 finish;
     uniform vec3 eye, right, up, forward;
     uniform vec4 projection;
+    uniform mediump vec3 ceilingLight;
+    uniform mediump float shadowPass;
     varying vec3 tint;
     varying vec3 surface;
     varying vec2 effect;
     void main() {
-      vec3 point = position - eye;
+      vec3 world = position;
+      if (shadowPass > .5) {
+        float stretch = clamp((ceilingLight.y + 4.0) / max(ceilingLight.y - position.y, 1.0), 1.0, 1.55);
+        world = vec3(ceilingLight.x + (position.x - ceilingLight.x) * stretch, -4.0,
+          ceilingLight.z + (position.z - ceilingLight.z) * stretch);
+      }
+      vec3 point = world - eye;
       float depth = dot(point, forward);
       gl_Position = vec4(dot(point, right) * projection.x, dot(point, up) * projection.y,
         depth * projection.z + projection.w, depth);
       tint = color;
-      surface = position * 0.001;
+      surface = world * 0.001;
       effect = finish;
     }`;
   const fragmentSource=`
@@ -56,13 +64,23 @@
     varying vec3 surface;
     varying vec2 effect;
     uniform float appearance;
+    uniform float shadowPass;
+    uniform vec3 ceilingLight;
+    uniform vec4 floorBounds;
     void main() {
+      if (shadowPass > .5) {
+        if (surface.x < floorBounds.x || surface.z < floorBounds.y ||
+            surface.x > floorBounds.z || surface.z > floorBounds.w) discard;
+        gl_FragColor = vec4(.66,.70,.70,1.0);
+        return;
+      }
       vec3 color = tint;
+      /*ROOM_LIGHT*/
       if (appearance > .5) {
         float band = surface.x * 47.0 + surface.z * 36.0 + sin(surface.y * 8.0) * .17;
         float pores = sin(band * 5.1 + sin(surface.y * 16.0) * .22);
         float grain = 1.0 + (sin(band) * .048 + pores * .014) * effect.x;
-        color = tint * grain;
+        color *= grain;
         if (appearance > 1.5) color = mix(color * vec3(.43,.48,.62), vec3(.98,.77,.41), effect.y * .92);
         else color = color * vec3(1.02,1.01,.98);
       }
@@ -71,7 +89,13 @@
 
   function program(gl){
     const result=gl.createProgram();
-    for(const [kind,source] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragmentSource]]){
+    const lighting=gl.getExtension('OES_standard_derivatives');
+    const fragment=lighting?'#extension GL_OES_standard_derivatives : enable\n'+fragmentSource.replace('/*ROOM_LIGHT*/',`
+      vec3 normal = normalize(cross(dFdx(surface), dFdy(surface)));
+      vec3 beam = ceilingLight * .001 - surface;
+      float light = max(dot(normal, normalize(beam)), 0.0);
+      if (appearance < 1.5 && surface.y > 0.0) color *= .79 + light * .23;`):fragmentSource;
+    for(const [kind,source] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragment]]){
       const shader=gl.createShader(kind);
       gl.shaderSource(shader,source);
       gl.compileShader(shader);
@@ -89,7 +113,7 @@
     if(!pipeline)return null;
     gl.useProgram(pipeline);
     const position=gl.getAttribLocation(pipeline,'position'),color=gl.getAttribLocation(pipeline,'color'),finish=gl.getAttribLocation(pipeline,'finish');
-    const uniforms=Object.fromEntries(['eye','right','up','forward','projection','appearance'].map(key=>[key,gl.getUniformLocation(pipeline,key)]));
+    const uniforms=Object.fromEntries(['eye','right','up','forward','projection','appearance','ceilingLight','shadowPass','floorBounds'].map(key=>[key,gl.getUniformLocation(pipeline,key)]));
     function upload(mesh){
       const buffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -119,9 +143,17 @@
       for(const [name,value] of Object.entries({eye,right,up,forward}))gl.uniform3fv(uniforms[name],value);
       gl.uniform4f(uniforms.projection,focal/aspect,focal,(far+near)/(far-near),-2*far*near/(far-near));
       gl.uniform1f(uniforms.appearance,style);
+      gl.uniform3fv(uniforms.ceilingLight,scene.light||[scene.center[0],scene.span,scene.center[2]]);
+      gl.uniform1f(uniforms.shadowPass,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.enableVertexAttribArray(finish);gl.vertexAttribPointer(finish,2,gl.FLOAT,false,0,0);
       drawBatch(model);
       gl.disableVertexAttribArray(finish);gl.vertexAttrib2f(finish,0,0);
+      if(scene.floor&&style!==2){
+        gl.uniform4fv(uniforms.floorBounds,scene.floor.map(value=>value*.001));
+        gl.uniform1f(uniforms.shadowPass,1);
+        drawBatch({...model,count:scene.contentsEnd/6});
+        gl.uniform1f(uniforms.shadowPass,0);
+      }
       for(const wall of walls)if(dot(sub(eye,wall.origin),wall.normal)>0)drawBatch(wall);
     }
     return {draw,replace(mesh){gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));},dispose(){
@@ -151,7 +183,7 @@
       return {dispose:()=>section.remove()};
     }
     const tools=node('div',{class:'drawing-3d-controls','aria-label':'Sterowanie widokiem 3D'});
-    const help=node('p',{id:canvas.getAttribute('aria-describedby'),class:'drawing-3d-help'},instructions);
+    const help=node('p',{id:canvas.getAttribute('aria-describedby'),class:isolated?'drawing-3d-help':'drawing-3d-help drawing-3d-help-sr'},instructions);
     const equipment=options.sample?.equipment;
     const samplePitch=equipment&&FC.drawing3dEquipment.onCounter(equipment) ? .65 :
       equipment?.includes('hood') ? -.26 : options.sample?.kind==='dishwasher' ? .10 : .25;
@@ -177,31 +209,19 @@
     }
     if(!isolated){
       const optionsBox=node('div',{class:'drawing-3d-special'});optionsBox.hidden=true;section.append(optionsBox);
-      const toggleMotion=makeButton('Otwieranie',()=>setMode(mode==='motion'?'':'motion'));
       const togglePresent=makeButton('Wizualizacja',()=>setMode(mode==='present'?'':'present'));
-      const changeControls=()=>{
-        toggleMotion.setAttribute('aria-pressed',String(mode==='motion'));
-        togglePresent.setAttribute('aria-pressed',String(mode==='present'));
-      };
+      const percent=node('input',{type:'number',min:0,max:100,step:1,value:100,inputmode:'numeric','aria-label':'Otwarcie frontów w procentach'});
+      const opening=node('label',{class:'drawing-3d-opening'});
+      opening.append(percent,node('span',{'aria-hidden':'true'},'%'));
+      if(scene.motions.length)section.append(opening);
       openMotion=(api,hit)=>{
-        if(mode!=='motion')setMode('motion',api);
-        if(hit)motion?.toggleHit(hit.item,hit.offset);
+        motion??=api.controls(scene,options,replace,percent);
+        motion.toggleHit(hit.item,hit.offset);
       };
-      function setMode(next,motionApi){
-        mode=next;motion=null;changeControls();style=next==='present'?1:0;replace(scene.mesh);
+      function setMode(next){
+        mode=next;togglePresent.setAttribute('aria-pressed',String(!!mode));style=next==='present'?1:0;frame();
+        opening.hidden=!!mode;
         optionsBox.replaceChildren();optionsBox.hidden=!mode;if(!mode)return;
-        if(mode==='motion'){
-          const mountMotion=api=>{
-            if(mode!=='motion'||disposed||motion)return;
-            motion=api.controls(scene,options,replace);
-            optionsBox.replaceChildren(motion.box);
-          };
-          if(motionApi){mountMotion(motionApi);return;}
-          optionsBox.append(node('p',{role:'status'},'Przygotowanie podglądu otwierania…'));
-          void FC.designTools.prepare('motion').then(mountMotion)
-            .catch(()=>{if(mode==='motion'&&!disposed)optionsBox.textContent='Podgląd otwierania jest chwilowo niedostępny.';});
-          return;
-        }
         const night=node('button',{type:'button','aria-pressed':'false'},'Tryb nocny');
         night.onclick=()=>{style=style===2?1:2;night.setAttribute('aria-pressed',String(style===2));frame();};
         const screenshot=node('button',{type:'button'},'Zapisz obraz');
@@ -216,7 +236,7 @@
           optionsBox.append(ar.controls());
         }).catch(()=>{});
       }
-      changeControls();
+      togglePresent.setAttribute('aria-pressed','false');
     }
     const focal=1.8;
     const basis=()=>{
@@ -264,7 +284,7 @@
       if(motion){motion.toggleHit(hit.item,hit.offset);return;}
       const previousMode=mode;
       void FC.designTools.prepare('motion').then(api=>{
-        if(!disposed&&(mode===previousMode||mode==='motion'))openMotion(api,hit);
+        if(!disposed&&mode===previousMode)openMotion(api,hit);
       }).catch(()=>{});
     }
     const pointers=new Map();
@@ -304,11 +324,11 @@
       else return;
       event.preventDefault();
     });
-    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();painter=null;help.textContent='Wstrzymano podgląd 3D. Poczekaj na wznowienie lub wróć na rzut.';});
+    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();painter=null;help.classList.remove('drawing-3d-help-sr');help.textContent='Wstrzymano podgląd 3D. Poczekaj na wznowienie lub wróć na rzut.';});
     canvas.addEventListener('webglcontextrestored',()=>{
       if(!section.isConnected)return;
       painter=painting(gl,canvas,scene);
-      if(painter){help.textContent=instructions;replace(model);}
+      if(painter){help.classList.toggle('drawing-3d-help-sr',!isolated);help.textContent=instructions;replace(model);}
     });
     const observer=new ResizeObserver(frame);
     observer.observe(canvas);

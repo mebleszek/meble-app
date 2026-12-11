@@ -42,6 +42,14 @@ function main(){
     placements:[{...fixed,wallId:2,along:0}]}};
   const nearCorner=drawingLayoutSuggestions.propose(adjacent,1,['drawers'],0);
   assert.ok(nearCorner.some(variant=>variant.placements[0].along===470),'Right-aligned variant fits before the adjacent cabinet');
+  const across={...room,drawing2d:{...drawing,walls:[{id:1,length:1100,height:2600},{id:2,length:1450,height:2600}],placements:[]}};
+  const multiple=drawingLayoutSuggestions.propose(across,[1,2],['drawers','plain'],20);
+  assert.ok(multiple.length);
+  for(const variant of multiple){
+    assert.equal(new Set(variant.placements.map(p=>p.wallId)).size,2);
+    const items=context.window.FC.drawingCanvas.itemsForRoom({...across,drawing2d:variant.drawing},G.walls(across.drawing2d));
+    assert.equal(G.warnings(items,[]).size,0);
+  }
   const vehicle={w:1700,d:2900,h:1800,doorW:1600,doorH:1700,doorX:50,wheels:[{x:0,y:800,w:320,d:650,h:350},{x:1380,y:900,w:320,d:700,h:350}]};
   const pack=deliverySimulator.pack(vehicle,[{name:'Boki w folii',w:570,d:2300,h:170,qty:2},{name:'Za szeroka paczka',w:1100,d:2400,h:170,qty:1},{name:'Wysoki słupek',w:350,d:400,h:1740,qty:1}]);
   assert.equal(pack.trips.length,2);assert.equal(pack.trips.flat().length,2);

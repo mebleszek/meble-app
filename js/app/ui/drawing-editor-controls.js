@@ -2,7 +2,7 @@
   'use strict';
   const FC = root.FC = root.FC || {}, doc = root.document;
   const layers = {lower:'Dolne szafki',upper:'Górne szafki',module:'Moduły',countertop:'Blaty',
-    led:'LED-y',wall:'Panele',finishes:'Cokoły, blendy i boki',dimensions:'Wymiary',numbers:'Numeracja szafek'};
+    led:'LED-y',wall:'Panele',finishes:'Cokoły, blendy i boki',dimensions:'Wymiary',numbers:'Numeracja szafek',opening:'Kierunki otwierania'};
   const cabinetLayer = cabinet=>cabinet.type==='moduł'?'module':cabinet.type==='wisząca'?'upper':'lower';
   function node(tag,attrs={},text){
     const element = doc.createElement(tag);

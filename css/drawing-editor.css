@@ -89,6 +89,10 @@ body:has(.drawing2d.is-3d) #floatingAdd { display: none !important; }
 .drawing-3d-special :is(select,input,output) { display: block; width: 100%; }
 .drawing-3d-special p { margin: 6px 0; font-size: .82rem; }
 .drawing-3d-special button { margin: 2px; min-height: 36px; }
+.drawing-3d-opening { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: #f5faf9; color: #142a2a; }
+.drawing-3d-opening[hidden] { display: none; }
+.drawing-3d-opening input { width: 4.2em; min-height: 36px; text-align: right; }
+.drawing-3d-help-sr { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
 .drawing-ar-overlay { box-sizing: border-box; position: fixed; inset: auto 12px 18px; z-index: 20; pointer-events: auto; }
 @media (max-width: 760px) {
   .drawing-3d-canvas { position: absolute; inset: 0; height: 100%; }

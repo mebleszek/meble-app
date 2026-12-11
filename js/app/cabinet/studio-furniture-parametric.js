@@ -12,7 +12,7 @@
     return next(0);
   }
 
-  function build(recipe,add,invalid){
+  function build(recipe,add,invalid,compartment){
     const {width:w,depth:d,height:h,thickness:t,gap}=recipe;
     const desk=recipe.kind==='desk';
     const interior=recipe.interior||defaultInterior(desk?1:recipe.bays,recipe.shelves);
@@ -50,6 +50,7 @@
       if(mode==='none')return;
       if(region.y!==frontOffset)invalid('Front może być przypisany tylko do komory dostępnej od przodu.');
       if(mode==='drawers'){
+        compartment?.(node.id,region,count);
         const height=region.zSize-(count+1)*gap;
         for(let i=0;i<count;i++){
           const begin=Math.floor(i*height/count),end=Math.floor((i+1)*height/count);
@@ -102,5 +103,10 @@
       add('worktop','Blat','xy',0,0,height,w,d);
     }
   }
-  FC.studioParametric={build,defaultInterior,leaf,frontNames};
+  function drawerCompartments(recipe){
+    const out=[];
+    if(recipe?.interior)build(recipe,()=>{},message=>{throw Error(message);},(id,region,count)=>out.push({id,region,count}));
+    return out;
+  }
+  FC.studioParametric={build,defaultInterior,leaf,frontNames,drawerCompartments};
 })(window);

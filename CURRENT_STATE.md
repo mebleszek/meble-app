@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 11.12.2026 — kompletne szuflady, kopiowanie zestawów i otwieranie 3D
+
+Studio dobiera do komory z frontami formatki, okucia i normy szuflad według istniejącego katalogu. Kopia zestawu A, C lub D przenosi korpusy oraz wspólny front jeden raz. Kopia obsługiwanego narożnika przenosi jego obrys i formatki. Docinka i PCV na krawędziach ręcznie dopasowywanego konturu wymagają zatwierdzenia technologii w Studio.
+
+RYSUNEK ma oddzielną warstwę kierunków otwierania na elewacjach. Kliknięcie frontu w 3D otwiera go lub zamyka, a pole procentowe ustala zakres ruchu. Przy 100% skrzydło obraca się o 90°, a szuflada wysuwa się na pełną głębokość podglądu. Scena ma światło nad środkiem pomieszczenia, delikatny cień i widoczne wnętrza szafek. Propozycje układu prostych korpusów dolnych można przygotować dla kilku ścian.
+
 ## 11.12.2026 — szuflady w Studio i 3D, układ przy narożniku, porównanie pomiarów
 
 „Kopiuj z pomieszczenia” w Studio układa formatki zwykłych szafek z szufladami frontowymi. Kopiuje potwierdzony system i robociznę z szafki źródłowej oraz przypisania materiału, słojów, PCV i naddatków. Model skrzynki zawiera wykonane z płyty części. Przy systemie z metalowymi bokami wizualizacja pokazuje formatki dna i tyłu, a komplet okuć trafia do kalkulacji. Gdy układu formatek nie da się potwierdzić, pozostaje kopiowanie do ręcznego ułożenia. Komory Studio nadal pozwalają definiować same fronty szuflad.

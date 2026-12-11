@@ -155,7 +155,7 @@
     }else{
       const parts=cornerElevation(item,room);
       FC.cabinetAppearanceSvg?.elevation(group,c,{left,right,top,bottom},{room,style:appearance?.[FC.cabinetAppearance.key(c)],
-        showFronts:(parts!==null||p.rotation===0)&&!sharedMembers?.has(p.cabinetId),mirrored:parts===null&&p.mirrored,parts,floorTop:p.elevation+dimensions.height,
+        showFronts:(parts!==null||p.rotation===0)&&!sharedMembers?.has(p.cabinetId),mirrored:parts===null&&p.mirrored,parts,floorTop:p.elevation+dimensions.height,showDirection:true,
         frontFill:mode==='outline'?null:part=>surface({frontColor:part.color}).color});
     }
     if(right-left>=350 && bottom-top>=180){
@@ -204,6 +204,7 @@
         const color=surface({frontColor:front.color}).color;
         if(mode!=='outline'&&color)rect.style.setProperty('--drawing2d-fill',color);
         if(panels&&H.series(c.openingSystem))FC.cabinetAppearanceSvg.handle(face,c,panels[index],{x,y:top,w:width,h:height},H.get(room,c));
+        if(panels)FC.cabinetAppearanceSvg.direction(face,H.movement(c,panels[index],room),x,top,width,height);
         x+=width;
       }
       for(const [layer,rectangles] of byLayer){

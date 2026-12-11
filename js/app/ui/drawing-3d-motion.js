@@ -12,6 +12,17 @@
       for(let i=row.start;i<row.end;i+=6)points.push({x:mesh[i]+(outside.x-origin.x)*value,y:mesh[i+2]+(outside.y-origin.y)*value});
       return points;
     }
+    if(row.axis==='top'||row.axis==='bottom'){
+      const pivot=row.axis==='top'?row.top:row.bottom,sign=row.axis==='top'?-1:1;
+      const nx=outside.x-origin.x,ny=outside.y-origin.y,angle=radians(value)*sign;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      for(let i=row.start;i<row.end;i+=6){
+        const x=mesh[i],y=mesh[i+2],z=mesh[i+1]-pivot,d=(x-origin.x)*nx+(y-origin.y)*ny;
+        const shift=d*c+z*s-d;
+        points.push({x:x+nx*shift,y:y+ny*shift,height:pivot+z*c-d*s});
+      }
+      return points;
+    }
     const side=(far.x-origin.x)*(outside.y-origin.y)-(far.y-origin.y)*(outside.x-origin.x);
     const angle=radians(value*(side<0?-1:1));
     for(let i=row.start;i<row.end;i+=6)points.push(transform({x:mesh[i],y:mesh[i+2]},origin,angle));
@@ -42,85 +53,43 @@
       low:0,high:wall.height,label:G.wallName(wall)}));
     return [...cabinets,...obstacles,...walls];
   }
-  function confirmedAngle(roomId,cabinet){
-    try{
-      const items=FC.catalogSelectors.getAccessories();
-      const rows=FC.wycenaCoreLines.studioSourceHardware(roomId,cabinet.id).filter(r=>r.hardwareRequirement?.kind==='hinge'&&r.hardwareRequirement?.hardwareGroup==='hinges');
-      const ids=[...new Set(rows.map(r=>r.resolvedHardwareItemId))];
-      if(ids.length!==1||!ids[0]||rows.some(row=>row.warnings?.length))return null;
-      const matches=items.filter(item=>item.id===ids[0]);
-      if(matches.length!==1)return null;
-      const {technicalParams:params,symbol}=matches[0];
-      const raw=params?.kat_rzeczywisty??params?.kat_otwarcia;
-      const angle=Number(raw?.value??raw);
-      return Number.isInteger(angle)&&angle>=1&&angle<=180?{angle,symbol}:null;
-    }catch(_){return null;}
-  }
-
-  function controls(scene,options,update){
-    const {node}=FC.drawingEditorControls,box=node('div');
-    const select=node('select',{'aria-label':'Front do sprawdzenia'});
-    const slider=node('input',{type:'range',min:1,max:180,value:90,step:1,'aria-label':'Kąt otwarcia w stopniach'});
-    const button=node('button',{type:'button'});
-    const status=node('output',{role:'status'});
-    const settings=new Map(),proofs=new Map(),opened=new Map();
-    scene.motions.forEach(({item,travel},i)=>select.append(node('option',{value:i},
-      `#${item.number} · ${item.label} · ${travel?'wysuw':'front'} ${scene.motions.slice(0,i+1).filter(row=>row.item===item).length}`)));
-    function setting(index){
-      if(settings.has(index))return settings.get(index);
-      const row=scene.motions[index];
-      if(!row.travel&&!proofs.has(row.item))proofs.set(row.item,confirmedAngle(options.roomId,row.item.cabinet));
-      const proof=proofs.get(row.item);
-      const max=row.travel||proof?.angle||180;
-      const nearby=[...blockers(options,row.item),...(scene.fixturesBlocking||[])].filter(b=>row.bottom<b.high&&b.low<row.top);
-      const value={proof,max,target:row.travel?Math.ceil(max/2):Math.min(90,max),sight:limits(scene.mesh,row,nearby,max)};
-      settings.set(index,value);
-      return value;
-    }
-    function render(){
-      const index=Number(select.value);
-      select.disabled=slider.disabled=button.disabled=!scene.motions.length;
-      if(!scene.motions.length){button.textContent='Otwórz front';status.textContent='Brak obsługiwanych frontów do sprawdzenia.';return;}
-      const {proof,max,target,sight}=setting(index),angle=opened.get(index)||0;
-      const sliding=!!scene.motions[index].travel,unit=sliding?' mm':'°';
-      slider.max=max;
-      slider.value=target;
-      slider.setAttribute('aria-label',sliding?'Wysunięcie w milimetrach':'Kąt otwarcia w stopniach');
-      button.textContent=sliding?(angle?'Wsuń front':'Wysuń front'):(angle?'Zamknij front':'Otwórz front');
-      const source=sliding?'Zakres poglądowy wg głębokości korpusu':proof?(proof.symbol||'zawias z cennika'):'Kąt poglądowy · brak potwierdzonego kąta zawiasu';
-      status.textContent=`${sliding?'Wysunięcie':'Otwarcie'} ${angle}${unit} · ${sliding?'ustawiona odległość':'ustawiony kąt'} ${target}${unit} · ${source}${sight?' · możliwy styk od '+sight.value+unit+' z '+sight.label:''}`;
-    }
+  function controls(scene,options,update,input){
+    const opened=new Set(),collisions=new Map();
+    let percent=100;
     function apply(){
       const mesh=scene.mesh.slice();
-      for(const [index,angle] of opened){
+      input.title='';
+      for(const index of opened){
         const row=scene.motions[index];
-        vertices(scene.mesh,row,angle).forEach(({x,y},i)=>{const offset=row.start+i*6;mesh[offset]=x;mesh[offset+2]=y;});
+        const distance=(row.travel||90)*percent/100;
+        const collision=collisions.get(index);
+        if(collision&&distance>=collision.value)input.title='Możliwy styk: '+collision.label;
+        vertices(scene.mesh,row,distance).forEach(({x,y,height},i)=>{
+          const offset=row.start+i*6;mesh[offset]=x;mesh[offset+2]=y;
+          if(height!==undefined)mesh[offset+1]=height;
+        });
       }
       update(mesh);
-      render();
     }
     function toggle(index){
       if(index<0||!scene.motions[index])return;
-      select.value=String(index);
       if(opened.has(index))opened.delete(index);
-      else opened.set(index,setting(index).target);
+      else{
+        const row=scene.motions[index];
+        if(!collisions.has(index))collisions.set(index,row.axis==='top'||row.axis==='bottom'?null:
+          limits(scene.mesh,row,[...blockers(options,row.item),...(scene.fixturesBlocking||[])],row.travel||90));
+        opened.add(index);
+      }
       apply();
     }
-    slider.oninput=()=>{
-      const index=Number(select.value),value=Number(slider.value);
-      setting(index).target=value;
-      if(opened.has(index)){opened.set(index,value);apply();}
-      else render();
+    input.oninput=()=>{
+      if(input.value!==''&&input.validity.valid){percent=Number(input.value);apply();}
     };
-    button.onclick=()=>toggle(Number(select.value));
-    select.onchange=render;
-    box.append(select,slider,button,status,node('p',{},'Kliknij front lub szafkę, aby otworzyć albo zamknąć. Tor ruchu jest poglądowy.'));
-    render();
-    return {box,toggleHit(item,offset){
-      const current=Number(select.value);
+    input.onchange=()=>{input.value=String(percent);};
+    input.oninput();
+    return {toggleHit(item,offset){
       let index=scene.motions.findIndex(row=>row.item===item&&offset>=row.start&&offset<row.end);
       if(index<0)index=scene.motions.findIndex((row,i)=>row.item===item&&opened.has(i));
-      if(index<0&&scene.motions[current]?.item===item)index=current;
       if(index<0)index=scene.motions.findIndex(row=>row.item===item);
       toggle(index);
     }};

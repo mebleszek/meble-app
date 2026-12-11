@@ -299,12 +299,36 @@ async function main(){
     assert.deepEqual(clone(sizes(fitted.model)),clone(sizes(staged.model)));
     assert.equal(JSON.stringify(source),before);
   }
+  vm.runInContext(fs.readFileSync('js/app/ui/drawing-geometry.js','utf8'),r.s);
+  const corner={...upper,id:'studio-corner',subType:'narozna_l',width:90,depth:60,details:{gl:60,gp:34,st:90,sp:43,shelves:1}};
+  const cornerRoom={...upperRoom,cabinets:[corner],fronts:[]};
+  cornerRoom.fronts=f.cabinetFronts.previewFrontsForCabinet(cornerRoom,corner).map(front=>({...front,cabId:corner.id}));
+  const copiedCorner=f.studioCabinetImport.convert(corner,cornerRoom,options);
+  assert.equal(copiedCorner.assembled,true);
+  assert.equal(copiedCorner.model.parts.filter(part=>part.profile).length,3);
+  assert.equal(copiedCorner.model.parts.filter(part=>part.kind==='front').length,2);
+  const setId='studio-set',bottom={...upper,id:'bottom',setId,setRole:'dolny',setPreset:'C',type:'stojąca',height:82,depth:51};
+  const top={...upper,id:'top',setId,setRole:'gorny_modul',setPreset:'C',type:'moduł',height:30,depth:35,frontCount:0};
+  const setRoom={...upperRoom,cabinets:[bottom,top],fronts:[],sets:[{id:setId,presetId:'C',
+    params:{w:upper.width,hB:82,hTop:30},frontCount:2,frontMaterial:upper.frontMaterial,frontColor:upper.frontColor}]};
+  const copiedSet=f.studioCabinetImport.convert(top,setRoom,options);
+  assert.equal(copiedSet.assembled,true);
+  assert.equal(copiedSet.model.parts.filter(part=>part.kind==='front').length,2);
  }finally{f.projectPcvGuard=oldGuard;}
  count++;
  for(const path of ['js/app/cabinet/studio-furniture-parametric.js','js/app/ui/studio-furniture-tools.js']){
   vm.runInContext(fs.readFileSync(path,'utf8'),r.s,{filename:path});
  }
  const parametric=f.studioParametric,interior=parametric.defaultInterior(3,2);
+ const drawerRecipe={...params,kind:'bookcase',width:400,depth:510,height:720,back:'none',
+  interior:{...parametric.leaf('drawer-test'),front:'drawers',fronts:2}};
+ const drawerModel={...book,connections:[],operations:[],noWork:true,recipe:drawerRecipe,parts:studio.generate(drawerRecipe,nextId)};
+ const inserted=f.studioCabinetImport.fitDrawers(drawerModel,'drawer-test',
+  {system:'systemowe',brand:'gtv',model:'axis_pro',label:'Axis Pro'},'white','soft',nextId);
+ assert.ok(inserted.parts.length>drawerModel.parts.length);
+ assert.ok(inserted.hardware.length>0&&inserted.imports[0].work.length>0);
+ assert.throws(()=>f.studioCabinetImport.fitDrawers(inserted,'drawer-test',
+  {system:'systemowe',brand:'gtv',model:'axis_pro',label:'Axis Pro'},'white','soft',nextId),/już szuflad/);
  interior.second.first.shelves=3;
  const recipe={...params,kind:'bookcase',back:'none',interior};
  const domain={...book,connections:[],noWork:true,recipe,parts:studio.generate(recipe,nextId)};
