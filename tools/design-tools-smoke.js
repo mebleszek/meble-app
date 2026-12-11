@@ -13,6 +13,9 @@ function main(){
     ['side-a',3000],['side-b',2000],['diagonal',3650]].map(([kind,value],index)=>read(kind,value,index));
   const summary=drawingSurvey.summarize(readings);
   assert.equal(summary.minimum,2998);assert.equal(summary.envelope,2524);assert.ok(Math.abs(summary.angle-91.54)<.02);
+  assert.equal(summary.widthRange,10);assert.equal(summary.floorRange,12);assert.equal(summary.ceilingRange,8);
+  assert.equal(summary.wallRange,null);
+  assert.equal(drawingSurvey.summarize([...readings,read('offset',-8,20),read('offset',4,21)]).wallRange,12);
   assert.equal(drawingSurvey.summarize([...readings.slice(0,-1),read('diagonal',6000,9)]).angle,false);
   const drawing={version:1,walls:[{id:1,length:3200,height:2600}],placements:[],survey:{readings,revisions:[2,9]}};
   assert.doesNotThrow(()=>projectExportContract.validateDrawing(drawing,[]));
@@ -35,6 +38,10 @@ function main(){
   }
   assert.equal(JSON.stringify(room),before);
   assert.throws(()=>drawingLayoutSuggestions.propose(room,1,['sink'],0),/proste dolne/);
+  const adjacent={...room,drawing2d:{...drawing,walls:[{id:1,length:1600,height:2600},{id:2,length:2200,height:2600}],
+    placements:[{...fixed,wallId:2,along:0}]}};
+  const nearCorner=drawingLayoutSuggestions.propose(adjacent,1,['drawers'],0);
+  assert.ok(nearCorner.some(variant=>variant.placements[0].along===470),'Right-aligned variant fits before the adjacent cabinet');
   const vehicle={w:1700,d:2900,h:1800,doorW:1600,doorH:1700,doorX:50,wheels:[{x:0,y:800,w:320,d:650,h:350},{x:1380,y:900,w:320,d:700,h:350}]};
   const pack=deliverySimulator.pack(vehicle,[{name:'Boki w folii',w:570,d:2300,h:170,qty:2},{name:'Za szeroka paczka',w:1100,d:2400,h:170,qty:1},{name:'Wysoki słupek',w:350,d:400,h:1740,qty:1}]);
   assert.equal(pack.trips.length,2);assert.equal(pack.trips.flat().length,2);
@@ -46,6 +53,9 @@ function main(){
   assert.ok(Math.abs(p.x)<.001);assert.equal(p.y,500);
   const hit=drawing3dMotion.limits(mesh,front,[{label:'Sąsiad',low:0,high:1000,box:{left:100,right:320,top:150,bottom:400}}],90);
   assert.ok(hit.value>0&&hit.value<90);assert.equal(hit.label,'Sąsiad');
+  const slide={...front,travel:480,far:undefined},wide=[0,100,0,1,1,1,500,700,18,1,1,1];
+  assert.deepEqual(JSON.parse(JSON.stringify(drawing3dMotion.vertices(wide,slide,150))),[{x:0,y:150},{x:500,y:168}]);
+  assert.equal(drawing3dMotion.limits(wide,slide,[{label:'Bok',low:0,high:1000,box:{left:100,right:320,top:150,bottom:400}}],480).value,134);
   const ar=Array.from(drawingRoomAr.meters({mesh,contentsEnd:mesh.length}));
   assert.equal(ar[6]-ar[0],.5);assert.ok(Math.abs(ar[7]-.7)<1e-6);assert.deepEqual(mesh,[0,100,0,1,1,1,500,700,0,1,1,1]);
   console.log('PASS design tools: survey references/revisions, collision-free layout, wheel arches and wrapped bundles, door sweep and AR scale');

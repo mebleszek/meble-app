@@ -6,9 +6,14 @@
     const x=point.x-hinge.x,y=point.y-hinge.y,c=Math.cos(angle),s=Math.sin(angle);
     return {x:hinge.x+x*c-y*s,y:hinge.y+x*s+y*c};
   }
-  function vertices(mesh,row,degrees){
-    const {origin,far,outside}=row,side=(far.x-origin.x)*(outside.y-origin.y)-(far.y-origin.y)*(outside.x-origin.x);
-    const angle=radians(degrees*(side<0?-1:1)),points=[];
+  function vertices(mesh,row,value){
+    const {origin,far,outside}=row,points=[];
+    if(row.travel){
+      for(let i=row.start;i<row.end;i+=6)points.push({x:mesh[i]+(outside.x-origin.x)*value,y:mesh[i+2]+(outside.y-origin.y)*value});
+      return points;
+    }
+    const side=(far.x-origin.x)*(outside.y-origin.y)-(far.y-origin.y)*(outside.x-origin.x);
+    const angle=radians(value*(side<0?-1:1));
     for(let i=row.start;i<row.end;i+=6)points.push(transform({x:mesh[i],y:mesh[i+2]},origin,angle));
     return points;
   }
@@ -20,7 +25,7 @@
     });
   }
   function limits(mesh,row,blockers,max){
-    // Sample the movement through the selected angle, including every integer degree.
+    // Sample each millimetre of translation or each degree of rotation.
     for(let value=1;value<=max;value++){
       const points=vertices(mesh,row,value);
       const blocker=blockers.find(b=>row.bottom<b.high&&b.low<row.top&&overlaps(points,b.box));
@@ -59,27 +64,31 @@
     const button=node('button',{type:'button'});
     const status=node('output',{role:'status'});
     const settings=new Map(),proofs=new Map(),opened=new Map();
-    scene.motions.forEach(({item},i)=>select.append(node('option',{value:i},`#${item.number} · ${item.label} · front ${scene.motions.slice(0,i+1).filter(row=>row.item===item).length}`)));
+    scene.motions.forEach(({item,travel},i)=>select.append(node('option',{value:i},
+      `#${item.number} · ${item.label} · ${travel?'wysuw':'front'} ${scene.motions.slice(0,i+1).filter(row=>row.item===item).length}`)));
     function setting(index){
       if(settings.has(index))return settings.get(index);
       const row=scene.motions[index];
-      if(!proofs.has(row.item))proofs.set(row.item,confirmedAngle(options.roomId,row.item.cabinet));
+      if(!row.travel&&!proofs.has(row.item))proofs.set(row.item,confirmedAngle(options.roomId,row.item.cabinet));
       const proof=proofs.get(row.item);
-      const max=proof?.angle??180;
-      const value={proof,max,target:Math.min(90,max),sight:limits(scene.mesh,row,blockers(options,row.item),max)};
+      const max=row.travel||proof?.angle||180;
+      const nearby=[...blockers(options,row.item),...(scene.fixturesBlocking||[])].filter(b=>row.bottom<b.high&&b.low<row.top);
+      const value={proof,max,target:row.travel?Math.ceil(max/2):Math.min(90,max),sight:limits(scene.mesh,row,nearby,max)};
       settings.set(index,value);
       return value;
     }
     function render(){
       const index=Number(select.value);
       select.disabled=slider.disabled=button.disabled=!scene.motions.length;
-      if(!scene.motions.length){button.textContent='Otwórz front';status.textContent='Brak zwykłych frontów drzwiowych do sprawdzenia.';return;}
+      if(!scene.motions.length){button.textContent='Otwórz front';status.textContent='Brak obsługiwanych frontów do sprawdzenia.';return;}
       const {proof,max,target,sight}=setting(index),angle=opened.get(index)||0;
+      const sliding=!!scene.motions[index].travel,unit=sliding?' mm':'°';
       slider.max=max;
       slider.value=target;
-      button.textContent=angle?'Zamknij front':'Otwórz front';
-      const source=proof?(proof.symbol||'zawias z cennika'):'Kąt poglądowy · brak potwierdzonego kąta zawiasu';
-      status.textContent=`Otwarcie ${angle}° · ustawiony kąt ${target}° · ${source}${sight?' · możliwy styk od '+sight.value+'° z '+sight.label:''}`;
+      slider.setAttribute('aria-label',sliding?'Wysunięcie w milimetrach':'Kąt otwarcia w stopniach');
+      button.textContent=sliding?(angle?'Wsuń front':'Wysuń front'):(angle?'Zamknij front':'Otwórz front');
+      const source=sliding?'Zakres poglądowy wg głębokości korpusu':proof?(proof.symbol||'zawias z cennika'):'Kąt poglądowy · brak potwierdzonego kąta zawiasu';
+      status.textContent=`${sliding?'Wysunięcie':'Otwarcie'} ${angle}${unit} · ${sliding?'ustawiona odległość':'ustawiony kąt'} ${target}${unit} · ${source}${sight?' · możliwy styk od '+sight.value+unit+' z '+sight.label:''}`;
     }
     function apply(){
       const mesh=scene.mesh.slice();

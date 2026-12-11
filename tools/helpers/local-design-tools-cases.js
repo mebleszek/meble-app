@@ -63,6 +63,31 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await browser.send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:point.x+32,y:point.y+12});
   await browser.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:point.x+32,y:point.y+12});
   assert.match(await evaluate(motionStatus),/^Otwarcie 0°/,'Dragging must not toggle the front');
+  const slide=await evaluate(`(()=>{
+    const FC=window.FC,original=projectData[uiState.roomType],room=structuredClone(original);
+    const id=room.drawing2d.placements[0].cabinetId,cabinet=room.cabinets.find(cab=>cab.id===id);
+    Object.assign(cabinet,{subType:'szuflady',frontCount:3,details:{...cabinet.details,drawerLayout:'3_equal'}});
+    room.fronts=(room.fronts||[]).filter(row=>row.cabId!==id).concat(FC.cabinetFronts.previewFrontsForCabinet(room,cabinet).map(row=>({...row,cabId:id})));
+    const walls=FC.drawingGeometry.walls(room.drawing2d),items=FC.drawingCanvas.itemsForRoom(room,walls);
+    const options={walls,items,room,obstacles:[],surfaces:[]},scene=FC.drawing3dScene.build(options);
+    const index=scene.motions.findIndex(row=>row.travel),row=scene.motions[index];
+    if(!row)return {count:0};
+    let updated;
+    const controls=FC.drawing3dMotion.controls(scene,options,mesh=>updated=mesh);
+    const slider=controls.box.querySelector('input'),status=controls.box.querySelector('output');
+    controls.toggleHit(row.item,row.start);
+    slider.value=100;slider.dispatchEvent(new Event('input'));
+    const delta=Math.hypot(updated[row.start]-scene.mesh[row.start],updated[row.start+2]-scene.mesh[row.start+2]);
+    const open=status.textContent;
+    controls.toggleHit(row.item,row.start);
+    return {delta,open,closed:status.textContent,count:scene.motions.filter(e=>e.travel).length,
+      restored:updated.every((value,index)=>value===scene.mesh[index])};
+  })()`);
+  assert.equal(slide.count,3);
+  assert.ok(Math.abs(slide.delta-100)<.001);
+  assert.match(slide.open,/^Wysunięcie 100 mm/);
+  assert.match(slide.closed,/^Wysunięcie 0 mm · ustawiona odległość 100 mm/);
+  assert.equal(slide.restored,true);
   await tap('.drawing-3d-controls [aria-label="Wizualizacja"]');
   await byText('.drawing-3d-special button','Tryb nocny');
   await until('!!document.querySelector(".drawing-3d-special button[aria-pressed=true]")');
@@ -71,5 +96,5 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.deepEqual(await evaluate(value),withCabinet);
   await tap(action('view',0));await ready();await tap(action('undo'));await ready();
   assert.deepEqual(await evaluate(value),withSurvey);
-  console.log('PASS real drawing measurements, non-mutating proposed layout, enabled motion mode, night visualization and desktop AR fallback');
+  console.log('PASS real drawing measurements, non-mutating proposed layout, door and drawer motion, night visualization and desktop AR fallback');
 };

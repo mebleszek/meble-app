@@ -6,11 +6,13 @@
 
   function summarize(readings){
     const values=kind=>readings.filter(row=>row.kind===kind).map(row=>row.value);
-    const w=values('width'),floor=values('floor'),ceiling=values('ceiling');
+    const w=values('width'),floor=values('floor'),ceiling=values('ceiling'),offset=values('offset');
+    const range=list=>list.length>1?Math.max(...list)-Math.min(...list):null;
     const corner=['side-a','side-b','diagonal'].map(kind=>readings.findLast(row=>row.kind===kind));
     const [a,b,d]=corner.map(row=>row?.value);
     const angle=!(a&&b&&d)?null:new Set(corner.map(row=>row.height)).size!==1||d>=a+b||d<=Math.abs(a-b)?false:Math.acos((a*a+b*b-d*d)/(2*a*b))*180/Math.PI;
-    return {minimum:w.length?Math.min(...w):null,envelope:floor.length&&ceiling.length?Math.min(...floor)+Math.min(...ceiling):null,angle};
+    return {minimum:w.length?Math.min(...w):null,envelope:floor.length&&ceiling.length?Math.min(...floor)+Math.min(...ceiling):null,angle,
+      widthRange:range(w),floorRange:range(floor),ceilingRange:range(ceiling),wallRange:range(offset)};
   }
 
   function open({walls,wall,drawing,allowed,save}){
@@ -38,10 +40,18 @@
     const dirty=()=>JSON.stringify(survey)!==JSON.stringify(before);
     function render(){
       const confirmed=survey.revisions.at(-1)||0,rows=survey.readings.filter(row=>row.wallId===Number(wallSelect.value));
-      const {minimum,envelope,angle}=summarize(rows);
+      const {minimum,envelope,angle,widthRange,floorRange,ceilingRange,wallRange}=summarize(rows);
       listing.replaceChildren(node('h3',{},'Odczyty dla wybranej ściany'));
       if(minimum!==null)listing.append(node('p',{},'Najmniejsza zmierzona szerokość · '+minimum+' mm'));
       if(envelope!==null)listing.append(node('p',{},'Przestrzeń między najwyższą podłogą a najniższym sufitem · '+envelope+' mm'));
+      const spread=[['Szerokość wnęki',widthRange],['Poziom podłogi',floorRange],['Poziom sufitu',ceilingRange],['Odchylenie ściany',wallRange]]
+        .filter(([,n])=>n!==null);
+      if(spread.length){
+        const changes=node('ul',{});
+        for(const [label,value] of spread)changes.append(node('li',{},label+' · '+value+' mm'));
+        listing.append(node('h4',{},'Różnice między skrajnymi odczytami'),changes,
+          node('p',{},'Porównuj punkty mierzone od tej samej bazy. Różnice pomagają ustalić naddatek do docinki blend.'));
+      }
       if(angle!==null)listing.append(node('p',{},angle===false?'Sprawdź ramiona, przekątną i wspólną wysokość narożnika.':'Kąt narożnika · '+angle.toFixed(2)+'°'));
       if(!rows.length)listing.append(node('p',{},'Brak odczytów.'));
       for(const row of rows){

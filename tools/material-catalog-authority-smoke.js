@@ -277,6 +277,28 @@ async function main(){
   assert.equal(raw.model.imports,undefined);
   assert.ok(raw.model.parts.every(part=>part.plane==='xy'&&part.z===0));
   assert.equal(JSON.stringify(upperRoom),safeBefore);
+  const drawerCab={...upper,id:'studio-drawers',type:'stojąca',subType:'szuflady',width:60,depth:51,height:82,
+    openingSystem:'uchwyt klienta',frontCount:3,details:{drawerLayout:'3_equal',drawerBottomColor:'white',innerDrawerType:'brak'}};
+  for(const [details,expected] of [
+    [{drawerSystem:'systemowe',drawerBrand:'gtv',drawerModel:'axis_pro'},[0,6]],
+    [{drawerSystem:'skrzynkowe',drawerRunnerSeries:'TANDEM BLUMOTION',drawerBrand:'blum'},[6,3]]
+  ]){
+    const cab={...drawerCab,width:details.drawerSystem==='systemowe'?40:60,details:{...drawerCab.details,...details}};
+    const source={...upperRoom,cabinets:[cab],fronts:f.cabinetFronts.previewFrontsForCabinet(upperRoom,cab).map(front=>({...front,cabId:cab.id}))};
+    const before=JSON.stringify(source);
+    const fitted=f.studioCabinetImport.convert(cab,source,options);
+    assert.equal(fitted.assembled,true,details.drawerSystem);
+    assert.equal(fitted.model.imports[0].unresolved,undefined);
+    const parts=fitted.model.parts.filter(part=>/ · szuflada \d/.test(part.name));
+    assert.equal(parts.filter(part=>part.plane==='yz').length,expected[0]);
+    assert.equal(parts.filter(part=>part.materialId.startsWith('m_drawer_bottom_')).length,expected[1]);
+    assert.equal(studio.hardwareRows(fitted.model,[hw])[0].row.qty,2);
+    assert.equal(studio.labor({...fitted.model,category:'Szafki'},requirements,{workshop:120})[0].calc.total,60);
+    const staged=f.studioCabinetImport.convert(cab,source,{...options,assembled:false});
+    const sizes=model=>model.parts.map(part=>[part.materialId,Math.min(part.a,part.b),Math.max(part.a,part.b)].join(':')).sort();
+    assert.deepEqual(clone(sizes(fitted.model)),clone(sizes(staged.model)));
+    assert.equal(JSON.stringify(source),before);
+  }
  }finally{f.projectPcvGuard=oldGuard;}
  count++;
  for(const path of ['js/app/cabinet/studio-furniture-parametric.js','js/app/ui/studio-furniture-tools.js']){

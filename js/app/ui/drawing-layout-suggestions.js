@@ -11,6 +11,12 @@
     if(candidates.length!==cabinetIds.size||candidates.some(({dimensions,original})=>!dimensions||original&&(original.wallId!==wallId||original.rotation!==0)))
       throw Error('Wybierz proste dolne korpusy z tej ściany lub z listy szafek jeszcze nieustawionych.');
     const obstacles=G.obstacles(draw,walls),fixedItems=FC.drawingCanvas.itemsForRoom({...room,drawing2d:{...draw,placements:fixed}},walls);
+    const edgeSources=[...fixedItems.flatMap(item=>item.shape?.boxes||[item.box]),
+      ...obstacles.filter(item=>item.o.kind==='radiator').map(item=>item.box)];
+    const blockedRanges=edgeSources.map(box=>{
+      const start=G.fromPlan(wall,{x:box.left,y:box.top}).along,end=G.fromPlan(wall,{x:box.right,y:box.bottom}).along;
+      return [Math.floor(Math.min(start,end)),Math.ceil(Math.max(start,end))];
+    });
     const acceptable=placements=>{
       const all=[...fixed,...placements];
       const items=FC.drawingCanvas.itemsForRoom({...room,drawing2d:{...draw,placements:all}},walls);
@@ -24,8 +30,8 @@
       let end=right?wall.length:0;
       for(const {cab,dimensions,original} of order){
         const along=right?end-dimensions.span:end;
-        const edges=fixedItems.filter(item=>item.wall.id===wallId).map(item=>right?item.p.along-dimensions.span-gap:item.p.along+item.dimensions.span+gap);
-        for(const {o} of obstacles.filter(item=>item.wall.id===wallId))edges.push(right?o.along-dimensions.span-gap:o.along+o.width+gap);
+        const edges=blockedRanges.map(([start,end])=>right?start-dimensions.span-gap:end+gap);
+        for(const {o} of obstacles.filter(item=>item.wall.id===wallId&&item.o.kind!=='radiator'))edges.push(right?o.along-dimensions.span-gap:o.along+o.width+gap);
         const options=[...new Set([along,...edges])].filter(x=>right?x<=along:x>=along).sort((a,b)=>right?b-a:a-b);
         const establish=position=>({cabinetId:cab.id,wallId,along:position,inset:original?.inset||0,elevation:original?.elevation||dimensions.floorOffset,rotation:0,mirrored:!!original?.mirrored});
         const pos=options.find(x=>x>=0&&x+dimensions.span<=wall.length&&acceptable([...placements,establish(x)]));
@@ -70,7 +76,7 @@
         }
       }catch(error){results.textContent=error.message;}
     };
-    scroll.append(node('p',{},'Propozycje rozstawiają wybrane dolne korpusy na obecnej ścianie. Korpusy z przyłączami i szafki z innych ścian zostają na swoich miejscach.'),panel,results);
+    scroll.append(node('p',{},'Propozycje rozstawiają wybrane dolne korpusy na obecnej ścianie, z uwzględnieniem korpusów przy sąsiednich ścianach i przeszkód.'),panel,results);
     body.append(scroll);FC.panelBox.open({title:'Propozycje układu',contentNode:body,boxClass:'panel-box--rozrys',dismissOnOverlay:false});
   }
   FC.drawingLayoutSuggestions={propose,open};

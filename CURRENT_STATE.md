@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 11.12.2026 — szuflady w Studio i 3D, układ przy narożniku, porównanie pomiarów
+
+„Kopiuj z pomieszczenia” w Studio układa formatki zwykłych szafek z szufladami frontowymi. Kopiuje potwierdzony system i robociznę z szafki źródłowej oraz przypisania materiału, słojów, PCV i naddatków. Model skrzynki zawiera wykonane z płyty części. Przy systemie z metalowymi bokami wizualizacja pokazuje formatki dna i tyłu, a komplet okuć trafia do kalkulacji. Gdy układu formatek nie da się potwierdzić, pozostaje kopiowanie do ręcznego ułożenia. Komory Studio nadal pozwalają definiować same fronty szuflad.
+
+W RYSUNEK → 3D → Otwieranie kliknięcie wysuwa lub wsuwa front szuflady albo cargo wraz z uchwytem. Odległość jest poglądowa, ustawiana w milimetrach. Ostrzeżenie o możliwym styku uwzględnia między innymi blaty i boki zamykające. Propozycje układu jednej ściany próbują też położeń przy obrysach korpusów sąsiednich ścian. Pomiar pokazuje różnice pomiędzy skrajnymi odczytami szerokości, poziomów i odchylenia ściany. Różnice służą do samodzielnego doboru zapasu przy pomiarach ze wspólną bazą.
+
 ## 11.12.2026 — lista szafek i otwieranie frontów w RYSUNKU
 
 Lista „Szafki z projektu” na każdej ścianie pokazuje szafki już na niej ustawione oraz szafki bez położenia. Kliknięcie pozycji „Na rysunek” wstawia szafkę na wybranej ścianie. Filtry warstw nadal działają.
