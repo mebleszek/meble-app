@@ -35,11 +35,38 @@
       return Math.max(...positions)>box[start]+1&&Math.min(...positions)<box[end]-1;
     });
   }
+  function intersectsSolid(points,block){
+    const bounds=[['x',block.box.left+1,block.box.right-1],['y',block.box.top+1,block.box.bottom-1],
+      ['height',block.low+1,block.high-1]];
+    const clip=(polygon,axis,edge,sign)=>{
+      const inside=p=>sign*(p[axis]-edge)>0;
+      return polygon.flatMap((end,i)=>{
+        const start=polygon[(i+polygon.length-1)%polygon.length];
+        const a=inside(start),b=inside(end);
+        if(a===b)return b?[end]:[];
+        const ratio=(edge-start[axis])/(end[axis]-start[axis]);
+        const cross=Object.fromEntries(['x','y','height'].map(key=>[key,start[key]+ratio*(end[key]-start[key])]));
+        return b?[cross,end]:[cross];
+      });
+    };
+    for(let i=0;i<points.length;i+=3){
+      let polygon=points.slice(i,i+3);
+      for(const [axis,start,end] of bounds){
+        polygon=clip(clip(polygon,axis,start,1),axis,end,-1);
+        if(!polygon.length)break;
+      }
+      if(polygon.length)return true;
+    }
+    return false;
+  }
   function limits(mesh,row,blockers,max){
+    const flap=row.axis==='bottom'||row.axis==='top';
     // Sample each millimetre of translation or each degree of rotation.
     for(let value=1;value<=max;value++){
       const points=vertices(mesh,row,value);
-      const blocker=blockers.find(b=>row.bottom<b.high&&b.low<row.top&&overlaps(points,b.box));
+      const heights=flap?points.map(p=>p.height):[row.bottom,row.top];
+      const low=Math.min(...heights),high=Math.max(...heights);
+      const blocker=blockers.find(b=>low<b.high-1&&b.low+1<high&&overlaps(points,b.box)&&(!flap||intersectsSolid(points,b)));
       if(blocker)return {value,label:blocker.label};
     }
     return null;
@@ -76,8 +103,7 @@
       if(opened.has(index))opened.delete(index);
       else{
         const row=scene.motions[index];
-        if(!collisions.has(index))collisions.set(index,row.axis==='top'||row.axis==='bottom'?null:
-          limits(scene.mesh,row,[...blockers(options,row.item),...(scene.fixturesBlocking||[])],row.travel||90));
+        if(!collisions.has(index))collisions.set(index,limits(scene.mesh,row,[...blockers(options,row.item),...(scene.fixturesBlocking||[])],row.travel||90));
         opened.add(index);
       }
       apply();

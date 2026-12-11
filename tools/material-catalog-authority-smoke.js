@@ -299,6 +299,16 @@ async function main(){
     assert.deepEqual(clone(sizes(fitted.model)),clone(sizes(staged.model)));
     assert.equal(JSON.stringify(source),before);
   }
+  const inner={...drawerCab,id:'studio-inner',subType:'standardowa',frontCount:1,
+    details:{insideMode:'szuflady_wew',innerDrawerType:'skrzynkowe',innerDrawerBrand:'blum',innerDrawerCount:'2',drawerBottomColor:'white'}};
+  const innerRoom={...upperRoom,cabinets:[inner],fronts:f.cabinetFronts.previewFrontsForCabinet(upperRoom,inner).map(front=>({...front,cabId:inner.id}))};
+  const copiedInner=f.studioCabinetImport.convert(inner,innerRoom,options);
+  assert.equal(copiedInner.assembled,true);
+  const innerFronts=copiedInner.model.parts.filter(part=>part.name.startsWith('Front wewnętrzny'));
+  assert.equal(innerFronts.length,2);
+  assert.ok(innerFronts.every(part=>part.plane==='xz'&&part.y>0&&part.z>0));
+  assert.equal(new Set(innerFronts.map(part=>part.z)).size,2);
+  assert.equal(copiedInner.model.imports[0].unresolved,undefined);
   vm.runInContext(fs.readFileSync('js/app/ui/drawing-geometry.js','utf8'),r.s);
   const corner={...upper,id:'studio-corner',subType:'narozna_l',width:90,depth:60,details:{gl:60,gp:34,st:90,sp:43,shelves:1}};
   const cornerRoom={...upperRoom,cabinets:[corner],fronts:[]};

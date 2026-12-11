@@ -17,7 +17,21 @@
       && root.uiState?.roomType === expected.room && root.uiState?.activeTab === 'rysunek';
   }
 
-  async function save(expected, drawing){
+  function applyCabinets(room,patch){
+    if(!patch)return;
+    if(patch.remove){
+      for(const field of ['cabinets','fronts']){
+        const ids=new Set(patch[field].map(row=>row.id));
+        if(JSON.stringify(room[field].filter(row=>ids.has(row.id)))!==JSON.stringify(patch[field]))fail('LF_DRAWING_CONTEXT_CHANGED');
+        room[field]=room[field].filter(row=>!ids.has(row.id));
+      }
+    }else{
+      room.cabinets.push(...patch.cabinets);
+      room.fronts.push(...patch.fronts);
+    }
+  }
+
+  async function save(expected, drawing,patch){
     const room = expected.room;
     const before = JSON.stringify(root.projectData[room]);
     const write = ()=>{
@@ -27,6 +41,7 @@
       const session = FC.session;
       if(!session || (session.active && (session.projectId !== expected.project || session.roomId && session.roomId !== room))) fail('LF_DRAWING_CONTEXT_CHANGED');
       const next = structuredClone(root.projectData);
+      applyCabinets(next[room],patch);
       if(drawing===undefined) delete next[room].drawing2d;
       else{
         drawing=FC.drawingSurfaces.pruneConnections(drawing);

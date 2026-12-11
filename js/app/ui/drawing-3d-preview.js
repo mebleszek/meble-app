@@ -35,14 +35,14 @@
   const vertexSource=`
     attribute vec3 position;
     attribute vec3 color;
-    attribute vec2 finish;
+    attribute vec4 finish;
     uniform vec3 eye, right, up, forward;
     uniform vec4 projection;
     uniform mediump vec3 ceilingLight;
     uniform mediump float shadowPass;
     varying vec3 tint;
     varying vec3 surface;
-    varying vec2 effect;
+    varying vec4 effect;
     void main() {
       vec3 world = position;
       if (shadowPass > .5) {
@@ -62,7 +62,7 @@
     precision mediump float;
     varying vec3 tint;
     varying vec3 surface;
-    varying vec2 effect;
+    varying vec4 effect;
     uniform float appearance;
     uniform float shadowPass;
     uniform vec3 ceilingLight;
@@ -77,8 +77,8 @@
       vec3 color = tint;
       /*ROOM_LIGHT*/
       if (appearance > .5) {
-        float band = surface.x * 47.0 + surface.z * 36.0 + sin(surface.y * 8.0) * .17;
-        float pores = sin(band * 5.1 + sin(surface.y * 16.0) * .22);
+        float band = effect.z * 183.0 + sin(effect.w * 12.0) * .28 + sin(effect.w * 26.0 + effect.z * 29.0) * .21;
+        float pores = sin(band * 5.1 + sin(effect.w * 16.0) * .22);
         float grain = 1.0 + (sin(band) * .048 + pores * .014) * effect.x;
         color *= grain;
         if (appearance > 1.5) color = mix(color * vec3(.43,.48,.62), vec3(.98,.77,.41), effect.y * .92);
@@ -122,9 +122,14 @@
       return {buffer,count:mesh.length/6};
     }
     const model=upload(scene.mesh), walls=scene.wallMeshes.map(w=>({...w,...upload(w.mesh)}));
-    const finishBuffer=gl.createBuffer(),finishData=new Float32Array(model.count*2);
+    const finishBuffer=gl.createBuffer(),finishData=new Float32Array(model.count*4);
     for(const {start,end,grain,led} of scene.marks||[])for(let i=start/6;i<end/6;i++){
-      finishData[i*2]=Number(!!grain);finishData[i*2+1]=Number(!!led);
+      finishData[i*4]=Number(!!grain);finishData[i*4+1]=Number(!!led);
+      if(Array.isArray(grain)){
+        const [x,y,z]=scene.mesh.slice(i*6,i*6+3);
+        finishData[i*4+2]=(x*grain[0]+y*grain[1]+z*grain[2])*.001;
+        finishData[i*4+3]=grain[1]?x*.001:(y+x*grain[2]-z*grain[0])*.001;
+      }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.bufferData(gl.ARRAY_BUFFER,finishData,gl.STATIC_DRAW);
     gl.enable(gl.DEPTH_TEST);
@@ -146,9 +151,9 @@
       gl.uniform1f(uniforms.appearance,style);
       gl.uniform3fv(uniforms.ceilingLight,light);
       gl.uniform1f(uniforms.shadowPass,0);
-      gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.enableVertexAttribArray(finish);gl.vertexAttribPointer(finish,2,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.enableVertexAttribArray(finish);gl.vertexAttribPointer(finish,4,gl.FLOAT,false,0,0);
       drawBatch(model);
-      gl.disableVertexAttribArray(finish);gl.vertexAttrib2f(finish,0,0);
+      gl.disableVertexAttribArray(finish);gl.vertexAttrib4f(finish,0,0,0,0);
       if(scene.floor&&style!==2){
         gl.uniform4fv(uniforms.floorBounds,scene.floor.map(value=>value*.001));
         gl.uniform1f(uniforms.shadowPass,1);

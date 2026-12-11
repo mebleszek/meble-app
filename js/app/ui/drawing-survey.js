@@ -15,6 +15,14 @@
       widthRange:range(w),floorRange:range(floor),ceilingRange:range(ceiling),wallRange:range(offset)};
   }
 
+  function fittingAdvice(readings,nominal){
+    const {widthRange,floorRange,ceilingRange,wallRange}=summarize(readings);
+    return [['Boczna · szerokość',widthRange],['Boczna · wysokość',floorRange===null&&ceilingRange===null?null:(floorRange||0)+(ceilingRange||0)],
+      ['Górna · wysokość',ceilingRange],['Cokół · wysokość',floorRange],['Krawędź przy ścianie · głębokość',wallRange]]
+      .filter(([,n])=>n!==null).map(([label,allowance])=>({label,allowance,
+        stock:label==='Boczna · szerokość'&&nominal>0?nominal+allowance:null}));
+  }
+
   function open({walls,wall,drawing,allowed,save}){
     const {node,field}=FC.drawingEditorControls;
     if(!walls.length)return FC.infoBox.open({title:'Pomiar pomieszczenia',message:'Najpierw dodaj pierwszą ścianę na rysunku.',okOnly:true});
@@ -34,6 +42,11 @@
     const note=node('input',{name:'note',maxlength:160,type:'text'});input.append(select('Notatka i punkt odniesienia',note));
     const add=node('button',{class:'btn btn-primary',type:'submit'},'Dodaj odczyt');input.append(add);
     const status=node('p',{role:'status'}),listing=node('div'),footer=node('div',{class:'panel-box-form__footer'});
+    const fitting=node('fieldset',{class:'studio-grid'}),fittingRows=node('div',{role:'status'});
+    const commonBase=node('input',{type:'checkbox'}),baseLabel=node('label',{},'Odczyty zatwierdzone z tej samej bazy');
+    baseLabel.prepend(commonBase);fitting.append(node('legend',{},'Podpowiedź blend i naddatków'),baseLabel);
+    const nominal=field(fitting,'Nominalna szerokość blendy bocznej','fittingNominal','',1);
+    fitting.append(fittingRows);
     const saveBtn=node('button',{type:'button',class:'btn btn-success'},'Zapisz pomiary');
     const approve=node('button',{type:'button',class:'btn btn-primary'},'Zatwierdź wersję pomiaru');
     let writing=false;
@@ -62,7 +75,16 @@
       add.disabled=survey.readings.length>=160;
       saveBtn.disabled=writing||!dirty();approve.disabled=writing||survey.readings.length===confirmed;
     }
-    wallSelect.addEventListener('change',render);
+    function renderFitting(){
+      fittingRows.replaceChildren();
+      if(!commonBase.checked)return;
+      const confirmed=survey.readings.slice(0,survey.revisions.at(-1)||0).filter(row=>row.wallId===Number(wallSelect.value));
+      const matches=fittingAdvice(confirmed,Number(nominal.value));
+      if(!matches.length)fittingRows.append(node('p',{},'Potrzebne są co najmniej dwa zatwierdzone odczyty tego samego wymiaru.'));
+      for(const row of matches)fittingRows.append(node('p',{},`${row.label} · zapas z pomiaru ${row.allowance} mm${row.stock===null?'':` · formatka ${row.stock} mm`}`));
+    }
+    commonBase.onchange=nominal.oninput=renderFitting;
+    wallSelect.addEventListener('change',()=>{commonBase.checked=false;render();renderFitting();});
     input.addEventListener('submit',event=>{
       event.preventDefault();const data=new FormData(input),kind=String(data.get('kind'));
       const raw=String(data.get('value')||'').trim(),value=Number(raw),fields=['along','depth','height'];
@@ -87,9 +109,9 @@
       finally{writing=false;render();}
     }
     saveBtn.onclick=()=>persist(false);approve.onclick=()=>persist(true);
-    area.append(input,status,listing);footer.append(saveBtn,approve);content.append(area,footer);render();
+    area.append(input,status,listing,fitting);footer.append(saveBtn,approve);content.append(area,footer);render();
     FC.panelBox.open({title:'Pomiar pomieszczenia',contentNode:content,boxClass:'panel-box--rozrys',dismissOnOverlay:false,
       beforeClose:()=>!writing&&(!dirty()||FC.confirmBox.ask({title:'Odrzucić zmiany pomiaru?',message:'Odczyty z formularza nie zostały zapisane.',confirmText:'Odrzuć',cancelText:'Wróć'}))});
   }
-  FC.drawingSurvey={open,summarize};
+  FC.drawingSurvey={open,summarize,fittingAdvice};
 })(window);

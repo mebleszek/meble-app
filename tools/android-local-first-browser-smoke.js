@@ -576,6 +576,7 @@ async function main(){
    await tap('.drawing2d-counter-pcv fieldset label:first-of-type input');
    assert.match(await browser.evaluate('document.querySelector(".drawing2d-counter-pcv output").textContent'),/mb/);
    await tap('.drawing2d-counter-pcv button[value=save]');
+   await until('!document.querySelector(".drawing2d-counter-pcv")&&JSON.parse(document.querySelector("[data-drawing-form=surface] [name=pcv0]").value).rear===true');
    assert.match(await formValue('pcv0'),/"rear":true/);
    await tap(action('cancel-form'));
    await tap(action('view',1));await tap(action('panel','cabinet-list'));
