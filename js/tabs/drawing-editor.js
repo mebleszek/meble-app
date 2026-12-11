@@ -228,7 +228,7 @@
       return aside;
     }
 
-    async function commit(next,complete,alignedSurface){
+    async function commit(next,complete,alignedSurface,cabinetPatch){
       if(next)next=surfaces.pruneConnections(next);
       const after = JSON.stringify(next);
       if(busy || JSON.stringify(room.drawing2d)===after) return false;
@@ -245,11 +245,11 @@
           }
           if(adapt) next = surfaces.apply(next,proposals);
         }
-        const saved = await storage.save(owner,next);
+        const saved = await storage.save(owner,next,cabinetPatch);
         if(!saved) message = 'Zmiana układu nie została potwierdzona.';
         else{
           if(complete!==finishUndo){
-            state.history.push({before,after:JSON.stringify(root.projectData[roomId].drawing2d)});
+            state.history.push({before,after:JSON.stringify(root.projectData[roomId].drawing2d),cabinetPatch});
             if(state.history.length>30) state.history.shift();
           }
           if(complete||alignedSurface)forms.discard();
@@ -350,7 +350,8 @@
         stage.scrollTo(0,0);
       },
       undo(){
-        if(state.history.length) void commit(state.history.at(-1).before,finishUndo);
+        const entry=state.history.at(-1);
+        if(entry)void commit(entry.before,finishUndo,undefined,entry.cabinetPatch&&{...entry.cabinetPatch,remove:true});
         return false;
       },
       'wall-form'(value){
@@ -476,7 +477,7 @@
       if(el.dataset.drawingAction==='layer')return FC.drawingEditorControls.toggleLayer(shell,el,state,canvas,draw);
       el.closest('details')?.removeAttribute('open');
       if(['survey','suggest-layout'].includes(el.dataset.drawingAction))return FC.drawingEditorControls.openDesignTool(el.dataset.drawingAction,{
-        walls,wall,drawing,room,getRoom:()=>root.projectData[roomId],current:()=>shell.isConnected&&!busy&&storage.current(owner),dirty:()=>activeForm?.dirty(),save:commit});
+        walls,wall,drawing,room,roomId,getRoom:()=>root.projectData[roomId],current:()=>shell.isConnected&&!busy&&storage.current(owner),dirty:()=>activeForm?.dirty(),save:commit});
       if(actions[el.dataset.drawingAction](el.dataset.value)!==false) draw();
     });
     shell.addEventListener('toggle',event=>{

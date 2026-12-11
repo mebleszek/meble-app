@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 11.12.2026 — automatyczny układ kuchni, pomiar, załadunek i 3D
+
+RYSUNEK → **Zaproponuj układ** zaczyna od wyboru ścian i sprzętów. Przygotowuje podgląd układu prostego, L lub U z szafkami o standardowych szerokościach, z istniejącymi ustawieniami stref i z wyposażeniem pomieszczenia. Można wskazać ścianę urządzenia i jego odległość od początku ściany, użyć zmywarki 450 lub 600 mm, ustawić wysokość lodówki i wybrać piekarnik w słupku. Po wyborze wariantu szafki, fronty, położenie, blaty i elementy wykończenia zapisują się jednym mechanizmem RYSUNKU. Cofnięcie obejmuje całą operację. Urządzenia na blacie zachowują status wycięcia do potwierdzenia.
+
+Pomiar podpowiada zapas na podstawie zatwierdzonych odczytów ze wspólnej bazy i pokazuje przykładową szerokość formatki blendy. Symulator przechowuje nazwane profile aut na bieżącym urządzeniu i może układać paczki oznaczone do piętrowania. Uwzględnia wymiary obu nadkoli, drzwi i prosty tor od drzwi do miejsca odłożenia.
+
+Studio kopiuje także potwierdzone płytowe części szuflad wewnętrznych z ich pozycją, a geometrię wymagającą ręcznej korekty otwiera do ułożenia. RYSUNEK 3D sprawdza tor klapy, pozwala otworzyć skrzydła narożnika i uwzględnia kierunek słojów na frontach i blatach. Używa podglądowej faktury i danych dekoru z katalogu. AR nadal korzysta z istniejącego pomiaru podłogi i ręcznych korekt.
+
 ## 11.12.2026 — poprawki otwierania 3D, elewacji i AR
 
 W RYSUNKU 3D „Otwieranie” uruchamia domyślnie wyłączony tryb i pokazuje wartość procentową. Przejście do przesuwania lub wizualizacji zamyka fronty. Wysuw obejmuje skrzynkę szuflady z frontem, dnem, bokami i tyłem. Stałe wnętrza korzystają z konfiguracji półek i znanych szuflad wewnętrznych. Zabudowana zmywarka obraca cały front, razem z uchwytem, na wysokości ponad cokołem.

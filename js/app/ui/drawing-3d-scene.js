@@ -278,7 +278,7 @@
     const handleFamily=H?.series(H.openingCabinet(c).openingSystem), handleLayout=H?.get(room,c);
     const body=looseFridge?finishes(style('free-fridge')).body:
       dishwasher?finishes(style('dishwasher')).body:color(c.bodyColor||c.frontColor,[.64,.71,.70]);
-    const frontSlab=frontVolume(mesh,direct);
+    const frontSlab=frontVolume(mesh,direct),bodyStart=mesh.length;
     const depth=p.rotation%2?dimensions.span:dimensions.depth;
     const kick=Math.min(A.dishwasherKickMm,high-floor-1);
     const builtInFridge=c.subType==='lodowkowa'&&!looseFridge;
@@ -301,6 +301,8 @@
       E.casework(frontSlab,c,room,{width:p.rotation%2?dimensions.depth:dimensions.span,depth,low,high,tint:body,
         drawerOnly:parts.every(part=>part.kind==='drawer'||part.kind==='cargo')});
     }else prism(mesh,shape?.outline||rect(box.left,box.top,box.right,box.bottom),low,high,body);
+    if(details&&details.grained(c.bodyColor)&&!looseFridge&&!dishwasher&&!builtInFridge)
+      details.marks.push({start:bodyStart,end:mesh.length,grain:[wall.dx,0,wall.dy]});
     if(low>floor)cabinetFeet(mesh,shape?.fronts.length?shape.fronts:[direct],depth,shape?.boxes||[box],floor,low,
       kitchen&&!looseFridge?A.legSetbackMm:42);
     if(c.type==='wisząca'){
@@ -376,7 +378,7 @@
         }
         const thickness=handleFamily&&part.handleKey?frontThickness(c,part):18;
         finishSlab(from,to,bottom,top,0,thickness,/hob/.test(part.kind)?graphite:fill);
-        if(details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:true});
+        if(details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:[(b.x-a.x)/length,0,(b.y-a.y)/length]});
         if(handleFamily&&part.handleKey)purchasedHandle(
           scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
           part,H.resolve(c,part,handleLayout),corner?inside:p.mirrored,thickness,thickness);
@@ -428,8 +430,13 @@
   function build({walls,items,obstacles,room,surfaces,kitchen=true}){
     const mesh=[],G=FC.drawingGeometry,J=FC.drawingCountertopJoints,color=colors();
     const grainCache=new Map(),details={marks:[],motions:[],record(item,part,start,end,slab,from,to,bottom,top,depth,hinge){
-      const axis=FC.cabinetHandles?.movement(item.cabinet,part,room,item.p.mirrored)?.axis;
-      if(!axis||item.shape&&item.cabinet.subType==='narozna_l')return;
+      let axis=FC.cabinetHandles?.movement(item.cabinet,part,room,item.p.mirrored)?.axis;
+      if(!axis)return;
+      if(item.shape?.fronts.length===2&&item.cabinet.subType==='narozna_l'){
+        const [first,second]=item.shape.fronts,elbow=first.find(p=>second.some(q=>p.x===q.x&&p.y===q.y));
+        if(elbow){const p=slab.point(from,0),q=slab.point(to,0);
+          axis=Math.hypot(p.x-elbow.x,p.y-elbow.y)>Math.hypot(q.x-elbow.x,q.y-elbow.y)?'left':'right';}
+      }
       const a=axis==='right'?to:from,b=a===from?to:from;
       const at=hinge?.depth||0;
       this.motions.push({item,start,end,origin:slab.point(a,at),far:slab.point(b,at),outside:slab.point(a,at+1),
@@ -461,7 +468,8 @@
           box:{left:Math.min(...outline.map(p=>p.x)),right:Math.max(...outline.map(p=>p.x)),top:Math.min(...outline.map(p=>p.y)),bottom:Math.max(...outline.map(p=>p.y))}});
         const start=mesh.length;
         prism(mesh,outline,elevation,elevation+height,tint);
-        if(surface.kind==='led'||material?.hasGrain)details.marks.push({start,end:mesh.length,grain:material?.hasGrain===true,led:surface.kind==='led'});
+        if(surface.kind==='led'||material?.hasGrain)details.marks.push({start,end:mesh.length,grain:material?.hasGrain&&
+          (countertop?[-wall.dy,0,wall.dx]:[wall.dx,0,wall.dy]),led:surface.kind==='led'});
       }
       if(countertop)for(const section of surface.sections){
         const wall=supports.get(section.wallId);

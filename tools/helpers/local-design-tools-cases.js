@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 module.exports=async function checkDesignTools({browser,tap,fill,until,ready,reviewShot,action,value}){
   const evaluate=browser.evaluate;
   const initial=await evaluate(value);
+  const cabinetIds=await evaluate('projectData[uiState.roomType].cabinets.map(c=>c.id)');
   const byText=async (selector,label)=>{
     const marked=await evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(selector)})].find(row=>row.textContent===${JSON.stringify(label)});if(!e)return false;e.dataset.designTest=true;return true;})()`);
     assert.ok(marked,label);await tap(`${selector}[data-design-test=true]`);
@@ -19,11 +20,21 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   const withSurvey=await evaluate(value);
   assert.deepEqual(withSurvey.walls,initial.walls);assert.deepEqual(withSurvey.placements,initial.placements);
   assert.equal(withSurvey.survey.readings[0].value,2998);assert.deepEqual(withSurvey.survey.revisions,[1]);
-  await tap(action('suggest-layout'));await until('!!document.querySelector(".panel-box [name=cabinet]")');
-  await tap('.panel-box [name=cabinet]');await byText('.panel-box button','Pokaż propozycje');
+  await tap(action('suggest-layout'));await until('!!document.querySelector(".panel-box [name=appliance]")');
+  await tap('.panel-box [name=appliance][value=dishwasher]');await byText('.panel-box button','Pokaż propozycje');
   await until('document.querySelector(".panel-box")?.textContent.includes("Wariant 1")');
   assert.deepEqual(await evaluate(value),withSurvey);
+  await reviewShot('design-wariant-kuchni');
   await byText('.panel-box button','Zastosuj wariant');await ready();
+  await until('!document.querySelector(".panel-box")');
+  const planned=await evaluate(value);
+  assert.ok(planned.placements.length>2&&planned.surfaces.some(s=>s.kind==='countertop'));
+  assert.equal(await evaluate('projectData[uiState.roomType].cabinets.some(c=>c.subType==="zmywarkowa"&&c.width===45)'),true);
+  await tap(action('undo'));await ready();
+  assert.deepEqual(await evaluate(value),withSurvey);
+  assert.deepEqual(await evaluate('projectData[uiState.roomType].cabinets.map(c=>c.id)'),cabinetIds);
+  await tap(action('view',1));await tap(action('panel','cabinet-list'));
+  await tap(action('cabinet',cabinetIds[0]));await ready();
   const withCabinet=await evaluate(value);
   assert.equal(withCabinet.placements.length,1);
   await evaluate(`(async()=>{

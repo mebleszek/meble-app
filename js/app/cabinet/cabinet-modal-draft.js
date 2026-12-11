@@ -234,6 +234,7 @@
   }
 
   ns.cabinetModalDraft = {
+    buildFreshDraft,
     makeDefaultCabinetDraftForRoom,
     makeDefaultCabinetDraftForType,
     beginAddState,

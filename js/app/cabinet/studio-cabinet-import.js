@@ -56,7 +56,7 @@
     const placed=[],y=front.y+front.thickness,z=Math.max(base,front.z);
     const center=part=>Math.floor((width-part.a)/2);
     const add=(part,plane,x,y,z)=>placed.push({...part,plane,x,y,z});
-    const fit=rows[0].drawerAssembly.geometry;
+    const fit=rows.find(row=>row.drawerAssembly.role==='bottom')?.drawerAssembly.geometry;
     if(fit){
       const [left,right]=sides;
       if(sides.length!==2||left.a!==bottom.b||right.a!==left.a||fit.outerWidthMm%1)return null;
@@ -117,9 +117,9 @@
     for(const {slot,part,drawerAssembly} of rows){
       if(part.kind==='front')continue;
       if(drawerAssembly){
-        const index=drawerAssembly.index;
-        if(!drawers.has(index))drawers.set(index,[]);
-        drawers.get(index).push({part,drawerAssembly});
+        const key=(drawerAssembly.source||'front_drawers')+':'+drawerAssembly.index;
+        if(!drawers.has(key))drawers.set(key,[]);
+        drawers.get(key).push({part,drawerAssembly});
         continue;
       }
       if(slot==='body.side.left'||slot==='body.side.right'){
@@ -143,9 +143,16 @@
         shelfZ+=part.thickness;
       }else return null;
     }
-    for(const [index,rows] of drawers){
-      const placed=drawerPanels(rows,drawerFronts[index],w,usable,floor+t);
-      if(!placed)return null;
+    for(const group of drawers.values()){
+      const {drawerAssembly:{front:spec,index,source}}=group.find(row=>row.drawerAssembly.role==='bottom');
+      const interior=spec?.bottomMm!==undefined;
+      const face=group.find(row=>row.drawerAssembly.role==='inner-front')?.part;
+      const position=interior?{x:Math.floor((w-(face?.a||spec.frontWidthMm))/2),y:gap,
+        z:floor+t+spec.bottomMm,b:spec.heightMm,thickness:face?.thickness||18}:drawerFronts[index];
+      if(!position||!interior&&source!=='front_drawers'||!Number.isFinite(position.x))return null;
+      const placed=drawerPanels(group.filter(row=>row.drawerAssembly.role!=='inner-front'),position,w,interior?usable-position.thickness:usable,floor+t);
+      if(!placed||placed.some(part=>part.y+(part.plane==='xz'?part.thickness:part.plane==='yz'?part.a:part.b)>gap+usable))return null;
+      if(face)parts.push({...face,...position,plane:'xz'});
       parts.push(...placed);
     }
     if(parts.length!==rows.length||parts.some((part,i)=>[part.x,part.y,part.z].some(n=>n<0)

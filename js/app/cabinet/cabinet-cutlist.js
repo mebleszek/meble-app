@@ -182,8 +182,8 @@
       const drawerSource=(roles,count)=>singleton ? {partRoleIds:roles.map(role=>'drawer.'+req.source+'.'+role)}
         : knownSource ? {sourceGroupRoles:[{ownerType:'cabinet',groupRoleId:'drawer.'+req.source+'.'+(roles.length===2?'sides':roles[0]),qty:count*roles.length}]}
         : {sourceFamily:'drawer.'+String(req.source||'manual'),sourceReason:'ambiguous_drawer_requirement'};
-      const assembly=(index,role,geometry,front)=>includeAssembly&&knownSource&&(req.source==='front_drawers'||includeAssembly==='preview')
-        ? {drawerAssembly:{index,role,geometry,...(includeAssembly==='preview'?{source:req.source,front}:{})}} : {};
+      const assembly=(index,role,geometry,front)=>includeAssembly&&knownSource
+        ? {drawerAssembly:{index,role,geometry,source:req.source,front}} : {};
 
       if(tech.drawerKind !== 'box'){
         const result=FC.cabinetDrawerSelection.frontsForRequirement(room,cab,req,offset);
@@ -228,7 +228,7 @@
         parts.push({name:'Dno szuflady skrzynkowej '+geometry.bottomThicknessMm+' mm'+sourceLabel,group,...drawerSource(['bottom'],n),...assembly(index,'bottom',geometry,front),qty:n,a:bw,b:bd,dims:fmt(bw)+' × '+fmt(bd),material:construction?bottomMaterial:'HDF',materialThicknessMm:geometry.bottomThicknessMm,pcvEligible:false});
         if(inner){
           const w=front.frontWidthMm/10,h=front.heightMm/10;
-          parts.push({name:'Front wewnętrzny szuflady skrzynkowej'+sourceLabel,group,...drawerSource(['inner-front'],n),qty:n,a:w,b:h,dims:fmt(w)+' × '+fmt(h),material:bodyMat,materialThicknessMm:18});
+          parts.push({name:'Front wewnętrzny szuflady skrzynkowej'+sourceLabel,group,...drawerSource(['inner-front'],n),...assembly(index,'inner-front',geometry,front),qty:n,a:w,b:h,dims:fmt(w)+' × '+fmt(h),material:bodyMat,materialThicknessMm:18});
         }
         if(construction||tech.hasConstructionFront){
           parts.push({name:'Przód konstrukcyjny szuflady skrzynkowej'+sourceLabel,group,...drawerSource(['construction-front'],n),...assembly(index,'construction-front',geometry),qty:n,a:backWidth,b:crossHeight,dims:fmt(backWidth)+' × '+fmt(crossHeight),material:bodyMat,materialThicknessMm:18,drawerConstructionRole:'crosspiece'});

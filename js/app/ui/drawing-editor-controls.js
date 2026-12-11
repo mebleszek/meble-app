@@ -230,14 +230,14 @@
     }
   }
 
-  function openDesignTool(id,{room,wall,walls,drawing,current,dirty,getRoom,save}){
+  function openDesignTool(id,{room,roomId,wall,walls,drawing,current,dirty,getRoom,save}){
     const snapshot=JSON.stringify(room),survey=id==='survey';
     if(!current()||dirty()){
       FC.infoBox.open({title:survey?'Pomiar pomieszczenia':'Propozycje układu',message:'Zakończ edycję formularza na rysunku i spróbuj ponownie.',okOnly:true});
       return;
     }
     const allowed=()=>current()&&JSON.stringify(getRoom())===snapshot;
-    void FC.designTools.open(survey?'survey':'layouts',api=>api.open({walls,wall,drawing,room,allowed,save}),allowed);
+    void FC.designTools.open(survey?'survey':'layouts',api=>api.open({walls,wall,drawing,room,roomId,allowed,save}),allowed);
   }
 
   FC.drawingEditorControls = {node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};

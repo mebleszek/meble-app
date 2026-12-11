@@ -440,3 +440,17 @@ body.drawing2d-compact-header .drawing2d-room-context { display: grid; }
   body.drawing2d-keyboard [data-inner-drawer-heights] .confirm-message { overflow: auto; overscroll-behavior: contain; }
   body.drawing2d-keyboard [data-inner-drawer-heights] .confirm-actions { flex: 0 0 auto; }
 }
+.drawing-layout-form, .drawing-layout-results { display: grid; gap: 12px; }
+.drawing-layout-results:not(:empty) { margin-top: 16px; }
+.drawing-layout fieldset { min-width: 0; margin: 0; padding: 8px 12px 12px; border: 1px solid #9cadb5; border-radius: 8px; }
+.drawing-layout legend { padding: 0 6px; font-weight: 700; }
+.drawing-layout-walls, .drawing-layout-equipment { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: start; }
+.drawing-layout-appliance { flex: 1 1 210px; min-width: 0; }
+.drawing-layout-form .drawing-layout-check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: .9rem; }
+.drawing-layout .drawing-layout-check input { flex: none; width: auto; margin: 0; }
+.drawing-layout-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 6px 12px; padding: 0 0 8px 22px; }
+.drawing-layout-fields[hidden] { display: none; }
+.drawing-layout-fields select { width: 100%; }
+.drawing-layout-variant svg { display: block; margin: 0 0 8px; background: #f4f7f7; border-radius: 6px; }
+.drawing-layout-variant p { margin: 6px 0; overflow-wrap: anywhere; }
+.drawing-layout-variant button { margin-top: 6px; }
