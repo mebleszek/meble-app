@@ -191,6 +191,7 @@
       renderBuilder();renderParts(selected);renderWork();updateView();report('');
     };
     function renderBuilder(){
+      const builderOpen=builder.firstChild?.open;
       builder.replaceChildren(tools.builder(draft,{...helpers,materials:materialOptions,apply:async recipe=>{
         const generated=studio.generate(recipe,uid,draft.parts.filter(p=>p.role),draft.recipe);
         const stale=draft.parts.filter(part=>part.role&&!generated.some(next=>next.id===part.id));
@@ -200,10 +201,13 @@
         if(draft.recipe&&!(await FC.confirmBox.ask({title:'Przeliczyć formatki wzorca?',message:'Wymiary, położenie i obrys wynikający ze skosu zostaną przeliczone. Części dodane osobno zostaną zachowane.',confirmText:'Przelicz',cancelText:'Wróć'})))return;
         remember();draft.recipe=recipe;
         draft.parts=parts;
-        selected=generated[0]?.id;renderParts(selected);renderWork();updateView();report('');
+        selected=generated[0]?.id;renderBuilder();renderParts(selected);renderWork();updateView();report('');
       },detach:()=>{
         remember();delete draft.recipe;for(const part of draft.parts)delete part.role;
       }}),tools.components(draft,{...helpers,library:readLibrary,uid,apply:applyModel}));
+      if(builderOpen)builder.firstChild.open=true;
+      const drawers=tools.drawerForm(draft,{...helpers,uid,apply:applyModel});
+      if(drawers)builder.append(drawers);
       if(draft.groups?.length)builder.append(tools.groupForm(draft,{...helpers,apply:applyModel}));
     }
     function renderResize(){
@@ -399,8 +403,9 @@
         imports.append(make('summary','Kopiuj z pomieszczenia'));
         const message=make('p','');
         message.setAttribute('role','status');
-        const options=cabinets.map((cab,index)=>[cab.id,cab.studioFurniture?.name||
-          'Szafka #'+(index+1)+' · '+cab.type+' · '+cab.subType]);
+        const options=cabinets.flatMap((cab,index)=>cab.setId&&cabinets.findIndex(row=>row.setId===cab.setId)!==index?[]:
+          [[cab.id,cab.studioFurniture?.name||(cab.setId?`Cały zestaw ${cab.setNumber||''} · ${cab.setPreset}`:
+            'Szafka #'+(index+1)+' · '+cab.type+' · '+cab.subType)]]);
         let picked='';
         let copying=false;
         const convert=async assembled=>{
@@ -415,8 +420,8 @@
               const latest=FC.roomPreferences.getSharedProjectData()?.[roomId];
               if(!latest||JSON.stringify(latest)!==witness)throw Error('Pomieszczenie się zmieniło. Otwórz wybór mebla ponownie.');
               const result=FC.studioCabinetImport.convert(cab,latest,{roomId,projectId,uid,assembled,
-                work:()=>FC.wycenaCoreLabor.studioSourceWork(roomId,cab.id),
-                accessories:()=>FC.wycenaCoreLines.studioSourceHardware(roomId,cab.id)});
+                work:id=>FC.wycenaCoreLabor.studioSourceWork(roomId,id||cab.id),
+                accessories:id=>FC.wycenaCoreLines.studioSourceHardware(roomId,id||cab.id)});
               chosen(result.model);
             }catch(error){message.textContent=error.message;}
             finally{copying=false;}

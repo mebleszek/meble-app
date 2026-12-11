@@ -2,7 +2,7 @@
   'use strict';
   const FC=root.FC;
   const millimeters=value=>Math.round(Number(value)*10);
-  const rectangularTypes=new Set(['standardowa','uchylne','dolna_podblatowa','zlewowa','okap','cargo','szuflada_drzwi','szuflady']);
+  const rectangularTypes=new Set(['standardowa','uchylne','dolna_podblatowa','zlewowa','okap','cargo','szuflada_drzwi','szuflady','rogowa_slepa']);
   const blankEdges=()=>({w1:false,w2:false,h1:false,h2:false});
 
   function sourceRows(cabinet,room,context,uid){
@@ -75,7 +75,7 @@
     return placed.length===rows.length&&placed.every(part=>part.z+(part.plane==='xy'?part.thickness:part.b)<=front.z+front.b)
       ? placed : null;
   }
-  function physicalLayout(cabinet,room,rows){
+  function physicalLayout(cabinet,room,rows,sharedGap){
     if(!['stojąca','wisząca','moduł'].includes(cabinet.type)||!rectangularTypes.has(cabinet.subType))return null;
     if(cabinet.openingSystem==='korytkowy')return null;
     const studio=FC.studioFurniture;
@@ -89,9 +89,9 @@
     if(right.part.thickness!==t||left.part.b!==d||right.part.b!==d||left.part.a!==height-(standing?t:0)||right.part.a!==left.part.a)return null;
     const fronts=rows.filter(row=>row.part.kind==='front');
     const rawAppearance=FC.cabinetAppearance.pieces(cabinet,room);
-    const renderable=rawAppearance.filter(piece=>['door','flap','drawer','cargo'].includes(piece.kind));
+    const renderable=sharedGap?[]:rawAppearance.filter(piece=>['door','flap','drawer','cargo'].includes(piece.kind)&&!piece.handleExcluded);
     if(fronts.length!==renderable.length)return null;
-    const gap=Math.max(0,...fronts.map(row=>row.part.thickness));
+    const gap=sharedGap||Math.max(0,...fronts.map(row=>row.part.thickness));
     const shelfRows=rows.filter(row=>row.slot==='body.shelves');
     const usable=back.usableDepthMm;
     const backPart=rows.find(row=>row.slot==='body.back')?.part;
@@ -161,6 +161,59 @@
       return next;
     });
   }
+  function cornerLayout(cabinet,room,rows){
+    const shape=FC.drawingGeometry.size(cabinet,0,room);
+    if(shape?.local?.outline.length!==6)return null;
+    const [gp,st,sp]=['gp','st','sp'].map(key=>millimeters(cabinet.details[key]));
+    const {width0:w,depth0:d}=shape, step=sp+18;
+    const standing=cabinet.type==='stojąca',floor=standing?FC.cabinetAppearance.legsMm(cabinet,room):0;
+    const height=millimeters(FC.cabinetCutlist.bodyHeightCm(cabinet,room));
+    const back=FC.cabinetCutlist.backGeometry(cabinet,room),backPart=rows.find(row=>row.slot==='body.back')?.part;
+    const t=rows.find(row=>row.slot==='body.corner.gl-side')?.part.thickness;
+    if(gp>=d||w!==st||step<=2*t||step>=w-t||!back.ok||!t)return null;
+    const gap=Math.max(t,...rows.filter(row=>row.part.kind==='front').map(row=>row.part.thickness)),notch=gap+d-gp;
+    const rear=gap+back.usableDepthMm,grooved=back.position==='grooved';
+    const backX=backPart?Math.floor((w-backPart.a)/2):0,backZ=backPart?Math.floor((height-backPart.b)/2):0;
+    const shelves=rows.filter(row=>row.slot==='body.shelves').length;
+    let shelf=0;
+    const parts=rows.map(({slot,part})=>{
+      if(slot==='body.corner.gl-side'||slot==='body.corner.gp-side'){
+        const left=slot.includes('.gl-'),penetration=left?t-backX:backX+backPart?.a-(w-t);
+        const relief=grooved&&penetration>0?{x:rear-(gap+d-part.b),y:backZ,a:backPart.thickness,b:backPart.b,face:left?'high':'low',depth:penetration}:null;
+        return {...alongDepth(part,true,'yz'),x:left?0:w-t,y:gap+d-part.b,z:floor+(standing?t:0),...(relief?{relief}:{})};
+      }
+      if(slot==='body.corner.blind-side')return {...alongDepth(part,true,'xz'),x:t,y:gap-t,z:floor+(standing?t:0)};
+      if(slot==='body.back')return {...part,plane:'xz',x:backX,y:back.position==='external'?gap+d:rear,z:floor+backZ};
+      if(slot==='front.corner.gl-gp')return {...part,plane:'yz',x:step,y:gap-t,z:floor+height-part.b};
+      if(slot==='front.corner.st-sp')return {...part,plane:'xz',x:step,y:notch-part.thickness,z:floor+height-part.b};
+      if(slot?.startsWith('body.top-traverse.'))
+        return {...part,x:t,y:slot.endsWith('.a')?notch:rear-part.b,z:floor+height-part.thickness};
+      const bottom=slot==='body.bottom',isShelf=slot==='body.shelves';
+      if(!bottom&&!isShelf&&slot!=='body.top')return null;
+      const x=standing&&bottom?0:t,y=(standing&&bottom?gap+d:rear)-part.b;
+      const a=step-(x||0),b=notch-y;
+      if(a<=0||a>=part.a||b<=0||b>=part.b)return null;
+      const {w1,w2,h1,h2}=part.edges;
+      const profile={outline:[[0,0],[a,0],[a,b],[part.a,b],[part.a,part.b],[0,part.b]],
+        holes:[],pcv:[w1,false,false,h2,w2,h1]};
+      const z=bottom?floor:isShelf?floor+Math.round((height-2*t)*++shelf/(shelves+1)):floor+height-part.thickness;
+      return {...part,x,y,z,profile};
+    });
+    if(parts.some(part=>!part))return null;
+    if(shape.handed)for(const part of parts){
+      part.x=w-part.x-(part.plane==='yz'?part.thickness:part.a);
+      if(part.profile)part.profile.outline.forEach(point=>{point[0]=part.a-point[0];});
+      if(part.relief)part.relief.face=part.relief.face==='high'?'low':'high';
+      if(part.plane!=='yz'){
+        [part.edges.h1,part.edges.h2]=[part.edges.h2,part.edges.h1];
+        if(part.allowance){
+          const {start,end,...other}=part.allowance;
+          part.allowance={...other,...(start?{end:start}:{}),...(end?{start:end}:{})};
+        }
+      }
+    }
+    return parts.some((part,index)=>part.x<0||part.y<0||parts.slice(index+1).some(other=>FC.studioFurniture.overlap(part,other)))?null:parts;
+  }
   function equipment(rows,parts,source,uid){
     const output=[],base=rows.find(row=>row.slot==='body.bottom')?.part.id||parts[0]?.id;
     for(const row of source){
@@ -173,13 +226,113 @@
     }
     return output;
   }
+
+  function convertSet(cabinet,room,{roomId,projectId,uid,assembled,work,accessories}){
+    const studio=FC.studioFurniture,set=room.sets?.find(row=>row.id===cabinet.setId),p=set?.params;
+    if(!p||!['A','C','D'].includes(set.presetId))throw Error('Nie potwierdzono wzorca zestawu.');
+    const role=preset=>({A:[['dolny_lewy',0,0,p.w1,p.hB],['dolny_prawy',p.w1,0,p.w2,p.hB],['gorny_modul',0,p.hB,p.w1+p.w2,p.hTop]],
+      C:[['dolny',0,0,p.w,p.hB],['gorny_modul',0,p.hB,p.w,p.hTop]],
+      D:[['dolny',0,0,p.w,p.hB],['srodkowy_modul',0,p.hB,p.w,p.hM],['gorny_modul',0,p.hB+p.hM,p.w,p.hTop]]})[preset];
+    const members=room.cabinets.filter(cab=>cab.setId===set.id),expected=role(set.presetId);
+    if(members.length!==expected.length)throw Error('Brakuje korpusu zestawu.');
+    const layouts=expected.map(([name,x,z,w,h])=>{
+      const cab=members.find(row=>row.setRole===name);
+      if(!cab||millimeters(cab.width)!==millimeters(w)||millimeters(cab.height)!==millimeters(h))
+        throw Error('Wymiary korpusów nie odpowiadają wzorcowi zestawu.');
+      return {cab,x:millimeters(x),z:millimeters(z),rows:sourceRows(cab,room,{roomId,projectId},uid)};
+    });
+    const rows=layouts.flatMap(row=>row.rows),fronts=rows.filter(row=>row.part.kind==='front');
+    const stored=FC.frontHardware.getRoomSetFronts(room,set.id);
+    const label='Zestaw '+set.presetId+(set.number?' · '+set.number:'');
+    if(!fronts.length||fronts.length!==stored.length)throw Error('Nie potwierdzono wspólnych frontów zestawu.');
+    const gap=Math.max(...fronts.map(row=>row.part.thickness));
+    const bodies=layouts.map(({cab,x,z,rows})=>physicalLayout(cab,room,rows.filter(row=>row.part.kind!=='front'),gap)
+      ?.map(part=>({...part,x:part.x+x,z:part.z+z})));
+    const unmatched=[...fronts];let nextX=0;
+    const frontPanels=stored.map(front=>{
+      const index=unmatched.findIndex(({part})=>part.a===millimeters(front.width)&&part.b===millimeters(front.height));
+      if(index<0)throw Error('Wymiary wspólnych frontów nie odpowiadają formatkom zestawu.');
+      const [{part}]=unmatched.splice(index,1);
+      const next={...part,plane:'xz',x:nextX,y:gap-part.thickness,z:0};
+      nextX+=part.a;
+      return next;
+    });
+    const placed=assembled&&bodies.every(Boolean);
+    const model={id:uid(),name:label,category:'',parts:placed?[...bodies.flat(),...frontPanels]:stagedParts(rows),connections:[],operations:[],noWork:false,
+      edgeMode:FC.materialEdgeStore.getCabinetPcvMode(cabinet)};
+    if(assembled){
+      let inherited=[],hardware=[],unresolved;
+      try{
+        inherited=members.flatMap(cab=>work(cab.id));
+        hardware=layouts.flatMap(({cab,rows})=>equipment(rows,model.parts,accessories(cab.id),uid));
+      }catch(error){unresolved=String(error.message||'Sprawdź okucia i robociznę zestawu.').slice(0,160);}
+      if(!placed)unresolved='Rozmieść części zestawu i potwierdź technologię montażu.';
+      model.imports=[{id:uid(),label,members:studio.importMembers(model.parts),work:inherited,...(unresolved?{unresolved}:{})}];
+      model.hardware=hardware;
+    }
+    studio.validate({...model,category:'Szafki'});
+    return {model,assembled:placed};
+  }
+
+  function fitDrawers(model,compartmentId,option,color,motion,uid){
+    const studio=FC.studioFurniture,compartment=FC.studioParametric.drawerCompartments(model.recipe).find(row=>row.id===compartmentId);
+    if(!compartment||!option?.system||!['white','grey'].includes(color))throw Error('Wybierz komorę, system i kolor dna.');
+    const {region,count}=compartment,stock=FC.catalogSelectors.getSheetMaterials();
+    const fronts=Array.from({length:count},(_,index)=>model.parts.find(row=>row.role==='front-'+compartmentId+'-'+index));
+    if(fronts.some(front=>!front||front.profile||front.y+front.thickness!==region.y||
+      model.imports?.some(entry=>entry.members.some(row=>row.partId===front.id))))
+      throw Error('Sprawdź położenie frontów i czy komora nie ma już szuflad.');
+    const material=FC.catalogSelectors.findSheetMaterial({materialId:model.recipe.materialId},stock);
+    const placed=[],hardware=[],requirements=[];
+    for(const [index,front] of fronts.entries()){
+      const cab={type:'stojąca',subType:'szuflady',width:(region.xSize+36)/10,depth:region.ySize/10,
+        height:front.b/10,bodyColor:material?.name,frontCount:1,openingSystem:motion==='push'?'TIP-ON':'',
+        details:{heightIncludesLegs:false,drawerLayout:'1_big',drawerSystem:option.system,drawerBrand:option.brand||'blum',
+          drawerModel:option.model,drawerRunnerType:'undermount',drawerRunnerSeries:'TANDEM '+(motion==='push'?'TIP-ON':'BLUMOTION'),
+          drawerBottomColor:color,innerDrawerType:'brak'}};
+      const rows=FC.cabinetCutlist.studioDrawerParts(cab,region.xSize,region.ySize), fittings=rows.filter(row=>row.hardwareRequirement);
+      const panels=rows.filter(row=>row.drawerAssembly).flatMap(row=>{
+        const sheet=FC.catalogSelectors.findSheetMaterial(row.material,stock);
+        if(!sheet?.id||Number(sheet.thicknessMm)!==Number(row.materialThicknessMm)||!sheet.sheetWidthMm||!sheet.sheetHeightMm)
+          throw Error('Sprawdź materiał „'+row.material+'” o grubości '+row.materialThicknessMm+' mm.');
+        return Array.from({length:row.qty},(_,i)=>({drawerAssembly:row.drawerAssembly,part:{
+          id:uid(),name:row.name.split(' — Szuflady frontowe')[0]+' '+(index+1)+(row.qty>1?(i?' P':' L'):''),
+          a:millimeters(row.a),b:millimeters(row.b),thickness:sheet.thicknessMm,materialId:sheet.id,kind:'body',
+          grain:'default',edges:row.pcvEligible===false?blankEdges():FC.materialEdgeStore.defaultEdgesForPart(row,cab)
+        }}));
+      });
+      const laid=drawerPanels(panels,front,region.xSize,region.ySize,region.z);
+      if(!laid)throw Error('Wymiary lub sposób montażu szuflady nie pasują do komory i formatek Studio.');
+      placed.push(...laid.map(part=>({...part,x:part.x+region.x})));
+      const matched=FC.wycenaCoreLines.studioDrawerHardware(fittings);
+      hardware.push(...matched.map(row=>({id:uid(),partId:front.id,sku:row.id,qty:row.qty})));
+      const fitting=fittings.find(row=>row.hardwareRequirement.drawerFit)?.hardwareRequirement;
+      if(!fitting)throw Error('Nie dobrano systemu dla frontu '+(index+1)+'.');
+      requirements.push({...fitting,technical:{...fitting.technical,...(fitting.drawerFit.runnerType?{runnerType:fitting.drawerFit.runnerType}:{})}});
+    }
+    const definitions=FC.catalogSelectors.getQuoteRates().map(row=>FC.laborCatalog.normalizeDefinition(row))
+      .filter(row=>row.active!==false&&!row.conditions?.length&&row.quantitySource?.startsWith('labor.drawer.'));
+    const work=definitions.flatMap(row=>{
+      const fact=FC.workQuantityFacts.studioDrawerFact(row.quantitySource,requirements);
+      if(!fact?.available)throw Error('Nie potwierdzono ilości do normy „'+row.name+'”.');
+      return fact.value>0?[{rateId:row.id,qty:fact.value,volumeM3:0}]:[];
+    });
+    if(!work.length)throw Error('Włącz pozycje robocizny szuflad w cenniku czynności.');
+    const members=studio.importMembers([...fronts,...placed]);
+    const next={...model,noWork:false,parts:[...model.parts,...placed],hardware:[...(model.hardware||[]),...hardware],
+      imports:[...(model.imports||[]),{id:uid(),label:'Szuflady komory · '+option.label,members,work}]};
+    studio.validate({...next,name:next.name||'Szkic mebla',category:next.category||'Szafki'});
+    studio.hardwareRows({name:next.name,hardware});
+    return next;
+  }
   function convert(cabinet,room,{roomId,projectId,uid,assembled=true,work,accessories}){
     const studio=FC.studioFurniture;
     if(studio.isCabinet(cabinet))return {model:studio.copy(cabinet.studioFurniture,uid),assembled:true};
-    if(cabinet.setId&&assembled)throw Error('Wspólne fronty zestawu wymagają konwersji całego zestawu. Wybierz kopiowanie samych formatek.');
+    if(cabinet.setId)return convertSet(cabinet,room,{roomId,projectId,uid,assembled,work,accessories});
     const rows=sourceRows(cabinet,room,{roomId,projectId,studioAssembly:assembled},uid);
     if(!rows.length)throw Error('Ta szafka nie ma potwierdzonych formatek do przeniesienia.');
-    const laid=assembled&&physicalLayout(cabinet,room,rows);
+    const corner=cabinet.subType==='narozna_l';
+    const laid=assembled&&(corner?cornerLayout(cabinet,room,rows):physicalLayout(cabinet,room,rows));
     const label='Szafka · '+cabinet.type+' · '+cabinet.subType;
     const parts=laid||stagedParts(rows);
     const model={id:uid(),name:label,category:'',parts,connections:[],operations:[],noWork:false,
@@ -191,6 +344,7 @@
       try{hardware=equipment(rows,parts,accessories(),uid);}
       catch(error){unresolved=String(error.message||'Sprawdź okucia szafki źródłowej.').slice(0,160);}
       if(!laid)unresolved='Ułóż formatki tego wariantu i potwierdź robociznę oraz okucia w Studio.';
+      else if(corner)unresolved='Potwierdź operacje docinki i oklejanie konturu narożnego w Studio.';
       model.imports=[{id:uid(),label,members:studio.importMembers(parts),work:inherited,...(unresolved?{unresolved}:{})}];
       model.hardware=hardware;
     }
@@ -198,5 +352,5 @@
     return {model,assembled:!!laid};
   }
 
-  FC.studioCabinetImport={convert,physicalLayout};
+  FC.studioCabinetImport={convert,physicalLayout,fitDrawers};
 })(window);

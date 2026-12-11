@@ -965,6 +965,11 @@
   FC.wycenaCoreLines = {
     collectAccessories,
     studioSourceHardware:(roomId,cabinetId)=>collectAccessories([roomId],null,cabinetId),
+    studioDrawerHardware:parts=>parts.map(({hardwareRequirement:req,material,qty})=>{
+      const {item}=resolveHardwareRequirement(req,'',material);
+      if(!item?.id)throw Error('Brak potwierdzonego kompletu okuć dla szuflady.');
+      return {id:item.id,qty};
+    }),
     studioEquipment,
     collectBuiltInAppliances,
     collectElementLines,

@@ -487,6 +487,11 @@
 
   window.FC.cabinetCutlist = window.FC.cabinetCutlist || {};
   window.FC.cabinetCutlist.getCabinetCutList = getCabinetCutList;
+  window.FC.cabinetCutlist.studioDrawerParts = function(cab,insideWidthMm,depthMm){
+    const parts=[];
+    addDrawerHardwareAndBoxParts(parts,{settings:{legHeight:0}},cab,{wIn:insideWidthMm/10,depth:depthMm/10},true);
+    return parts;
+  };
   window.FC.cabinetCutlist.backGeometry = backGeometry;
   window.FC.cabinetCutlist.bodyHeightCm = (cab,room)=>bodyHeightCm(cab,room,cab.type,false);
   window.FC.cabinetCutlist.standingLegHeightCm = standingLegHeightCm;

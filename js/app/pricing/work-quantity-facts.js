@@ -586,6 +586,7 @@
   }
 
   FC.workQuantityFacts = {
+    studioDrawerFact:(code,rows)=>code.startsWith('labor.drawer.')?FACT_CALCULATORS[code]?.({}, {}, {drawerRows:rows}):null,
     getCabinetFacts,
     listCabinetFacts:getCabinetFacts,
     getCabinetFact,

@@ -110,6 +110,31 @@
     element.append(fields);return element;
   }
 
+  function drawerForm(draft,{make,button,select,uid,apply,report}){
+    let compartments;
+    try{compartments=FC.studioParametric.drawerCompartments(draft.recipe);}catch(_){return null;}
+    if(!compartments.length)return null;
+    const form=make('details','','studio-tools'),grid=make('div','','studio-grid');
+    form.append(make('summary','Kompletne szuflady z cennika'),grid);
+    const systems=FC.roomPreferences.getDrawerSystemOptions().filter(row=>row.system);
+    let target=compartments[0].id,system='',color='white',motion='soft',working=false;
+    grid.append(select('Komora',compartments.map(({id,count,region},index)=>[id,`Komora ${index+1} · ${region.xSize} mm · ${count} frontów`]),target,v=>{target=v;}),
+      select('System szuflad',[['','Wybierz system'],...systems.map(row=>[row.key,row.label])],system,v=>{system=v;}),
+      select('Kolor dna',[['white','Biały'],['grey','Szary']],color,v=>{color=v;}),
+      select('Prowadnice',[['soft','Cichy domyk'],['push','Naciśnij, aby otworzyć']],motion,v=>{motion=v;}),
+      button('Dobierz i wstaw szuflady',async()=>{
+        if(working)return;
+        const snapshot=JSON.stringify(draft);
+        working=true;
+        try{
+          await FC.businessFeatures?.prepare();
+          if(!form.isConnected||JSON.stringify(draft)!==snapshot)return;
+          apply(FC.studioCabinetImport.fitDrawers(draft,target,systems.find(row=>row.key===system),color,motion,uid));
+        }catch(error){report(error.message);}finally{working=false;}
+      },'btn btn-success'));
+    return form;
+  }
+
   function combine(model,component,position,uid){
     if(!component.noWork&&!component.connections.length&&!component.operations.length&&!component.imports?.length){
       throw Error('Potwierdź robociznę lub brak dodatkowych prac w meblu z biblioteki przed wstawieniem do zespołu.');
@@ -341,5 +366,5 @@
       '<style>body{font:15px system-ui;margin:28px}svg{display:block;width:100%;height:22vh}dl{display:grid;grid-template-columns:10em 1fr;gap:8px}dd{margin:0;overflow-wrap:anywhere}dt{font-weight:bold}section{break-before:page}</style>'+document.outerHTML,
       {openInfo:(title,message)=>FC.infoBox.open({title,message,okOnly:true})});
   }
-  FC.studioFurnitureTools={builder,resizeForm,profileForm,card,print,components,groupForm,transformForm,moveGroup,mirror};
+  FC.studioFurnitureTools={builder,resizeForm,profileForm,card,print,components,groupForm,transformForm,moveGroup,mirror,drawerForm};
 })(window);

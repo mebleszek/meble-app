@@ -5,8 +5,8 @@
   const sources={
     survey:()=>import(moduleUrl('ui/drawing-survey.js?v=20261211_drawers_survey_v1')).then(()=>FC.drawingSurvey),
     load:()=>import(moduleUrl('investor/delivery-simulator.js')).then(()=>FC.deliverySimulator),
-    layouts:()=>import(moduleUrl('ui/drawing-layout-suggestions.js?v=20261211_drawers_survey_v1')).then(()=>FC.drawingLayoutSuggestions),
-    motion:()=>import(moduleUrl('ui/drawing-3d-motion.js?v=20261211_drawers_survey_v1')).then(()=>FC.drawing3dMotion),
+    layouts:()=>import(moduleUrl('ui/drawing-layout-suggestions.js?v=20261211_studio_uklady_v1')).then(()=>FC.drawingLayoutSuggestions),
+    motion:()=>import(moduleUrl('ui/drawing-3d-motion.js?v=20261211_studio_uklady_v1')).then(()=>FC.drawing3dMotion),
     ar:()=>import(moduleUrl('ui/drawing-3d-ar.js')).then(()=>FC.drawingRoomAr),
   };
   const requests=new Map();let warming=false;

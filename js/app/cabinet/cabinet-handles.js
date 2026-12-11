@@ -139,10 +139,24 @@
 
   function panelParts(cab,room,top){
     const parts=FC.cabinetAppearance.pieces(cab,room);
-    if(!series(openingCabinet(cab).openingSystem))return parts;
     const panels=faces(parts,cab,measurements(cab,room,top));
     const byPart=new Map(panels.map(({part,...front})=>[part,front]));
     return parts.map(part=>byPart.get(part)||part);
+  }
+
+  function movement(cab,part,room,mirrored=false){
+    if(part.ghost||part.handleExcluded)return null;
+    const saved=get(room,cab).hinges?.[part.handleKey];
+    if(['drawer','cargo'].includes(part.kind))return {axis:'slide',mark:'drawer'};
+    if(part.kind==='appliance-front'&&cab.subType==='zmywarkowa')return {axis:'bottom',mark:'up'};
+    if(part.kind==='flap'){
+      const axis=saved==='bottom'?'bottom':'top';
+      return {axis,mark:cab.subType==='uchylne'||cab.subType==='barkowa'||axis==='bottom'?'up':'down'};
+    }
+    if(!['door','corner-l','carousel','built-in-fridge','free-fridge'].includes(part.kind))return null;
+    const side=!part.paired&&['left','right'].includes(saved)?saved:part.hinge||(part.kind==='free-fridge'?'right':'left');
+    const axis=(side==='right')!==!!mirrored?'right':'left';
+    return {axis,mark:axis};
   }
 
   function sharedPanels(fronts,height,top){
@@ -211,5 +225,5 @@
   }
 
   FC.cabinetHandles={catalog,series,titles,edgeTitles,orientations,HEXA,UZ,owner,get,model,mountedSpan,
-    chooseSize,faces,resolve,measurements,message,status,eligible,panelParts,sharedPanels,purchaseRows,prune,openingCabinet,hasFurnitureFronts,top,orphaned};
+    chooseSize,faces,resolve,measurements,message,status,eligible,panelParts,movement,sharedPanels,purchaseRows,prune,openingCabinet,hasFurnitureFronts,top,orphaned};
 })(typeof window!=='undefined'?window:globalThis);
