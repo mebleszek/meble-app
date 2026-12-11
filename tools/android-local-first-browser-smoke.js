@@ -678,7 +678,7 @@ async function main(){
       gl.drawArrays=function(mode,start,count){cameraWitness.triangles+=count/3;return draw.call(this,mode,start,count);};
       return true;
     })()`);
-    const camera=()=>browser.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(cameraWitness.vectors.splice(0).slice(-4)))))');
+    const camera=()=>browser.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(cameraWitness.vectors.splice(0).slice(-5,-1)))))');
     await tap('[aria-label="Dopasuj widok 3D"]');
     const initial=await camera();
     assert.equal(initial.length,4);
