@@ -10,6 +10,8 @@ Preflight PR #226 wykrył dodatkowe cyfry przed wersją czterech skryptów w adr
 
 W kolejnej próbie ślad Chromium potwierdził, że opóźnione ustawienie kursora w „Edytuj pomieszczenia” przeniosło wpisywaną nazwę z wybranego wiersza do pierwszego. Formularz zachowuje teraz aktywną kontrolkę przy późnym uruchomieniu początkowego fokusu. Asercje zachowania danych i formularza po odmowie zapisu pozostały w teście.
 
+Segment wstrzymania wyceny do potwierdzenia źródeł zatrzymał się na przygotowaniu drugiego profilu w DEMO (LF_WRITER_FENCE_UNCONFIRMED) przed wykonaniem scenariusza. Test korzysta teraz z istniejącego przygotowania pakietu publicznego w drugim profilu przed logowaniem. Produkcyjne sprawdzanie blokady zapisu i asercje scenariusza pozostały bez zmian.
+
 ## 11.12.2026 — lista szafek i otwieranie frontów w RYSUNKU
 
 Lista „Szafki z projektu” na każdej ścianie pokazuje szafki już na niej ustawione oraz szafki bez położenia. Kliknięcie pozycji „Na rysunek” wstawia szafkę na wybranej ścianie. Filtry warstw nadal działają.
