@@ -6,6 +6,8 @@
 
 W RYSUNEK → 3D → Otwieranie kliknięcie wysuwa lub wsuwa front szuflady albo cargo wraz z uchwytem. Odległość jest poglądowa, ustawiana w milimetrach. Ostrzeżenie o możliwym styku uwzględnia między innymi blaty i boki zamykające. Propozycje układu jednej ściany próbują też położeń przy obrysach korpusów sąsiednich ścian. Pomiar pokazuje różnice pomiędzy skrajnymi odczytami szerokości, poziomów i odchylenia ściany. Różnice służą do samodzielnego doboru zapasu przy pomiarach ze wspólną bazą.
 
+Preflight PR #226 wykrył dodatkowe cyfry przed wersją czterech skryptów w adresach obu stron HTML. Adresy poprawiono względem dokładnych wartości w rejestrze wersji i ponownie wygenerowano manifest offline.
+
 ## 11.12.2026 — lista szafek i otwieranie frontów w RYSUNKU
 
 Lista „Szafki z projektu” na każdej ścianie pokazuje szafki już na niej ustawione oraz szafki bez położenia. Kliknięcie pozycji „Na rysunek” wstawia szafkę na wybranej ścianie. Filtry warstw nadal działają.
