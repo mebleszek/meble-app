@@ -391,7 +391,9 @@
           scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
           part,H.resolve(c,part,handleLayout),corner?inside:p.mirrored,thickness,thickness);
         else if(!handleFamily)hardware(panel,c,part.kind,p.mirrored,thickness,cabinetStyle);
-        if(details&&!shape&&part.kind==='door'&&c.subType==='standardowa'){
+        if(details&&!shape&&['drawer','cargo'].includes(part.kind)){
+          details.motions.push({item,start,end:mesh.length,origin:finishSlab.point(from,0),outside:finishSlab.point(from,1),bottom,top,travel:depth});
+        }else if(details&&!shape&&part.kind==='door'&&c.subType==='standardowa'){
           const right=(part.hinge?part.hinge==='right':part.x>=.5)!==!!p.mirrored;
           const origin=finishSlab.point(right?to:from,0),far=finishSlab.point(right?from:to,0);
           details.motions.push({item,start,end:mesh.length,origin,far,outside:finishSlab.point(right?to:from,1),bottom,top});
@@ -443,7 +445,7 @@
       return grainCache.get(name);
     }};
     const appearance=FC.cabinetAppearance.read();
-    const mapped=J.resolveAll(surfaces,walls), supports=new Map(walls.map(wall=>[wall.id,wall]));
+    const mapped=J.resolveAll(surfaces,walls), supports=new Map(walls.map(wall=>[wall.id,wall])), fixturesBlocking=[];
     const wallMeshes=walls.map(wall=>wallMesh(wall,obstacles.filter(item=>item.wall.id===wall.id).map(item=>item.o)));
     const suppressed=setFronts(mesh,room,walls,items,color),cabinetRanges=[];
     for(const item of items){
@@ -461,6 +463,8 @@
         if(!wall)continue;
         const {along,inset,length,depth,elevation,height}=section;
         const outline=countertop?J.contour(section,wall):wallBox(wall,along,along+(side?depth:length),inset,inset+(side?length:depth));
+        if(countertop||side)fixturesBlocking.push({label:countertop?'blat':'bok zamykający',low:elevation,high:elevation+height,
+          box:{left:Math.min(...outline.map(p=>p.x)),right:Math.max(...outline.map(p=>p.x)),top:Math.min(...outline.map(p=>p.y)),bottom:Math.max(...outline.map(p=>p.y))}});
         const start=mesh.length;
         prism(mesh,outline,elevation,elevation+height,tint);
         if(surface.kind==='led'||material?.hasGrain)details.marks.push({start,end:mesh.length,grain:material?.hasGrain===true,led:surface.kind==='led'});
@@ -482,7 +486,7 @@
     const [left,right]=axis(extent(0,'x'),900),[near,far]=axis(extent(2,'y'),900);
     const height=Math.max(900,...walls.map(w=>w.height),...items.map(({p,dimensions})=>p.elevation+dimensions.height));
     prism(mesh,rect(left-140,near-140,right+140,far+140),-32,-5,[.78,.82,.81]);
-    return {mesh,wallMeshes,contentsEnd,cabinetRanges,marks:details.marks,motions:details.motions,center:[(left+right)/2,height*.42,(near+far)/2],span:Math.hypot(right-left,height,far-near)};
+    return {mesh,wallMeshes,contentsEnd,cabinetRanges,marks:details.marks,motions:details.motions,fixturesBlocking,center:[(left+right)/2,height*.42,(near+far)/2],span:Math.hypot(right-left,height,far-near)};
   }
 
   function sampleSetLayout({preset,opening,handleLayout}){

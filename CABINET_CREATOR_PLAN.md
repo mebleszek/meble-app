@@ -12,6 +12,8 @@ Pełny kreator z prezentacji rozwija dalej adaptery istniejących wzorców, komo
 
 ## 10.12.2026 — rozszerzenie Studio bez CNC
 
+11.12.2026 — import zwykłej szufladówki z projektu układa części płytowe potwierdzonych szuflad skrzynkowych i systemowych. Przenosi normy oraz okucia ze źródła. Utworzenie kompletnego systemu bezpośrednio w komorze Studio oraz adaptery szuflad wewnętrznych, narożników i wspólnych frontów pozostają dalszym zakresem.
+
 Rozszerzenie obejmuje edycję graficzną, wzorce z przeliczaniem formatek, zespoły z biblioteki, kontury i otwory, naddatki oraz dokumentację warsztatową PDF. Właściciel wyłączył CNC. Przy kopiowaniu zwykłej szafki źródłem formatek jest obecny generator. Automatyczne przenoszenie geometrii montażowej i reguł okuć wszystkich typów wymaga potwierdzonych adapterów.
 
 Pierwszy adapter układu obsługuje prostokątne szafki, których fizyczne części potwierdzają generator i wygląd frontów. Przenosi potwierdzone okucia i normy szafki. Narożniki, zestawy ze wspólnymi frontami oraz warianty bez potwierdzonego układu zachowują ścieżkę kopiowania formatek do ręcznego ułożenia. Dowody i ograniczenia są w [CURRENT_STATE.md](CURRENT_STATE.md).

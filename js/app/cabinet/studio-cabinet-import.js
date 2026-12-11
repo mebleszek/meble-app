@@ -32,7 +32,8 @@
         if(effective&&!effective.ok)throw Error('Nie potwierdzono przypisania PCV formatki „'+row.name+'”.');
         const edges=effective?.edges||(FC.materialEdgeStore.isPcvEligiblePart(row)?legacy.getEdges(sourceSig,row,cabinet):blankEdges());
         prepared.push({slot:ref?.partRoleId||ref?.groupRoleId||row.partRoleIds?.[index]||row.sourceGroupRoles?.[0]?.groupRoleId,
-          part:{id:uid(),name:row.name+(row.qty>1?' '+(index+1):''),x:0,y:0,z:0,a:millimeters(row.a),b:millimeters(row.b),
+          drawerAssembly:row.drawerAssembly,
+          part:{id:uid(),name:row.name+(row.drawerAssembly?' · szuflada '+(row.drawerAssembly.index+1):'')+(row.qty>1?' '+(index+1):''),x:0,y:0,z:0,a:millimeters(row.a),b:millimeters(row.b),
             plane:'xy',materialId:material.id,thickness:Number(material.thicknessMm),grain:direction||'default',
             kind:FC.materialTabData.isFrontPart(row)?'front':'body',edges,
             ...(effective?.cutAllowance?{allowance:effective.cutAllowance}:{})}});
@@ -47,6 +48,32 @@
     const allowance=part.allowance;
     const rotated=allowance&&Object.fromEntries(Object.entries({start:allowance.far,end:allowance.near,near:allowance.start,far:allowance.end}).filter(([,n])=>n));
     return {...part,plane,a:part.b,b:part.a,grain,edges:{w1:h2,w2:h1,h1:w1,h2:w2},...(rotated?{allowance:rotated}:{})};
+  }
+  function drawerPanels(rows,front,width,depth,base){
+    const role=name=>rows.filter(row=>row.drawerAssembly.role===name).map(row=>row.part);
+    const [bottom]=role('bottom'),[back]=role('back'),sides=role('side'),[cross]=role('construction-front');
+    if(!bottom||!back||!front||bottom.b>depth)return null;
+    const placed=[],y=front.y+front.thickness,z=Math.max(base,front.z);
+    const center=part=>Math.floor((width-part.a)/2);
+    const add=(part,plane,x,y,z)=>placed.push({...part,plane,x,y,z});
+    const fit=rows[0].drawerAssembly.geometry;
+    if(fit){
+      const [left,right]=sides;
+      if(sides.length!==2||left.a!==bottom.b||right.a!==left.a||fit.outerWidthMm%1)return null;
+      const undermine=fit.runnerType==='undermount',x=Math.floor((width-fit.outerWidthMm)/2);
+      const sideZ=z+(undermine?0:bottom.thickness),crossZ=sideZ+(undermine?fit.bottomRecessMm+bottom.thickness:0);
+      add(left,'yz',x,y,sideZ);
+      add(right,'yz',x+fit.outerWidthMm-right.thickness,y,sideZ);
+      add(bottom,'xy',undermine?x+left.thickness:x,y,z+fit.bottomRecessMm);
+      add(back,'xz',x+left.thickness,y+bottom.b-back.thickness,crossZ);
+      if(cross)add(cross,'xz',x+left.thickness,y,crossZ);
+    }else{
+      // The purchased side profiles are hardware, not sheet stock.
+      add(bottom,'xy',center(bottom),y,z);
+      add(back,'xz',center(back),y+bottom.b-back.thickness,z+bottom.thickness);
+    }
+    return placed.length===rows.length&&placed.every(part=>part.z+(part.plane==='xy'?part.thickness:part.b)<=front.z+front.b)
+      ? placed : null;
   }
   function physicalLayout(cabinet,room,rows){
     if(!['stojąca','wisząca','moduł'].includes(cabinet.type)||!rectangularTypes.has(cabinet.subType))return null;
@@ -76,16 +103,25 @@
     const shelfGap=(height-2*t-occupied)/(shelfRows.length+1);
     if(shelfGap<0)return null;
     let shelfZ=floor+t;
-    const parts=[],unmatched=[...fronts];
+    const parts=[],unmatched=[...fronts],drawerFronts=[];
     for(const view of renderable){
       const a=Math.round(view.w*w),b=Math.round(view.h*height);
       const pos=unmatched.findIndex(row=>row.part.a===a&&row.part.b===b);
       if(pos<0)return null;
       const [row]=unmatched.splice(pos,1);
-      parts.push({...row.part,plane:'xz',x:Math.round(view.x*w),y:gap-row.part.thickness,z:floor+height-Math.round(view.y*height)-b});
+      const placed={...row.part,plane:'xz',x:Math.round(view.x*w),y:gap-row.part.thickness,z:floor+height-Math.round(view.y*height)-b};
+      if(view.kind==='drawer')drawerFronts.push(placed);
+      parts.push(placed);
     }
-    for(const {slot,part} of rows){
+    const drawers=new Map();
+    for(const {slot,part,drawerAssembly} of rows){
       if(part.kind==='front')continue;
+      if(drawerAssembly){
+        const index=drawerAssembly.index;
+        if(!drawers.has(index))drawers.set(index,[]);
+        drawers.get(index).push({part,drawerAssembly});
+        continue;
+      }
       if(slot==='body.side.left'||slot==='body.side.right'){
         const isLeft=slot.endsWith('.left');
         const relief=grooved?{x:usable,y:backBottom,a:backPart.thickness,b:backPart.b,face:isLeft?'high':'low',
@@ -106,6 +142,11 @@
         parts.push({...part,x:t,y:gap+usable-part.b,z:Math.round(shelfZ)});
         shelfZ+=part.thickness;
       }else return null;
+    }
+    for(const [index,rows] of drawers){
+      const placed=drawerPanels(rows,drawerFronts[index],w,usable,floor+t);
+      if(!placed)return null;
+      parts.push(...placed);
     }
     if(parts.length!==rows.length||parts.some((part,i)=>[part.x,part.y,part.z].some(n=>n<0)
       ||parts.slice(i+1).some(other=>studio.overlap(part,other))))return null;
@@ -136,7 +177,7 @@
     const studio=FC.studioFurniture;
     if(studio.isCabinet(cabinet))return {model:studio.copy(cabinet.studioFurniture,uid),assembled:true};
     if(cabinet.setId&&assembled)throw Error('Wspólne fronty zestawu wymagają konwersji całego zestawu. Wybierz kopiowanie samych formatek.');
-    const rows=sourceRows(cabinet,room,{roomId,projectId},uid);
+    const rows=sourceRows(cabinet,room,{roomId,projectId,studioAssembly:assembled},uid);
     if(!rows.length)throw Error('Ta szafka nie ma potwierdzonych formatek do przeniesienia.');
     const laid=assembled&&physicalLayout(cabinet,room,rows);
     const label='Szafka · '+cabinet.type+' · '+cabinet.subType;

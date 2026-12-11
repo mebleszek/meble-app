@@ -129,7 +129,10 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    assert.equal(archive.sourceRows.fc_projects_v1,source.projects);
    assert.equal(await phone.page.evaluate(()=>window.readNormalSource('fc_investors_v1')),source.investors);
    t.diagnostic('Clean normal startup preserved legacy RAW and archived the previous registry');
-   if(!computer)computer=await device('computer',{prepareStatic:accessResume||presenceReconnect});else{await configure(computer);await computer.page.reload();if(accessResume||presenceReconnect)await computer.page.evaluate(async()=>{await window.FC.offlineShell.prepare();await indexedDB.databases();});await login(computer);}
+   // The quote barrier needs an independent receiver, not a simultaneous
+   // first installation. Verify its public shell before asking it to sign in.
+   const prepareReceiver=accessResume||presenceReconnect||p1==='quote';
+   if(!computer)computer=await device('computer',{prepareStatic:prepareReceiver});else{await configure(computer);await computer.page.reload();if(prepareReceiver)await computer.page.evaluate(async()=>{await window.FC.offlineShell.prepare();await indexedDB.databases();});await login(computer);}
    await phone.page.evaluate(()=>window.FC.localDeviceLabel.write('Telefon DEMO'));
    await computer.page.evaluate(()=>window.FC.localDeviceLabel.write('Komputer DEMO'));
    // Persist only the test's old source/name setup. All crash-tested business
