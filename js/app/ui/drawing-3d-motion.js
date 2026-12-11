@@ -13,7 +13,7 @@
       return points;
     }
     if(row.axis==='top'||row.axis==='bottom'){
-      const pivot=row.axis==='top'?row.top:row.bottom,sign=row.axis==='top'?-1:1;
+      const pivot=row.pivotHeight??(row.axis==='top'?row.top:row.bottom),sign=row.axis==='top'?-1:1;
       const nx=outside.x-origin.x,ny=outside.y-origin.y,angle=radians(value)*sign;
       const c=Math.cos(angle),s=Math.sin(angle);
       for(let i=row.start;i<row.end;i+=6){
@@ -87,7 +87,7 @@
     };
     input.onchange=()=>{input.value=String(percent);};
     input.oninput();
-    return {toggleHit(item,offset){
+    return {reset(){if(opened.size){opened.clear();apply();}},toggleHit(item,offset){
       let index=scene.motions.findIndex(row=>row.item===item&&offset>=row.start&&offset<row.end);
       if(index<0)index=scene.motions.findIndex((row,i)=>row.item===item&&opened.has(i));
       if(index<0)index=scene.motions.findIndex(row=>row.item===item);

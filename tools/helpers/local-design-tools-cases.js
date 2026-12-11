@@ -36,7 +36,9 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await tap(action('view','3d'));
   await until('!!document.querySelector(".drawing-3d-canvas")');
   const percentField='.drawing-3d-opening input';
+  const openingButton='[aria-label="Otwieranie"]',panButton='[aria-label="Tryb przesuwania 3D"]';
   assert.equal(await evaluate('document.querySelector(".drawing-3d-opening input").value'),'100');
+  assert.equal(await evaluate('document.querySelector(".drawing-3d-opening").hidden'),true);
   assert.equal(await evaluate('document.querySelectorAll(".drawing-3d-special select,.drawing-3d-special input[type=range]").length'),0);
   const point=await evaluate(`(()=>{
     const FC=window.FC,room=projectData[uiState.roomType],walls=FC.drawingGeometry.walls(room.drawing2d);
@@ -55,6 +57,13 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
     await browser.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
   };
   await clickCabinet();
+  assert.equal(await evaluate('window.designMotionChange'),undefined,'A new view starts with opening disabled');
+  await tap(panButton);await tap(panButton);
+  assert.deepEqual(await evaluate(`(()=>{const b=document.querySelector('${panButton}');return [b.getAttribute('aria-pressed'),getComputedStyle(b).backgroundColor];})()`),
+    ['false','rgb(255, 255, 255)']);
+  await tap(openingButton);
+  assert.equal(await evaluate('document.querySelector(".drawing-3d-opening").hidden'),false);
+  await clickCabinet();
   try{await until('window.designMotionChange===true',3000);}
   catch(error){
     await reviewShot('design-front-hit-failure');
@@ -66,8 +75,9 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await fill(percentField,35);
   await clickCabinet();
   await until('window.designMotionChange===true');
-  await clickCabinet();
+  await tap(openingButton);
   await until('window.designMotionChange===false');
+  await tap(openingButton);
   await browser.send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});
   await browser.send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:point.x+32,y:point.y+12});
   await browser.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:point.x+32,y:point.y+12});
@@ -75,7 +85,8 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   const slide=await evaluate(`(()=>{
     const FC=window.FC,original=projectData[uiState.roomType],room=structuredClone(original);
     const id=room.drawing2d.placements[0].cabinetId,cabinet=room.cabinets.find(cab=>cab.id===id);
-    Object.assign(cabinet,{subType:'szuflady',frontCount:3,details:{...cabinet.details,drawerLayout:'3_equal'}});
+    Object.assign(cabinet,{subType:'szuflady',width:40,depth:51,frontCount:3,details:{...cabinet.details,drawerLayout:'3_equal',
+      drawerSystem:'systemowe',drawerBrand:'gtv',drawerModel:'axis_pro',drawerBottomColor:'white',shelves:2}});
     room.fronts=(room.fronts||[]).filter(row=>row.cabId!==id).concat(FC.cabinetFronts.previewFrontsForCabinet(room,cabinet).map(row=>({...row,cabId:id})));
     const walls=FC.drawingGeometry.walls(room.drawing2d),items=FC.drawingCanvas.itemsForRoom(room,walls);
     const options={walls,items,room,obstacles:[],surfaces:[]},scene=FC.drawing3dScene.build(options);
@@ -90,13 +101,37 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
     input.value=50;input.dispatchEvent(new Event('input'));
     const half=displacement();
     controls.toggleHit(row.item,row.start);
-    return {delta,half,travel:row.travel,count:scene.motions.filter(e=>e.travel).length,
+    const minDepth=Math.min(...FC.drawing3dMotion.vertices(scene.mesh,row,0).map(p=>
+      (p.x-row.origin.x)*(row.outside.x-row.origin.x)+(p.y-row.origin.y)*(row.outside.y-row.origin.y)));
+    cabinet.details.shelves=0;
+    const withoutGhost=FC.drawing3dScene.build(options);
+    return {delta,half,travel:row.travel,minDepth,count:scene.motions.filter(e=>e.travel).length,
+      sameWithoutShelves:withoutGhost.mesh.length===scene.mesh.length,
       restored:updated.every((value,index)=>value===scene.mesh[index])};
   })()`);
   assert.equal(slide.count,3);
   assert.ok(Math.abs(slide.delta-slide.travel)<.001);
   assert.ok(Math.abs(slide.half-slide.travel/2)<.001);
   assert.equal(slide.restored,true);
+  assert.ok(slide.minDepth<-300,'Drawer mesh contains the box, not only the front');
+  assert.equal(slide.sameWithoutShelves,true,'A legacy shelf count does not render shelves in a drawer cabinet');
+  const dishwasher=await evaluate(`(()=>{
+    const F=window.FC,room=structuredClone(projectData[uiState.roomType]);
+    const id=room.drawing2d.placements[0].cabinetId,cabinet=room.cabinets.find(cab=>cab.id===id);
+    Object.assign(cabinet,{subType:'zmywarkowa',width:45,height:82,openingSystem:'uchwyt klienta',frontCount:1});
+    room.fronts=(room.fronts||[]).filter(row=>row.cabId!==id).concat({cabId:id,width:45,height:72});
+    const walls=F.drawingGeometry.walls(room.drawing2d),items=F.drawingCanvas.itemsForRoom(room,walls);
+    const scene=F.drawing3dScene.build({walls,items,room,obstacles:[],surfaces:[]}),row=scene.motions[0];
+    if(!row)return {};
+    const closed=F.drawing3dMotion.vertices(scene.mesh,row,0),open=F.drawing3dMotion.vertices(scene.mesh,row,90);
+    const handle=closed.findIndex(p=>(p.x-row.origin.x)*(row.outside.x-row.origin.x)+(p.y-row.origin.y)*(row.outside.y-row.origin.y)>14);
+    const floor=F.drawingGeometry.bottom(row.item.p,row.item.dimensions);
+    const minHeight=Math.min(...Array.from({length:91},(_,angle)=>Math.min(...F.drawing3dMotion.vertices(scene.mesh,row,angle).map(p=>p.height))));
+    return {axis:row.axis,handleMoves:handle>=0&&Math.hypot(open[handle].x-closed[handle].x,open[handle].y-closed[handle].y)>100,minHeight,floor};
+  })()`);
+  assert.equal(dishwasher.axis,'bottom');
+  assert.equal(dishwasher.handleMoves,true);
+  assert.ok(dishwasher.minHeight>=dishwasher.floor,'Dishwasher door and handle stay above the floor throughout the swing');
   await tap('.drawing-3d-controls [aria-label="Wizualizacja"]');
   await byText('.drawing-3d-special button','Tryb nocny');
   await until('!!document.querySelector(".drawing-3d-special button[aria-pressed=true]")');
@@ -111,6 +146,18 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.equal(await evaluate(marks),0,'The direction layer hides the symbols');
   await tap(action('layer','opening'));
   assert.equal(await evaluate(marks),markCount,'The direction layer restores the symbols');
+  const print=await evaluate(`(()=>{
+    const F=window.FC,room=projectData[uiState.roomType],original=F.quotePdf.openPrintView;
+    const versions=[];
+    F.quotePdf.openPrintView=source=>versions.push(new DOMParser().parseFromString(source,'text/html'));
+    try{F.drawingCanvas.printInstallation(room,'Test');F.drawingCanvas.printInstallation(room,'Test',new Set(['opening']));}
+    finally{F.quotePdf.openPrintView=original;}
+    const [visible,hidden]=versions.map(doc=>[...doc.querySelectorAll('[data-opening-direction]')]);
+    const box=document.querySelector('[data-opening-direction]').getBBox();
+    return {wide:box.width>200,tall:box.height>500,shown:visible.some(mark=>mark.style.display!=='none'),
+      hidden:hidden.length>0&&hidden.every(mark=>mark.style.display==='none')};
+  })()`);
+  assert.deepEqual(print,{wide:true,tall:true,shown:true,hidden:true});
   await tap('.drawing2d-menu summary[aria-label="Widok"]');
   await tap(action('view',0));await ready();await tap(action('undo'));await ready();
   assert.deepEqual(await evaluate(value),withSurvey);

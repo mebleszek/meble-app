@@ -280,13 +280,10 @@
       dishwasher?finishes(style('dishwasher')).body:color(c.bodyColor||c.frontColor,[.64,.71,.70]);
     const frontSlab=frontVolume(mesh,direct);
     const depth=p.rotation%2?dimensions.span:dimensions.depth;
+    const kick=Math.min(A.dishwasherKickMm,high-floor-1);
     const builtInFridge=c.subType==='lodowkowa'&&!looseFridge;
     if(dishwasher){
-      const unitDepth=A.equipmentDepth(c,'dishwasher',appearance);
-      const kick=Math.min(A.dishwasherKickMm,high-floor-1);
-      const rear=Math.min(0,6-unitDepth);
-      frontSlab(0,1,floor+kick,high,rear,0,body);
-      frontSlab(.028,.972,floor,floor+kick,rear,Math.max(rear+1,-A.legSetbackMm),dark);
+      E.dishwasherFrame(frontSlab,{floor,high,kick,rear:Math.min(0,6-A.equipmentDepth(c,'dishwasher',appearance)),setback:A.legSetbackMm,tint:body});
     }else if(builtInFridge){
       const unitDepth=A.equipmentDepth(c,'built-in-fridge',appearance);
       const clear=Math.min(18,depth/4);
@@ -300,16 +297,9 @@
       frontSlab(0,1,low,high,c.details?.equipmentDepthsMm?.['free-fridge']?-A.equipmentDepth(c,'free-fridge',appearance):-depth,0,body);
     }else if(isolatedDevice&&parts.every(part=>ovenKinds.has(part.kind))){
       // The slot volumes supply the housing using the selected equipment depth.
-    }else if(!shape&&(!shared&&parts.some(part=>['open','door','flap','drawer','cargo'].includes(part.kind))||shared)){
-      const width=p.rotation%2?dimensions.depth:dimensions.span;
-      const t=Math.min(18,width/4,depth/4,(high-low)/4), edge=t/width;
-      frontSlab(0,1,low,low+t,-depth,0,body);
-      frontSlab(0,1,high-t,high,-depth,0,body);
-      frontSlab(0,edge,low+t,high-t,-depth,0,body);
-      frontSlab(1-edge,1,low+t,high-t,-depth,0,body);
-      frontSlab(edge,1-edge,low+t,high-t,-depth,-depth+Math.min(4,t),body);
-      const shelves=Math.max(0,Math.min(12,Number(c.details?.shelves)||0));
-      for(let i=1;i<=shelves;i++){const z=low+t+(high-low-2*t)*i/(shelves+1);frontSlab(edge,1-edge,z,z+t,-depth+4,-10,body);}
+    }else if(c.subType!=='narozna_l'&&(shared||parts.some(part=>['open','door','flap','drawer','cargo'].includes(part.kind)))){
+      E.casework(frontSlab,c,room,{width:p.rotation%2?dimensions.depth:dimensions.span,depth,low,high,tint:body,
+        drawerOnly:parts.every(part=>part.kind==='drawer'||part.kind==='cargo')});
     }else prism(mesh,shape?.outline||rect(box.left,box.top,box.right,box.bottom),low,high,body);
     if(low>floor)cabinetFeet(mesh,shape?.fronts.length?shape.fronts:[direct],depth,shape?.boxes||[box],floor,low,
       kitchen&&!looseFridge?A.legSetbackMm:42);
@@ -318,6 +308,14 @@
       for(const x of [.07,.88])frontSlab(x,x+.045,high-35,high-12,-depth-3,-depth,steel);
     }
     if(shared)return;
+    const drawers=E.drawerGroups(c,room),faceDrawers=drawers.filter(row=>row.bottom.drawerAssembly.front?.bottomMm===undefined);
+    for(const row of drawers.filter(row=>row.bottom.drawerAssembly.front?.bottomMm!==undefined)){
+      const {bottomMm,heightMm}=row.bottom.drawerAssembly.front;
+      const interior={from:0,to:1,low:low+18+bottomMm,high:Math.min(high,low+18+bottomMm+heightMm),
+        length:c.width*10,depth,tint:body,floorTint:color(row.bottom.material,body),front:-20};
+      E.drawerBox(frontSlab,row,interior);E.drawerBox(frontSlab,row,{...interior,railsOnly:true});
+    }
+    let drawerIndex=0;
     const blindView=c.subType==='rogowa_slepa';
     for(const edge of blindView?[direct]:fronts){
       const [b,a]=edge;
@@ -336,14 +334,18 @@
       const partForEdge=parts[1-index];
       const panels=corner?(partForEdge?[{...partForEdge,x:0,y:0,w:1,h:1,width:length}]:[]):parts;
       for(const part of panels.filter(row=>row.kind!=='open'&&(!row.ghost||['hood','under-hood'].includes(row.kind)))){
+        if(part.kind==='dishwasher'&&parts.some(row=>row.kind==='appliance-front'))continue;
         const x=p.mirrored&&!corner?1-part.x-part.w:part.x;
         const from=Math.max(0,x+gap),to=Math.min(1,x+part.w-gap);
-        const top=Math.min(high,high-part.y*height-2), bottom=Math.max(low,high-(part.y+part.h)*height+2);
+        const top=Math.min(high,high-part.y*height-2), bottom=Math.max(part.kind==='dishwasher'?floor+kick:low,high-(part.y+part.h)*height+2);
         if(to<=from||top<=bottom)continue;
         const fill=color(part.color||c.frontColor,[.85,.88,.86]);
         const panel=scaledFront(finishSlab,from,to,bottom,top);
+        const isDrawer=part.kind==='drawer'&&!corner&&!part.handleExcluded,boxParts=isDrawer?faceDrawers[drawerIndex++]:null;
+        const drawerView={from,to,low:bottom,high:top,length,depth,tint:body,floorTint:color(boxParts?.bottom.material,body)};
+        if(boxParts)E.drawerBox(finishSlab,boxParts,{...drawerView,railsOnly:true});
         const start=mesh.length;
-        const register=()=>details?.record(item,part,start,mesh.length,finishSlab,from,to,bottom,top,depth);
+        const register=(travel=depth,hinge)=>details?.record(item,part,start,mesh.length,finishSlab,from,to,bottom,top,travel,hinge);
         if(part.ghost){
           const hoodHeight=Math.min(44,high-low);
           const hood=scaledFront(finishSlab,from,to,low-hoodHeight,low);
@@ -355,34 +357,17 @@
           continue;
         }
         if(part.kind==='free-fridge'){
-          const metal=finishes(style(part.kind)).front;
-          const inset=Math.min(.016,5/length);
-          slab(from,to,bottom,top,0,2,graphite);
-          slab(from+inset,to-inset,bottom+1,top-1,0,19,metal);
-          slab(from,to,bottom+4,top-4,0,13,metal);
-          const x=p.mirrored?.92:.052;
-          const grip=A.freeFridgeGrip(top-bottom,parts.length===1?'single':part.y>0?'freezer':'upper');
-          const thickness=Math.min(.034,20/length), start=bottom+grip.from,end=bottom+grip.to;
-          const mount=Math.min(13,(end-start)*.20);
-          slab(x,x+thickness,start,start+mount,19,36,graphite);
-          slab(x,x+thickness,end-mount,end,19,36,graphite);
-          slab(x,x+thickness,start,end,31,40,[.24,.30,.33]);
+          E.freeFridgeDoor(slab,{from,to,bottom,top,length,metal:finishes(style(part.kind)).front,mirrored:p.mirrored,
+            door:parts.length===1?'single':part.y>0?'freezer':'upper'});
           register();
           continue;
         }
-        if(part.kind==='dishwasher'){
-          // The appliance housing and furniture panel occupy distinct depths.
-          const metal=finishes(style(part.kind)).front;
-          const fascia=Math.min(38,height*.055);
-          slab(from,to,top-fascia,top,0,4,metal);
-          slab(.79,.90,top-fascia*.73,top-fascia*.28,4,6,display);
-          continue;
-        }
-        if(dishwasher&&part.kind==='appliance-front'){
-          slab(from,to,bottom,top,7,23,fill);
-          if(handleFamily&&part.handleKey)purchasedHandle(panel,part,H.resolve(c,part,handleLayout),p.mirrored,23,16);
-          else if(!handleFamily)hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
-          register();
+        if(dishwasher){
+          const integrated=part.kind==='appliance-front',metal=finishes(style('dishwasher')).front;
+          E.dishwasherDoor(panel,integrated?fill:metal,metal,integrated);
+          if(integrated&&handleFamily&&part.handleKey)purchasedHandle(panel,part,H.resolve(c,part,handleLayout),p.mirrored,23,16);
+          else if(integrated)hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
+          register(0,{height:Math.min(top-1,Math.max(bottom,floor+kick)),depth:23});
           continue;
         }
         if(Object.hasOwn(A.appliances,part.kind)&&!['built-in-fridge','sink','hob','gas-hob'].includes(part.kind)){
@@ -396,7 +381,8 @@
           scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
           part,H.resolve(c,part,handleLayout),corner?inside:p.mirrored,thickness,thickness);
         else if(!handleFamily)hardware(panel,c,part.kind,p.mirrored,thickness,cabinetStyle);
-        register();
+        const travel=isDrawer?E.drawerBox(finishSlab,boxParts,drawerView):depth;
+        register(travel);
       }
     }
   }
@@ -441,11 +427,13 @@
 
   function build({walls,items,obstacles,room,surfaces,kitchen=true}){
     const mesh=[],G=FC.drawingGeometry,J=FC.drawingCountertopJoints,color=colors();
-    const grainCache=new Map(),details={marks:[],motions:[],record(item,part,start,end,slab,from,to,bottom,top,depth){
+    const grainCache=new Map(),details={marks:[],motions:[],record(item,part,start,end,slab,from,to,bottom,top,depth,hinge){
       const axis=FC.cabinetHandles?.movement(item.cabinet,part,room,item.p.mirrored)?.axis;
       if(!axis||item.shape&&item.cabinet.subType==='narozna_l')return;
       const a=axis==='right'?to:from,b=a===from?to:from;
-      this.motions.push({item,start,end,origin:slab.point(a,0),far:slab.point(b,0),outside:slab.point(a,1),bottom,top,axis,travel:axis==='slide'?depth:0});
+      const at=hinge?.depth||0;
+      this.motions.push({item,start,end,origin:slab.point(a,at),far:slab.point(b,at),outside:slab.point(a,at+1),
+        bottom,top,axis,travel:axis==='slide'?depth:0,pivotHeight:hinge?.height});
     },grained(name){
       if(!grainCache.has(name))grainCache.set(name,FC.catalogSelectors?.findSheetMaterial?.(name)?.hasGrain===true);
       return grainCache.get(name);

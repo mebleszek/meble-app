@@ -132,11 +132,15 @@
 
   function direction(group,direction,x,y,w,h){
     if(!direction||Math.min(w,h)<25)return;
-    const paths={left:'M72 18L28 50L72 82',right:'M28 18L72 50L28 82',up:'M24 72L50 28L76 72',down:'M24 28L50 72L76 28',drawer:'M20 74L80 26'};
-    const size=Math.min(95,w*.45,h*.55);
-    node(group,'path',{d:paths[direction.mark],transform:`translate(${x+w/2-size/2} ${y+h*.61-size/2}) scale(${size/100})`,
-      fill:'none',stroke:'#3e6670','stroke-width':1.3,'stroke-linecap':'round','stroke-linejoin':'round',
-      'vector-effect':'non-scaling-stroke','stroke-dasharray':direction.mark==='drawer'?'3 2':'none',
+    const minX=x+3,maxX=x+w-3,minY=y+3,maxY=y+h-3,midX=x+w/2,midY=y+h/2;
+    const paths={
+      left:[[maxX,minY],[minX,midY],[maxX,maxY]],right:[[minX,minY],[maxX,midY],[minX,maxY]],
+      up:[[minX,maxY],[midX,minY],[maxX,maxY]],down:[[minX,minY],[midX,maxY],[maxX,minY]],
+      drawer:[[minX,maxY],[maxX,minY]]
+    };
+    node(group,'path',{d:'M'+paths[direction.mark].map(point=>point.join(' ')).join('L'),
+      fill:'none',stroke:'#293e49','stroke-width':1.6,'stroke-linecap':'round','stroke-linejoin':'round',
+      'vector-effect':'non-scaling-stroke','stroke-dasharray':'7 4',
       'data-drawing-layer':'opening','data-opening-direction':direction.mark,'pointer-events':'none'});
   }
 
