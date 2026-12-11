@@ -492,8 +492,7 @@
     const [left,right]=axis(extent(0,'x'),900),[near,far]=axis(extent(2,'y'),900);
     const height=Math.max(900,...walls.map(w=>w.height),...items.map(({p,dimensions})=>p.elevation+dimensions.height));
     prism(mesh,rect(left-140,near-140,right+140,far+140),-32,-5,[.78,.82,.81]);
-    const center=[(left+right)/2,height*.42,(near+far)/2],light=[center[0],height+120,center[2]];
-    return {mesh,wallMeshes,contentsEnd,cabinetRanges,marks:details.marks,motions:details.motions,fixturesBlocking,center,light,
+    return {mesh,wallMeshes,contentsEnd,cabinetRanges,marks:details.marks,motions:details.motions,fixturesBlocking,height,center:[(left+right)/2,height*.42,(near+far)/2],
       floor:[left-140,near-140,right+140,far+140],span:Math.hypot(right-left,height,far-near)};
   }
 

@@ -114,6 +114,7 @@
     gl.useProgram(pipeline);
     const position=gl.getAttribLocation(pipeline,'position'),color=gl.getAttribLocation(pipeline,'color'),finish=gl.getAttribLocation(pipeline,'finish');
     const uniforms=Object.fromEntries(['eye','right','up','forward','projection','appearance','ceilingLight','shadowPass','floorBounds'].map(key=>[key,gl.getUniformLocation(pipeline,key)]));
+    const light=[scene.center[0],(scene.height||scene.span)+120,scene.center[2]];
     function upload(mesh){
       const buffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -143,7 +144,7 @@
       for(const [name,value] of Object.entries({eye,right,up,forward}))gl.uniform3fv(uniforms[name],value);
       gl.uniform4f(uniforms.projection,focal/aspect,focal,(far+near)/(far-near),-2*far*near/(far-near));
       gl.uniform1f(uniforms.appearance,style);
-      gl.uniform3fv(uniforms.ceilingLight,scene.light||[scene.center[0],scene.span,scene.center[2]]);
+      gl.uniform3fv(uniforms.ceilingLight,light);
       gl.uniform1f(uniforms.shadowPass,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.enableVertexAttribArray(finish);gl.vertexAttribPointer(finish,2,gl.FLOAT,false,0,0);
       drawBatch(model);
