@@ -198,8 +198,8 @@
       const input=node('select',{name:'surfaceMaterial'});
       const inherited=FC.drawingMaterials.roomReference(draft.kind,room);
       const current=FC.catalogSelectors?.findSheetMaterial(inherited);
-      const source=room?.preferences?.surfaceMaterials?.[draft.kind]?'Z WYWIADU':'Z USTAWIEŃ PROGRAMU';
-      const title=current?source+' • '+FC.drawingMaterials.label(current):'Wybierz materiał';
+      const source=room?.preferences?.surfaceMaterials?.[draft.kind]||draft.kind==='led'?'Z WYWIADU':'Z USTAWIEŃ PROGRAMU';
+      const title=current?source+' • '+FC.drawingMaterials.label(current):draft.kind==='led'?'Wybierz płytę laminowaną do panelu LED':'Wybierz materiał';
       for(const row of FC.drawingMaterials.options(draft.kind,title,draft.materialId))input.append(node('option',{value:row.value},row.label));
       input.value=draft.materialId||'';
       const label=node('label',{},'Materiał i dekor');
@@ -471,6 +471,7 @@
 
   function saveDraft(draft,room,data,align){
     const next = read(draft,room,data), drawing = room.drawing2d, rows = drawing.surfaces||[];
+    if(next.kind==='led'&&!FC.drawingMaterials?.material(next,room))throw Error('Wybierz płytę laminowaną do panelu LED w RYSUNKU lub w preferencjach pomieszczenia.');
     if((FC.drawingSurfaces.isFittingPart(next.kind)||next.sections.some(row=>row.cutAllowance))
       && !FC.drawingMaterials?.reference(next,room))throw Error('Wybierz materiał formatki.');
     const placements = align ? FC.drawingSurfaces.alignBodies(next,room) : drawing.placements;

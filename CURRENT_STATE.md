@@ -1,5 +1,19 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — ceny zakupu, uchwyty i materiał panelu LED
+
+Cennik ma 17 brakujących wariantów czarnych uchwytów HEXA i UZ-819 z konkretnymi SKU, cenami i źródłami. Warianty bazowe płyt, blatów i frontów rozdzielają zakup, VAT i sprzedaż. Ceny zastępcze akrylu, lakieru i uniwersalnego blatu są oznaczone jako szacunek. Dodawanie pozycji uwzględnia istniejące rekordy użytkownika.
+
+W WYWIADZIE panel LED może dziedziczyć materiał górnych albo dolnych frontów lub korzystać z niezależnej płyty laminowanej. Ręczne przypisanie w RYSUNKU ma pierwszeństwo. Zakup, rozkrój i podglądy korzystają z identyfikatora tej samej płyty, a ROZRYS uwzględnia oklejenie jednej widocznej długiej krawędzi. Wybór niezgodnego materiału wymaga wskazania laminatu.
+
+## 13.12.2026 — dostawy z hurtowni, źródła z rysunku i przekierowanie stawek
+
+Dostawy płyt i akcesoriów są odrębnymi pozycjami WYCENY. Automatyczna liczba wynika z unikalnych dostawców, a brak powiązania pokazuje ostrzeżenie. Liczbę można ręcznie nadpisać, także zerem. Ustawienia transportu pozwalają powiązać materiał z istniejącym dostawcą i zmienić ceny 200 zł i 50 zł brutto za kurs. Koszt dokumentu lub przejazdu własnego auta jest oddzielony od ceny klienta.
+
+Nowe źródła ilości korzystają z odcinków blatów i cokołów, potwierdzonych wycięć oraz frezowań. WYCENA, CZYNNOŚCI i HARMONOGRAM korzystają z wyniku wspólnego planu. Szczegółowa reguła wycięcia rozlicza otwór raz. Przed wyłączeniem stawki ustawienia pokazują czynności do przeniesienia i zapisują zmiany wspólnie po wyborze aktywnych stawek.
+
+Szafka szufladowa korzysta z jednego pakowania całego korpusu. Wnoszenie pokazuje osobno szacowaną masę korpusu i wyjmowanych elementów. W szafce można podać rzeczywiste wartości. Próg rozkręcenia dotyczy korpusu, a masa części nie wprowadza dodatkowego mnożnika robocizny.
+
 ## 13.12.2026 — samochody, koszty przejazdów i załadunek
 
 W trybiku, w „Samochody i transport”, można prowadzić profile pojazdów i wskazać domyślne auto do pomiaru oraz dostawy. Przykładowe koszty dostawczego i osobowego to budżety z raportu. Wybór pozostaje świadomy, aby zachować dotychczasowe ustawienia. Koszty utrzymania dzielone są przez roczny przebieg, a mnożnik obejmuje wyłącznie paliwo. Kwoty udokumentowane zastępują budżet danego miesiąca. Istniejący koszt auta można oznaczyć jako ujęty w kilometrówce, aby wyłączyć go z kosztów wspólnych.

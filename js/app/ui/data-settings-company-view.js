@@ -203,16 +203,45 @@
     scroll.appendChild(card);
   }
 
+  function renderProcurement(parent,procurement,draw){
+    const view=FC.financeView,box=view.section(parent,'Dostawy z hurtowni');
+    view.field(box,'Sprzedaż brutto za transport płyt (zł)',procurement.rates,'sheets');
+    view.field(box,'Sprzedaż brutto za transport akcesoriów (zł)',procurement.rates,'accessories');
+    const materials=(FC.catalogSelectors?.getSheetMaterials?.()||[]).map(row=>({value:row.id,label:row.name}));
+    const suppliers=(FC.catalogStore?.getHardwareSuppliers?.()||[]).filter(row=>row.active!==false).map(row=>({value:row.id,label:row.name}));
+    const pick=(title,options,value)=>FC.rozrysChoice?.openRozrysChoiceOverlay?.({title,options,value,searchable:true});
+    for(const row of procurement.sources){
+      const line=h('div',{class:'data-settings-actions'});box.appendChild(line);
+      const material=materials.find(item=>item.value===row.materialId)?.label||row.materialId;
+      const supplier=suppliers.find(item=>item.value===row.supplierId)?.label||row.supplierId;
+      line.appendChild(h('p',{text:material+' · '+supplier}));
+      view.button(line,'Zmień dostawcę',async()=>{
+        const id=await pick('Dostawca materiału',suppliers,row.supplierId);
+        if(id&&id!==row.supplierId){row.supplierId=id;draw();}
+      });
+      view.button(line,'Usuń powiązanie',()=>{procurement.sources=procurement.sources.filter(item=>item!==row);draw();});
+    }
+    view.button(box,'Powiąż materiał z dostawcą',async()=>{
+      const options=materials.filter(item=>!procurement.sources.some(row=>row.materialId===item.value));
+      const materialId=await pick('Materiał z cennika',options,'');
+      if(!materialId)return;
+      const supplierId=await pick('Dostawca materiału',suppliers,'');
+      if(supplierId){procurement.sources.push({materialId,supplierId});draw();}
+    });
+  }
+
   function renderVehicles(scroll){
     const company=FC.companyProfile,view=FC.financeView,profile=company.normalizeProfile(company.read()),source=JSON.stringify(profile);
     const transport=profile.transport,finance=FC.businessCosts.read().finance;
     transport.vehicles??=company.defaultVehicles();transport.vehicleDefaults??={delivery:'',survey:''};
+    transport.procurement=company.procurement(transport);
     const defaultPeriod=FC.businessCosts.consumableMonths()[0];
     function draw(){
       const top=scroll.scrollTop;scroll.innerHTML='';
       const card=h('section',{class:'data-settings-card data-settings-costs-card','data-finance-accordions':'','data-accordion-group':''});
       card.appendChild(h('h3',{text:'Samochody i transport'}));
       card.appendChild(h('p',{class:'muted',text:'Paliwo i utrzymanie wyliczają koszt kilometra. Wybierz pojazd do pomiarów i dostaw. Dotychczasową podstawę kosztu można zachować.'}));
+      renderProcurement(card,transport.procurement,draw);
       for(const [purpose,label] of [['delivery','Domyślny do dostaw i montażu'],['survey','Domyślny do pomiarów']]){
         view.choices(card,label,transport.vehicleDefaults,purpose,[['','Dotychczasowe ustawienia transportu'],...transport.vehicles.map(row=>[row.id,row.name])]);
       }

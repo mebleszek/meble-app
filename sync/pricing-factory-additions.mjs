@@ -7,12 +7,21 @@ const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_han
  'pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust',
  'pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
 const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrated_switch|strip|profile)$/.test(id)||/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
+ ||/^hw_gtv_(?:ua_hexa_\d+(?:_\d+)?_20m|uz_819\d{3}_20)$/.test(id)
  ||/^hw_rik_pb_axispro_(?:p2o_)?kpl\d+[abcd][12]?$/.test(id)
  ||/^hw_rik_pb_0fpo18_\d+$/.test(id)
  ||/^hw_(?:bimeb|mf)_rejs_th03_\d{4}_(?:01|05)_\d{3}$/.test(id)
  ||/^hw_(?:wip_drawer_320[mkhn]\d+(?:c15)?_(?:white|grey)|bimeb_pk_p_h45_\d+_gx)$/.test(id)
  ||['hw_realization_silicone','hw_realization_cutout_silicone','hw_realization_cleaner','hw_realization_film','hw_realization_counter_pcv','hw_realization_counter_profile_angle','hw_realization_counter_profile_straight','hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'].includes(id);
 const material=id=>/^m_drawer_bottom_(?:10|16)_(?:white|grey)$/.test(id);
+const legacyBasicMaterials={
+ m1:[280,'Cena startowa — sprawdzić przed realną ofertą.'],
+ m2:[380,'Cena startowa za m² gotowego frontu.'],
+ m3:[450,'Cena startowa za m² gotowego frontu.'],
+ m6:[420,'Cena startowa za całą sztukę blatu 4,1 m.'],
+ m_worktop_d4225_ov:[533,'Cena startowa brutto za całą sztukę, 130 zł/mb × 4,1 m. Oferta Kosmaz z 02.12.2026. Sprawdź przed wyceną.'],
+ m_worktop_f800_st9:[666.65,'Cena startowa brutto za całą sztukę. Oferta Meble.pl z 02.12.2026. Sprawdź przed wyceną.'],
+};
 const support=id=>/^hw_bivert_axilo_(?:60|80|100|125|150|180|200)$/.test(id)||/^hw_bivert_camar806_(?:left|right|cover_left|cover_right)$/.test(id)||/^hw_schach_camar816_(?:left|right|cover_white)$/.test(id)||['hw_bivert_cargo_51262','hw_bivert_cargo_51264'].includes(id);
 const hinge=id=>/^hw_bivert_blum_(?:71t3550_173l6100|70t3550|71t3750|70t3750|71t7550|70t7550|173l6100)$/.test(id);
 const lift=new Set(["hw_gral_lift_duo_37366612","hw_stolmet_lift_duo_37366632","hw_bivert_lift_12528","hw_bivert_lift_12637","hw_bivert_lift_12699","hw_bivert_lift_13076","hw_bivert_lift_13121","hw_bivert_lift_13123","hw_bivert_lift_13125","hw_bivert_lift_13127","hw_bivert_lift_13130","hw_bivert_lift_13132","hw_bivert_lift_121426","hw_bivert_lift_121427","hw_bivert_lift_121428","hw_bivert_lift_121430","hw_bivert_lift_121431","hw_bivert_lift_121432","hw_bivert_lift_121433","hw_bivert_lift_121861","hw_bivert_lift_121862","hw_bivert_lift_125548","hw_bivert_lift_131593","hw_bivert_lift_132821","hw_bivert_lift_140167","hw_bivert_lift_140170","hw_bivert_lift_140506","hw_bivert_lift_148022","hw_bivert_lift_148023","hw_bivert_lift_148024","hw_bivert_lift_148025","hw_bivert_lift_148026","hw_bivert_lift_148027","hw_bivert_lift_148028","hw_bivert_lift_148035","hw_bivert_lift_148036","hw_bivert_lift_148040","hw_bivert_lift_148041","hw_bivert_lift_148042","hw_bivert_lift_148043","hw_bivert_lift_148044","hw_bivert_lift_148045","hw_bivert_lift_148046","hw_bivert_lift_148047","hw_bivert_lift_148049","hw_bivert_lift_148136","hw_bivert_lift_156400","hw_bivert_lift_156401","hw_bivert_lift_156402","hw_bivert_lift_156403","hw_bivert_lift_156404","hw_bivert_lift_156405","hw_bivert_lift_156406","hw_bivert_lift_156407","hw_bivert_lift_156408","hw_bivert_lift_156410","hw_bivert_lift_156918","hw_bivert_lift_156935"]);
@@ -42,7 +51,9 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
  // that code (including an explicit zero) already satisfies the dependency.
  append('labor',candidate.labor.filter(row=>hourly(row)&&requiredRates.has(rateCode(row))&&!existingRates.has(rateCode(row))));
  append('labor',approvedLabor);
- append('hardware',approvedHardware);
+ const symbol=row=>String(row.symbol||'').trim().toUpperCase();
+ const existingHandles=new Set(current.hardware.filter(row=>String(row.manufacturer||'').trim().toUpperCase()==='GTV').map(symbol));
+ append('hardware',approvedHardware.filter(row=>!/^hw_(?:gtv_(?:ua_hexa|uz_819)|seed_gtv_hexa)/.test(row.id)||!existingHandles.has(symbol(row))));
  const suppliers=new Set(approvedHardware.map(row=>row.supplierId));
  append('suppliers',candidate.suppliers.filter(row=>suppliers.has(row.id)));
  const manufacturers=new Set(approvedHardware.map(row=>row.manufacturer));
@@ -75,6 +86,17 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
  }
  // Replace only the exact published starter rows. Manual values (including
  // zero), custom supplier rows, names, notes and deletion remain authoritative.
+ for(const [id,[price,note]] of Object.entries(legacyBasicMaterials)){
+  const index=current.materials.findIndex(row=>row.id===id),fresh=candidate.materials.find(row=>row.id===id);
+  if(index<0||!fresh)continue;
+  const existing=current.materials[index],previous={...fresh,price,note};
+  if(existing.priceUserEditedAt==='')previous.priceUserEditedAt='';
+  for(const key of ['purchasePrice','purchaseVat','purchaseEstimated','markupPercent','pricingMode'])delete previous[key];
+  if(equal(existing,previous)&&!equal(existing,fresh)){
+   model.materials[index]=copy(fresh);
+   (added.materials??=[]).push(id);
+  }
+ }
  for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']],
   ['labor',['realization_sink','realization_silicone','realization_read_cut','realization_own_cut']]]){
   for(const id of ids){

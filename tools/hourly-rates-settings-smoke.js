@@ -44,4 +44,12 @@ assert(saved[0].rows.some((row)=> row.rateCode === 'painter' && Number(row.price
 assert(saved[0].rows.some((row)=> row.id === 'labor_body_h090'), 'Zapis stawek nie może usunąć reguł robocizny z cennika.');
 const bad = settings.write(next.concat([{ name:'Duplikat', price:200, rateCode:'painter', rateKey:'painter', rateType:'painter', active:true }]));
 assert(bad.ok === false, 'Duplikat kodu stawki musi być zablokowany.');
+const disabling=next.map(row=>row.rateCode==='workshop'?{...row,active:false}:row);
+assert(settings.rateDependencies(disabling).some(row=>row.id==='labor_body_h090'), 'Wyłączenie wskazuje przypisane reguły.');
+assert(!settings.write(disabling).ok&&saved.length===1, 'Niepełne przekierowanie blokuje cały zapis.');
+assert(!settings.write(disabling,null,{labor_body_h090:'workshop'}).ok&&saved.length===1,'Nie można wskazać wyłączonej stawki.');
+assert(settings.write(disabling,null,{labor_body_h090:'painter'}).ok&&saved.length===2, 'Zmiana cennika jest jednym zapisem.');
+const reassigned=saved[1].rows.find(row=>row.id==='labor_body_h090');
+assert(reassigned.rateType==='painter'&&reassigned.workStage==='workshop','Przeniesiono stawkę i zachowano etap wykonania.');
+assert(saved[1].rows.some(row=>row.rateCode==='workshop'&&row.active===false),'Wyłączona stawka zachowuje kod.');
 console.log('hourly-rates-settings-smoke: OK');

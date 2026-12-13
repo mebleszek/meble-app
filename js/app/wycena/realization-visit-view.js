@@ -203,5 +203,43 @@
     }
     FC.panelBox.open({title:'Koszty dodatkowe',contentNode:body,width:'660px',boxClass:'panel-box--rozrys'});
   }
-  FC.realizationVisitView={render,open};
+
+  function openSupplierDeliveries(h){
+    const witness=settings().capture(),view=FC.financeView,company=FC.companyProfile;
+    const {rates}=company.procurement(company.read().transport);
+    const form=h('form',{class:'quote-offer-editor'}),inputs={};
+    form.append(h('p',{text:'Puste pole liczby kursów używa dostawców z bieżącej wyceny. Możesz wpisać zero. Koszt własnego odbioru oblicza się według pojazdu do dostaw.'}));
+    for(const [kind,title,short] of [['sheets','Płyty','płyt'],['accessories','Akcesoria','akcesoriów']]){
+      const box=h('fieldset',{class:'grid-2 quote-offer-grid'}),row={count:'',gross:'',vat:'',km:'',...witness.initial.supply?.[kind]};
+      box.append(h('legend',{text:title+' · '+amount(rates[kind])+' brutto za kurs'}));
+      inputs[kind]={
+        count:view.field(box,'Liczba transportów '+short,row,'count',{max:999,integer:true}),
+        gross:view.field(box,'Łączny zakup dostaw brutto (zł)',row,'gross',{max:1e8}),
+        vat:view.field(box,'VAT na dokumencie (%)',row,'vat',{max:100}),
+        km:view.field(box,'Łączne km własnego odbioru',row,'km',{max:99999}),
+      };
+      inputs[kind].count.placeholder='Automatycznie';inputs[kind].vat.placeholder='Z ustawień firmy';
+      form.append(box);
+    }
+    const status=h('p',{role:'alert'});
+    const save=h('button',{type:'submit',class:'btn btn-success',text:'Zapisz dostawy'});
+    form.append(status,save);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(save.disabled||!form.reportValidity())return;
+      const supply=Object.fromEntries(Object.entries(inputs).map(([kind,fields])=>[kind,
+        Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value===''?'':input.valueAsNumber]))]));
+      if(!Object.values(supply).every(settings().supply)){
+        status.textContent='Wpisz koszt dokumentu albo kilometry własnego odbioru, zależnie od sposobu rozliczenia.';return;
+      }
+      save.disabled=true;
+      try{
+        if(!await settings().save(witness,data=>({...data,supply})))throw Error();
+        save.disabled=false;FC.panelBox.close();
+      }catch(_){status.textContent='Nie potwierdzono zapisu. Dane zostały w formularzu.';}
+      finally{save.disabled=false;}
+    });
+    FC.panelBox.open({title:'Dostawy z hurtowni',contentNode:form,width:'660px',boxClass:'panel-box--rozrys',beforeClose:()=>!save.disabled});
+  }
+  FC.realizationVisitView={render,open,openSupplierDeliveries};
 })();

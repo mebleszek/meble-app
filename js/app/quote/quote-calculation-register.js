@@ -315,6 +315,7 @@
     return text(src.sourceRole) === 'transport-distance'
       || text(src.sourceRole) === 'transport-travel-time'
       || text(src.sourceType) === 'transport'
+      || text(src.sourceType) === 'supplier-delivery'
       || text(src.quantitySource) === 'transport.distance_km'
       || text(src.sourceId) === 'transport_distance_km';
   }

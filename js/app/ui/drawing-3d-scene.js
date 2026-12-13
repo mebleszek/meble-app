@@ -455,8 +455,7 @@
       cabinetRanges.push({item,start,end:mesh.length});
     }
     for(const surface of surfaces){
-      const materialId=FC.drawingMaterials.reference(surface,room);
-      const material=materialId&&FC.catalogSelectors?.findSheetMaterial?.({materialId});
+      const material=FC.drawingMaterials.material(surface,room);
       const countertop=surface.kind==='countertop',side=surface.kind==='closing-side';
       const tint=color(material?.name,countertop?[.70,.52,.33]:surface.kind==='led'?[.94,.84,.57]:[.76,.81,.79]);
       for(const section of mapped.get(surface.id).pieces){

@@ -38,7 +38,11 @@
   }
 
   function surfaceFacts(total,accessories,surface,materialScope,room,resolved){
-    if(['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(surface.kind))return;
+    if(['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(surface.kind)){
+      if(surface.kind==='plinth'&&materialScope?.includeCorpus!==false&&materialScope?.kind!=='material')
+        addFacts(total,'drawnPlinth',metre((surface.sections||[]).reduce((sum,section)=>sum+n(section.length),0)));
+      return;
+    }
     const work=surface.work||{glued:surface.kind==='wall',lighting:{enabled:surface.kind==='led'}};
     if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
     const countertop=surface.kind==='countertop'?resolved:null;
@@ -74,6 +78,7 @@
         if(joint.mode!=='butt'){
           addFacts(total,(miter?'miter':'joint')+'_prep_'+where);
           addFacts(total,(miter?'miter':'joint')+'_'+where);
+          addFacts(total,'routingOperations');
         }
         addFacts(total,'bolt_'+where,Math.ceil(n(joint.length??joint.depth)/250));
       }
@@ -104,6 +109,7 @@
     if(work.lighting?.enabled){
       addFacts(total,'led_prep_panel',sections.length);
       addFacts(total,'led_route',length);
+      addFacts(total,'routingOperations',sections.length);
       addFacts(total,'led_profile',sections.length);
       addFacts(total,'led_panel',sections.length);
       addFacts(accessories,'strip',length);
@@ -153,6 +159,7 @@
     const length=selected.reduce((sum,row)=>sum+row.length,0);
     addFacts(total,'led_prep_cabinet',selected.length);
     addFacts(total,'led_route',length);
+    addFacts(total,'routingOperations',selected.length);
     addFacts(total,'led_profile');
     addFacts(total,'led_cabinet');
     addFacts(total,'led_cabinet_strip',selected.length);
@@ -180,6 +187,51 @@
       }
     }
     addFacts(total,'order_boards',plates.size);
+  }
+
+  function procurementLines({materialLines,accessoryLines,accessoryCatalog,settings}){
+    const company=FC.companyProfile;
+    if(!company?.procurement)return [];
+    const profile=company.read();
+    const {rates,sources}=company.procurement(profile.transport);
+    const suppliers=FC.catalogStore?.getHardwareSuppliers?.()||[];
+    const names=new Map(suppliers.filter(row=>row.active!==false).map(row=>[row.id,row.name]));
+    const materials=new Map(sources.map(row=>[row.materialId,row.supplierId]));
+    const hardware=new Map((accessoryCatalog||[]).map(row=>[row.id,row.supplierPrices?.find(price=>price.useForQuote)?.supplierId]));
+    const rows={
+      sheets:materialLines.filter(row=>row.qty>0&&row.materialId&&!row.stockOnly&&!row.edgePricingMode).map(row=>materials.get(row.materialId)),
+      accessories:[...accessoryLines.filter(row=>row.qty>0).map(row=>hardware.get(row.resolvedHardwareItemId)),
+        ...materialLines.filter(row=>row.qty>0&&row.edgePricingMode).map(row=>materials.get(row.materialId))],
+    };
+    const finance=FC.businessCosts?.read()?.finance;
+    return Object.entries(rows).flatMap(([kind,ids])=>{
+      const selected=settings?.supply?.[kind],auto=new Set(ids.filter(id=>names.has(id)));
+      const manual=selected?.count!==undefined&&selected.count!=='';
+      const unknown=ids.filter(id=>!names.has(id)).length;
+      const qty=manual?selected.count:auto.size;
+      const gross=selected?.gross,km=selected?.km;
+      if(!qty&&!unknown&&!manual&&gross==null&&km==null)return [];
+      if(!qty&&!unknown&&(gross===''||gross==null)&&(km===''||km==null))return [];
+      const name=kind==='sheets'?'Transport płyt z hurtowni':'Transport akcesoriów z hurtowni';
+      const hasKm=km!==undefined&&km!=='';
+      const hasGross=gross!==undefined&&gross!=='';
+      let purchase={};
+      const warnings=[];
+      if(unknown)warnings.push(`Brak potwierdzonego dostawcy dla ${unknown} pozycji. Sprawdź propozycję lub wpisz liczbę dostaw.`);
+      if(hasGross)purchase={purchaseGrossTotal:gross,...(selected.vat!==''?{purchaseVat:selected.vat}:{})};
+      if(hasKm){
+        const vehicle=company.vehicleRate(profile,'delivery',settings?.vehicles?.delivery,finance);
+        const rate=vehicle?.gross??company.fuelPricePerKm(profile),economic=vehicle?.expense??rate;
+        if(vehicle?.error)warnings.push(vehicle.error);
+        else purchase={purchaseGrossTotal:round(km*rate),purchaseEconomicTotal:round(km*economic)};
+      }
+      if(qty>0&&!Object.hasOwn(purchase,'purchaseGrossTotal'))warnings.push('Koszt dostawy do uzupełnienia w rozliczeniu. Cena klienta stanowi rezerwę w kalkulacji wyniku.');
+      const supplierNames=[...auto].map(id=>names.get(id)).join(', ');
+      const note=[manual?'Liczba wpisana ręcznie':'Według unikalnych dostawców',`sugestia ${auto.size}`,supplierNames].filter(Boolean).join(' · ');
+      const unitPrice=rates[kind];
+      return [{key:'supplier-delivery-'+kind,name,category:'Dostawy z hurtowni',sourceType:'supplier-delivery',
+        qty,quantity:qty,unit:'kurs',unitPrice,total:round(unitPrice*qty),...purchase,warnings,note}];
+    });
   }
 
   function accessoryRows(counts,sourceCatalog){
@@ -259,6 +311,8 @@
 
   function collect({selectedRooms,project,materialScope,materialLines=[],accessoryLines=[],accessoryCatalog,settings,services,transport,stock,toolsDaily,packaging}){
     const totals={},accessories={};
+    const roomFacts=[];
+    const drawerWrap=stock?.find(row=>row.id==='pdf_drawer_wrap');
     const packs=[],catalog=accessoryCatalog||FC.catalogSelectors?.getAccessories?.();
     const film=catalog?.find(row=>row.id==='hw_realization_film'&&row.active!==false&&!['inactive','archived'].includes(row.status));
     if(settings)Object.assign(totals,FC.realizationSettings.surveyFacts(settings));
@@ -269,31 +323,37 @@
       const cabinets=room.cabinets||[];
       const surfaces=room.drawing2d?.surfaces||[];
       const finish=materialScope?.kind!=='material'?room.drawing2d?.finish:null;
+      const local={};
       if(cabinets.length || surfaces.length || Object.values(finish||{}).some(value=>n(value)>0)){
         if(services?.assembly!==false)rooms++;
         hasSiteWork=true;
       }
       if(finish){
-        addFacts(totals,'filler_fit',n(finish.fillerFit));
-        addFacts(totals,'filler_length',n(finish.fillerLength));
-        addFacts(totals,'plinth',n(finish.plinth));
-        addFacts(totals,'plinth_cut',n(finish.plinthCut));
-        addFacts(totals,'silicone',n(finish.silicone));
+        addFacts(local,'filler_fit',n(finish.fillerFit));
+        addFacts(local,'filler_length',n(finish.fillerLength));
+        addFacts(local,'plinth',n(finish.plinth));
+        addFacts(local,'plinth_cut',n(finish.plinthCut));
+        addFacts(local,'silicone',n(finish.silicone));
       }
       const resolved=surfaces.length?FC.drawingCountertopJoints?.resolveAll(surfaces,room.drawing2d?.walls):null;
-      for(const surface of surfaces)surfaceFacts(totals,accessories,surface,materialScope,room,resolved?.get(surface.id));
+      for(const surface of surfaces)surfaceFacts(local,accessories,surface,materialScope,room,resolved?.get(surface.id));
       if(materialScope?.includeCorpus!==false&&materialScope?.kind!=='material'){
         const fromDrawing=surfaces.reduce((sum,row)=>sum+n(row.work?.hobMounts),0);
         const rules=FC.laborApplianceRules;
         const fromCabinets=cabinets.filter(cabinet=>rules?.isMountingEnabled(cabinet)&&rules.getApplianceForCabinet(cabinet)?.code==='hob'
           &&!gasReplacesCabinet(room,cabinet)).length;
-        addFacts(totals,'hob_mount',Math.max(0,fromDrawing-fromCabinets));
+        addFacts(local,'hob_mount',Math.max(0,fromDrawing-fromCabinets));
       }
       if(materialScope?.includeCorpus!==false && materialScope?.kind!=='material'){
-        addFacts(totals,'wrap',cabinets.length);
-        for(const cabinet of cabinets)cabinetLedFacts(totals,accessories,roomId,cabinet,room);
+        const generalWrap=cabinets.filter(cabinet=>drawerWrap?.active===false||!drawerWrap||
+          !FC.workQuantityFacts?.getCabinetFact?.(roomId,cabinet,'labor.drawer.batch')?.value);
+        addFacts(local,'wrap',generalWrap.length);
+        for(const cabinet of cabinets)cabinetLedFacts(local,accessories,roomId,cabinet,room);
       }
       if(film&&packaging==null&&materialScope?.kind!=='material')for(const cabinet of cabinets)packs.push(...estimatedPackages(roomId,cabinet,room,materialScope));
+      for(const [key,qty] of Object.entries(local))addFacts(totals,key,qty);
+      roomFacts.push({roomId,values:{'worktop.length_m':local.countertop,'plinth.length_m':local.drawnPlinth??local.plinth,
+        'cutout.count':local.appliance_cut,'routing.count':local.routingOperations}});
     }
     if(hasSiteWork && services?.assembly!==false){
       addFacts(totals,'floor');
@@ -333,6 +393,22 @@
       ...(id==='appliance_cut'&&totals.unmeasuredCutouts
         ?{note:`Wycięcia bez podanego obwodu: ${totals.unmeasuredCutouts}. Uzupełnij wymiary wycięć, aby doliczyć zabezpieczenie.`}:{}),
     })).filter(Boolean);
+    const dedicatedCut=work.some(row=>row.laborDefinitionId==='realization_appliance_cut');
+    const drawnRules=[...defs.values()].filter(def=>def.active!==false&&!def.isHourlyRate&&FC.workQuantitySources?.isRoomSource?.(def.quantitySource)&&FC.laborCatalog.isAutomaticDefinition(def));
+    const conditionEntries=drawnRules.some(def=>def.conditions?.length)?FC.wycenaCoreLabor?.enumerateSelectedCabinets?.(selectedRooms)||[]:[];
+    for(const def of drawnRules){
+      if(dedicatedCut&&def.quantitySource==='cutout.count')continue;
+      const source=FC.workQuantitySources.find(def.quantitySource);
+      for(const fact of roomFacts){
+        const quantity=fact.values[source.code];
+        if(!(quantity>0)||def.conditions.length&&!conditionEntries.some(entry=>entry.roomId===fact.roomId&&FC.wycenaCoreLabor.evaluateConditions(def,entry).matched))continue;
+        const calc=FC.laborCatalog.calculateDefinition(def,{quantity,hourlyRates:rates});
+        work.push({...def,key:def.id+':'+fact.roomId,roomId:fact.roomId,laborDefinitionId:def.id,type:'quote-rate',
+          sourceType:'drawing-quantity',sourceRole:source.code,sourceKind:'automatic',qty:quantity,quantity,
+          quantitySourceValue:quantity,quantitySourceLabel:source.label,quantitySourceUsed:true,unit:source.unit,
+          hours:calc.pricedHours,baseHours:calc.quantityHours,unitPrice:calc.total/quantity,total:calc.total});
+      }
+    }
     const between=hasSiteWork && services?.assembly!==false && !toolsDaily
       ? ['tools_store','tools_open'].map(id=>priced(id,1,defs,rates)).filter(Boolean):[];
     const carryDaily=toolsDaily?work.filter(row=>['realization_tools_in','realization_tools_out'].includes(row.id)):[];
@@ -373,5 +449,5 @@
       accessoryLines,accessoryCatalog});
   }
 
-  FC.realizationQuote={collect,collectForActivities,ledParts,gasReplacesCabinet,cleanerUnits,filmConsumption};
+  FC.realizationQuote={collect,collectForActivities,ledParts,gasReplacesCabinet,cleanerUnits,filmConsumption,procurementLines};
 })();

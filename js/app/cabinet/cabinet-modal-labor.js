@@ -156,19 +156,20 @@
     const box = make('div','cabinet-labor-appliance');
     box.appendChild(make('div','cabinet-labor-appliance__title','Parametry robocizny i okuć'));
     const d = draft.details || {};
-    function field(key, label, options, fallback){
+    function field(key, label, options, fallback, decimal=false){
       const wrap = make('label','cabinet-extra-field');
       wrap.appendChild(make('span','cabinet-extra-field__label',label));
       const control = make(options ? 'select' : 'input','cabinet-extra-field__control');
       control.setAttribute('id', 'cmLabor_' + key);
       if(options){
         options.forEach(([value,caption])=>{const opt=make('option','',caption);opt.value=value;control.appendChild(opt);});
-      }else{control.type='number';control.min='0';control.step='1';control.inputMode='numeric';}
+      }else{control.type='number';control.min='0';control.step=decimal?'0.01':'1';control.inputMode=decimal?'decimal':'numeric';if(decimal)control.max='5000';}
       control.value = d[key] == null ? fallback : d[key];
       control.addEventListener('change',()=>{
         draft.details = draft.details || {};
         if(!options && control.value === '') delete draft.details[key];
-        else draft.details[key] = options ? control.value : Math.max(0,Math.floor(Number(control.value)||0));
+        else if(control.validity.valid)draft.details[key] = options ? control.value :
+          Math.max(0,decimal?Number(control.value):Math.floor(Number(control.value)||0));
         if(typeof rerender === 'function') rerender();
       });
       wrap.appendChild(control);box.appendChild(wrap);
@@ -177,6 +178,8 @@
     if(draft.type === 'wisząca' && draft.subType !== 'dolna_podblatowa') field('hangerCount','Zawieszki — łącznie (puste = domyślnie)',null,'');
     field('shelfType','Rodzaj półek',[['adjustable','Regulowane'],['fixed','Nieregulowane']],'adjustable');
     field('hingeDrilling','Nawierty puszek',[['workshop','Własny warsztat'],['predrilled','Gotowe nawierty']],'workshop');
+    field('carryingBodyKg','Masa korpusu do wnoszenia (kg) · puste szacuje',null,'',true);
+    field('carryingDetachedKg','Masa wyjętych elementów (kg) · puste szacuje',null,'',true);
     card.appendChild(box);
   }
 

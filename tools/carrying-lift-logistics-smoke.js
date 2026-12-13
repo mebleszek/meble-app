@@ -112,6 +112,11 @@ assert.equal(noLift.fits, false, 'no elevator should not fit');
 
 const lightWeight = carrying.estimateBodyWeight('room_a', project.room_a.cabinets[0]);
 assert.ok(lightWeight.weightKg > 0, 'body weight should be calculated');
+assert.equal(lightWeight.detached.parts.length,2,'Separate loose shelves and fronts from the body');
+assert.ok(lightWeight.detached.weightKg>lightWeight.detached.parts[0].weightKg);
+const measured=carrying.evaluateCabinet('room_a',{...project.room_a.cabinets[0],details:{carryingBodyKg:46.5,carryingDetachedKg:15.5}},
+  {floorNumber:'2',elevatorStatus:'no'});
+assert.equal(measured.bodyWeightKg,46.5);assert.equal(measured.detached.weightKg,15.5);assert.equal(measured.requiresDisassembly,true);
 assert.ok(lightWeight.weightKg < 20, `light cabinet body should stay below threshold, got ${lightWeight.weightKg}`);
 assert.ok(lightWeight.parts.some((p)=>p.name === 'Bok lewy'), 'body side included');
 assert.ok(!lightWeight.parts.some((p)=>/^Półka|^Front|^Blenda/.test(p.name)), 'fronts/shelves/blends excluded');

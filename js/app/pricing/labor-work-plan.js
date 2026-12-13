@@ -6,7 +6,7 @@
   const n=v=>Math.max(0,Number(v)||0);
   const scope=d=>['room','quote','day'].includes(d?.billingScope)?d.billingScope:'standard';
   const manual=(row,definition)=>row.sourceKind==='manual'||row.sourceType==='manual'||definition?.automationMode==='manual';
-  const stage=d=>['workshop','assembly'].includes(d.workStage)?d.workStage:(d.rateType==='assembly'?'assembly':'workshop');
+  const stage=d=>['workshop','assembly','helper'].includes(d.workStage)?d.workStage:(['assembly','helper'].includes(d.rateType)?d.rateType:'workshop');
   const normalizeServices=value=>Object.fromEntries(['delivery','carrying','assembly'].map(key=>[key,value?.[key]!==false]));
   function serviceFor(row){
     if((row.laborDefinitionId||row.laborCode||row.id)==='labor_delivery_loading'||row.sourceRole==='delivery-loading')return 'delivery';
@@ -30,7 +30,8 @@
   function hoursByStage(rows){
     const result={workshop:0,assembly:0};
     for(const row of rows||[])for(const part of Array.isArray(row.details)?row.details:[row]){
-      if(part.rateType!=='helper')result[stage(part)]+=n(part.hours);
+      const kind=stage(part);
+      if(kind!=='helper')result[kind]+=n(part.hours);
     }
     return result;
   }
@@ -150,7 +151,7 @@
     for(const row of daily)if([row.quantitySource,...(row.conditions||[]).map(c=>c.source)].some(code=>/^(schedule|workday|work_plan|harmonogram)\./.test(code||'')))fail('SCHEDULE_CIRCULAR_SOURCE');
     trim(collections,defs);
     const workRows=flatten(collections).map(x=>x.row).concat(once);
-    const base=workRows.filter(row=>!row.completedWork&&!String(row.sourceType).startsWith('transport')&&!String(row.sourceRole).startsWith('transport-')&&!String(row.quantitySource).startsWith('transport.')&&row.rateType!=='helper');
+    const base=workRows.filter(row=>!row.completedWork&&!String(row.sourceType).startsWith('transport')&&!String(row.sourceRole).startsWith('transport-')&&!String(row.quantitySource).startsWith('transport.')&&stage(row)!=='helper');
     const minutes=kind=>base.filter(r=>stage(r)===kind).reduce((s,r)=>s+n(r.hours)*60,0);
     const applicable=(row,kind)=>row.dailyStages==='both'||row.dailyStages===kind;
     const breakRule=defs.get('labor_daily_break');

@@ -14,6 +14,7 @@
   const boolean = (v,p)=>{if(typeof v!=='boolean')bad(p);return v;};
   const number = (v,p)=>{if(typeof v!=='number'||!Number.isFinite(v))bad(p);return v;};
   const amountUpTo = limit=>(v,p)=>{number(v,p);if(v<0||v>limit)bad(p);return v;};
+  const optionalAmount=limit=>(v,p)=>v===''?'':amountUpTo(limit)(v,p);
   const numeric = (v,p)=>{if(!((typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v))))bad(p);return v;};
   const positive = (v,p)=>{numeric(v,p);if(Number(v)<=0)fail('EXPORT_INVALID_GEOMETRY',p);return v;};
   const count = (v,p)=>{numeric(v,p);if(!Number.isSafeInteger(Number(v))||Number(v)<0)bad(p);return v;};
@@ -55,6 +56,9 @@
       cutting:dict(oneOf(['own','supplier'])),
       expenses:array(shape({id:ident,name:text,gross:amountUpTo(1e8),vat:amountUpTo(100),markup:amountUpTo(10000),settled:boolean},['id','name','gross','vat','markup','settled'])),
       vehicles:shape(fields('delivery survey',text)),
+      supply:shape(Object.fromEntries(['sheets','accessories'].map(key=>[key,shape({
+        count:optionalAmount(999),gross:optionalAmount(1e8),vat:optionalAmount(100),km:optionalAmount(99999),
+      },['count','gross','vat','km'])]))),
     },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
   const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});
@@ -72,7 +76,7 @@
   };
   const preferences=shape({...fields('finishStandard blendStandard hardwareManufacturer',text),zones:shape({lower:zone,middle:zone,upper:zone}),
     hardwareProducers:shape(fields('hinges drawers lifts sliding cargo accessories',text)),hardwareDrawerSystems:shape({drawers:text}),drawerPreference:drawer,
-    surfaceMaterials:shape({countertop:ident,wall:ident})});
+    ledPanelMaterialZone:oneOf(['lower']),surfaceMaterials:shape({countertop:ident,wall:ident,led:ident})});
   const materialSource=shape({...fields('source material color',text)});
   const sourceLabels={lower:'jak dolna / stojące',middle:'jak środkowa / moduły',upper:'jak górna / wiszące',custom:'własny'};
   const sourceFields={source:oneOf(Object.keys(sourceLabels)),...fields('label material color',text)};
@@ -85,6 +89,7 @@
     return v;
   };
   const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
+    carryingBodyKg:amountUpTo(5000),carryingDetachedKg:amountUpTo(5000),
     cornerFlip:(v,p)=>typeof v==='boolean'?v:text(v,p),
     ...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
     hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),hoodDrawerHeightCm:positive,

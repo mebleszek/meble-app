@@ -277,6 +277,7 @@
         category: String(def && def.category || ''),
         laborDefinitionId:String(def.id), billingScope:def.billingScope || 'standard', dailyStages:def.dailyStages || 'both',
         rateType:String(def.rateType || ''), hourlyRate:Number(priced.audit && priced.audit.hourlyRate) || 0,
+        ...(def.workStage?{workStage:def.workStage}:{}),
         name: String(def && def.name || 'Czynność'),
         qty,
         unit:String(def && def.id || '') === 'transport_distance_km' ? 'km' : 'x',

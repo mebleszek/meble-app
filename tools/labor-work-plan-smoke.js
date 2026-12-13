@@ -235,6 +235,27 @@ test('confirmed cutouts use their measured perimeter and a separate cartridge',(
  near(row('cutout_seal').qty,2.1);near(row('cutout_seal').hours*60,10.5);near(row('silicone').hours*60,60);
  for(const sku of accessoryCatalog)assert.equal(result.bought.find(x=>x.key===sku.id).qty,1);
 });
+test('drawing sources use room geometry and do not duplicate dedicated cutout work',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ f.drawingGeometry={walls:()=>[]};f.drawingSurfaces={fitsFixture:()=>true};
+ const unique=['worktop.length_m','plinth.length_m','cutout.count','routing.count'];
+ for(const code of unique)r.definition(code,{billingScope:'standard',automationMode:'automatic',pricingMode:'time',timeBlockHours:0.25,quantitySource:code});
+ const counter={kind:'countertop',work:{sinkCuts:1},sections:[{length:2400}]};
+ const plinth={kind:'plinth',sections:[{length:1700},{length:1000}]};
+ const kit={kind:'led',sections:[{length:1600,height:500},{length:1200,height:500}],work:{lighting:{enabled:true}}};
+ const accessoryCatalog=['strip','profile'].map(id=>({id:'hw_realization_'+id,name:id,hardwareUnit:'mb',purchasePriceGross:10}));
+ const project={A:{drawing2d:{surfaces:[counter,plinth,kit],finish:{plinth:3}}}};
+ const get=stock=>f.realizationQuote.collect({selectedRooms:['A'],project,accessoryCatalog,stock}).work;
+ for(const [code,qty] of [['worktop.length_m',2.4],['plinth.length_m',2.7],['cutout.count',1],['routing.count',2]]){
+  const row=get(r.catalog).find(row=>row.sourceRole===code);
+  near(row.qty,qty);near(row.hours,qty*0.25);
+ }
+ const stock=r.catalog.concat(r.rates().find(row=>row.id==='realization_appliance_cut'));
+ const work=get(stock);
+ assert.ok(work.some(row=>row.laborDefinitionId==='realization_appliance_cut'));
+ assert.ok(!work.some(row=>row.sourceRole==='cutout.count'));
+ assert.ok(!f.wycenaCoreLabor.collectCabinetLabor(['kuchnia']).flatMap(row=>row.details).some(row=>unique.includes(row.quantitySource)));
+});
 test('direct purchase carries its actual purchase basis separately from the customer price',()=>{
  const r=setup(),f=r.FC;r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
  const expense={id:'parking',name:'Parking',gross:123,vat:23,markup:20,settled:false};
@@ -250,6 +271,32 @@ test('direct purchase carries its actual purchase basis separately from the cust
  assert.deepEqual([saved.lines.quoteRates[0].total,saved.lines.quoteRates[0].purchaseGrossTotal,saved.lines.quoteRates[0].purchaseVat],[147.6,123,23]);
  const forecast=r.run({...r.collections(),quoteRates:[row]},['A']);
  assert.equal(forecast.schedule.workshop.days,0);
+});
+test('supplier delivery uses paid catalog sources across rooms and an explicit manual zero',()=>{
+ const r=setup(),f=r.FC;
+ r.load('js/app/settings/company-profile-store.js');r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
+ f.catalogStore={getHardwareSuppliers:()=>['sas','plyty','bivert'].map(id=>({id,name:id}))};
+ const profile=f.companyProfile.normalizeProfile({transport:{procurement:{sources:[
+   {materialId:'white',supplierId:'sas'},{materialId:'oak',supplierId:'plyty'},
+ ]}}});
+ f.companyProfile.read=()=>profile;
+ const materialLines=['white','white','oak'].map(materialId=>({qty:1,materialId}));
+ materialLines.push({qty:1,materialId:'old',stockOnly:true});
+ const accessoryLines=['hinge','drawer'].map(resolvedHardwareItemId=>({qty:1,resolvedHardwareItemId}));
+ const accessoryCatalog=[['hinge','sas'],['drawer','bivert']].map(([id,supplierId])=>({id,supplierPrices:[{supplierId,useForQuote:true}]}));
+ const cost={materialLines,accessoryLines,accessoryCatalog};
+ const lines=f.realizationQuote.procurementLines(cost);
+ assert.equal(lines.reduce((sum,row)=>sum+row.total,0),500);
+ assert.deepEqual(Array.from(lines,row=>row.qty),[2,2]);
+ const manual=f.realizationQuote.procurementLines({...cost,settings:{supply:{sheets:{count:1,gross:123,vat:23,km:''}}}});
+ assert.equal(manual.reduce((sum,row)=>sum+row.total,0),300);
+ assert.equal(manual[0].purchaseGrossTotal,123);
+ const zero=f.realizationQuote.procurementLines({...cost,settings:{supply:{sheets:{count:0,gross:'',vat:'',km:''}}}});
+ assert.equal(zero.reduce((sum,row)=>sum+row.total,0),100);
+ const unsure=f.realizationQuote.procurementLines({...cost,materialLines:[{qty:1,materialId:'unknown'}]});
+ assert.equal(unsure[0].qty,0);assert.match(unsure[0].warnings[0],/potwierdzonego dostawcy/);
+ assert.equal(f.realizationSettings.supply({count:0,gross:'',vat:'',km:0}),true);
+ assert.equal(f.realizationSettings.supply({count:1,gross:123,vat:23,km:50}),false);
 });
 test('cleaner uses production sheets, including stock and half formats, with HDF excluded',()=>{
  const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
@@ -441,6 +488,21 @@ test('a drawing without an explicit countertop inherits a stocked decor through 
  const line=f.wycenaCoreMaterialPlan.buildMaterialLine(stock.name,parts,stock,{plan});
  assert.equal(line.qty,1);assert.equal(line.total,533);
  f.catalogSelectors.getSheetMaterials=()=>[];
+ assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
+});
+test('the LED panel decor reaches physical stock, PCV and purchasing',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-materials','project/drawing-cut-parts'])r.load('js/app/'+file+'.js');
+ const sheet={id:'decor',name:'Egger Decor',materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18};
+ f.catalogSelectors.findSheetMaterial=query=>[sheet.id,sheet.name].includes(query?.materialId||query)?sheet:null;
+ const section={wallId:1,length:1100,depth:300,height:18};
+ f.drawingCountertopJoints={resolveAll:()=>new Map([['led',{valid:true,pieces:[section]}]])};f.drawingGeometry={wallName:()=> 'A'};
+ const room={preferences:{surfaceMaterials:{led:sheet.id}},drawing2d:{walls:[],surfaces:[{id:'led',kind:'led'}]}};
+ const part=f.drawingCutParts.parts({kuchnia:room},['kuchnia'])[0];
+ assert.deepEqual([part.materialId,part.w,part.h],[sheet.id,1100,300]);
+ assert.equal(part.drawingEdges.w2,true);
+ assert.equal(f.drawingCutParts.edgeMeters([part]),1.1);
+ delete room.preferences.surfaceMaterials.led;
  assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
 });
 test('cut-to-fit uses edge allowances in the stock count and keeps the installed dimensions',()=>{

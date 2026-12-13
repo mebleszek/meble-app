@@ -342,35 +342,37 @@
       code:'worktop.length_m',
       label:'Długość blatu',
       unit:'mb',
-      group:'Przyszłe źródła liniowe',
-      status:'planned',
-      calculation:'Docelowo z danych blatu/projektu. Na tym etapie to tylko nazwana definicja pod późniejsze czynności.',
+      group:'Rysunek pomieszczenia',
+      scope:'room',
+      calculation:'Suma długości montażowych blatów w pomieszczeniu.',
     },
     {
       code:'plinth.length_m',
       label:'Długość cokołu',
       unit:'mb',
-      group:'Przyszłe źródła liniowe',
-      status:'planned',
-      calculation:'Docelowo z danych cokołów/projektu. Nie wynika automatycznie z jednostki mb w cenniku.',
+      group:'Rysunek pomieszczenia',
+      scope:'room',
+      calculation:'Suma odcinków cokołu. Gdy nie ma odcinków na rysunku, używa metrów z parametrów prac wykończeniowych.',
     },
     {
       code:'cutout.count',
       label:'Liczba wycięć',
       unit:'szt.',
-      group:'Przyszłe źródła nietypowe',
-      status:'planned',
-      calculation:'Docelowo z kreatora nietypowych korpusów albo pól roboczych. Na tym etapie nie jest jeszcze liczone z obecnych szafek.',
+      group:'Rysunek pomieszczenia',
+      scope:'room',
+      calculation:'Potwierdzone wycięcia blatu. Aktywna szczegółowa czynność wycięcia otworu przejmuje ich naliczenie.',
     },
     {
       code:'routing.count',
       label:'Liczba frezowań',
       unit:'szt.',
-      group:'Przyszłe źródła nietypowe',
-      status:'planned',
-      calculation:'Docelowo z kreatora nietypowych korpusów albo pól roboczych. Przykład: frezowanie pod LED lub nietypowy otwór.',
+      group:'Rysunek pomieszczenia',
+      scope:'room',
+      calculation:'Liczba odcinków frezowania LED oraz faktycznie wybranych frezowań połączeń blatów.',
     },
   ];
+  const roomCodes=new Set(SYSTEM_SOURCES.filter(source=>source.scope==='room').map(source=>source.code));
+  const isRoomSource=code=>roomCodes.has(code);
 
   function clone(value){
     try{ return JSON.parse(JSON.stringify(value)); }catch(_){ return value; }
@@ -387,6 +389,7 @@
       group:text(src.group || 'Inne') || 'Inne',
       status:text(src.status || 'system') || 'system',
       calculation:text(src.calculation),
+      ...(src.scope==='room'?{scope:'room'}:{}),
       system:true,
       active:true,
     };
@@ -434,7 +437,7 @@
 
   function canUseAsConditionSource(source){
     const row = normalizeSource(source);
-    if(!row.code || row.code.startsWith('realization.') || row.status === 'planned' || row.active === false) return false;
+    if(!row.code || row.scope==='room' || row.code.startsWith('realization.') || row.status === 'planned' || row.active === false) return false;
     return isNumericSource(row);
   }
 
@@ -485,6 +488,7 @@
     statusLabel,
     canUseAsQuantitySource,
     canUseAsConditionSource,
+    isRoomSource,
     quantityList,
     quantityOptions,
     conditionList,

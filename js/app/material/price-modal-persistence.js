@@ -11,6 +11,7 @@
     if(!String(data && data.materialType || '').trim()){ ctx.info('Brak typu', 'Wybierz typ materiału.'); return false; }
     if(!String(data && data.manufacturer || '').trim()){ ctx.info('Brak producenta', 'Wybierz producenta dla materiału.'); return false; }
     if(data.pricingMode==='markup'&&data.purchasePrice==null){ctx.info('Brak ceny zakupu','Wpisz cenę zakupu dla trybu zakup + narzut. Świadome 0 jest dozwolone.');return false;}
+    if(data.purchaseVat!==undefined&&(!Number.isFinite(data.purchaseVat)||data.purchaseVat<0||data.purchaseVat>100)){ctx.info('Sprawdź VAT','Wpisz stawkę od 0 do 100%.');return false;}
     if(['laminat','hdf','blat','splashback'].includes(data.materialType)&&!['sheetWidthMm','sheetHeightMm','thicknessMm'].every(key=>Number.isFinite(data[key])&&data[key]>0)){ctx.info('Brak formatu','Wpisz szerokość, długość i grubość materiału.');return false;}
     return true;
   }
@@ -107,7 +108,7 @@
       const idx = next.findIndex((item)=> String(item && item.id) === String(editingId));
       if(idx >= 0){
         next[idx] = Object.assign({}, next[idx], payload, { id:next[idx].id });
-        if(ctx.currentListKind()==='materials'&&!Object.hasOwn(payload,'purchasePrice'))delete next[idx].purchasePrice;
+        if(ctx.currentListKind()==='materials')for(const key of ['purchasePrice','purchaseVat'])if(!Object.hasOwn(payload,key))delete next[idx][key];
         if(ctx.currentListKind()==='accessories'&&!Object.hasOwn(payload,'manualBaseGross'))delete next[idx].manualBaseGross;
       }
       else next.push(Object.assign({ id:editingId }, payload));
@@ -118,6 +119,7 @@
   function saveMaterialFromForm(){
     const data = ctx.getCurrentMaterialDraft(); if(!validateMaterialForm(data)) return false;
     const old=ctx.currentEditedItem?.();
+    if(old?.purchaseEstimated&&old.purchasePrice!==data.purchasePrice)data.purchaseEstimated=false;
     data.aliases=Array.from(new Set([...(old?.aliases||[]),...(old&&old.name!==data.name?[old.name]:[])])).filter(Boolean);
     if(!upsertCurrentList(markPriceAsUserEdited(Object.assign({}, data, { price:Number(data.price) || 0, hasGrain:!!data.hasGrain })))) return false;
     const completed=()=>{try{ctx.doClosePriceItemModal({persist:false});ctx.renderPriceModal();try{renderCabinetModal();}catch(_){}}catch(_){try{ctx.info('Zapisano materiał','Zmiany zapisano, ale odświeżenie widoku nie powiodło się. Otwórz ponownie cennik.');}catch(_){}}};

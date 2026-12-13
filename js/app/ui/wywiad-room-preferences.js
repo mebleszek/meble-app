@@ -273,6 +273,29 @@
       },draft);
       generalGrid.appendChild(field.wrap);
     }
+    if(ns.drawingMaterials){
+      const catalog=ns.drawingMaterials;
+      const ledValue=d=>d.surfaceMaterials?.led?'catalog:'+d.surfaceMaterials.led:(d.ledPanelMaterialZone||'');
+      const ledChoices=()=>[
+        {value:'',label:'Jak górne fronty'},
+        {value:'lower',label:'Jak dolne fronty'},
+        ...catalog.options('led','',draft.surfaceMaterials?.led,true).filter(row=>row.value)
+          .map(row=>({value:'catalog:'+row.value,label:row.label})),
+      ];
+      const led=makeChoiceField({
+        label:'Domyślny materiał panelu LED',emptyLabel:'Jak górne fronty',
+        get:ledValue,choices:ledChoices,
+        format:value=>ledChoices().find(row=>row.value===value)?.label||'Jak górne fronty',
+        set:(d,value)=>{
+          const surfaces=d.surfaceMaterials||={};
+          delete surfaces.led;
+          delete d.ledPanelMaterialZone;
+          if(value==='lower')d.ledPanelMaterialZone='lower';
+          if(value.startsWith('catalog:'))surfaces.led=value.slice('catalog:'.length);
+        },
+      },draft);
+      generalGrid.appendChild(led.wrap);
+    }
     general.appendChild(generalGrid);
     form.appendChild(general);
 

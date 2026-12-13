@@ -24,6 +24,8 @@
     { id:'castorama', name:'Castorama', defaultDiscountPercent:0, active:true },
     { id:'sas', name:'SAS', defaultDiscountPercent:0, active:true },
     { id:'dominopack', name:'Dominopack', defaultDiscountPercent:0, active:true },
+    { id:'art_meb', name:'Art-Meb', defaultDiscountPercent:0, active:true },
+    { id:'trawers_hurt', name:'Trawers (Allegro)', defaultDiscountPercent:0, active:true },
     { id:'invoice', name:'Faktura / zakup ręczny', defaultDiscountPercent:0, active:true },
     { id:'local', name:'Hurtownia lokalna', defaultDiscountPercent:0, active:true },
   ];

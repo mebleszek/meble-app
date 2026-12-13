@@ -377,7 +377,7 @@
       if(surface.preview) attributes.class += ' is-preview';
       else Object.assign(attributes,{'data-surface':surface.id,role:'button',tabindex:0,
         'aria-label':nameAndWall,'aria-pressed':surface.id===options.selectedSurface});
-      const group = svg('g',attributes,canvas);
+      const group = svg('g',FC.drawingMaterials?.decorate2d(attributes,surface,options,FC.drawingCanvas.cabinetFinish)||attributes,canvas);
       if(!options.wall&&surface.kind==='countertop'){
         const points=FC.drawingCountertopJoints.contour(section,support).map(p=>p.x+','+p.y).join(' ');
         svg('polygon',{points,class:'drawing2d-surface-face'},group);

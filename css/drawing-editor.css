@@ -170,7 +170,7 @@ body:has(.drawing2d.is-3d) #floatingAdd { display: none !important; }
 .drawing2d-cut-allowance-edge { stroke:#9a550d; stroke-width:2; stroke-dasharray:6 4; vector-effect:non-scaling-stroke; pointer-events:none; }
 .drawing2d-outline .drawing2d-surface { --surface-color: #46595c; }
 .drawing2d-surface-face {
-  fill: var(--surface-color);
+  fill: var(--surface-fill,var(--surface-color));
   fill-opacity: .12;
   stroke: var(--surface-color);
   stroke-width: 2;

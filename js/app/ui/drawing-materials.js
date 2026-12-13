@@ -21,10 +21,29 @@
     return (available.find(row=>row.id==='m_worktop_d4225_ov')||available.find(row=>row.symbol?.trim().toUpperCase()==='D4225 OV')||available[0])?.id||'';
   }
   function roomReference(kind,room){
+    if(kind==='led'){
+      const prefs=typeof room==='object'?room?.preferences:FC.roomPreferences?.getRoomPreferences(room);
+      if(prefs?.surfaceMaterials?.led)return prefs.surfaceMaterials.led;
+      const zone=prefs?.ledPanelMaterialZone==='lower'?'lower':'upper';
+      const front=FC.roomPreferences?.resolveZoneFrontMaterial(room,zone);
+      if(front?.material?.toLowerCase()!=='laminat'||!front.color)return '';
+      const row=FC.catalogSelectors?.findSheetMaterial(front.color);
+      return accepts(kind,row)&&hasFormat(row)?row.id:'';
+    }
     return room?.preferences?.surfaceMaterials?.[kind]||programReference(kind);
   }
   function reference(surface,room){
     return surface.materialId||roomReference(surface.kind,room);
+  }
+  function material(surface,room){
+    const id=reference(surface,room);
+    const row=id&&FC.catalogSelectors?.findSheetMaterial?.({materialId:id});
+    return accepts(surface.kind,row)?row:null;
+  }
+  function decorate2d(attributes,surface,{room,mode},finish){
+    if(surface.kind!=='led'||mode==='outline')return attributes;
+    const color=finish({frontColor:material(surface,room)?.name}).color;
+    return color?{...attributes,style:'--surface-fill:'+color}:attributes;
   }
   function options(kind,empty,current,requireFormat=false){
     const list=requireFormat?rows(kind).filter(hasFormat):rows(kind);
@@ -33,8 +52,8 @@
     return result;
   }
   function normalize(value){
-    return Object.fromEntries(['countertop','wall'].filter(kind=>typeof value?.[kind]==='string'&&value[kind].trim())
+    return Object.fromEntries(['countertop','wall','led'].filter(kind=>typeof value?.[kind]==='string'&&value[kind].trim())
       .map(kind=>[kind,value[kind].trim()]));
   }
-  FC.drawingMaterials={accepts,label,programReference,roomReference,reference,options,normalize};
+  FC.drawingMaterials={accepts,label,programReference,roomReference,reference,material,decorate2d,options,normalize};
 })(window);
