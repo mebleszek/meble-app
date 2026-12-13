@@ -139,7 +139,7 @@ test('confirmed furniture trips share installation travel and still apply to del
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,212);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,213);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -208,6 +208,25 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_profile').purchaseGrossTotal,20.98);
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_supply').total,72);
  assert.ok(!extra.bought.some(x=>x.key==='hw_realization_silicone'));
+ r.load('js/app/material/magazyn.js');
+ const profileCatalog=['strip','profile'].map(id=>({id:'hw_realization_'+id,name:id,hardwareUnit:'mb',
+   symbol:id==='profile'?'LINEM-OP-2M-W':'R-COB-480-8-40K-02',purchasePriceGross:10}));
+ const profiles=qty=>Array.from({length:qty},(_,index)=>({id:'stock-'+index,stockType:'led',
+   material:'hw_realization_profile',width:900,height:1,qty:1}));
+ const lengths={...panel,work:{lighting:{enabled:true}},sections:Array.from({length:3},()=>({wallId:1,length:1100,height:600}))};
+ const ledProject={kuchnia:{drawing2d:{surfaces:[lengths]}}};
+ const quoteProfiles=()=>f.realizationQuote.collect({selectedRooms:['kuchnia'],project:ledProject,stock:catalog,
+   accessoryCatalog:profileCatalog}).bought;
+ const item=(rows,id)=>rows.find(row=>row.key==='hw_realization_'+id);
+ f.storage={getJSON:()=>({sheets:profiles(2)})};
+ const ordinary=quoteProfiles(),profile=item(ordinary,'profile');
+ near(profile.qty,3.3);assert.equal(profile.purchaseQuantity,6);assert.equal(profile.purchaseGrossTotal,60);assert.equal(profile.stockIds,undefined);
+ assert.equal(item(ordinary,'strip').purchaseQuantity,5);
+ f.storage={getJSON:()=>({sheets:[{...profiles(1)[0],width:1200}]})};
+ const suggested=item(quoteProfiles(),'profile');
+ assert.equal(suggested.total,profile.total);assert.equal(suggested.purchaseGrossTotal,60);
+ assert.equal(Array.from(suggested.stockIds).join(','),'stock-0');
+ assert.deepEqual(clone(suggested.stockSuggestion),{order:4,packMm:2000,packs:2});
  for(const [length,qty] of [[5.05,1],[25,1],[25.01,2]]){
   const project={a:{drawing2d:{finish:{silicone:2}}},b:{drawing2d:{finish:{silicone:length-2}}}};
   const quote=f.realizationQuote.collect({selectedRooms:['a','b'],project,stock:catalog});

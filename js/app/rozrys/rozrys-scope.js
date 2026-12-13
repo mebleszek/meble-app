@@ -155,6 +155,12 @@
     const rooms = projectCalculation ? projectCalculation.rooms : normalizeRoomSelection(Array.isArray(selectedRooms) ? selectedRooms : (typeof cfg.getRooms === 'function' ? cfg.getRooms() : []), cfg);
     if(!proj) return { byMaterial: {}, materials: [], groups: {}, selectedRooms: rooms };
 
+    const preparedParts=new Map();
+    for(const row of projectCalculation?.details||[]){
+      if(!preparedParts.has(row.room))preparedParts.set(row.room,new Map());
+      const byCabinet=preparedParts.get(row.room);
+      if(!byCabinet.has(row.cabinet.id))byCabinet.set(row.cabinet.id,row.parts);
+    }
     const groups = {};
     const ensureGroup = (key)=>{
       if(!groups[key]){
@@ -175,7 +181,7 @@
         if(!projectCalculation && typeof cfg.getCabinetCutList !== 'function') continue;
         const provenance=FC.partProvenance;
         const owner=provenance?provenance.context(cab,room,provenance.projectContext(proj,cfg.projectId)):null;
-        const generated=projectCalculation ? projectCalculation.details.find(row=>row.room===room && row.cabinet.id===cab.id).parts : cfg.getCabinetCutList(cab,room,owner) || [];
+        const generated=projectCalculation ? preparedParts.get(room).get(cab.id) : cfg.getCabinetCutList(cab,room,owner) || [];
         const parts=projectCalculation ? generated : provenance?provenance.bind(generated,owner):generated;
         for(const p of parts){
           const sourceMaterial = String(p.material || '').trim();

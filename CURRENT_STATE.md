@@ -1,5 +1,22 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — jednostki zakupowe LED i godziny miesiąca
+
+WYCENA bierze fizyczne odcinki z korpusów i paneli. Dla znanych produktów porównuje rolki 5 m i profile 2 m z odcinkami w MAGAZYNIE. Trzy odcinki po 110 cm wymagają trzech dwumetrowych profili. Dwa odpady po 90 cm nie zastępują żadnego z wymaganych odcinków. Potwierdzenie rozchodu nadal odbywa się w rozliczeniu. Oferta zachowuje cenę klienta z cennika oraz odrębny plan zakupów i sugestię z magazynu.
+
+Zamknięcie miesiąca ma opcjonalne rzeczywiste dni, płatne i produktywne godziny. Podsumowanie pokazuje udział czasu produktywnego, a roczny mechanizm sugerowania stawek nadal korzysta ze skonfigurowanej dostępności.
+
+Demontaż i wynoszenie starych mebli można dodać ręcznie w WYCENIE. Wpisana liczba godzin ekipy korzysta z jej stawki montażowej. Żadna norma automatyczna nie dopisuje pozycji.
+
+W pomiarze WYCENY na tej samej syntetycznej próbce 20 szafek w trzech pomieszczeniach mediana trzech mierzonych przebiegów MAX wyniosła 20,95 s przed pakietem i 21,07 s po zmianach. Każdy pomiar poprzedziło jedno uruchomienie. Próba obliczeń nie obejmowała sieci ani pracy przeglądarkowego Workera.
+
+Mapa wdrożenia ustaleń z raportu 01–39:
+
+- 01–09: pracownicy, stawki, cięcie, zakupy usług, pomiar, rabaty, ceny materiałów, auta i kalendarz kosztów. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#234](https://github.com/mebleszek/meble-app/pull/234), [#235](https://github.com/mebleszek/meble-app/pull/235).
+- 10–20: import i rozliczenia, skład ekip, uchwyty, wspólny rozkrój WYCENY i Studio, płyty LED, ceny, narzut, PCV i drobnica. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#234](https://github.com/mebleszek/meble-app/pull/234), [#235](https://github.com/mebleszek/meble-app/pull/235), [#236](https://github.com/mebleszek/meble-app/pull/236).
+- 21–34: źródła i tryby robocizny, stawki, pakowanie, progi, eksploatacja, transport od dostawców i normy montażu. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#234](https://github.com/mebleszek/meble-app/pull/234).
+- 35–39: zgodność kalkulacji z trzech źródeł, kursy z symulatora, MAGAZYN, statystyki, scenariusze załogi i nawigacja trybika. [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#235](https://github.com/mebleszek/meble-app/pull/235), [#236](https://github.com/mebleszek/meble-app/pull/236).
+
 ## 13.12.2026 — przyjęcia magazynowe z faktur, stawki i odbiór RYSUNKU
 
 Nieprzypisaną ilość z dokumentu można świadomie przyjąć na magazyn. Rozliczenie oraz przyjęcie lub rozchód zapisują się wspólnie. Koszt zawiera faktyczną kwotę pozostałej części faktury i uwzględnia odliczenie VAT. Ta sama ilość nie wróci do importu jako dostępna do przypisania. Dla zapisanego dokumentu z jednoznacznym SKU i jednostką można osobno zatwierdzić aktualizację kosztu zakupu w cenniku. Przy okuciach porównanie wymaga zgodnego dostawcy używanego w cenniku oraz tej samej stawki VAT.

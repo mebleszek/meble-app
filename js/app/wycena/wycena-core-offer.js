@@ -280,7 +280,7 @@
         ...(def.workStage?{workStage:def.workStage}:{}),
         name: String(def && def.name || 'Czynność'),
         qty,
-        unit:String(def && def.id || '') === 'transport_distance_km' ? 'km' : 'x',
+        unit:({transport_distance_km:'km',realization_manual_remove_kitchen:'h'})[def.id]||'x',
         unitPrice:Number(priced.unitPrice) || 0,
         total:Number(priced.total) || 0,
         hours:Number(priced.hours) || 0,

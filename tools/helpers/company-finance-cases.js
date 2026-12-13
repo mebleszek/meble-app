@@ -18,6 +18,7 @@ module.exports=function testOwnerFinance(){
   assert.equal(f.options(2027).workers.length,0);
   const saved=new Map();
   window.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
+  vm.runInNewContext(fs.readFileSync('js/app/shared/data-backup-hash.js','utf8'),{window});
   vm.runInNewContext(fs.readFileSync('js/app/settings/business-costs-store.js','utf8'),{window});
   const store=window.FC.businessCosts;
   const starting=store.read();
@@ -254,7 +255,8 @@ module.exports=function testOwnerFinance(){
   assert.throws(()=>stock.applyUsage([], [incoming.stock]),/już w magazynie/);
   assert.throws(()=>store.prepareInvoiceImport(accepted,importFile(),true),/przyjęta na magazyn/);
   document.lines[0].gross=invoiceRow.gross;
-  assert.equal(store.prepareInvoiceImport(accepted,importFile()).balance[0].quantity,0);
+  const sorted=JSON.parse(window.FC.dataBackupHash.stableStringify(accepted));
+  assert.equal(store.prepareInvoiceImport(sorted,importFile()).balance[0].quantity,0);
   const oldSegment={id:'a',material:'aluminium',stockType:'strip',origin:'charged',width:900,height:1,qty:2};
   const lengthPlan=stock.planLengths({catalogId:'aluminium',kind:'strip',required:[1100,1100,1100],purchaseLength:2000,rows:[oldSegment]});
   assert.equal(lengthPlan.count,3);assert.equal(lengthPlan.purchaseLength,6000);

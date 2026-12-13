@@ -37,7 +37,7 @@
     if(units)addFacts(accessories,lighting.switch==='front'?'front_switch':lighting.switch==='integrated'?'integrated_switch':'switch',units);
   }
 
-  function surfaceFacts(total,accessories,surface,materialScope,room,resolved){
+  function surfaceFacts(total,accessories,surface,materialScope,room,resolved,lightCuts){
     if(['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(surface.kind)){
       if(surface.kind==='plinth'&&materialScope?.includeCorpus!==false&&materialScope?.kind!=='material')
         addFacts(total,'drawnPlinth',metre((surface.sections||[]).reduce((sum,section)=>sum+n(section.length),0)));
@@ -114,6 +114,7 @@
       addFacts(total,'led_panel',sections.length);
       addFacts(accessories,'strip',length);
       addFacts(accessories,'profile',length);
+      for(const section of sections)if(section.length>0)lightCuts.push(Math.round(section.length));
       fittings(total,accessories,work.lighting);
     }
   }
@@ -147,7 +148,7 @@
     return options;
   }
 
-  function cabinetLedFacts(total,accessories,roomId,cabinet,room,partsFor){
+  function cabinetLedFacts(total,accessories,roomId,cabinet,room,partsFor,lightCuts){
     const lighting=cabinet.details?.cabinetLed;
     if(!lighting)return;
     const options=ledParts(roomId,cabinet,room,partsFor(cabinet));
@@ -164,6 +165,7 @@
     addFacts(total,'led_cabinet_strip',selected.length);
     addFacts(accessories,'strip',length);
     addFacts(accessories,'profile',length);
+    for(const row of selected)if(row.length>0)lightCuts.push(Math.round(row.length*1000));
     const doors=FC.workQuantityFacts?.getCabinetFact?.(roomId,cabinet,'hinge.door_count');
     fittings(total,accessories,lighting,doors?.available?n(doors.value):n(cabinet.frontCount));
   }
@@ -233,7 +235,21 @@
     });
   }
 
-  function accessoryRows(counts,sourceCatalog){
+  function ledPurchasePlan(item,lightCuts){
+    const stock=FC.magazyn;
+    const knownLengths={'R-COB-480-8-40K-02':5000,'LINEM-OP-2M-W':2000};
+    const length=Number(item.technicalParams?.purchase_segment_mm?.from)||knownLengths[item.symbol];
+    if(!stock?.planLengths||!Number.isSafeInteger(length)||!lightCuts.length||item.hardwareUnit!=='mb')return {};
+    const rules={catalogId:item.id,kind:'led',required:lightCuts,purchaseLength:length};
+    const full=stock.planLengths({...rules,rows:[]});
+    if(full.missing.length)return {};
+    const available=stock.planLengths(rules);
+    const purchaseQuantity=full.purchaseLength/1000,stockIds=[...new Set(available.used.map(row=>row.id).filter(Boolean))];
+    return {purchaseQuantity,purchaseUnit:'mb',...(stockIds.length?{stockIds}:{}),
+      stockSuggestion:{order:available.purchaseLength/1000,packMm:length,packs:available.count}};
+  }
+
+  function accessoryRows(counts,sourceCatalog,lightCuts){
     const aligned={...counts,glue:Math.ceil(n(counts.glueArea))};
     delete aligned.glueArea;
     const required=Object.entries(aligned).filter(([,qty])=>qty>0);
@@ -246,10 +262,12 @@
       const markup=item.markupPercent??defaultMarkup;
       const catalogPrice=item.pricingMode||Number.isFinite(item.price);
       const unitPrice=catalogPrice?FC.hardwareCatalog.resolveQuotePrice(item):round(n(item.purchasePriceGross)*(1+markup/100));
-      return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,unitPrice,total:round(qty*unitPrice),
+      const order=['profile','strip'].includes(id)?ledPurchasePlan(item,lightCuts):{};
+      return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,
+        ...(item.symbol?{sku:item.symbol}:{}),...order,unitPrice,total:round(qty*unitPrice),
         starterPrice:item.starterPrice===true&&!item.priceUserEditedAt,priceUserEditedAt:item.priceUserEditedAt||'',
         ...(item.purchasePriceGross!=null && item.purchasePriceGross!=='' && Number.isFinite(Number(item.purchasePriceGross))
-          ? {purchaseGrossTotal:round(qty*Number(item.purchasePriceGross))} : {}),
+          ? {purchaseGrossTotal:round((order.purchaseQuantity??qty)*Number(item.purchasePriceGross))} : {}),
         ...(Number.isFinite(item.vatRate)?{purchaseVat:item.vatRate}:{}),
         note:'Katalog akcesoriów • '+(item.pricingMode==='manualPrice'?'cena ręczna':'narzut '+markup+'%')};
     });
@@ -311,7 +329,7 @@
     const totals={},accessories={};
     const roomFacts=[];
     const drawerWrap=stock?.find(row=>row.id==='pdf_drawer_wrap');
-    const packs=[],catalog=accessoryCatalog||FC.catalogSelectors?.getAccessories?.();
+    const packs=[],lightCuts=[],catalog=accessoryCatalog||FC.catalogSelectors?.getAccessories?.();
     const film=catalog?.find(row=>row.id==='hw_realization_film'&&row.active!==false&&!['inactive','archived'].includes(row.status));
     if(settings)Object.assign(totals,FC.realizationSettings.surveyFacts(settings));
     let rooms=0,hasSiteWork=false;
@@ -339,7 +357,7 @@
         addFacts(local,'silicone',n(finish.silicone));
       }
       const resolved=surfaces.length?FC.drawingCountertopJoints?.resolveAll(surfaces,room.drawing2d?.walls):null;
-      for(const surface of surfaces)surfaceFacts(local,accessories,surface,materialScope,room,resolved?.get(surface.id));
+      for(const surface of surfaces)surfaceFacts(local,accessories,surface,materialScope,room,resolved?.get(surface.id),lightCuts);
       if(materialScope?.includeCorpus!==false&&materialScope?.kind!=='material'){
         const fromDrawing=surfaces.reduce((sum,row)=>sum+n(row.work?.hobMounts),0);
         const rules=FC.laborApplianceRules;
@@ -351,7 +369,7 @@
         const generalWrap=cabinets.filter(cabinet=>drawerWrap?.active===false||!drawerWrap||
           !FC.workQuantityFacts?.getCabinetFact?.(roomId,cabinet,'labor.drawer.batch')?.value);
         addFacts(local,'wrap',generalWrap.length);
-        for(const cabinet of cabinets)cabinetLedFacts(local,accessories,roomId,cabinet,room,partsFor);
+        for(const cabinet of cabinets)cabinetLedFacts(local,accessories,roomId,cabinet,room,partsFor,lightCuts);
       }
       if(film&&packaging==null&&materialScope?.kind!=='material')for(const cabinet of cabinets)packs.push(...estimatedPackages(cabinet,partsFor(cabinet),materialScope));
       for(const [key,qty] of Object.entries(local))addFacts(totals,key,qty);
@@ -378,7 +396,7 @@
     addFacts(accessories,'cleaner',cleanerUnits(materialLines,catalog));
     const usage=film&&(packaging??packs).length?filmConsumption(packaging??packs,film):null;
     if(usage)addFacts(accessories,'film',usage.units);
-    const bought=accessoryRows(accessories,catalog);
+    const bought=accessoryRows(accessories,catalog,lightCuts);
     if(usage){
       const row=bought.find(row=>row.key==='hw_realization_film');
       row.note+=(packaging==null?' · Szacunek z wymiarów elementów':' · Z paczek w symulatorze')+

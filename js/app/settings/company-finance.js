@@ -200,7 +200,7 @@
       const quantity=value(row.purchaseQuantity??row.qty),unit=row.purchaseUnit||row.unit;
       return {name:row.name,kind,plan:gross??'',actual:'',
         ...(quantity>0&&unit?{quantity,unit,sku:row.sku||row.symbol||''}:{}),
-        ...(row.catalogId?{catalogId:row.catalogId}:{}),...(row.stockIds?.length?{stockIds:row.stockIds}:{}),
+        ...(row.catalogId?{catalogId:row.catalogId}:{}),...(row.stockIds?.length?{stockIds:row.stockIds}:{}),...(row.stockSuggestion?{stockSuggestion:{...row.stockSuggestion}}:{}),
         ...(economic!==null&&gross!==null&&economic<=gross?{planEconomic:economic}:{}),
         ...(row.purchaseEstimated===true?{estimated:true}:{}),
         vat:value(row.purchaseVat)??setting('buyVat')??'',deduction:setting('deduction')??''};

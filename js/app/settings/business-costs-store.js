@@ -257,6 +257,7 @@
   // line totals and quantities before any call to the existing global writer.
   function prepareInvoiceImport(draft,json,allowCorrections=false){
     const invalid=message=>{throw Error(message);};
+    const snapshot=FC.dataBackupHash?.stableStringify||JSON.stringify;
     const key=(value)=>String(value??'').trim();
     const canon=value=>key(value).normalize('NFKC').toLocaleUpperCase('pl');
     const required=(value,label)=>{const s=key(value);if(!s||s.length>240)invalid('Sprawdź pole '+label+'.');return s;};
@@ -299,11 +300,11 @@
         if(!saved.receipt)continue;
         const row=lines.find(item=>item.id===saved.id);
         const {receipt,...original}=saved;
-        if(JSON.stringify(row)!==JSON.stringify(original))
+        if(snapshot(row)!==snapshot(original))
           invalid('Pozycja została przyjęta na magazyn. Rozlicz jej korektę osobno: '+saved.name+'.');
         row.receipt=receipt;
       }
-      if(before&&JSON.stringify(before)===JSON.stringify(doc))continue;
+      if(before&&snapshot(before)===snapshot(doc))continue;
       if(before&&!allowCorrections)invalid('Dokument '+number+' już wpisano. Potwierdź wymianę dokumentu w podglądzie korekty.');
       current.set(docKey,doc);
     }
