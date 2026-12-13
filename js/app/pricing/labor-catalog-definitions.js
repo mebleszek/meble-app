@@ -241,6 +241,10 @@
         timeBlockHours:0.25,active:true,starterPrice:true,note:'Wybierane ręcznie, 15 min na otwór.'});
     }
   }
+  DEFAULT_LABOR_DEFINITIONS.push({id:'realization_manual_remove_kitchen',category:'Dopasowanie na montażu',
+    name:'Demontaż i wynoszenie starych mebli (godziny ekipy)',price:0,usage:'universal',rateType:'assembly',
+    automationMode:'manual',pricingMode:'time',quantityMode:'linear',timeBlockHours:1,active:true,starterPrice:true,
+    note:'Podaj przewidywany czas całej ekipy w godzinach. Wycena stosuje obowiązującą stawkę montażową.'});
   function realization(id, name, unit, minutes, rateType, category, options={}){
     DEFAULT_LABOR_DEFINITIONS.push({
       id:'realization_'+id, name, category, rateType, usage:'project', price:0,

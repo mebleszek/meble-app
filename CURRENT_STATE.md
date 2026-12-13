@@ -6,6 +6,8 @@ WYCENA bierze fizyczne odcinki z korpusów i paneli. Dla znanych produktów por�
 
 Zamknięcie miesiąca ma opcjonalne rzeczywiste dni, płatne i produktywne godziny. Podsumowanie pokazuje udział czasu produktywnego, a roczny mechanizm sugerowania stawek nadal korzysta ze skonfigurowanej dostępności.
 
+Demontaż i wynoszenie starych mebli można dodać ręcznie w WYCENIE. Wpisana liczba godzin ekipy korzysta z jej stawki montażowej. Żadna norma automatyczna nie dopisuje pozycji.
+
 Mapa wdrożenia ustaleń z raportu 01–39:
 
 - 01–09: pracownicy, stawki, cięcie, zakupy usług, pomiar, rabaty, ceny materiałów, auta i kalendarz kosztów. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#234](https://github.com/mebleszek/meble-app/pull/234), [#235](https://github.com/mebleszek/meble-app/pull/235).
