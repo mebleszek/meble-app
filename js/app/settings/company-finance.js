@@ -167,7 +167,8 @@
     const time=stage=>schedule?.status==='READY' && value(schedule[stage]?.totalMinutes)!==null ? schedule[stage].totalMinutes/60 : '';
     return {id:quote.id,name:quote.commercial?.versionName||quote.id,investorId:quote.investor?.id||'',rooms:quote.scope?.selectedRooms||[],
       gross:quote.totals?.grand??'', vat:setting('vat'), labor:base.labor??'', shared:base.shared??'', crew:setting('crew'),
-      workshop:time('workshop'), assembly:time('assembly'), helper:schedule?(schedule.helperHours??0):'',
+      workshop:time('workshop')===''?'':time('workshop')+(value(schedule.completedMinutes)??0)/60,
+      assembly:time('assembly'), helper:schedule?(schedule.helperHours??0):'',
       purchases:buys, sales:[], actualSales:[], days:[], actualWorkshop:'', workshopConfirmed:false, purchasesConfirmed:false,
       revenueConfirmed:false, datesConfirmed:false, planConfirmed:false, type:'', closed:'', actualGross:''};
   }

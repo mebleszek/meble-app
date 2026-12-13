@@ -94,6 +94,7 @@
       sizes:{ snapshot:0, calculationRegister:0, labor:0 }
     };
     const calculationOptions=options && options.pcvMode==='project' ? {pcvMode:'project',projectId:options.projectId} : {};
+    if(options?.engineMode==='sync')calculationOptions.engineMode='sync';
     let roomRevision=null,roomSelection=null;
     const initialDraft=calculationOptions.pcvMode==='project' ? FC.projectPcvResolver.draftSelection() : null;
     const realization=FC.realizationSettings?.capture();
@@ -167,7 +168,9 @@
     if(extra){quoteRateLines.push(...extra.work);accessoryLines.push(...extra.bought);}
     const workPlan = deps.workPlan.build({selectedRooms,
       collections:{labor:laborLines,project:projectLines,carrying:carryingLines,agdServices:agdLines,quoteRates:quoteRateLines},
-      catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours:draft.helperHours,services:draft.services,billBreaks:draft.commercial?.billBreaks!==false,materialScope:normalizedSelection.materialScope});
+      catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours:draft.helperHours,
+      deliveryTrips:FC.quoteOfferStore?.deliveryTrips?.(draft,normalizedSelection),services:draft.services,
+      billBreaks:draft.commercial?.billBreaks!==false,materialScope:normalizedSelection.materialScope});
     return {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan};
     };
     const collectCatalogRemaining = ()=> FC.catalogSelectors?.withReadSnapshot

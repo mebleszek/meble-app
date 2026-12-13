@@ -124,8 +124,19 @@ test('shared delivery/carrying/assembly trip is never multiplied by rooms or num
  const noBody=r.collections();noBody.labor=[{laborDefinitionId:'labor_delivery_loading',quantitySource:'cabinet.count',hours:5/60,rateType:'assembly',total:125/6}];const frontOnly=r.run(noBody,['A'],{materialScope:{includeCorpus:false,includeFronts:true}});assert.equal(frontOnly.schedule.assembly.days,0);assert.equal(noBody.labor.length,0);
  const amounts=r.FC.laborWorkPlan.hoursByStage([{details:[{hours:1,rateType:'workshop'},{hours:2,rateType:'assembly'},{hours:3,rateType:'helper'},{hours:0.5,rateType:'workshop',workStage:'assembly'}]}]);assert.deepEqual(clone(amounts),{workshop:1,assembly:2.5});
 });
+test('confirmed furniture trips share installation travel and still apply to delivery alone',()=>{
+ const r=setup();
+ for(const [hours,deliveryTrips,days,trips,extra] of [[15,2,3,3,0],[1,2,1,2,60],[0,3,0,3,180]]){
+  const c=r.collections();c.labor=[{hours,rateType:'assembly'}];c.quoteRates=[{sourceType:'transport',sourceRole:'transport-travel-time',hours:0.5,total:125}];
+  const {schedule}=r.run(c,['A'],{deliveryTrips});
+  assert.equal(schedule.assembly.days,days);assert.equal(schedule.trips,trips);near(schedule.extraTravelMinutes,extra);
+  near(c.quoteRates.find(row=>row.sourceRole==='transport-travel-time').total,trips*250);
+ }
+ assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,transport:null}).schedule.status,'BLOCKED');
+ assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
+});
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,207);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,208);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -209,6 +220,17 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  const projected=collections.quoteRates.filter(x=>x.rateType==='assembly').reduce((sum,x)=>sum+x.hours*60,720);
  const schedule=result.schedule.assembly;
  near(schedule.totalMinutes,projected+schedule.days*schedule.travelMinutes+(schedule.conditionalOccurrences.labor_daily_break||0)*30);
+});
+test('confirmed cutouts use their measured perimeter and a separate cartridge',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ f.drawingGeometry={walls:()=>[]};f.drawingSurfaces={fitsFixture:()=>true};
+ const accessoryCatalog=['cutout_silicone','silicone'].map(id=>({id:'hw_realization_'+id,name:id,hardwareUnit:'szt.',purchasePriceGross:50}));
+ const surface={kind:'countertop',work:{sinkCuts:2,silicone:4},sections:[{length:1200,fixtures:{sink:{confirmed:true,width:600,depth:520,cutout:{width:560,depth:490}}}}]};
+ const result=f.realizationQuote.collect({selectedRooms:['A'],project:{A:{drawing2d:{surfaces:[surface]}}},accessoryCatalog,stock:r.rates()});
+ const row=id=>result.work.find(x=>x.id==='realization_'+id);
+ assert.equal(row('appliance_cut').qty,2);assert.match(row('appliance_cut').note,/bez podanego obwodu: 1/);
+ near(row('cutout_seal').qty,2.1);near(row('cutout_seal').hours*60,10.5);near(row('silicone').hours*60,60);
+ for(const sku of accessoryCatalog)assert.equal(result.bought.find(x=>x.key===sku.id).qty,1);
 });
 test('own cutting bills material to the next 0.1 m²; supplier counts each half-sheet for the cutting fee',()=>{
  const r=setup(),f=r.FC;

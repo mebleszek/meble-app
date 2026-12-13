@@ -50,7 +50,10 @@
     });
     if(current.delivery){
       const simulation=el('button','Symulator załadunku','btn');simulation.type='button';
-      simulation.onclick=()=>FC.designTools.open('load',api=>api.open({selection:draft.selection}),()=>simulation.isConnected);
+      simulation.onclick=()=>FC.designTools.open('load',api=>{
+        const active=FC.quoteOfferStore.getCurrentDraft();
+        api.open({selection:active.selection,accept:count=>FC.quoteOfferStore.saveDelivery(active,count,'simulation'),refresh:()=>deps.render?.(ctx)});
+      },()=>simulation.isConnected);
       card.appendChild(simulation);
     }
   }
@@ -100,11 +103,18 @@
         if(s?.conditionalOccurrences){const count=s.conditionalOccurrences.labor_daily_break||0;body.appendChild(el('p','Przerwy: '+count+'. '+(value.billBreaks===false?'Koszt pokrywa firma; czas pozostaje w harmonogramie.':'Koszt według reguły cennika.')));}
         if(s?.dayGroups?.length>1){const last=s.dayGroups[s.dayGroups.length-1];body.appendChild(el('p','Ostatni dzień: '+(last.totalMinutes/60).toFixed(2)+' h łącznie.'));}
       }
-      body.appendChild(el('p','Wyjazdy montażowe: '+value.trips+'. Wspólny przejazd dla dostawy, wnoszenia i montażu. Etapy następują po sobie; dzień firmy: '+(Number.isFinite(value.dayMinutes)?(value.dayMinutes/60)+' h':'brak zapisanej długości')+'.'));
+      body.appendChild(el('p','Wyjazdy montażowe: '+(value.status==='BLOCKED'?'do ustalenia':value.trips)+'. Wspólny przejazd dla dostawy, wnoszenia i montażu. Etapy następują po sobie; dzień firmy: '+(Number.isFinite(value.dayMinutes)?(value.dayMinutes/60)+' h':'brak zapisanej długości')+'.'));
+      if(value.deliveryTrips!==undefined)body.appendChild(el('p','Kursy z meblami: '+value.deliveryTrips+(value.status==='READY'?' · dodatkowe przejazdy: '+(value.extraTravelMinutes/60).toFixed(2)+' h.':'.')));
+      if(value.completedMinutes>0){
+        const remaining=(value.workshop?.totalMinutes||0)+(value.assembly?.totalMinutes||0);
+        const hours=n=>(n/60).toFixed(2)+' h';
+        body.appendChild(el('p','Wykonano: '+hours(value.completedMinutes)+(value.status==='READY'?' · pozostało: '+hours(remaining)+' · łącznie: '+hours(remaining+value.completedMinutes):'')));
+      }
       if(value.services)body.appendChild(el('p','Zakres zapisany w harmonogramie: '+(Object.keys(serviceLabels).filter(key=>value.services[key]).map(key=>serviceLabels[key]).join(', ')||'wykonanie warsztatowe')+'.'));
       if(value.status!=='READY')body.appendChild(el('p','Harmonogram i koszty codzienne montażu są niekompletne. Uzupełnij aktualny czas trasy.'));
     }
     if(!draft)return;
+    if(draft.services?.delivery!==false)deliveryField(body,draft);
     const label=el('label','Dodatkowa trzecia osoba — godziny do nowej wyceny');
     const input=el('input');input.type='number';input.min='0';input.step='any';input.value=String(draft.helperHours||0);input.dataset.helperHours='true';label.appendChild(input);body.appendChild(label);
     const button=el('button','Zapisz godziny pomocnika','btn btn-primary');button.type='button';button.dataset.helperSave='true';button.hidden=true;body.appendChild(button);
@@ -119,6 +129,31 @@
       catch(_){notice.textContent='Nie potwierdzono zapisu. Zachowano wpisane godziny.';}
       finally{button.disabled=false;}
     });
+  }
+  function deliveryField(body,draft){
+    const store=FC.quoteOfferStore;
+    if(!store?.saveDelivery)return;
+    const label=el('label','Kursy z meblami do nowej wyceny');
+    const input=el('input');input.type='number';input.min='0';input.max='80';input.step='1';
+    const previous=store.deliveryTrips(draft);
+    input.value=previous??'';
+    input.placeholder='Puste · wg dni montażu';
+    const save=el('button','Zapisz kursy','btn btn-primary');save.type='button';save.hidden=true;
+    const status=el('p',previous!==null&&draft.delivery?.source==='simulation'?'Przyjęto z symulatora.':'');
+    let active=draft,stored=input.value;
+    input.oninput=()=>{save.hidden=input.value===stored;};
+    save.onclick=async()=>{
+      if(!input.reportValidity())return;
+      save.disabled=true;
+      try{
+        const result=await store.saveDelivery(active,input.value===''?null:Number(input.value),'manual');
+        if(!result)throw Error();
+        active=store.getCurrentDraft();stored=input.value;save.hidden=true;
+        status.textContent='Zapisano do nowej wyceny.';
+      }catch(_){status.textContent='Zapis niepotwierdzony. Zachowano wpisaną liczbę kursów.';}
+      finally{save.disabled=false;}
+    };
+    label.append(input);body.append(label,save,status);
   }
   FC.wycenaWorkPlanView={activities,schedule,servicesLauncher};
 })();

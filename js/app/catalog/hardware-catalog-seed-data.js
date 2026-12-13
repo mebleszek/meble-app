@@ -43,6 +43,13 @@
       note:'Cena brutto za kartusz 310 ml. Do wyceny przyjęto spoinę narożną 5 × 5 mm: 25 mb/kartusz według tabeli zużycia Mapei. https://www.castorama.pl/silikon-mapei-mapesil-ac-114-antracyt-310-ml/8022452010200_CAPL.prd',
     }),
     seed({
+      id:'hw_realization_cutout_silicone',manufacturer:'Mapei',symbol:'8022452010408',
+      name:'Silikon Mapei Mapesil AC 999 bezbarwny 310 ml',hardwareCategory:'Drobnica',
+      supplierId:'castorama',quoteBase:'purchaseGross',catalogPriceGross:52.48,purchasePriceGross:52.48,
+      priceUpdatedAt:'2026-12-13',priceSource:'Castorama',
+      note:'Cena startowa za 310 ml. Zużycie wg normy wycięcia w cenniku robocizny. Przygotowanie podłoża wg karty producenta. https://www.castorama.pl/silikon-mapei-mapesil-ac-999-bezbarwny-310-ml/8022452010408_CAPL.prd',
+    }),
+    seed({
       id:'hw_seed_blum_71b3550_173l6100',
       manufacturer:'Blum',
       symbol:'71B3550+173L6100',

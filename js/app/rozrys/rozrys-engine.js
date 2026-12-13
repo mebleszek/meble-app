@@ -273,7 +273,7 @@
       if(error && error.projectPcv)throw error;
       plan = null;
     }
-    if(plan && Array.isArray(plan.sheets) && plan.sheets.length) return plan;
+    if(plan?.noSyncFallback||plan?.cancelled||plan && Array.isArray(plan.sheets) && plan.sheets.length) return plan;
     const fallback = typeof cfg.computePlan === 'function' ? cfg.computePlan(state, parts) : { sheets:[] };
     if(!fallback.meta) fallback.meta = buildPlanMetaFromState(state);
     if(plan && plan.note && !fallback.note) fallback.note = plan.note;

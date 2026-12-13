@@ -460,6 +460,7 @@
       ...(Object.hasOwn(src,'unitPriceSource')?{unitPriceSource:src.unitPriceSource==='fuel'?'fuel':'manual'}:{}),
       ...(Object.hasOwn(src,'supplierCutPurchaseGross')?{supplierCutPurchaseGross:src.supplierCutPurchaseGross===''?'':Math.max(0,num(src.supplierCutPurchaseGross,0))}:{}),
       ...(Object.hasOwn(src,'supplierCutPurchaseVat')?{supplierCutPurchaseVat:src.supplierCutPurchaseVat===''?'':Math.max(0,Math.min(100,num(src.supplierCutPurchaseVat,23)))}:{}),
+      ...(num(src.cartridgeCoverageM,0)>0?{cartridgeCoverageM:num(src.cartridgeCoverageM,0)}:{}),
       usage:normalizeMode(src.usage, USAGE_TYPES, 'universal'),
       rateKey:isHourly ? (rateKey || rateType) : rateKey,
       rateCode:isHourly ? (rateKey || rateType) : rateKey,
@@ -647,7 +648,8 @@
     return company?.fuelPricePerKm ? Math.max(0,num(company.fuelPricePerKm(company.read()),0)) : 0;
   }
   function ruleParameters(row){
-    const defaults={labor_carrying_cabinet:{minimumLevels:1,liftLevels:2},labor_carrying_disassembly:{disassemblyWeightKg:45},labor_daily_break:{breakAfterHours:4,workdayHours:8}};
+    const defaults={labor_carrying_cabinet:{minimumLevels:1,liftLevels:2},labor_carrying_disassembly:{disassemblyWeightKg:45},labor_daily_break:{breakAfterHours:4,workdayHours:8},
+      realization_silicone:{cartridgeCoverageM:25},realization_cutout_seal:{cartridgeCoverageM:25/3}};
     return Object.fromEntries(Object.entries(defaults[row?.id]||{}).map(([key,value])=>[key,row[key]==null?value:Math.max(0,num(row[key],value))]));
   }
   // Factory automation is anchored to approved program IDs, never to editable fields.

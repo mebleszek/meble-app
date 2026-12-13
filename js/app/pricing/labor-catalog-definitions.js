@@ -290,6 +290,7 @@
     realization('appliance_cut','Wycięcie pod zlew lub płytę u klienta','szt.',30,'assembly','Blaty'),
     realization('sink','Osadzenie i uszczelnienie zlewu','szt.',60,'assembly','Blaty'),
     realization('silicone','Silikonowanie wykończeniowe','mb',15,'assembly','Odbiór montażu'),
+    realization('cutout_seal','Zabezpieczenie surowej krawędzi wycięcia w blacie','mb',5,'assembly','Blaty'),
     realization('cleanup','Sprzątanie końcowe','pomieszczenie',30,'assembly','Odbiór montażu'),
     realization('handover','Odbiór zabudowy z klientem','odbiór',15,'assembly','Odbiór montażu'),
     realization('panel_glue_prep','Przygotowanie panelu do wklejenia','szt.',15,'assembly','Panele'),
