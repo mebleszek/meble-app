@@ -70,7 +70,7 @@
     purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,estimated:boolean,
       sku:string,unit:string,quantity:positive,importedLots:list(shape({quantity:positive,gross:nonnegative,vat:nonnegative,number:string},['quantity','gross','vat','number'])),
       catalogId:id,stockIds:list(id),stockLots:list(shape({id,quantity:positive,economic:nonnegative,estimated:boolean},['id','quantity','economic','estimated'])),
-      stockSuggestion:shape({order:nonnegative,packMm:positive,packs:integer},['order','packMm','packs']),
+      stockSuggestion:shape({order:nonnegative,packMm:positive,packs:integer,cutsMm:list(positive)},['order','packMm','packs']),
       ...fields('plan planEconomic actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
     invoices:list(shape({id,name:string,rows:list(id),...fields('gross vat deduction',decimal)},['id','name','rows','gross','vat','deduction'])),
     sales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),

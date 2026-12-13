@@ -6,6 +6,7 @@ const vm=require('node:vm');
 module.exports=function testOwnerFinance(){
   const window={FC:{}};
   vm.runInNewContext(fs.readFileSync('js/app/settings/company-finance.js','utf8'),{window});
+  vm.runInNewContext(fs.readFileSync('js/app/settings/company-capacity.js','utf8'),{window});
   const f=window.FC.companyFinance;
   const team=f.options(2026).workers;
   assert.deepEqual(Array.from(team,w=>[w.name,w.fte,w.netHourly]),[['Monter','100','33'],['Pomocnik','100','29']]);
@@ -261,6 +262,19 @@ module.exports=function testOwnerFinance(){
   const lengthPlan=stock.planLengths({catalogId:'aluminium',kind:'strip',required:[1100,1100,1100],purchaseLength:2000,rows:[oldSegment]});
   assert.equal(lengthPlan.count,3);assert.equal(lengthPlan.purchaseLength,6000);
   assert.equal(Array.from(lengthPlan.remnants).join(','),'900,900,900');assert.equal(oldSegment.qty,2);
+  const led={...buyer.purchases[0],catalogId:'profile',name:'LED',sku:'P2',quantity:6,unit:'mb',plan:73.80,
+    stockSuggestion:{order:4,packs:2,packMm:2000,cutsMm:[1100,1100,1100]}};
+  const piece={...oldSegment,material:'profile',stockType:'led',qty:1};
+  assert.throws(()=>stock.prepareUse(piece,led,0.9),/nie pasuje/);
+  const ledLot=stock.prepareUse({...piece,width:1200},led,1.1);
+  assert.equal(ledLot.remaining,100);
+  const withStock={...buyer,purchases:[{...led,stockLots:[ledLot.lot]}]};
+  near(f.result(withStock).materials,60);near(f.result(withStock,true).materials,40);
+  const orderLed=quantity=>JSON.stringify({schema:'meble-invoices-1',invoices:[{...document,lines:[
+    {id:'led',sku:'P2',name:'LED',quantity,unit:'mb',gross:49.20,vat:23,assignments:[{jobId:buyer.id,purchaseId:'p1',quantity}]}]}]});
+  const afterLed=store.prepareInvoiceImport({jobs:[withStock]},orderLed(4)).jobs[0];
+  near(f.result(afterLed,true).materials,40);assert.equal(f.result(afterLed,true).plannedPurchases,0);
+  assert.throws(()=>store.prepareInvoiceImport({jobs:[withStock]},orderLed(4.5)),/rozchodzie LED/);
   const half={id:'half',material:'white',stockType:'sheet',origin:'charged',width:2800,height:1035,qty:1};
   stock.saveAll({sheets:[half,oldSegment]});
   const plannedSheet={...buyer.purchases[0],catalogId:'white',quantity:0.5,plan:123};
@@ -279,7 +293,10 @@ module.exports=function testOwnerFinance(){
   planWithCrew.frozen=true;
   planWithCrew.days=[{date:'2026-12-10',people:2,hours:8}];
   const performed=f.result(planWithCrew,true);
-  near(performed.external,400);
+  near(performed.external,400);near(performed.siteHours,16);near(performed.helperHours,2);
+  assert.equal(f.result({...afterLed,labor:''},true).purchasesComplete,true);
+  assert.equal(f.result({...job,actualGross:'',gross:''},true).revenueMeasured,false);
+  assert.equal(f.result({...job,actualGross:0},true).revenueMeasured,true);
   near(f.monthSummary([planWithCrew],month).profit,20000-100-400-18000);
   assert.equal(f.result({...planWithCrew,actualHelper:'0'},true).external,320);
   const stages={...job,crew:2,workshop:10,assembly:8,labor:40,shared:20,helper:0,days:[],actualWorkshop:'',
@@ -315,7 +332,11 @@ module.exports=function testOwnerFinance(){
   const crew=[person,person],placed=[{workshop:8,assembly:4,net:2500,purchases:1000},{workshop:24,assembly:0,net:5000,purchases:2000}];
   const base=f.simulateCapacity({workers:crew,jobs:placed,days:2,machineHours:8});
   const parallel=f.simulateCapacity({workers:[...crew,{...person,assembly:false}],jobs:placed,days:2,machineHours:8,stations:2});
-  assert.equal(base.finished,1);assert.equal(parallel.finished,2);assert.equal(parallel.daysWithOverlap,1);
+  assert.equal(base.finished,1);
+  // Day 2 starts with 4 h of installation. Only the third person can produce then.
+  assert.equal(parallel.finished,1);near(parallel.workshop,28);assert.equal(parallel.daysWithOverlap,1);
+  const twoStations=f.simulateCapacity({workers:[...crew,...crew],jobs:placed,days:2,machineHours:8,stations:2});
+  assert.equal(twoStations.finished,2);near(twoStations.workshop,32);assert.equal(twoStations.daysWithOverlap,1);
   assert.equal(f.simulateCapacity({workers:[person],jobs:placed.slice(0,1),days:20}).revenue,0);
   assert.equal(f.simulateCapacity({workers:crew,jobs:[],days:20}).revenue,0);
   const simultaneous={workers:Array.from({length:4},()=>({...person,hours:8})),
@@ -323,5 +344,12 @@ module.exports=function testOwnerFinance(){
   assert.equal(f.simulateCapacity(simultaneous).finished,1);
   assert.equal(f.simulateCapacity({...simultaneous,assemblyTeams:2}).finished,2);
   assert.equal(f.simulateCapacity({...simultaneous,assemblyTeams:0}).revenue,0);
+  const oneSite={...simultaneous,assemblyTeams:2,jobs:[{...simultaneous.jobs[0],assembly:16}]};
+  const singleDay=f.simulateCapacity(oneSite);
+  near(singleDay.mounting,8);assert.equal(singleDay.finished,0);assert.equal(singleDay.revenue,0);
+  assert.equal(f.simulateCapacity({...oneSite,days:2,workers:oneSite.workers.map(w=>({...w,hours:16}))}).finished,1);
+  assert.equal(f.simulateCapacity({...simultaneous,workers:simultaneous.workers.map(w=>({...w,hours:4})),assemblyTeams:2}).finished,0);
+  assert.equal(f.simulateCapacity({...simultaneous,jobs:simultaneous.jobs.map(j=>({...j,availableDay:1}))}).finished,0);
+  assert.throws(()=>f.simulateCapacity({...simultaneous,days:99}),/CAPACITY/);
   console.log('Owner finance: calendar, capacity, gross rates, mixed VAT, incomplete inputs, frozen plan and actual dated crew days OK');
 };

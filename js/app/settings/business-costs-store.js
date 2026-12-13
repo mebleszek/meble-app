@@ -326,12 +326,17 @@
         targets.add(target);totalQty+=allocation.quantity;
         if(totalQty>row.quantity+1e-9)invalid('Przypisana ilość przekracza pozycję faktury: '+row.name+'.');
         const assigned=[...(purchase.importedLots||[]),...(purchase.stockLots||[])].reduce((sum,lot)=>sum+lot.quantity,0)+allocation.quantity;
+        if(purchase.stockSuggestion?.cutsMm?.length&&purchase.stockLots?.length){
+          const remaining=FC.magazyn.remainingLengthOrder(purchase);
+          const billed=(purchase.importedLots||[]).reduce((sum,lot)=>sum+lot.quantity,0);
+          if(billed+allocation.quantity>remaining+1e-9)invalid('Faktura przekracza zapotrzebowanie po rozchodzie LED: '+purchase.name+'.');
+        }
         if(assigned>purchase.quantity+1e-9)invalid('Przypisana ilość przekracza plan zakupu: '+purchase.name+'.');
         const totalCents=Math.round(Math.min(1,totalQty/row.quantity)*Math.round(row.gross*100));
         (purchase.importedLots??=[]).push({quantity:allocation.quantity,gross:(totalCents-cents)/100,vat:row.vat,number:doc.number});
         cents=totalCents;
       }
-      if(touched.has(doc.key))balance.push({number:doc.number,name:row.name,unit:row.unit,...invoiceRemainder(row)});
+      if(touched.has(doc.key))balance.push({supplier:doc.supplier,date:doc.date,number:doc.number,name:row.name,unit:row.unit,...invoiceRemainder(row)});
     }
     return {jobs,invoiceRegister:[...current.values()],balance};
   }

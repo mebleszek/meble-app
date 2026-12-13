@@ -339,7 +339,7 @@
     const costs=FC.businessCosts?.read(), finance=FC.companyFinance;
     let financeBasis=src.financeBasis?clone(src.financeBasis):null;
     if(!financeBasis && !src.id && !src.meta?.storageSchema && costs && finance){
-      const config=costs.finance||finance.options(), rates=finance.calculate(costs);
+      const initial=costs.finance||finance.options(), config=finance.staffForMonth?.(initial)||initial, rates=finance.calculate(costs);
       financeBasis={labor:rates.labor??'',shared:rates.shared??'',crew:config.crew,
         vat:config.vat,buyVat:config.buyVat??'',deduction:config.deduction??'',planning:finance.planningRates(costs)};
     }

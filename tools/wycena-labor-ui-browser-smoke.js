@@ -7,7 +7,7 @@ const http=require('node:http');
 const css=fs.readdirSync(path.join(root,'css')).filter(name=>name.endsWith('.css')).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
 const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics',
  'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion','wycena/wycena-tab-editor',
- 'settings/company-profile-store','settings/business-costs-store','settings/company-finance','material/magazyn','ui/data-settings-dom','ui/company-finance-view','ui/finance-jobs-view','ui/data-settings-business-costs-view','ui/data-settings-company-view'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+ 'settings/company-profile-store','settings/business-costs-store','settings/company-finance','settings/company-capacity','material/magazyn','ui/data-settings-dom','ui/company-finance-view','ui/finance-jobs-view','ui/data-settings-business-costs-view','ui/data-settings-company-view'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
 async function checkInvoicePreview(){
   const FC=window.FC, host=document.getElementById('component');
   host.replaceChildren();
@@ -31,6 +31,7 @@ async function checkInvoicePreview(){
   button('Sprawdź i pokaż podgląd').click();
   for(let i=0;i<100&&!button('Zastosuj do roboczego rozliczenia');i++)await new Promise(resolve=>setTimeout(resolve,10));
   if(!host.textContent.includes('Nieprzypisane 1 ark.')||data.invoiceRegister)throw Error('Missing local preview or premature write');
+  if(!host.textContent.includes('1 ark. z 2 ark. w planie'))throw Error('Missing allocation details before invoice confirmation');
   button('Zastosuj do roboczego rozliczenia').click();
   const result=FC.companyFinance.result(data.jobs[0],true);
   if(Math.abs(result.materials-160)>0.001||result.plannedPurchases!==1||result.actualPurchases!==1)
@@ -41,6 +42,12 @@ async function checkInvoicePreview(){
   button('Dodaj rozchód do zapisu').click();
   if(stock.sheets[0].qty!==1||data.pendingStock?.length!==1||Math.abs(FC.companyFinance.result(data.jobs[0],true).materials-60)>0.001)
     throw Error('Stock must wait for Save and replace only the allocated purchase');
+  if(!host.textContent.includes('magazyn + faktury i wpisy'))throw Error('Missing combined invoice and stock source');
+  data.jobs[0].closed='2026-03-20';data.jobs[0].actualHelper='2';
+  data.finance.months=[{period:'2026-03',payroll:100,overhead:200,paidHours:100,productiveHours:60,complete:true}];
+  draw();
+  if(!host.textContent.includes('60.0%')||!host.textContent.includes('Co zmieniło wynik względem planu')||
+    !host.textContent.includes('Pomoc dorywcza · zmierzony czas'))throw Error('Missing execution and capacity breakdown');
   FC.magazyn.applyUsage(data.pendingStock,data.pendingReceipts);
   if(stock.sheets.find(row=>row.id==='stock-board').qty!==0||stock.sheets[0].unitEconomic!==60)
     throw Error('Confirmed warehouse receipt and issue did not post together');
@@ -60,12 +67,23 @@ async function checkEquipmentAndCapacity(){
   assert(host.textContent.includes('350,00'),'Equipment reserve and servicing appear together');
   [...host.querySelectorAll('button')].find(button=>button.textContent==='Zapisz').click();
   assert(FC.businessCosts.read().equipment.some(row=>row.owned&&String(row.renewGross)==='44280'),'The equipment budget is saved');
+  FC.businessCosts.write({...FC.businessCosts.read(),finance:FC.companyFinance.options(2026)});
   const before=localStorage.getItem('fc_business_costs_v1');
   FC.financeView.renderCapacity(host);
   field(host,'Użyj ręcznego scenariusza zamówień').click();
   update('Liczba robót','0');update('Warsztat jednej roboty (osobogodziny)','8');update('Montaż jednej roboty (godziny ekipy)','4');
   update('Przychód netto jednej roboty (zł)','2500');update('Materiały i bezpośrednie zakupy jednej roboty (zł)','1000');
   assert(host.textContent.includes('Roboty ukończone / w kolejce  0 / 0'),'No orders, no sales');
+  update('Liczba robót','2');update('Warsztat jednej roboty (osobogodziny)','0');
+  update('Montaż jednej roboty (godziny ekipy)','8');update('Dni pracy w porównywanym miesiącu','1');
+  update('Równoległe ekipy montażowe w wariancie','2');update('Dodatkowe osoby','2');
+  const role=[...host.querySelectorAll('fieldset')].find(x=>x.querySelector('legend')?.textContent==='Zadania nowych osób');
+  field(role,'Montaż').click();
+  assert(host.textContent.includes('Zmiana liczby ukończonych robót  0'),'At 80 percent the new team cannot finish 8 h yet');
+  update('Wydajność nowej osoby (%)','100');
+  assert(host.textContent.includes('Zmiana liczby ukończonych robót  1'),'Second team serves separate orders');
+  update('Montaż jednej roboty (godziny ekipy)','16');
+  assert(host.textContent.includes('Zmiana liczby ukończonych robót  0'),'Two teams cannot both finish the same installation');
   assert(localStorage.getItem('fc_business_costs_v1')===before,'Simulation is read-only');
   FC.dataSettingsCompanyView.renderVehicles(host);
   assert(host.textContent.includes('1,375')&&host.textContent.includes('1,68'),'Show full precision default vehicle budgets');

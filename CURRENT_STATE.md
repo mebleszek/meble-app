@@ -1,5 +1,15 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 14.12.2026 — kontrola raportu 01–39 po #230–237
+
+Mapa wcześniejszych zmian pozostaje poniżej. Kontrola objęła kod i scenariusze na danych testowych. Poprawki dotyczą punktów 01, 09–12, 37, 38, 38A i 39.
+
+- Nowe wyceny uwzględniają skład z miesiąca wyceny. Eksport zakupów przyjętej oferty działa także przed uzupełnieniem finansów. Podgląd importu pokazuje przydziały, dostawcę i datę. Rozliczenie rozróżnia magazyn i faktury.
+- Po potwierdzeniu rozchodu LED przeliczane są pozostałe pełne jednostki handlowe na podstawie zapisanych odcinków. Starsze oferty bez odcinków zachowują poprzednie dane. Szczegóły w docs/agents/PRICING.md.
+- Statystyki rozbijają zmianę względem planu dla porównywalnych zleceń, oddzielają godziny pomocnika, pokazują kompletność danych i wykorzystanie czasu pełnych zamkniętych miesięcy. Każdy z 17 kafli ustawień ma ikonę oraz opis pomocy.
+- Symulator korzysta ze wspólnej osi czasu. Dwie ekipy mogą montować dwa zlecenia równocześnie. Jedno miejsce montażu obsługuje jedna ekipa naraz. Po zakończeniu produkcji montaż zaczyna się najwcześniej następnego dnia. Zmiany dostępności, wydajności i ról w scenariuszu pozostają w podglądzie.
+- Regresje obejmują testy wyceny, obliczeń firmy, importu, kontraktu danych i składników interfejsu w Chrome na Windows w dwóch szerokościach. Bez Firebase LIVE i danych inwestorów. Parametry rzeczywistego auta, gilzy i ceny właściciela wymagają sprawdzenia na miejscu. Bez automatycznej zmiany dawnych norm, korekt przyjętych dostaw lub cen historycznych.
+
 ## 13.12.2026 — jednostki zakupowe LED i godziny miesiąca
 
 WYCENA bierze fizyczne odcinki z korpusów i paneli. Dla znanych produktów porównuje rolki 5 m i profile 2 m z odcinkami w MAGAZYNIE. Trzy odcinki po 110 cm wymagają trzech dwumetrowych profili. Dwa odpady po 90 cm nie zastępują żadnego z wymaganych odcinków. Potwierdzenie rozchodu nadal odbywa się w rozliczeniu. Oferta zachowuje cenę klienta z cennika oraz odrębny plan zakupów i sugestię z magazynu.

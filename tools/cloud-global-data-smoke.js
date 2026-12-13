@@ -28,6 +28,11 @@ function model(){return {
 const tests=[],test=(n,f)=>tests.push([n,f]),code=c=>e=>e.code===c;
 test('All 14 domains roundtrip exactly; stable identities, order, references and hashes survive',async()=>{
  const r=runtime(),c=r.FC.globalDataContract,m=model();
+ m.businessCosts.jobs=[{id:'job-led',investorId:'buyer',rooms:['r1'],sales:[],days:[],purchases:[
+  {name:'LED',kind:'material',plan:60,actual:'',vat:23,deduction:100,quantity:6,unit:'mb',catalogId:'profile',
+    stockSuggestion:{order:4,packs:2,packMm:2000,cutsMm:[1100,1100,1100]},
+    stockLots:[{id:'old',quantity:1.1,economic:0,estimated:false}]}
+ ]}];
  m.businessCosts.rows.push({id:'cost2',name:'Synthetic electricity budget',amountGrossBudget:'210'});
  r.load('js/app/cabinet/studio-furniture-parametric.js');
  const desk=m.programDefaults.studioFurniture[0],interior=r.FC.studioParametric.defaultInterior(2,2);

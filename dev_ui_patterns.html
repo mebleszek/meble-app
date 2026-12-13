@@ -122,6 +122,11 @@
           </div>
           <p>Do wejścia w testy, smoke testów i diagnostyki. Kolba kojarzy się z kontrolowanym testem, a ptaszek z wynikiem OK.</p>
         </article>
+        <article class="icon-pattern-card" data-icon-pattern="finance-settings">
+          <h3>Pracownicy, statystyki i kopie</h3>
+          <div class="icon-pattern-preview" id="settingsIconSamples"></div>
+          <p>Kontury z rejestru ikon aplikacji. Każdy kafelek ustawień ma własną ikonę i pomoc.</p>
+        </article>
         <article class="icon-pattern-card" data-icon-pattern="rozrys-info-trigger">
           <h3>Znak zapytania / pomoc</h3>
           <div class="icon-pattern-preview">
@@ -416,6 +421,12 @@
   </main>
   <script src="js/app/cabinet/oven-module.js?v=20261201_cabinet_patterns_v1"></script>
   <script src="js/app/cabinet/cabinet-fronts.js?v=20261208_hexa_uz819_v1"></script>
+  <script src="js/app/ui/app-icons.js?v=AUDYT39-1"></script>
+  <script>
+    for (const name of ['people','chart','databaseBackup']) {
+      document.getElementById('settingsIconSamples').appendChild(window.FC.appIcons.create(name,'app-icon-svg'));
+    }
+  </script>
   <script src="js/app/cabinet/cabinet-handles.js?v=20261211_wnetrza_ar_v1"></script>
   <script src="js/app/cabinet/cabinet-appearance.js?v=20261208_hexa_uz819_v1"></script>
   <script src="js/app/ui/cabinet-appearance-svg.js?v=20261211_wnetrza_ar_v1"></script>
