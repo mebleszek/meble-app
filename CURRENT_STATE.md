@@ -8,6 +8,8 @@ Zamknięcie miesiąca ma opcjonalne rzeczywiste dni, płatne i produktywne godzi
 
 Demontaż i wynoszenie starych mebli można dodać ręcznie w WYCENIE. Wpisana liczba godzin ekipy korzysta z jej stawki montażowej. Żadna norma automatyczna nie dopisuje pozycji.
 
+W pomiarze WYCENY na tej samej syntetycznej próbce 20 szafek w trzech pomieszczeniach mediana trzech mierzonych przebiegów MAX wyniosła 20,95 s przed pakietem i 21,07 s po zmianach. Każdy pomiar poprzedziło jedno uruchomienie. Próba obliczeń nie obejmowała sieci ani pracy przeglądarkowego Workera.
+
 Mapa wdrożenia ustaleń z raportu 01–39:
 
 - 01–09: pracownicy, stawki, cięcie, zakupy usług, pomiar, rabaty, ceny materiałów, auta i kalendarz kosztów. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#234](https://github.com/mebleszek/meble-app/pull/234), [#235](https://github.com/mebleszek/meble-app/pull/235).
