@@ -219,6 +219,40 @@
     return rows.filter(row=>!row.effectiveFrom).map(row=>revisions.get(row.id)||row);
   }
 
+  function invoiceRemainder(row){
+    if(row.receipt)return {quantity:0,gross:0};
+    const assigned=row.assignments.reduce((sum,entry)=>sum+entry.quantity,0);
+    const totalCents=Math.round(row.gross*100);
+    return {quantity:Math.max(0,Number((row.quantity-assigned).toFixed(9))),
+      gross:(totalCents-Math.round(Math.min(1,assigned/row.quantity)*totalCents))/100};
+  }
+
+  function invoiceCatalogChange(doc,row,catalog=FC.catalogStore){
+    if(!row?.sku||!(row.quantity>0)||!catalog)return null;
+    const normalize=value=>String(value||'').trim().normalize('NFKC').toLowerCase();
+    const same=(a,b)=>normalize(a)===normalize(b);
+    const unit=value=>({sheet:'ark',piece:'szt','m²':'m2'})[normalize(value)]||normalize(value).replace(/\.$/,'');
+    const materials=catalog.getSheetMaterials().filter(item=>same(item.symbol,row.sku)&&unit(item.priceUnit)===unit(row.unit));
+    const accessories=catalog.getAccessories().filter(item=>same(item.symbol,row.sku)&&unit(item.hardwareUnit)===unit(row.unit));
+    if(materials.length+accessories.length!==1)return null;
+    const price=row.gross/row.quantity,userEdit={starterPrice:false,priceUserEditedAt:new Date().toISOString()};
+    if(materials.length){
+      const before=materials[0];
+      return {kind:'materials',before,price,previous:before.purchasePrice,
+        after:{...before,...userEdit,purchasePrice:price,purchaseVat:row.vat,purchaseEstimated:false}};
+    }
+    const before=accessories[0];
+    const supplier=catalog.getHardwareSuppliers().filter(s=>same(s.name,doc.supplier)||same(s.id,doc.supplier));
+    const source=before.supplierPrices?.find(p=>p.supplierId===supplier[0]?.id&&p.useForQuote);
+    const discount=1-Number(before.supplierDiscountPercent||0)/100;
+    if(supplier.length!==1||!source||!(price>0)||!(discount>0)||Number(before.vatRate)!==row.vat)return null;
+    const gross=price/discount,net=gross/(1+row.vat/100);
+    const supplierPrices=before.supplierPrices.map(p=>p===source?{...p,catalogPriceGross:gross,catalogPriceNet:net,
+      enteredPriceType:'gross',priceDate:doc.date}:p);
+    return {kind:'accessories',before,price,previous:before.purchasePriceGross,
+      after:{...before,...userEdit,supplierPrices,purchaseEstimated:false}};
+  }
+
   // This is a local exchange format. Recalculate amounts from document
   // line totals and quantities before any call to the existing global writer.
   function prepareInvoiceImport(draft,json,allowCorrections=false){
@@ -261,6 +295,14 @@
       lines.sort((a,b)=>a.id.localeCompare(b.id));
       const doc={key:docKey,supplier,number,date,lines};
       const before=initial.get(docKey);
+      for(const saved of before?.lines||[]){
+        if(!saved.receipt)continue;
+        const row=lines.find(item=>item.id===saved.id);
+        const {receipt,...original}=saved;
+        if(JSON.stringify(row)!==JSON.stringify(original))
+          invalid('Pozycja została przyjęta na magazyn. Rozlicz jej korektę osobno: '+saved.name+'.');
+        row.receipt=receipt;
+      }
       if(before&&JSON.stringify(before)===JSON.stringify(doc))continue;
       if(before&&!allowCorrections)invalid('Dokument '+number+' już wpisano. Potwierdź wymianę dokumentu w podglądzie korekty.');
       current.set(docKey,doc);
@@ -288,8 +330,7 @@
         (purchase.importedLots??=[]).push({quantity:allocation.quantity,gross:(totalCents-cents)/100,vat:row.vat,number:doc.number});
         cents=totalCents;
       }
-      if(touched.has(doc.key))balance.push({number:doc.number,name:row.name,quantity:Math.max(0,row.quantity-totalQty),unit:row.unit,
-        gross:(Math.round(row.gross*100)-cents)/100});
+      if(touched.has(doc.key))balance.push({number:doc.number,name:row.name,unit:row.unit,...invoiceRemainder(row)});
     }
     return {jobs,invoiceRegister:[...current.values()],balance};
   }
@@ -328,7 +369,7 @@
     write,
     reset,
     createBlankRow,
-    currentMonth,rowsForMonth,prepareInvoiceImport,monthlyTotals,costAmounts,newEquipment,equipmentItems,equipmentAmounts,consumableMonths,
+    currentMonth,rowsForMonth,prepareInvoiceImport,invoiceRemainder,invoiceCatalogChange,monthlyTotals,costAmounts,newEquipment,equipmentItems,equipmentAmounts,consumableMonths,
     buildSummary,
     formatMoney
   };

@@ -44,11 +44,19 @@
       confirm.prepend(check);box.append(confirm);
       const cutout=node('fieldset',{class:'studio-grid'});
       cutout.append(node('legend',{},'Rzeczywiste wycięcie do zabezpieczenia krawędzi'));
-      field(cutout,'Szerokość wycięcia',prefix+'cutWidth',saved?.cutout?.width??'',1);
-      field(cutout,'Głębokość wycięcia',prefix+'cutDepth',saved?.cutout?.depth??'',1);
+      const cutInputs=[
+        field(cutout,'Szerokość wycięcia',prefix+'cutWidth',saved?.cutout?.width??'',1),
+        field(cutout,'Głębokość wycięcia',prefix+'cutDepth',saved?.cutout?.depth??'',1),
+      ];
+      for(const input of cutInputs)input.required=false;
       box.append(cutout);parent.append(box);
-      const syncCutout=()=>{cutout.hidden=!check.checked;};
-      check.addEventListener('change',syncCutout);syncCutout();
+      const syncCutout=()=>{
+        cutout.hidden=!check.checked||!picker.value;
+        cutout.disabled=cutout.hidden;
+      };
+      check.addEventListener('change',syncCutout);
+      picker.addEventListener('change',syncCutout);
+      syncCutout();
     }
   }
 

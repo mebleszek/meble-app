@@ -232,9 +232,29 @@ module.exports=function testOwnerFinance(){
   near(f.result(store.prepareInvoiceImport(accepted,importFile(),true).jobs[0],true).materials,200);
   window.FC.storage={getJSON:(_key,fallback)=>saved.has('stock')?JSON.parse(saved.get('stock')):fallback,
     setJSON:(_key,state)=>{saved.set('stock',JSON.stringify(state));return true;}};
-  window.FC.catalogSelectors={materialFormat:()=>({width:2800,height:2070})};
+  window.FC.catalogSelectors={materialFormat:()=>({width:2800,height:2070}),
+    getSheetMaterials:()=>[{id:'white',name:'Płyta testowa',materialType:'laminat',thicknessMm:18}]};
   vm.runInNewContext(fs.readFileSync('js/app/material/magazyn.js','utf8'),{window});
   const stock=window.FC.magazyn;
+  const invoice=accepted.invoiceRegister[0],invoiceRow=invoice.lines[0];
+  const material={id:'white',symbol:invoiceRow.sku,priceUnit:'sheet',purchasePrice:100,price:160,markupPercent:33,pricingMode:'manual'};
+  const catalog={getSheetMaterials:()=>[material],getAccessories:()=>[]};
+  const priceChange=store.invoiceCatalogChange(invoice,invoiceRow,catalog);
+  assert.equal(priceChange.kind,'materials');near(priceChange.after.purchasePrice,73.8);
+  assert.equal(priceChange.after.price,160);assert.equal(priceChange.after.markupPercent,33);
+  assert.equal(material.purchasePrice,100);
+  assert.equal(store.invoiceCatalogChange(invoice,{...invoiceRow,unit:'mb'},catalog),null);
+  const incoming=stock.prepareReceipt(invoice,invoiceRow,{kind:'sheet',material:'white',width:2800,height:2070},100);
+  assert.equal(incoming.receipt.quantity,1);near(incoming.receipt.economic,60);
+  assert.equal(stock.getAll().sheets.length,0);
+  invoiceRow.receipt=incoming.receipt;
+  stock.applyUsage([], [incoming.stock]);
+  assert.equal(stock.getAll().sheets[0].id,incoming.receipt.stockId);
+  near(stock.getAll().sheets[0].unitEconomic,60);
+  assert.throws(()=>stock.applyUsage([], [incoming.stock]),/już w magazynie/);
+  assert.throws(()=>store.prepareInvoiceImport(accepted,importFile(),true),/przyjęta na magazyn/);
+  document.lines[0].gross=invoiceRow.gross;
+  assert.equal(store.prepareInvoiceImport(accepted,importFile()).balance[0].quantity,0);
   const oldSegment={id:'a',material:'aluminium',stockType:'strip',origin:'charged',width:900,height:1,qty:2};
   const lengthPlan=stock.planLengths({catalogId:'aluminium',kind:'strip',required:[1100,1100,1100],purchaseLength:2000,rows:[oldSegment]});
   assert.equal(lengthPlan.count,3);assert.equal(lengthPlan.purchaseLength,6000);
@@ -268,6 +288,11 @@ module.exports=function testOwnerFinance(){
   near(f.result(stages,true).assembly,18);
   assert.equal(f.result(stages,true).stagesMeasured,2);
   near(f.result({...stages,actualWorkshop:6},true).workshop,6);
+  const stageJob={...stages,stages:[{kind:'other',name:'Dopasowanie przy oknie',group:'workshop',hours:0,
+    actual:2,actualPeople:2,actualCost:150,external:true}]};
+  near(f.result(stageJob,true).workshop,14);
+  near(f.result(stageJob,true).external,150);
+  near(f.result(stageJob,true).shared,f.result(stageJob).shared);
   assert.ok(priced.profit!==performed.profit);
   const inventory=store.equipmentItems({});
   assert.equal(inventory.length,74);assert.ok(inventory.every(row=>!row.owned&&row.renewGross===''));
@@ -291,5 +316,10 @@ module.exports=function testOwnerFinance(){
   assert.equal(base.finished,1);assert.equal(parallel.finished,2);assert.equal(parallel.daysWithOverlap,1);
   assert.equal(f.simulateCapacity({workers:[person],jobs:placed.slice(0,1),days:20}).revenue,0);
   assert.equal(f.simulateCapacity({workers:crew,jobs:[],days:20}).revenue,0);
+  const simultaneous={workers:Array.from({length:4},()=>({...person,hours:8})),
+    jobs:Array.from({length:2},()=>({workshop:0,assembly:8,net:2500,purchases:1000})),days:1};
+  assert.equal(f.simulateCapacity(simultaneous).finished,1);
+  assert.equal(f.simulateCapacity({...simultaneous,assemblyTeams:2}).finished,2);
+  assert.equal(f.simulateCapacity({...simultaneous,assemblyTeams:0}).revenue,0);
   console.log('Owner finance: calendar, capacity, gross rates, mixed VAT, incomplete inputs, frozen plan and actual dated crew days OK');
 };

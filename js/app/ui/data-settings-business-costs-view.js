@@ -176,9 +176,9 @@
           const save=()=>{
             if(JSON.stringify(FC.businessCosts.read())!==source) throw Error('Koszty zmieniły się podczas edycji. Otwórz ponownie aktualne dane.');
             FC.financeJobsView.checkNew(draft,JSON.parse(source));
-            if(draft.pendingStock?.length){
+            if(draft.pendingStock?.length||draft.pendingReceipts?.length){
               if(!FC.applicationWrite||!FC.magazyn?.applyUsage)throw Error('Nie można potwierdzić wspólnego zapisu magazynu i rozliczenia.');
-              FC.magazyn.applyUsage(draft.pendingStock);
+              FC.magazyn.applyUsage(draft.pendingStock||[],draft.pendingReceipts||[]);
             }
             if(!FC.businessCosts.write(draft)) throw Error('Nie potwierdzono zapisu.');
             return true;

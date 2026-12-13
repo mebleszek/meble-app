@@ -433,10 +433,17 @@
       const hourly=shop?basis.workshopHourly??labor*size:basis.assemblyHourly??labor*size;
       const outside=shop?basis.workshopExternalHourly??0:basis.assemblyExternalHourly??0;
       const measured=has(row.actual), span=measured?get(row.actual,'czas etapu'):row.hours;
+      const people=measured&&has(row.actualPeople)?get(row.actualPeople,'skład ekipy etapu'):size;
+      const cost=measured&&has(row.actualCost)?get(row.actualCost,'koszt wykonania etapu'):null;
       if(measured)stagesMeasured++;
       if(!groupMeasured&&measured)add(-row.hours,size,internal,hourly,outside,'koszt planowanego etapu');
-      if(groupMeasured||measured)add(span,size,internal,hourly,outside,'koszt etapu');
-      if(shop)workshop+=groupMeasured?span*size:measured?(span-row.hours)*size:0;
+      if(groupMeasured||measured){
+        const allExternal=measured&&row.external===true&&cost!==null;
+        const included=allExternal?0:Math.min(internal,people);
+        add(span,people,included,cost!==null&&span>0?cost/span:hourly*people/size,
+          cost!==null&&span>0?cost/span*(allExternal?1:hourly>0?outside/hourly:0):outside*people/size,'koszt etapu');
+      }
+      if(shop)workshop+=(groupMeasured||measured?span*people:0)-(measured&&!groupMeasured?row.hours*size:0);
     }
     return {hours,workshop,assembly:hours-workshop,direct,external,shared:get(job.shared,'koszty firmy')*sharedHours,
       actualWorkshop,actualAssembly,actualHelper,skippedAssembly,stagesMeasured};
@@ -545,7 +552,7 @@
     };
   }
 
-  function simulateCapacity({workers,jobs,crewSize=2,days=20,stations=1,machineHours=8}){
+  function simulateCapacity({workers,jobs,crewSize=2,days=20,stations=1,machineHours=8,assemblyTeams=1,assemblyHours=8}){
     if(!Number.isInteger(crewSize)||crewSize<1||!Number.isInteger(days)||days<1)throw Error('FINANCE_CAPACITY_INVALID');
     const orders=jobs.map(job=>({...job,availableDay:job.availableDay??0,workshopLeft:job.workshop,assemblyLeft:job.assembly,packed:job.workshop===0,done:false}));
     let workshop=0,mounting=0,daysWithOverlap=0;
@@ -554,12 +561,12 @@
       const ready=order=>!order.done&&order.availableDay<=day;
       let site=0,shop=0;
       for(const order of orders.filter(order=>ready(order)&&order.packed)){
-        while(order.assemblyLeft>1e-8){
+        while(order.assemblyLeft>1e-8&&site<assemblyTeams*assemblyHours-1e-8){
           const crew=available.filter(worker=>worker.assembly&&worker.remaining>1e-8&&worker.productivity>0)
             .sort((a,b)=>Number(a.workshop)-Number(b.workshop)||b.remaining-a.remaining).slice(0,crewSize);
           if(crew.length<crewSize)break;
           const speed=Math.min(...crew.map(worker=>worker.productivity));
-          const duration=Math.min(order.assemblyLeft/speed,...crew.map(worker=>worker.remaining));
+          const duration=Math.min(assemblyTeams*assemblyHours-site,order.assemblyLeft/speed,...crew.map(worker=>worker.remaining));
           for(const worker of crew){worker.remaining-=duration;worker.workedOnSite=true;}
           order.assemblyLeft-=duration*speed;site+=duration;
         }

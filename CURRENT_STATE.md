@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — przyjęcia magazynowe z faktur, stawki i odbiór RYSUNKU
+
+Nieprzypisaną ilość z dokumentu można świadomie przyjąć na magazyn. Rozliczenie oraz przyjęcie lub rozchód zapisują się wspólnie. Koszt zawiera faktyczną kwotę pozostałej części faktury i uwzględnia odliczenie VAT. Ta sama ilość nie wróci do importu jako dostępna do przypisania. Dla zapisanego dokumentu z jednoznacznym SKU i jednostką można osobno zatwierdzić aktualizację kosztu zakupu w cenniku. Przy okuciach porównanie wymaga zgodnego dostawcy używanego w cenniku oraz tej samej stawki VAT.
+
+Rozliczenie przyjętej oferty pozwala uzupełnić liczbę osób, koszt wykonania i dodatkowe etapy. Statystyki pokazują nadwyżkę wynikającą z proporcji przychodu w zapisanej ofercie. Symulator umie porównać pracę jednej i dwóch równoległych ekip, z osobnymi ograniczeniami montażu i warsztatu.
+
+Test RYSUNKU w Chrome na Windows ujawnił, że ukryte pola wymiarów wycięć blokowały zapis zwykłego blatu. Pola są aktywne przy potwierdzonym sprzęcie. Brak obu wymiarów pozwala zapisać blat i pozostawia obwód do uzupełnienia. Próba w Chrome na Windows objęła blat w L, zmianę wymiarów, PCV, panele, cofanie, odmowę zapisu i restart offline.
+
 ## 13.12.2026 — szczegółowe wykonanie i statystyki
 
 Przyjęte oferty z nowym harmonogramem pokazują oddzielny koszt czasu pomiaru, projektu, transportu i wnoszenia. W rozliczeniu można wpisać faktyczne godziny ekipy albo zero. Etapy bez wpisu pozostają oparte na pierwotnym planie. Oddzielny tryb zapobiega dodaniu tych godzin drugi raz do warsztatu i montażu.

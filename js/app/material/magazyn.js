@@ -15,6 +15,15 @@
   const dimensional=kind=>kind==='sheet'||kind==='worktop';
   const lengthStock=kind=>['led','strip','edging'].includes(kind);
 
+  function catalogRows(type){
+    const sheets=FC.catalogSelectors?.getSheetMaterials?.()||[];
+    const hardware=FC.catalogSelectors?.getAccessories?.()||[];
+    const pool=type==='hardware'||type==='led'?hardware:type==='other'||type==='strip'?[...sheets,...hardware]:sheets;
+    return pool.filter(item=>item.status!=='inactive'&&item.status!=='archived'&&
+      (type==='sheet'?['laminat','hdf'].includes(item.materialType):type==='worktop'?item.materialType==='blat':
+      type==='edging'?item.materialType==='obrzeże':type==='led'?/led/i.test(item.hardwareCategory||''):true));
+  }
+
   function sk(){
     return (FC.constants && FC.constants.STORAGE_KEYS) ? FC.constants.STORAGE_KEYS : (typeof STORAGE_KEYS !== 'undefined' ? STORAGE_KEYS : {});
   }
@@ -147,8 +156,36 @@
       lot:{id:row.id,quantity,economic:unitCost,estimated}};
   }
 
-  function applyUsage(pending){
+  function prepareReceipt(invoice,row,{kind,material,width,height},deduction){
+    const {quantity,gross}=FC.businessCosts.invoiceRemainder(row);
+    if(!(quantity>0))throw Error('Ta pozycja nie ma ilości pozostałej do przyjęcia.');
+    const item=catalogRows(kind).find(entry=>entry.id===material);
+    if(!item)throw Error('Wybierz pozycję z cennika odpowiadającą zakupowi.');
+    const w=dimensional(kind)||lengthStock(kind)?Number(width):1;
+    const h=dimensional(kind)?Number(height):1;
+    if(![w,h].every(mm=>Number.isSafeInteger(mm)&&mm>0&&mm<=100_000))throw Error('Podaj prawidłowe wymiary zapasu w mm.');
+    const unit=row.unit.replace(/\.$/,'').toLowerCase();
+    const perUnit=unit==='mb'&&lengthStock(kind)?w/1000:
+      unit==='m²'&&dimensional(kind)?w*h/1e6:
+      ['szt','kpl','ark'].includes(unit)?1:0;
+    const count=Math.round(quantity/perUnit);
+    if(!Number.isSafeInteger(count)||count<=0||Math.abs(quantity-count*perUnit)>1e-8)
+      throw Error('Pozostała ilość faktury musi odpowiadać całym sztukom, arkuszom lub odcinkom podanego wymiaru.');
+    const economic=FC.companyFinance.purchase(gross,row.vat,deduction);
+    if(economic===null)throw Error('Ustaw firmowy procent odliczenia VAT albo wpisz odliczenie dla tej partii.');
+    const id=uid();
+    const receipt={stockId:id,quantity,gross,economic,date:invoice.date};
+    const stock={id,material,width:w,height:h,qty:count,stockType:kind,origin:'warehouse',unitEconomic:economic/count,
+      ...(Number(item.thicknessMm)>0?{thicknessMm:Number(item.thicknessMm)}:{})};
+    return {receipt,stock};
+  }
+
+  function applyUsage(pending,receipts=[]){
     const data=getAll();
+    for(const stock of receipts){
+      if(data.sheets.some(row=>row.id===stock.id))throw Error('Ta partia znajduje się już w magazynie.');
+      data.sheets.unshift({...stock});
+    }
     for(const entry of pending){
       const current=data.sheets.find(row=>row.id===entry.snapshot.id);
       if(!current||JSON.stringify(current)!==JSON.stringify(entry.snapshot))throw Error('Zapas zmienił się podczas pracy. Otwórz ponownie rozliczenie.');
@@ -271,10 +308,7 @@
     }
     function updateCatalog(){
       const type=typeInput.value;
-      const pool=type==='hardware'||type==='led'?hardwareList():type==='other'||type==='strip'?[...sheetList(),...hardwareList()]:sheetList();
-      const rows=pool.filter(item=>item.status!=='inactive'&&item.status!=='archived'&&
-        (type==='sheet'?['laminat','hdf'].includes(item.materialType):type==='worktop'?item.materialType==='blat':
-        type==='edging'?item.materialType==='obrzeże':type==='led'?/led/i.test(item.hardwareCategory||''):true));
+      const rows=catalogRows(type);
       materialInput.replaceChildren(h('option',{value:'',text:'— wybierz —'}),...rows.map(item=>h('option',{value:item.id,text:[item.symbol,item.name].filter(Boolean).join(' · ')})));
       width.parentElement.hidden=!dimensional(type)&&!lengthStock(type);height.parentElement.hidden=!dimensional(type);
       updateDimensions();
@@ -371,7 +405,7 @@
   }
 
   FC.magazyn = {
-    categories,planLengths,lengthStock,dimensional,prepareUse,applyUsage,
+    categories,catalogRows,planLengths,lengthStock,dimensional,prepareUse,prepareReceipt,applyUsage,
     getAll,
     saveAll,
     upsertSheet,

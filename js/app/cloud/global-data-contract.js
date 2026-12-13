@@ -65,7 +65,8 @@
     ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop actualHelper purchaseDeduction',decimal),
     basisVersion:choice(1),assumptions:list(string),workBasis,
     ...fields('workshopConfirmed purchasesConfirmed datesConfirmed assemblyNotPerformed revenueConfirmed planConfirmed frozen separateStages',boolean),
-    stages:list(shape({kind:choice('measurement','design','transport','carrying'),group:choice('workshop','assembly'),hours:nonnegative,actual:decimal},['kind','group','hours'])),
+    stages:list(shape({kind:choice('measurement','design','transport','carrying','other'),group:choice('workshop','assembly'),
+      hours:nonnegative,name:string,actual:decimal,actualPeople:decimal,actualCost:decimal,external:boolean},['kind','group','hours'])),
     purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,estimated:boolean,
       sku:string,unit:string,quantity:positive,importedLots:list(shape({quantity:positive,gross:nonnegative,vat:nonnegative,number:string},['quantity','gross','vat','number'])),
       catalogId:id,stockIds:list(id),stockLots:list(shape({id,quantity:positive,economic:nonnegative,estimated:boolean},['id','quantity','economic','estimated'])),
@@ -95,6 +96,7 @@
     businessCosts:shape({rows:list(shape({id,seriesId:id,...fields('category name amountNet amountGrossBudget paymentDay note month effectiveFrom',string),vatRate:nonnegative,billingPeriod:choice('monthly','quarterly','halfYear','yearly','once'),active:boolean,deductible:decimal,allocation:choice('firm','job','payroll','vehicle'),costType:choice('fixed','variable'),rollup:choice('consumables')},['id','name'])),meta:updated,finance,jobs:list(job),
       invoiceRegister:list(shape({key:string,supplier:string,number:string,date:string,
         lines:list(shape({id,sku:string,name:string,unit:string,quantity:positive,gross:nonnegative,vat:nonnegative,
+          receipt:shape({stockId:id,quantity:positive,gross:nonnegative,economic:nonnegative,date:string},['stockId','quantity','gross','economic','date']),
           assignments:list(shape({jobId:id,purchaseId:id,quantity:positive},['jobId','purchaseId','quantity']))},['id','sku','name','unit','quantity','gross','vat','assignments']))},['key','supplier','number','date','lines'])),
       equipment:list(shape({id,name:string,group:choice('stationary','portable'),owned:boolean,rateId:string,...fields('years count renewGross resaleGross vat deduction rateHours serviceGross serviceVat',decimal),
         months:list(shape({period:string,gross:decimal,vat:decimal},['period','gross','vat']))},['id','name','group','owned','years','count','months']))},['rows'])

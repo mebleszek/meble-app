@@ -14,10 +14,13 @@ async function checkInvoicePreview(){
   const sample={id:'synthetic-accept',name:'Kuchnia testowa',investorId:'private-id',rooms:['r'],frozen:true,basisVersion:1,
     gross:2460,vat:23,labor:40,shared:20,crew:2,workshop:10,assembly:4,helper:0,days:[],sales:[],purchaseDeduction:100,
     purchases:[{id:'p1',name:'Płyta',catalogId:'white',sku:'W1100',unit:'ark.',quantity:2,kind:'material',plan:246,actual:'',vat:23,deduction:100}]};
-  const storage=FC.storage;
+  const storage=FC.storage,selectors=FC.catalogSelectors;
   let stock={sheets:[{id:'stock-board',material:'white',stockType:'sheet',width:2800,height:2070,origin:'charged',qty:1}]};
   FC.storage={getJSON:()=>structuredClone(stock),setJSON:(_key,newValue)=>{stock=structuredClone(newValue);return true;}};
+  FC.catalogSelectors={...selectors,getSheetMaterials:()=>[{id:'white',symbol:'W1100',name:'Płyta',
+    materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070}]};
   const data={jobs:[sample],finance:FC.companyFinance.options(2026)};
+  data.finance.deduction=100;
   const draw=()=>{host.replaceChildren();FC.financeJobsView.render(host,data,draw);};draw();
   const button=text=>[...host.querySelectorAll('button')].find(x=>x.textContent===text);
   const input=host.querySelector('input[type=file]'),transfer=new DataTransfer();
@@ -32,12 +35,17 @@ async function checkInvoicePreview(){
   const result=FC.companyFinance.result(data.jobs[0],true);
   if(Math.abs(result.materials-160)>0.001||result.plannedPurchases!==1||result.actualPurchases!==1)
     throw Error('Partial invoice did not replace only the assigned material quantity');
+  button('Przyjmij pozostałość na magazyn przy zapisie').click();
+  if(stock.sheets.length!==1||data.pendingReceipts?.length!==1||data.invoiceRegister[0].lines[0].receipt.economic!==60)
+    throw Error('A warehouse receipt must reserve the untouched invoice quantity and wait for Save');
   button('Dodaj rozchód do zapisu').click();
   if(stock.sheets[0].qty!==1||data.pendingStock?.length!==1||Math.abs(FC.companyFinance.result(data.jobs[0],true).materials-60)>0.001)
     throw Error('Stock must wait for Save and replace only the allocated purchase');
-  FC.magazyn.applyUsage(data.pendingStock);
-  if(stock.sheets[0].qty!==0)throw Error('Confirmed sheet was not consumed');
+  FC.magazyn.applyUsage(data.pendingStock,data.pendingReceipts);
+  if(stock.sheets.find(row=>row.id==='stock-board').qty!==0||stock.sheets[0].unitEconomic!==60)
+    throw Error('Confirmed warehouse receipt and issue did not post together');
   FC.storage=storage;
+  FC.catalogSelectors=selectors;
 }
 async function checkEquipmentAndCapacity(){
   const FC=window.FC,host=document.getElementById('component');
