@@ -15,7 +15,7 @@ module.exports=async({browser,tap,fill,until})=>{
  async function mode(last){await tap('#formMaterialPricingModeLaunch button');await until('document.querySelectorAll(".rozrys-choice-option").length===2');await tap('.rozrys-choice-option:'+(last?'last':'first')+'-child');}
  await mode(true);assert.equal(await markupVisible(),true);assert.equal(await priceVisible(),false,'Inactive manual price must be hidden in markup mode');assert.equal(await evaluate('document.getElementById("formMaterialPricePreview").getClientRects().length>0'),true);await fill('#formMaterialMarkup','50');
  assert.equal(await evaluate('document.getElementById("formPrice").value'),'500','Do not overwrite entered manual price');
- assert.match(await evaluate('document.getElementById("formMaterialPricePreview").textContent'),/448.50 PLN.*149.50 PLN/);
+ assert.match(await evaluate('document.getElementById("formMaterialPricePreview").textContent'),/448\.50 zł brutto.*narzut 149\.50 zł.*netto.*VAT/);
  await mode(false);assert.equal(await markupVisible(),false);assert.equal(await priceVisible(),true);assert.equal(await evaluate('document.getElementById("formMaterialMarkup").value'),'50');assert.equal(await evaluate('document.getElementById("formPrice").value'),'500');
  await mode(true);assert.equal(await markupVisible(),true);assert.equal(await evaluate('document.getElementById("formMaterialMarkup").value'),'50');
  assert.equal(await evaluate('JSON.stringify(window.FC.catalogStore.getSheetMaterials())'),before,'Switch/input cannot save catalog');

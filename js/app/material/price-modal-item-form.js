@@ -538,7 +538,7 @@
     const rate=readString('formMaterialPurchaseVat')===''?(FC.businessCosts?.read()?.finance?.buyVat??23):tax;
     const net=purchase/(1+Math.min(100,Math.max(0,Number(rate)||0))/100);
     if(preview)preview.textContent='Sprzedaż '+value.toFixed(2)+' zł brutto'+(readString('formMaterialPurchasePrice')===''
-      ?' · wpisz cenę zakupu':' · zakup netto '+net.toFixed(2)+' zł · VAT '+(purchase-net).toFixed(2)+' zł');
+      ?' · wpisz cenę zakupu':' · narzut '+(value-purchase).toFixed(2)+' zł · zakup netto '+net.toFixed(2)+' zł · VAT '+(purchase-net).toFixed(2)+' zł');
   }
   function getCurrentMaterialDraft(){
     const materialType = String((ctx.byId('formMaterialType') && ctx.byId('formMaterialType').value) || '');
