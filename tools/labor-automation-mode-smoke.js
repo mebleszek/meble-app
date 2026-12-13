@@ -32,12 +32,16 @@ test('factory automatic ID cannot be reclassified even after changing its formul
 });
 test('factory manual extras remain manual and factory auto default model unchanged',()=>{
  const {labor}=fixture();
- for(const id of ['labor_hole_fi60','labor_pipe_cutout','pdf_wall_fix']){
+ const explicit=['realization_manual_utility_hole_workshop','realization_manual_utility_hole_assembly',
+  'realization_manual_vent_hole_workshop','realization_manual_vent_hole_assembly'];
+ for(const id of ['labor_hole_fi60','labor_pipe_cutout','pdf_wall_fix',...explicit]){
   const row=labor.DEFAULT_LABOR_DEFINITIONS.find(item=>item.id===id);
+  assert.ok(row,id);
   assert.equal(labor.automationMode(row),'manual',id);
+  if(explicit.includes(id))assert.equal(labor.normalizeDefinition(row).automationMode,'manual',id);
  }
  for(const row of labor.DEFAULT_LABOR_DEFINITIONS){
-  assert.equal(Object.hasOwn(labor.normalizeDefinition(row),'automationMode'),false,'factory model unchanged: '+row.id);
+  assert.equal(Object.hasOwn(labor.normalizeDefinition(row),'automationMode'),explicit.includes(row.id),'factory automation mode: '+row.id);
  }
 });
 test('custom mode is explicit, preserved through normalize and independent from billing scope',()=>{
