@@ -2,6 +2,7 @@
   'use strict';
   const FC=window.FC, {h,makeAccordion}=FC.dataSettingsDom;
   const calc=FC.companyFinance, money=n=>n===null?'brak danych':FC.businessCosts.formatMoney(n);
+  const staffSelection=new WeakMap();
   function field(parent,label,obj,key,settings={}){
     const input=h('input',{class:'data-settings-form-control',type:settings.type||'number'});
     if(input.type==='number'){input.min=String(settings.min??0);input.step=settings.integer?'1':'any';if(settings.max!=null)input.max=String(settings.max);}
@@ -62,19 +63,51 @@
   }
   function renderModel(card,draft,redraw,openRates){
     const s=draft.finance, settings=section(card,'Zespół, składki i czas pracy');
+    settings.closest?.('details')?.setAttribute('data-finance-entry','workers');
     field(settings,'Rok kalendarzowy (2025–2099)',s,'year',{numeric:true,integer:true,max:2099});
-    field(settings,'Domyślna liczebność ekipy bez przypisanego składu',s,'crew',{numeric:true,integer:true});
     field(settings,'Docelowa marża na robociźnie (%)',s,'margin',{max:99.99});
     field(settings,'VAT sprzedaży stosowany do sugestii (%)',s,'vat',{max:100});
     field(settings,'Domyślny VAT zakupu (%)',s,'buyVat',{max:100}).placeholder='23';
     field(settings,'Domyślna część VAT do odliczenia (%)',s,'deduction',{max:100});
     check(settings,'Koszty wspólne i składki właściciela są kompletne',s,'overheadConfirmed');
-    for(const w of s.workers){
+    const payroll=section(settings,'Parametry szacunku wynagrodzeń dla wybranego roku');
+    let yearParams=s.payrollParameters?.find(row=>row.year===s.year);
+    if(!yearParams)button(payroll,'Wpisz parametry dla tego roku',()=>{
+      const base=calc.wageParameters(s,s.year);
+      (s.payrollParameters??=[]).push({year:s.year,...base});redraw();
+    });
+    else for(const [key,label,max] of [
+      ['minimum','Minimalne wynagrodzenie brutto',null],['employeeSocial','Składki pracownika (%)',100],
+      ['health','Składka zdrowotna (%)',100],['tax','Pierwsza stawka PIT (%)',100],['taxCredit','Miesięczne zmniejszenie podatku',null],
+      ['taxExpense','Miesięczne koszty uzyskania przychodu',null],['taxLimit','Roczna granica pierwszego progu',null],
+      ['employer','Łączne obciążenia pracodawcy (%)',100],
+    ])field(payroll,label,yearParams,key,{max});
+    const calendar=section(settings,'Skład i wynagrodzenia od wybranego miesiąca');
+    const selection=staffSelection.get(draft)||'';
+    const staff=s.staffPeriods?.find(row=>row.period===selection)||s;
+    const selector={period:staff===s?'':staff.period};
+    choices(calendar,'Edytowany skład',selector,'period',[['','Skład początkowy'],
+      ...(s.staffPeriods||[]).map(row=>[row.period,'Od '+row.period])],()=>{staffSelection.set(draft,selector.period);redraw();});
+    const newPeriod={period:FC.businessCosts.currentMonth()};
+    field(calendar,'Nowy skład obowiązuje od',newPeriod,'period',{type:'month'});
+    button(calendar,'Skopiuj i zaplanuj zmianę składu',()=>{
+      if(!calc.isMonth(newPeriod.period)||s.staffPeriods?.some(row=>row.period===newPeriod.period)){
+        FC.dataSettingsDom.info('Sprawdź miesiąc','Wskaż miesiąc bez zapisanej zmiany składu.');return;
+      }
+      const base=calc.staffForMonth(s,newPeriod.period);
+      (s.staffPeriods??=[]).push(JSON.parse(JSON.stringify({period:newPeriod.period,workers:base.workers,crew:base.crew,rateCrews:base.rateCrews})));
+      staffSelection.set(draft,newPeriod.period);redraw();
+    });
+    if(staff!==s)button(calendar,'Usuń wybraną zmianę składu',()=>{
+      s.staffPeriods=s.staffPeriods.filter(row=>row!==staff);staffSelection.delete(draft);redraw();
+    });
+    field(settings,'Domyślna liczebność ekipy bez przypisanego składu',staff,'crew',{numeric:true,integer:true});
+    for(const w of staff.workers){
       const box=section(settings,(w.name||'Osoba')+(w.employment==='external'?' · dorywczo':''));
       field(box,'Osoba lub rola',w,'name',{type:'text'});
       const remove=()=>{
-        s.workers=s.workers.filter(x=>x!==w);
-        s.rateCrews=(s.rateCrews||[]).map(row=>({...row,workerIds:row.workerIds.filter(id=>id!==w.id)})).filter(row=>row.workerIds.length);
+        staff.workers=staff.workers.filter(x=>x!==w);
+        staff.rateCrews=(staff.rateCrews||[]).map(row=>({...row,workerIds:row.workerIds.filter(id=>id!==w.id)})).filter(row=>row.workerIds.length);
         redraw();
       };
       if(w.employment==='external'){
@@ -84,7 +117,7 @@
         continue;
       }
       w.payMode??='total';
-      choices(box,'Koszt zatrudnienia',w,'payMode',[['total','Łącznie z listy płac'],['parts','Wynagrodzenie i obciążenia osobno'],['hourlyNet','Stawka na rękę za płatną godzinę (szacunek 2026)']],redraw);
+      choices(box,'Koszt zatrudnienia',w,'payMode',[['total','Łącznie z listy płac'],['parts','Wynagrodzenie i obciążenia osobno'],['hourlyNet','Stawka na rękę za płatną godzinę (szacunek)']],redraw);
       if(w.payMode==='parts'){
         field(box,'Wynagrodzenie miesięczne brutto (zł)',w,'grossPay');
         field(box,'Składki i obciążenia opłacane przez pracodawcę (zł)',w,'employerCharges');
@@ -94,24 +127,24 @@
         field(box,'Pozostałe koszty pracodawcy (zł, również 0)',w,'otherPay');
         const detail=h('p',{});box.appendChild(detail);
         function showBudget(){
-          const b=calc.wageBudget(w,s.year);
-          detail.textContent=b?'Średnio na miesiąc: wypłata docelowa '+money(b.target)+', brutto '+money(b.gross)+', składki pracodawcy '+money(b.charges)+', łącznie '+money(b.total)+'.':'Uzupełnij stawkę i etat lub podaj koszt z listy płac.';
+          const b=calc.wageBudget(w,s.year,s);
+          detail.textContent=b?'Średnio na miesiąc: wypłata docelowa '+money(b.target)+', brutto '+money(b.gross)+', składki pracodawcy '+money(b.charges)+', łącznie '+money(b.total)+'.':'Sprawdź parametry roku, stawkę i etat lub podaj koszt z listy płac.';
         }
         showBudget();card.addEventListener('input',showBudget);
-        box.appendChild(h('p',{class:'muted',text:'Szacunek etatu 2026. Minimum 4806 zł brutto na pełen etat, pierwszy próg PIT, KUP 250 zł i PIT-2 300 zł miesięcznie, bez PPK i ulg. Wypadkowe 1,67%. Godziny płatne wynikają z rocznego nominału. Urlop i produktywność wpływają na koszt godziny zlecenia.'}));
+        box.appendChild(h('p',{class:'muted',text:'Szacunek na podstawie parametrów wybranego roku dla pierwszego progu PIT. Urlop i produktywność wpływają na koszt godziny zlecenia.'}));
       }else field(box,'Pełny miesięczny koszt zatrudnienia (zł)',w,'cost');
       field(box,'Wymiar etatu (%)',w,'fte',{max:100});
       field(box,'Urlop i inne nieobecności rocznie (h)',w,'absence');
       field(box,'Czas dostępny na zlecenia po nieobecnościach (%)',w,'productive',{max:100});
       button(box,'Usuń z zespołu',remove);
     }
-    if(!s.workers.some(w=>w.employment!=='external')&&calc.options(s.year).workers.length)button(settings,'Wstaw montera i pomocnika ze stawek domyślnych',()=>{s.workers.push(...calc.options(s.year).workers);redraw();});
-    button(settings,'Dodaj pracownika',()=>{s.workers.push({id:crypto.randomUUID(),name:'Pracownik',cost:'',fte:'100',absence:'',productive:''});redraw();});
+    if(!staff.workers.some(w=>w.employment!=='external')&&calc.options(s.year).workers.length)button(settings,'Wstaw montera i pomocnika ze stawek domyślnych',()=>{staff.workers.push(...calc.options(s.year).workers);redraw();});
+    button(settings,'Dodaj pracownika',()=>{staff.workers.push({id:crypto.randomUUID(),name:'Pracownik',cost:'',fte:'100',absence:'',productive:''});redraw();});
     button(settings,'Dodaj osobę dorywczą',()=>{
-      s.workers.push({id:crypto.randomUUID(),employment:'external',name:'Pomoc dorywcza',hourlyCost:'',cost:'',fte:'',absence:'',productive:''});
+      staff.workers.push({id:crypto.randomUUID(),employment:'external',name:'Pomoc dorywcza',hourlyCost:'',cost:'',fte:'',absence:'',productive:''});
       redraw();
     });
-    renderCrews(settings,s);
+    renderCrews(settings,staff);
     const scenario=section(card,'Próba własnej stawki brutto'), trial={workshop:'',assembly:''};
     field(scenario,'Próbna stawka warsztatowa (zł brutto/h osoby)',trial,'workshop');
     field(scenario,'Próbna stawka montażowa (zł brutto/h ekipy)',trial,'assembly');
@@ -142,7 +175,7 @@
       const vat=calc.percent(s.vat)??23;
       for(const rate of rates.filter(row=>row.active!==false)){
         const key=rate.rateCode||rate.rateKey;
-        const {floor,target:goal,team,size}=calc.profileBudget(s,estimate,key);
+        const {floor,target:goal,team,size}=calc.profileBudget(calc.staffForMonth(s,FC.businessCosts.currentMonth()),estimate,key);
         const current=calc.value(rate.price);
         const status=current===null||floor===null?'':current<floor?' • poniżej kosztu':goal===null?'':current<goal?' • między progiem a celem':' • cel osiągnięty';
         const teamLabel=team?team.map(w=>w.name).join(', '):floor!==null?size+' os. · średni koszt':'uzupełnij skład lub koszt';

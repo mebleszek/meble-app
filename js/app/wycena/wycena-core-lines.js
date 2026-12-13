@@ -379,6 +379,7 @@
     return rows.length ? { item:rows[0] } : { item:null, warning:'Nie znaleziono osobnego prowadnika zgodnego z producentem, systemem, typem i formą prowadnika.' };
   }
   function setPurchaseCost(row,item){
+    if(item.symbol)row.sku=String(item.symbol);
     const gross=item.purchasePriceGross;
     if(gross==null || gross==='' || !Number.isFinite(Number(gross)))return;
     row.purchaseGrossTotal=row.qty*Number(gross);
@@ -387,7 +388,7 @@
 
   function addAccessoryMapRow(rows, cfg){
     const item = cfg && cfg.item;
-    if(!item) return null;
+    if(!item||item.sharedExpense===true)return null;
     const qty = Math.max(0, Number(cfg.qty == null ? 1 : cfg.qty) || 0);
     if(!(qty > 0)) return null;
     const req = cfg.req || null;
@@ -681,6 +682,7 @@
         prev.qty += qty;
         prev.rooms.add(rl);
         if(priceItem){
+          if(priceItem.sharedExpense===true)prev.sharedExpense=true;
           setPurchaseCost(prev,priceItem);
           prev.name = hardwareItemLabel(priceItem);
           prev.unit = text(priceItem.hardwareUnit) || prev.unit || 'szt.';
@@ -723,7 +725,7 @@
         }
       });
     });
-    return Array.from(rows.values()).map((row)=> Object.assign({}, row, {
+    return Array.from(rows.values()).filter(row=>!row.sharedExpense).map((row)=> Object.assign({}, row, {
       rooms:Array.from(row.rooms).join(', '),
       note:Array.from(row.noteParts || []).join(' • '),
       warnings:Array.from(new Set(row.warnings || [])),

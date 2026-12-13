@@ -7,7 +7,38 @@ const http=require('node:http');
 const css=fs.readdirSync(path.join(root,'css')).filter(name=>name.endsWith('.css')).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
 const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics',
  'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion','wycena/wycena-tab-editor',
- 'settings/company-profile-store','settings/business-costs-store','settings/company-finance','ui/data-settings-dom','ui/company-finance-view','ui/data-settings-business-costs-view','ui/data-settings-company-view'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+ 'settings/company-profile-store','settings/business-costs-store','settings/company-finance','material/magazyn','ui/data-settings-dom','ui/company-finance-view','ui/finance-jobs-view','ui/data-settings-business-costs-view','ui/data-settings-company-view'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+async function checkInvoicePreview(){
+  const FC=window.FC, host=document.getElementById('component');
+  host.replaceChildren();
+  const sample={id:'synthetic-accept',name:'Kuchnia testowa',investorId:'private-id',rooms:['r'],frozen:true,basisVersion:1,
+    gross:2460,vat:23,labor:40,shared:20,crew:2,workshop:10,assembly:4,helper:0,days:[],sales:[],purchaseDeduction:100,
+    purchases:[{id:'p1',name:'Płyta',catalogId:'white',sku:'W1100',unit:'ark.',quantity:2,kind:'material',plan:246,actual:'',vat:23,deduction:100}]};
+  const storage=FC.storage;
+  let stock={sheets:[{id:'stock-board',material:'white',stockType:'sheet',width:2800,height:2070,origin:'charged',qty:1}]};
+  FC.storage={getJSON:()=>structuredClone(stock),setJSON:(_key,newValue)=>{stock=structuredClone(newValue);return true;}};
+  const data={jobs:[sample],finance:FC.companyFinance.options(2026)};
+  const draw=()=>{host.replaceChildren();FC.financeJobsView.render(host,data,draw);};draw();
+  const button=text=>[...host.querySelectorAll('button')].find(x=>x.textContent===text);
+  const input=host.querySelector('input[type=file]'),transfer=new DataTransfer();
+  const json={schema:'meble-invoices-1',invoices:[{supplier:'Hurtownia',number:'1',date:'2026-03-10',
+    lines:[{id:'1',name:'Płyta',sku:'W1100',unit:'ark.',quantity:2,gross:147.60,vat:23,
+      assignments:[{jobId:sample.id,purchaseId:'p1',quantity:1}]}]}]};
+  transfer.items.add(new File([JSON.stringify(json)],'invoice.json',{type:'application/json'}));input.files=transfer.files;
+  button('Sprawdź i pokaż podgląd').click();
+  for(let i=0;i<100&&!button('Zastosuj do roboczego rozliczenia');i++)await new Promise(resolve=>setTimeout(resolve,10));
+  if(!host.textContent.includes('Nieprzypisane 1 ark.')||data.invoiceRegister)throw Error('Missing local preview or premature write');
+  button('Zastosuj do roboczego rozliczenia').click();
+  const result=FC.companyFinance.result(data.jobs[0],true);
+  if(Math.abs(result.materials-160)>0.001||result.plannedPurchases!==1||result.actualPurchases!==1)
+    throw Error('Partial invoice did not replace only the assigned material quantity');
+  button('Dodaj rozchód do zapisu').click();
+  if(stock.sheets[0].qty!==1||data.pendingStock?.length!==1||Math.abs(FC.companyFinance.result(data.jobs[0],true).materials-60)>0.001)
+    throw Error('Stock must wait for Save and replace only the allocated purchase');
+  FC.magazyn.applyUsage(data.pendingStock);
+  if(stock.sheets[0].qty!==0)throw Error('Confirmed sheet was not consumed');
+  FC.storage=storage;
+}
 async function checkEquipmentAndCapacity(){
   const FC=window.FC,host=document.getElementById('component');
   const assert=(yes,message)=>{if(!yes)throw Error(message);};
@@ -220,7 +251,7 @@ try{
   const {openBrowserDevice}=await import('./helpers/local-first-browser.mjs');
   const infoBoxSource=fs.readFileSync(path.join(root,'js/app/ui/info-box.js'),'utf8');
   const diagnosticsOnly=process.argv.includes('--diagnostics-only');
-  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><div id="component"></div><div id="priceListItems"></div><pre id="result"></pre><script>window.FC={infoBox:{open:value=>window.helpPayload=value},priceModalContext:{byId:id=>document.getElementById(id),currentListKind:()=>"quoteRates",filteredPriceList:()=>[{id:"synthetic-help",name:"Synthetic norm",price:0,note:"5 min przygotowania"}],openPriceItemModal:()=>{}}};\n'+js+'\nwindow.lfReady=true;window.runLaborFixture=async()=>{try{'+(diagnosticsOnly?'':'('+check.toString()+')();await ('+checkEquipmentAndCapacity.toString()+')();await ('+checkRealizationControls.toString()+')();')+'('+checkQuotaAndEquations.toString()+')('+JSON.stringify(infoBoxSource)+','+diagnosticsOnly+');document.getElementById("result").textContent="PASS";}catch(error){document.getElementById("result").textContent="FAIL: "+error.stack;}};</script>';
+  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><div id="component"></div><div id="priceListItems"></div><pre id="result"></pre><script>window.FC={infoBox:{open:value=>window.helpPayload=value},priceModalContext:{byId:id=>document.getElementById(id),currentListKind:()=>"quoteRates",filteredPriceList:()=>[{id:"synthetic-help",name:"Synthetic norm",price:0,note:"5 min przygotowania"}],openPriceItemModal:()=>{}}};\n'+js+'\nwindow.lfReady=true;window.runLaborFixture=async()=>{try{'+(diagnosticsOnly?'':'('+check.toString()+')();await ('+checkEquipmentAndCapacity.toString()+')();await ('+checkRealizationControls.toString()+')();await ('+checkInvoicePreview.toString()+')();')+'('+checkQuotaAndEquations.toString()+')('+JSON.stringify(infoBoxSource)+','+diagnosticsOnly+');document.getElementById("result").textContent="PASS";}catch(error){document.getElementById("result").textContent="FAIL: "+error.stack;}};</script>';
   // HTTP is a genuine origin for native storage and works in managed browsers
   // which deliberately disallow file://. No policy or browser security changes.
   server=http.createServer((req,res)=>{if(req.url!=='/fixture.html'){res.writeHead(404);res.end();return;}res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(html);});

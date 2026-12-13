@@ -94,6 +94,7 @@
       vatRate:text(src.vatRate)===''?23:Math.max(0, number(src.vatRate, 23)),
       billingPeriod:['quarterly','halfYear','yearly','once'].includes(src.billingPeriod)?src.billingPeriod:'monthly',
       ...(src.month!=null?{month:text(src.month)}:{}),
+      ...(src.effectiveFrom?{effectiveFrom:text(src.effectiveFrom),seriesId:text(src.seriesId)}:{}),
       ...(src.deductible!==undefined?{deductible:src.deductible}:{}),
       ...(src.allocation?{allocation:src.allocation}:{}),
       ...(src.costType?{costType:src.costType}:{}),
@@ -112,6 +113,7 @@
       ...(src.finance?{finance:deepClone(src.finance)}:{}),
       ...(src.jobs?{jobs:deepClone(src.jobs)}:{}),
       ...(Array.isArray(src.equipment)?{equipment:deepClone(src.equipment)}:{}),
+      ...(Array.isArray(src.invoiceRegister)?{invoiceRegister:deepClone(src.invoiceRegister)}:{}),
       meta:{ updatedAt:text(src.meta && src.meta.updatedAt) }
     };
   }
@@ -201,9 +203,101 @@
       unconfigured:renew.unconfigured||resale.unconfigured||entries.some(entry=>entry.unconfigured),purchaseNet:renew.net,resaleNet:resale.net};
   }
 
+  function currentMonth(now=new Date()){
+    return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  }
+
+  function rowsForMonth(rows,month){
+    if(!rows.some(row=>row.effectiveFrom))return rows;
+    month||=currentMonth();
+    const revisions=new Map();
+    for(const row of rows){
+      if(!row.effectiveFrom||row.effectiveFrom>month)continue;
+      const current=revisions.get(row.seriesId);
+      if(!current||current.effectiveFrom<row.effectiveFrom)revisions.set(row.seriesId,row);
+    }
+    return rows.filter(row=>!row.effectiveFrom).map(row=>revisions.get(row.id)||row);
+  }
+
+  // This is a local exchange format. Recalculate amounts from document
+  // line totals and quantities before any call to the existing global writer.
+  function prepareInvoiceImport(draft,json,allowCorrections=false){
+    const invalid=message=>{throw Error(message);};
+    const key=(value)=>String(value??'').trim();
+    const canon=value=>key(value).normalize('NFKC').toLocaleUpperCase('pl');
+    const required=(value,label)=>{const s=key(value);if(!s||s.length>240)invalid('Sprawdź pole '+label+'.');return s;};
+    const measured=(value,label,max=1e9)=>{
+      if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>max)invalid('Sprawdź liczbę w polu '+label+'.');
+      return value;
+    };
+    const list=(value,label)=>{
+      if(!Array.isArray(value)||value.length>500)invalid('Sprawdź listę '+label+'.');
+      return value;
+    };
+    const current=new Map((draft.invoiceRegister||[]).map(doc=>[doc.key,doc]));
+    const initial=new Map(current), touched=new Set();
+    const source=JSON.parse(json);
+    if(source?.schema!=='meble-invoices-1')invalid('Wybierz plik rozliczenia w formacie meble-invoices-1.');
+    for(const input of list(source.invoices,'faktury')){
+      const supplier=required(input?.supplier,'dostawca'),number=required(input.number,'numer'),date=required(input.date,'data');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
+        invalid('Nieprawidłowa data faktury '+number+'.');
+      const docKey=JSON.stringify([canon(supplier),canon(number),date]);
+      if(touched.has(docKey))invalid('Dokument występuje dwa razy w pliku: '+number+'.');
+      touched.add(docKey);
+      const ids=new Set();
+      const lines=list(input.lines,'pozycje').map(row=>{
+        const id=required(row?.id,'identyfikator pozycji'),quantity=measured(row.quantity,'ilość');
+        if(ids.has(id)||quantity===0)invalid('Sprawdź identyfikator i ilość pozycji faktury '+number+'.');
+        ids.add(id);
+        const gross=measured(row.gross,'brutto'),vat=measured(row.vat,'VAT',100);
+        if(Math.abs(gross*100-Math.round(gross*100))>1e-5)invalid('Kwota brutto musi być podana z dokładnością do grosza.');
+        return {id,quantity,gross,vat,sku:key(row.sku),name:required(row.name,'nazwa pozycji'),unit:required(row.unit,'jednostka'),
+          assignments:list(row.assignments??[],'przypisania').map(a=>({
+            jobId:required(a?.jobId,'ID zlecenia'),purchaseId:required(a.purchaseId,'ID zakupu'),quantity:measured(a.quantity,'przypisana ilość'),
+          })).sort((a,b)=>a.jobId.localeCompare(b.jobId)||a.purchaseId.localeCompare(b.purchaseId))};
+      });
+      if(!lines.length)invalid('Nie znaleziono pozycji faktury '+number+'.');
+      lines.sort((a,b)=>a.id.localeCompare(b.id));
+      const doc={key:docKey,supplier,number,date,lines};
+      const before=initial.get(docKey);
+      if(before&&JSON.stringify(before)===JSON.stringify(doc))continue;
+      if(before&&!allowCorrections)invalid('Dokument '+number+' już wpisano. Potwierdź wymianę dokumentu w podglądzie korekty.');
+      current.set(docKey,doc);
+    }
+    const jobs=deepClone(draft.jobs||[]), byId=new Map(jobs.map(job=>[job.id,job]));
+    const balance=[];
+    for(const job of jobs)for(const row of job.purchases)delete row.importedLots;
+    for(const doc of current.values())for(const row of doc.lines){
+      let totalQty=0,cents=0;
+      const targets=new Set();
+      for(const allocation of row.assignments){
+        const job=byId.get(allocation.jobId),purchase=job?.purchases.find(item=>item.id===allocation.purchaseId);
+        if(!purchase||!job.frozen||purchase.extra||!(purchase.quantity>0))invalid('Zakup nie jest dostępną pozycją przyjętej oferty: '+allocation.purchaseId+'.');
+        if(job.closed&&initial.get(doc.key)!==doc&&!allowCorrections)invalid('Potwierdź korektę zakończonego zlecenia: '+job.name+'.');
+        const target=JSON.stringify([job.id,purchase.id]);
+        if(targets.has(target)||allocation.quantity<=0||canon(row.unit)!==canon(purchase.unit))invalid('Podwójne przypisanie lub niezgodna jednostka: '+purchase.name+'.');
+        if(row.sku&&purchase.sku&&canon(row.sku)!==canon(purchase.sku))invalid('Niezgodne SKU dla zakupu: '+purchase.name+'.');
+        if(String(purchase.actual??'').trim()||job.invoices?.some(invoice=>invoice.rows.includes(purchase.id)&&String(invoice.gross??'').trim()))
+          invalid('Zakup jest już rozliczony ręcznie: '+purchase.name+'.');
+        targets.add(target);totalQty+=allocation.quantity;
+        if(totalQty>row.quantity+1e-9)invalid('Przypisana ilość przekracza pozycję faktury: '+row.name+'.');
+        const assigned=[...(purchase.importedLots||[]),...(purchase.stockLots||[])].reduce((sum,lot)=>sum+lot.quantity,0)+allocation.quantity;
+        if(assigned>purchase.quantity+1e-9)invalid('Przypisana ilość przekracza plan zakupu: '+purchase.name+'.');
+        const totalCents=Math.round(Math.min(1,totalQty/row.quantity)*Math.round(row.gross*100));
+        (purchase.importedLots??=[]).push({quantity:allocation.quantity,gross:(totalCents-cents)/100,vat:row.vat,number:doc.number});
+        cents=totalCents;
+      }
+      if(touched.has(doc.key))balance.push({number:doc.number,name:row.name,quantity:Math.max(0,row.quantity-totalQty),unit:row.unit,
+        gross:(Math.round(row.gross*100)-cents)/100});
+    }
+    return {jobs,invoiceRegister:[...current.values()],balance};
+  }
+
   function monthlyTotals(input){
     const data = normalizeCosts(input || read());
-    return data.rows.reduce((acc, row)=>{
+    const rows=rowsForMonth(data.rows);
+    return rows.reduce((acc, row)=>{
       if(!row.active || ['job','payroll','vehicle'].includes(row.allocation)||row.billingPeriod==='once') return acc;
       const months = {monthly:1,quarterly:3,halfYear:6,yearly:12}[row.billingPeriod];
       const amounts=costAmounts(row,data.finance);
@@ -212,7 +306,7 @@
       if(amounts.unconfigured)acc.netIncomplete=true;
       if(amounts.gross>0)acc.filled += 1;
       return acc;
-    }, { net:0, gross:0, deductible:0, expense:0, filled:0, rows:data.rows.length });
+    }, { net:0, gross:0, deductible:0, expense:0, filled:0, rows:rows.length });
   }
 
   function formatMoney(value){
@@ -234,7 +328,7 @@
     write,
     reset,
     createBlankRow,
-    monthlyTotals,costAmounts,newEquipment,equipmentItems,equipmentAmounts,consumableMonths,
+    currentMonth,rowsForMonth,prepareInvoiceImport,monthlyTotals,costAmounts,newEquipment,equipmentItems,equipmentAmounts,consumableMonths,
     buildSummary,
     formatMoney
   };

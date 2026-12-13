@@ -1,6 +1,50 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 
+function compareProductionSources(){
+  const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
+  for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
+    'project/project-export-contract','ui/drawing-layout-suggestions','material/material-part-options','cabinet/studio-cabinet-import']){
+    const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
+  }
+  const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
+    drawing2d:{version:1,walls:[{id:1,length:3200,height:2600}],placements:[],obstacles:[],surfaces:[]}};
+  s.projectData[roomId]=room;
+  const [layout]=f.drawingLayoutSuggestions.propose(roomId,room,{walls:[1],sink:{},dishwasher:{width:450},oven:{},hob:{}});
+  const automatic=layout.cabinets.find(cab=>cab.type==='wisząca'&&cab.width===60);
+  const manual={...f.cabinetModalDraft.buildFreshDraft(roomId,'wisząca'),id:'manual-parity'};
+  f.projectPcvGuard={read:()=>({ok:true,mode:'legacy'})};
+  function partKey(id,a,b){return id+' '+Math.min(a,b)+' × '+Math.max(a,b);}
+  function calculation(cab){
+    const one={...room,cabinets:[cab],fronts:f.cabinetFronts.previewFrontsForCabinet(room,cab).map(front=>({...front,cabId:cab.id}))};
+    s.projectData[roomId]=one;
+    const bill=f.cabinetCutlist.getCabinetCutList(cab,roomId).filter(row=>row.a>0&&row.b>0).flatMap(row=>{
+      const item=f.catalogSelectors.findSheetMaterial(row.material.split(' • ').at(-1));
+      return Array.from({length:row.qty??1},()=>partKey(item.id,Math.round(row.a*10),Math.round(row.b*10)));
+    }).sort();
+    const labor=f.wycenaCoreLabor.collectCabinetLabor([roomId])[0],hardware=f.wycenaCoreLines.collectAccessories([roomId]);
+    return {one,bill:Array.from(bill),labor,hardware};
+  }
+  const first=calculation(manual),second=calculation(automatic);
+  assert.deepEqual(first.bill,second.bill,'Equivalent manual and proposed cabinet has the same material and part dimensions');
+  assert.equal(first.labor.total,second.labor.total);
+  const hardwareCost=rows=>rows.reduce((sum,row)=>sum+row.total,0);
+  assert.equal(hardwareCost(first.hardware),hardwareCost(second.hardware));
+  let serial=0;
+  const {model,assembled}=f.studioCabinetImport.convert(automatic,second.one,{roomId,projectId:'P',uid:()=>String(++serial),
+    work:()=>f.wycenaCoreLabor.studioSourceWork(roomId,automatic.id),accessories:()=>second.hardware});
+  assert.equal(assembled,true);
+  assert.deepEqual(Array.from(model.parts,part=>partKey(part.materialId,part.a,part.b)).sort(),second.bill);
+  const catalog=f.catalogStore.getQuoteRates(),rates=f.laborCatalog.buildHourlyRates(catalog);
+  const operations=f.studioFurniture.labor({...model,category:'Szafki'},catalog,rates);
+  const studio=operations.reduce((sum,row)=>sum+row.calc.total,0);
+  assert.ok(Math.abs(studio-second.labor.total)<0.001,'The imported model keeps the shared labor prices and quantities');
+  assert.ok(Math.abs(operations.reduce((sum,row)=>sum+row.calc.pricedHours,0)-second.labor.details.reduce((sum,row)=>sum+row.hours,0))<1e-8);
+  const supplies=f.studioFurniture.hardwareRows(model).map(({row,item})=>({total:row.qty*item.price}));
+  assert.ok(Math.abs(hardwareCost(supplies)-hardwareCost(second.hardware))<0.001);
+  console.log('PASS production parity: manual + suggested + Studio cabinet share their physical BOM and labor calculation');
+}
+
 function main(){
   const context={window:{FC:{}},structuredClone};
   for(const name of ['ui/drawing-geometry.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-suggestions.js',
@@ -101,6 +145,7 @@ function main(){
   const lookingDown={matrix:[1,0,0,0,0,0,-1,0,0,1,0,0,0,0,0,1]};
   assert.ok(Math.abs(drawingRoomAr.heading(lookingDown))<1e-12);
   console.log('PASS design tools: survey references/revisions, collision-free layout, wheel arches and wrapped bundles, door sweep and AR scale');
+  compareProductionSources();
 }
 if(require.main===module)main();
 module.exports={main};

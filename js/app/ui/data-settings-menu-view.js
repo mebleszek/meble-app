@@ -135,6 +135,9 @@
       infoKey:'businessCosts',
       onClick:()=> setView('businessCosts'),
     }),buildTile({
+      icon:'building',title:'Pracownicy',sub:'Wynagrodzenia, dostępność i składy ekip.',section:'workers',
+      onClick:()=>setView('workers'),
+    }),buildTile({
       icon:'clock',
       title:'Stawki i przerwy',
       sub:'Stawki godzinowe, czas i próg przerwy oraz długość dnia pracy.',
@@ -150,6 +153,9 @@
     }),buildTile({
       icon:'package',title:'Materiały eksploatacyjne',sub:'Taśmy, drobnica i zakupy według miesięcy.',section:'consumables',
       onClick:()=>setView('consumables'),
+    }),buildTile({
+      icon:'trend',title:'Statystyki i rentowność',sub:'Wyniki robót i porównanie czasu.',section:'profitability',
+      onClick:()=>setView('profitability'),
     }),buildTile({
       icon:'trend',title:'Symulator rozwoju firmy',sub:'Zespół, kolejka i przepustowość warsztatu.',section:'growth',
       onClick:()=>setView('growth'),

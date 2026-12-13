@@ -591,6 +591,7 @@
       priceUpdatedAt:text(quoteSupplierPrice.priceDate || src.priceUpdatedAt),
       priceStatus:normalizePriceStatus(quoteSupplierPrice.priceStatus || src.priceStatus || src.status_ceny),
       starterPrice:src.starterPrice === true,
+      ...(src.sharedExpense===true&&!/^hw_realization_/.test(src.id)?{sharedExpense:true}:{}),
       priceUserEditedAt:text(src.priceUserEditedAt || src.userEditedAt),
       status:normalizeStatus(src.status),
       note:text(src.note),

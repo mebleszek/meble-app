@@ -197,6 +197,57 @@ module.exports=function testOwnerFinance(){
   near(assembly.target,assembly.floor/0.8);
   assert.deepEqual(JSON.parse(JSON.stringify(f.monthBudget(teamCosts,'2026-12'))),{payroll:7000,overhead:500});
   assert.deepEqual(JSON.parse(JSON.stringify(f.monthBudget(teamCosts,'2026-11'))),{payroll:7000,overhead:200});
+  const rentBaseline={...annual,id:'rent',vatRate:0,billingPeriod:'monthly',amountNet:'4000'};
+  const repair={...once,id:'repair',month:'2026-02',amountNet:'900'};
+  const changedRent={...rentBaseline,id:'rent-2026-03',seriesId:rentBaseline.id,effectiveFrom:'2026-03',amountNet:'4300'};
+  const roster=teamCosts.finance.workers.map(w=>w.employment==='external'?w:{...w,cost:'7700'});
+  const historic={rows:[rentBaseline,repair,changedRent],finance:{...teamCosts.finance,staffPeriods:[{period:'2026-03',workers:roster,crew:2}]}};
+  for(const [month,overhead,payroll] of [['01',4000,7000],['02',4900,7000],['03',4300,7700],['04',4300,7700]]){
+    const actual=f.monthBudget(historic,'2026-'+month);
+    assert.equal(actual.overhead,overhead);assert.equal(actual.payroll,payroll);
+  }
+  const hourly={...f.options(2026).workers[0]};
+  assert.equal(f.wageBudget(hourly,2027),null);
+  assert.ok(f.wageBudget(hourly,2027,{payrollParameters:[{...f.wageParameters({},2026),year:2027}]}));
+  const buyer={...job,id:'job-A',name:'A',closed:'',frozen:true,basisVersion:1,purchaseDeduction:100,
+    purchases:[{id:'p1',name:'Płyta',sku:'W1100',unit:'ark.',quantity:2,kind:'material',plan:246,actual:'',vat:23,deduction:100}]};
+  const ledger={jobs:[buyer,{...buyer,id:'job-B',name:'B'}]};
+  const document={supplier:'Hurtownia',number:'FV-1',date:'2026-03-10',lines:[
+    {id:'1',name:'Płyta',sku:'W1100',unit:'ark.',quantity:3,gross:221.4,vat:23,
+      assignments:[{jobId:'job-A',purchaseId:'p1',quantity:1},{jobId:'job-B',purchaseId:'p1',quantity:1}]}
+  ]};
+  const importFile=()=>JSON.stringify({schema:'meble-invoices-1',invoices:[document]});
+  const readOnly=JSON.stringify(ledger),accepted=store.prepareInvoiceImport(ledger,importFile());
+  assert.equal(JSON.stringify(ledger),readOnly);
+  assert.equal(accepted.balance[0].quantity,1);near(accepted.balance[0].gross,73.8);
+  near(f.result(accepted.jobs[0]).materials,200);
+  near(f.result(accepted.jobs[0],true).materials,160);
+  assert.equal(f.result(accepted.jobs[0],true).actualPurchases,1);
+  assert.equal(f.result(accepted.jobs[0],true).plannedPurchases,1);
+  assert.deepEqual(store.prepareInvoiceImport(accepted,importFile()),accepted);
+  document.lines[0].assignments[1].quantity=3;
+  assert.throws(()=>store.prepareInvoiceImport(accepted,importFile(),true),/przekracza.*faktur/);
+  document.lines[0].assignments[1].quantity=1;document.lines[0].gross=369;
+  assert.throws(()=>store.prepareInvoiceImport(accepted,importFile()),/już wpisano/);
+  near(f.result(store.prepareInvoiceImport(accepted,importFile(),true).jobs[0],true).materials,200);
+  window.FC.storage={getJSON:(_key,fallback)=>saved.has('stock')?JSON.parse(saved.get('stock')):fallback,
+    setJSON:(_key,state)=>{saved.set('stock',JSON.stringify(state));return true;}};
+  window.FC.catalogSelectors={materialFormat:()=>({width:2800,height:2070})};
+  vm.runInNewContext(fs.readFileSync('js/app/material/magazyn.js','utf8'),{window});
+  const stock=window.FC.magazyn;
+  const oldSegment={id:'a',material:'aluminium',stockType:'strip',origin:'charged',width:900,height:1,qty:2};
+  const lengthPlan=stock.planLengths({catalogId:'aluminium',kind:'strip',required:[1100,1100,1100],purchaseLength:2000,rows:[oldSegment]});
+  assert.equal(lengthPlan.count,3);assert.equal(lengthPlan.purchaseLength,6000);
+  assert.equal(Array.from(lengthPlan.remnants).join(','),'900,900,900');assert.equal(oldSegment.qty,2);
+  const half={id:'half',material:'white',stockType:'sheet',origin:'charged',width:2800,height:1035,qty:1};
+  stock.saveAll({sheets:[half,oldSegment]});
+  const plannedSheet={...buyer.purchases[0],catalogId:'white',quantity:0.5,plan:123};
+  const receipt=stock.prepareUse(stock.getAll().sheets[0],plannedSheet,1);
+  near(receipt.lot.quantity,0.5);assert.equal(receipt.lot.economic,0);assert.equal(stock.getAll().sheets[0].qty,1);
+  const booked={...buyer,purchases:[{...plannedSheet,stockLots:[receipt.lot]}]};
+  assert.equal(f.result(booked,true).materials,0);assert.equal(f.result(booked).materials,100);
+  stock.applyUsage([receipt]);assert.equal(stock.getAll().sheets[0].qty,0);
+  assert.throws(()=>stock.applyUsage([receipt]),/zmienił się/);
   const planWithCrew=f.prepareJob({...quote,financeBasis:{...quote.financeBasis,planning:f.planningRates(teamCosts)},
     schedule:{...quote.schedule,helperHours:2,profileMinutes:[{stage:'workshop',code:'specialist_cutting',minutes:20}]},
     lines:{quoteRates:[{name:'Cięcie w hurtowni',qty:1,purchaseGrossTotal:123,purchaseVat:23,total:200,laborDefinitionId:'realization_supplier_cut'}]}},teamCosts);
@@ -206,8 +257,17 @@ module.exports=function testOwnerFinance(){
   planWithCrew.frozen=true;
   planWithCrew.days=[{date:'2026-12-10',people:2,hours:8}];
   const performed=f.result(planWithCrew,true);
-  near(performed.external,320);
-  near(f.monthSummary([planWithCrew],month).profit,20000-100-320-18000);
+  near(performed.external,400);
+  near(f.monthSummary([planWithCrew],month).profit,20000-100-400-18000);
+  assert.equal(f.result({...planWithCrew,actualHelper:'0'},true).external,320);
+  const stages={...job,crew:2,workshop:10,assembly:8,labor:40,shared:20,helper:0,days:[],actualWorkshop:'',
+    separateStages:true,stages:[{kind:'design',group:'workshop',hours:2,actual:0},{kind:'carrying',group:'assembly',hours:1,actual:2}]};
+  near(f.result(stages).hours,26);
+  near(f.result(stages,true).hours,26);
+  near(f.result(stages,true).workshop,8);
+  near(f.result(stages,true).assembly,18);
+  assert.equal(f.result(stages,true).stagesMeasured,2);
+  near(f.result({...stages,actualWorkshop:6},true).workshop,6);
   assert.ok(priced.profit!==performed.profit);
   const inventory=store.equipmentItems({});
   assert.equal(inventory.length,74);assert.ok(inventory.every(row=>!row.owned&&row.renewGross===''));
