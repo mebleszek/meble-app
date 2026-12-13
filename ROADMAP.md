@@ -8,6 +8,8 @@ Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozlic
 
 **Kolejna paczka raportu 39 ustaleń.** M02–M03 obejmują wspólny silnik rozkroju i wybór źródła cięcia w Studio. Punkt 36 obejmuje przekazanie liczby kursów do harmonogramu oraz ręczną korektę. Rozliczenie kilometrów nadal korzysta z istniejącej trasy i cennika. Osobne profile kosztowe pojazdów F08 pozostają otwarte. R09 obejmuje osobny materiał, czas i obwód zabezpieczania wycięć, a F05 pokazuje wykonane czynności w harmonogramie. Pozostałe warunki odbioru z raportu trafiają do kolejnych paczek objętych poleceniem właściciela.
 
+**Pakiet rabatów, kosztów dodatkowych i reguł.** F06 rozdziela okna, dodaje pozycje zakupu i świadome wykorzystanie istniejących danych. R06 obejmuje progi ułamkowe, a R07 przeliczenie kwoty na normę i zachowanie czasu bez opłaty. Konwersja istniejących pozycji kwotowych nadal wymaga ustalenia ich przeznaczenia. R09 obejmuje ręczny wybór normy dla rur, przepustów i kratek. E02 nalicza czyścik ze wspólnego rozkroju, wraz z materiałem użytym z zapasów. Punkt 39 wprowadza podział dostępnych funkcji oraz ich ikony. Pozostałe osobne kafelki pojawią się razem z odpowiadającymi im widokami.
+
 > **Jak czytać:** `ROADMAP.md` przechowuje plan, zależności i decyzje przyszłe. **Aktualny stan wykonania, zaliczone CI/Pages, blokery i jeden następny ruch są wyłącznie w [CURRENT_STATE.md](CURRENT_STATE.md)**. Nie aktualizować obu plików równoległymi kopiami statusów. Starsze sekcje poniżej są historią planowania i nie anulują późniejszych wydań.
 
 ## Rozwój funkcjonalny — cyfrowy bliźniak mebla (decyzja właściciela 09.12.2026)

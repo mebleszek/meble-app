@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..');
 const http=require('node:http');
 const css=fs.readdirSync(path.join(root,'css')).filter(name=>name.endsWith('.css')).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
 const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics',
- 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+ 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion','wycena/wycena-tab-editor'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
 function check(){
   const assert=(yes,message)=>{if(!yes)throw Error(message);};
   const FC=window.FC,draft={id:'synthetic',type:'stojąca',subType:'standardowa',details:{shelves:4}};
@@ -70,6 +70,27 @@ async function checkRealizationControls(){
   await wait(()=>FC.realizationSettings.paid(FC.realizationSettings.read())===0);
   current='second-flat';assert(!FC.realizationSettings.read().visits.length,'New address has no visits');
   current='synthetic-flat';assert(FC.realizationSettings.read().payments[0].settled,'Read confirmed settlement on reopen');
+  FC.realizationVisitView.open(FC.utils.h);
+  clickLabel(document.querySelector('.panel-box'),'Dodaj koszt');
+  form=document.querySelector('.panel-box form');
+  form.querySelector('input[type=text]').value='Parking';
+  form.querySelector('input[type=number]').value='123';
+  form.querySelector('input[type=number]').dispatchEvent(new Event('input',{bubbles:true}));
+  assert(form.textContent.includes('147,60'),'Show customer gross independently from the purchase');
+  clickLabel(form,'Zapisz');await wait(()=>document.querySelector('.panel-box')?.textContent.includes('Parking'));
+  assert(FC.realizationSettings.read().expenses[0].gross===123,'Persist the expense and reopen its list');
+  FC.panelBox.close();
+  host.replaceChildren();let saved={discountAmount:0,discountPercent:0},decline=true;
+  FC.quoteOfferStore={async saveSettings(draft,patch){if(decline)return false;Object.assign(saved,patch.commercial);return true;}};
+  FC.wycenaTabEditor.renderOfferEditor(host,{}, {h:FC.utils.h,getOfferDraft:()=>({commercial:saved}),getIsOpen:()=>true});
+  clickLabel(host,'Rabaty');
+  form=document.querySelector('.panel-box form');
+  const discount=[...form.querySelectorAll('input')].find(input=>input.labels[0].textContent==='Rabat kwotowy (zł)');
+  assert(discount,'Amount discount has a usable accessible label');discount.value='25';
+  clickLabel(form,'Zapisz');await wait(()=>form.textContent.includes('Zapis niepotwierdzony'));
+  assert(discount.value==='25'&&saved.discountAmount===0,'Refusal retains the discount form');
+  decline=false;clickLabel(form,'Zapisz');await wait(()=>!document.querySelector('.panel-box form'));
+  assert(saved.discountAmount===25,'Discount is persisted after retry');
   FC.wycenaCoreCatalog={materialPriceLookup:()=>({id:'plyta',materialType:'laminat'})};
   const accordion=FC.rozrysAccordion.createMaterialAccordionSection('Płyta biała',{open:true},{});
   host.append(accordion.wrap);

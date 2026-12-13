@@ -45,10 +45,28 @@
     return ()=>({id:prior?.id||crypto.randomUUID(),amount:Number(price.value),settled:prior?.settled||false});
   }
 
-  function editEntry(kind,h,refresh,prior){
-    const witness=settings().capture(),isVisit=kind==='visits';
+  function expenseFields(form,h,prior){
+    const name=appendField(form,h,'Nazwa kosztu',{type:'text',required:'',maxlength:'160',value:prior?.name||''});
+    const fields=[['gross','Zakup brutto (zł)',prior?.gross??'',1e8],['vat','VAT zakupu (%)',prior?.vat??23,100],['markup','Narzut (%)',prior?.markup??20,10000]];
+    const amounts=fields.map(([,label,value,max])=>appendField(form,h,label,{type:'number',required:'',min:'0',max,step:'0.01',value}));
+    const read=()=>({id:prior?.id||prior?.templateId||crypto.randomUUID(),settled:prior?.settled||false,name:name.value.trim(),
+      ...Object.fromEntries(fields.map(([key],index)=>[key,Number(amounts[index].value)]))});
+    const status=h('p',{role:'status'});form.append(status);
+    const preview=()=>{
+      if(amounts.some(input=>input.value==='')){status.textContent='';return;}
+      const {net,salesNet,salesGross}=settings().expenseTotals(read());
+      status.textContent='Zakup netto '+amount(net)+' · sprzedaż netto '+amount(salesNet)+' · dla klienta '+amount(salesGross)+' brutto';
+    };
+    for(const input of amounts)input.addEventListener('input',preview);preview();
+    return read;
+  }
+
+  function editEntry(kind,h,refresh,prior,back){
+    const witness=settings().capture();
+    const [noun,build,check]=kind==='visits'?['wizytę',visitFields,settings().visit]:
+      kind==='payments'?['wpłatę',paymentFields,settings().payment]:['koszt',expenseFields,settings().expense];
     const form=h('form',{class:'quote-offer-editor'});
-    const read=isVisit?visitFields(form,h,prior):paymentFields(form,h,prior);
+    const read=build(form,h,prior);
     const status=h('p',{role:'alert',hidden:''});
     const footer=h('div',{class:'project-panel__actions'});
     const cancel=h('button',{type:'button',class:'btn',text:'Anuluj'});
@@ -60,31 +78,32 @@
       event.preventDefault();
       if(save.disabled || !form.reportValidity())return;
       const value=read();
-      if(!(isVisit?settings().visit(value):settings().payment(value))){
-        status.textContent=isVisit?'Sprawdź datę, godziny oraz dane dojazdu.':'Sprawdź kwotę wpłaty.';
+      if(!check(value)){
+        status.textContent='Sprawdź uzupełnione pola.';
         status.hidden=false;
         return;
       }
       save.disabled=cancel.disabled=true;
       try{
         const ok=await settings().save(witness,data=>{
-          const rows=data[kind].slice();
-          if(prior)rows.splice(rows.findIndex(row=>row.id===prior.id),1,value);
+          const rows=(data[kind]||[]).slice();
+          const index=prior?.id?rows.findIndex(row=>row.id===prior.id):-1;
+          if(index>=0)rows.splice(index,1,value);
           else rows.push(value);
           return {...data,[kind]:rows};
         });
         if(!ok)throw Error('SAVE_UNCONFIRMED');
         save.disabled=false;
         FC.panelBox.close();
-        refresh();
+        if(!back)refresh();
       }catch(error){
         status.textContent='Zapis niepotwierdzony. Dane w formularzu zostały zachowane.';
         status.hidden=false;
         save.disabled=cancel.disabled=false;
       }
     });
-    FC.panelBox.open({title:prior?(isVisit?'Edytuj wizytę':'Edytuj wpłatę'):(isVisit?'Dodaj wizytę':'Dodaj wpłatę'),
-      contentNode:form,width:'520px',boxClass:'panel-box--rozrys',dismissOnOverlay:false,beforeClose:()=>!save.disabled});
+    FC.panelBox.open({title:(prior?'Edytuj ':'Dodaj ')+noun,
+      contentNode:form,width:'520px',boxClass:'panel-box--rozrys',dismissOnOverlay:false,beforeClose:()=>!save.disabled,onClose:back});
   }
 
   function visitLabel(row){
@@ -94,16 +113,16 @@
       +(row.description?' • '+row.description:'');
   }
 
-  function entry(kind,item,h,refresh){
+  function entry(kind,item,h,refresh,back){
     const row=h('div',{class:'quote-rate-editor__selected-row'});
-    const isVisit=kind==='visits';
-    const edit=h('button',{type:'button',class:'btn',text:isVisit?visitLabel(item):amount(item.amount)});
+    const title=kind==='visits'?visitLabel(item):kind==='expenses'?item.name+' · '+amount(item.gross)+' brutto zakupu':amount(item.amount);
+    const edit=h('button',{type:'button',class:'btn',text:title});
     const label=h('label',{class:'rozrys-scope-chip rozrys-scope-chip--room-match'});
     const mark=h('input',{type:'checkbox'});
     mark.checked=item.settled;
     label.classList.toggle('is-checked',mark.checked);
     label.append(mark,h('span',{text:'Rozliczono'}));
-    edit.addEventListener('click',()=>editEntry(kind,h,refresh,item));
+    edit.addEventListener('click',()=>editEntry(kind,h,refresh,item,back));
     mark.addEventListener('change',async ()=>{
       const witness=settings().capture(),state=mark.checked;
       mark.disabled=true;
@@ -122,21 +141,38 @@
     return row;
   }
 
-  function render(body,h){
+  function render(body,h,back){
     const section=h('section',{class:'quote-realization-visits'});
     const list=h('div',{});
     const first=h('button',{type:'button',class:'btn',text:'Dodaj wizytę'});
     const second=h('button',{type:'button',class:'btn',text:'Dodaj wpłatę'});
+    const expense=h('button',{type:'button',class:'btn',text:'Dodaj koszt'});
     function refresh(){
       list.replaceChildren();
       const data=settings().read();
-      for(const kind of ['visits','payments'])for(const item of data[kind])list.appendChild(entry(kind,item,h,refresh));
+      for(const kind of ['visits','payments','expenses'])for(const item of data[kind]||[])list.appendChild(entry(kind,item,h,refresh,back));
     }
-    first.addEventListener('click',()=>editEntry('visits',h,refresh));
-    second.addEventListener('click',()=>editEntry('payments',h,refresh));
-    section.append(h('h4',{text:'Pomiar i dojazdy'}),first,second,list);
+    first.addEventListener('click',()=>editEntry('visits',h,refresh,null,back));
+    second.addEventListener('click',()=>editEntry('payments',h,refresh,null,back));
+    expense.addEventListener('click',()=>editEntry('expenses',h,refresh,null,back));
+    section.append(h('h4',{text:'Pomiary, wpłaty i dodatkowe zakupy'}),first,second,expense,list);
     body.appendChild(section);
     refresh();
   }
-  FC.realizationVisitView={render};
+  function open(h){
+    const body=h('div',{});
+    render(body,h,()=>open(h));
+    const costs=FC.businessCosts?.read?.();
+    const included=new Set((settings().read().expenses||[]).map(row=>row.id));
+    for(const row of costs?.rows||[]){
+      if(row.allocation!=='job'||row.active===false||!/^[a-zA-Z0-9_-]{1,110}$/.test(row.id))continue;
+      const templateId='legacy-'+row.id,amounts=FC.businessCosts.costAmounts(row,costs.finance);
+      if(!amounts||included.has(templateId))continue;
+      const choice=h('button',{type:'button',class:'btn',text:'Użyj dawnego kosztu: '+row.name});
+      choice.onclick=()=>editEntry('expenses',h,()=>{}, {templateId,name:row.name,gross:Math.round(amounts.gross*100)/100,vat:row.vatRate},()=>open(h));
+      body.append(choice);
+    }
+    FC.panelBox.open({title:'Koszty dodatkowe',contentNode:body,width:'660px',boxClass:'panel-box--rozrys'});
+  }
+  FC.realizationVisitView={render,open};
 })();

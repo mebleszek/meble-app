@@ -234,6 +234,13 @@
   LABOR_REPLACEMENTS.labor_mount_lift=['pdf_lift_hkxs_mount','pdf_lift_hk_prepare','pdf_lift_hk_mount','pdf_lift_other_mount'];
   DEFAULT_LABOR_DEFINITIONS.push({id:'labor_daily_break', breakAfterHours:4, workdayHours:8,category:'Organizacja pracy',name:'Przerwa',price:0,usage:'universal',rateType:'workshop',billingScope:'day',dailyStages:'both',quantitySource:'',pricingMode:'time',quantityMode:'linear',timeBlockHours:0.5,active:true,internalOnly:true,starterPrice:true,note:'Przerwa po przekroczeniu progu czasu pracy, według stawki wybranej w regule. Czas, próg i długość dnia są wspólne z ustawieniami „Stawki i przerwy”. Przejazdy wchodzą do progu, sama przerwa nie. Krótki ostatni dzień może być bez przerwy.'});
   DEFAULT_LABOR_DEFINITIONS.push({id:'labor_delivery_loading',category:'Transport i logistyka',name:'Załadunek i rozładunek korpusów',price:0,usage:'universal',rateType:'assembly',billingScope:'room',quantitySource:'cabinet.count',pricingMode:'time',quantityMode:'linear',timeBlockHours:5/60,active:true,internalOnly:true,starterPrice:true,note:'Łącznie 5 minut na korpus za załadunek i rozładunek. Jednorazowo dla dostarczanych szafek; stawka montażowa obejmuje całą ekipę dwóch osób. Bez wnoszenia i czasu przejazdu, które mają osobne pozycje.'});
+  for(const [kind,label] of [['utility_hole','Otwór pod rury lub przepust kablowy'],['vent_hole','Otwór pod kratkę wentylacyjną']]){
+    for(const [rateType,place] of [['workshop','w warsztacie'],['assembly','u klienta']]){
+      DEFAULT_LABOR_DEFINITIONS.push({id:`realization_manual_${kind}_${rateType}`,category:'Dopasowanie na montażu',
+        name:label+' '+place,price:0,usage:'universal',rateType,automationMode:'manual',pricingMode:'time',quantityMode:'linear',
+        timeBlockHours:0.25,active:true,starterPrice:true,note:'Wybierane ręcznie, 15 min na otwór.'});
+    }
+  }
   function realization(id, name, unit, minutes, rateType, category, options={}){
     DEFAULT_LABOR_DEFINITIONS.push({
       id:'realization_'+id, name, category, rateType, usage:'project', price:0,

@@ -41,6 +41,11 @@
       const labor = FC.laborCatalog || {};
       const isHourly = data && (data.isHourlyRate === true || (labor.isHourlyRateDefinition && labor.isHourlyRateDefinition(data)));
       if(!isHourly){
+        if((data.quantityMode==='tiers'&&!labor.validTiers?.(data.quantityTiers))||
+          (data.volumeTimeMode==='tiers'&&!labor.validTiers?.(data.volumeTimeTiers))){
+          ctx.info('Sprawdź progi','Zacznij od 0 lub 1. Przedziały muszą się stykać, np. 0–0,5 oraz 0,5+. Przy progach sztuk zachowaj kolejne liczby.');
+          return false;
+        }
         const factory=labor.isFactoryAutomaticDefinition?.(ctx.currentEditedItem?.())===true;
         const source=String(data.quantitySource||'').trim();
         if(factory && data.automationMode==='manual'){

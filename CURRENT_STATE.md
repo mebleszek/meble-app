@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — dodatkowe zakupy, progi i robocizna według czasu
+
+W Ustawieniach nowej oferty osobne okna otwierają Rabaty i Koszty dodatkowe. Koszty dodatkowe obejmują pomiary, rozrachunki pomiarów i własne pozycje zakupu. Użytkownik podaje cenę zakupu brutto, VAT i narzut. Oferta zapisuje cenę dla klienta, a wynik roboty otrzymuje osobno wydatek zakupu i jego VAT. Zachowane starsze pozycje „Osobno przy zleceniu” można wykorzystać jako podstawę kosztu w nowej wycenie przez świadome zapisanie. Są nadal wyłączone z kosztów wspólnych.
+
+Progi robocizny obejmują wartości ułamkowe i otwarty ostatni przedział. Przy ręcznej normie czasu można przeliczyć podaną kwotę według wybranej stawki i zatwierdzić uzyskane minuty. Wyłączenie opłaty za czynność pozostawia jej czas w harmonogramie. Otwory pod rury, przepusty i kratki mają ręczne normy 15 min, osobno dla warsztatu i montażu. Trybik grupuje istniejące funkcje i wyróżnia je ikonami.
+
+Czyścik LcM jest rozliczany od arkuszy laminatu wykorzystanych w rozkroju, również pobranych z magazynu i wykorzystanych w połowie. HDF jest wyłączony. Cena 25 zł brutto/l, narzut 20% oraz 80 ml na arkusz 2800 × 2070 mm to edytowalne wartości startowe z raportu.
+
 ## 13.12.2026 — rozkrój, kursy dostawy i zabezpieczanie wycięć
 
 WYCENA i Studio używają ustawień i silnika ROZRYSU do wyliczenia pełnych formatów do zakupu. Studio pozwala wybrać cięcie własne albo w hurtowni dla każdego materiału płytowego. Podgląd pokazuje materiały i robociznę z tych samych reguł co WYCENA. Przy cenniku arkuszy zachowano rzeczywiste formaty i dostępne zapasy.

@@ -13,6 +13,7 @@
   const ident = (v,p)=>{ if(!id(v))fail('EXPORT_INVALID_ID',p);return v; };
   const boolean = (v,p)=>{if(typeof v!=='boolean')bad(p);return v;};
   const number = (v,p)=>{if(typeof v!=='number'||!Number.isFinite(v))bad(p);return v;};
+  const amountUpTo = limit=>(v,p)=>{number(v,p);if(v<0||v>limit)bad(p);return v;};
   const numeric = (v,p)=>{if(!((typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v))))bad(p);return v;};
   const positive = (v,p)=>{numeric(v,p);if(Number(v)<=0)fail('EXPORT_INVALID_GEOMETRY',p);return v;};
   const count = (v,p)=>{numeric(v,p);if(!Number.isSafeInteger(Number(v))||Number(v)<0)bad(p);return v;};
@@ -52,6 +53,7 @@
       visits:array(shape({id:ident,date:dateInput,start:text,finish:text,description:text,travel:boolean,driveMinutes:number,km:number,settled:boolean})),
       payments:array(shape({id:ident,amount:positive,settled:boolean})),
       cutting:dict(oneOf(['own','supplier'])),
+      expenses:array(shape({id:ident,name:text,gross:amountUpTo(1e8),vat:amountUpTo(100),markup:amountUpTo(10000),settled:boolean},['id','name','gross','vat','markup','settled'])),
     },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
   const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});

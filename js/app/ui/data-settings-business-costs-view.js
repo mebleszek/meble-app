@@ -65,7 +65,8 @@
     if(row.billingPeriod==='once')view.field(grid,'Miesiąc ujęcia wydatku',row,'month',{type:'month',change:refresh});
     row.costType ??= 'fixed'; row.allocation ??= 'firm';
     view.choices(grid,'Charakter kosztu',row,'costType',[['fixed','Stały'],['variable','Zmienny']],refresh);
-    view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['job','Osobno przy zleceniu'],['payroll','Uwzględniony w koszcie pracownika']],refresh);
+    if(row.allocation==='job')grid.appendChild(h('p',{class:'muted',text:'Dawny koszt przy zleceniu. Można go pobrać w WYCENIE w oknie Koszty dodatkowe. Pozostaje poza kosztami wspólnymi.'}));
+    else view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['payroll','Uwzględniony w koszcie pracownika']],refresh);
     const deduction=view.field(grid,'Odliczenie VAT (%) · puste dziedziczy ustawienie firmy',row,'deductible',{max:100,change:refresh});
     const summary=h('p',{class:'finance-cost-totals'});
     function update(){

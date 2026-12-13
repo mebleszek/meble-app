@@ -29,10 +29,19 @@
       && (item.travel || item.driveMinutes===0 && item.km===0);
   }
   const payment = item=>item && validId(item.id) && flag(item) && validNumber(item.amount,1e8) && item.amount>0;
+  const expense = item=>item&&Object.keys(item).length===6&&validId(item.id)&&flag(item)
+    &&typeof item.name==='string'&&!!item.name.trim()&&item.name.length<=160
+    &&validNumber(item.gross,1e8)&&validNumber(item.vat,100)&&validNumber(item.markup,10000);
+  function expenseTotals(item,salesVat=FC.businessCosts?.read()?.finance?.vat??23){
+    if(salesVat==='')salesVat=23;
+    const net=item.gross/(1+item.vat/100),salesNet=net*(1+item.markup/100);
+    return {net:money(net),salesNet:money(salesNet),salesGross:money(salesNet*(1+Number(salesVat)/100)),salesVat:Number(salesVat)};
+  }
   function valid(data){
     const rows=(list,check)=>Array.isArray(list) && list.length<=200 && list.every(check)
       && new Set(list.map(item=>item.id)).size===list.length;
-    return data && Object.keys(data).length===3 && rows(data.visits,visit) && rows(data.payments,payment)
+    return data && Object.keys(data).every(key=>['visits','payments','cutting','expenses'].includes(key))
+      && rows(data.visits,visit) && rows(data.payments,payment) && (!Object.hasOwn(data,'expenses')||rows(data.expenses,expense))
       && data.cutting && typeof data.cutting==='object' && !Array.isArray(data.cutting)
       && Object.keys(data.cutting).length<=200
       && Object.entries(data.cutting).every(([id,mode])=>validId(id) && ['own','supplier'].includes(mode));
@@ -90,5 +99,5 @@
     return money(data.payments.reduce((sum,row)=>sum+(row.settled?0:row.amount),0));
   }
 
-  FC.realizationSettings = {read,capture,save,route,time,valid,visit,payment,paid,surveyFacts};
+  FC.realizationSettings = {read,capture,save,route,time,valid,visit,payment,expense,expenseTotals,paid,surveyFacts};
 })();

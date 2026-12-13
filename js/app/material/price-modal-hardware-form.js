@@ -46,7 +46,8 @@
   function currentTechnicalFields(category){
     const api = techApi();
     const cat = category || readString('hardwareCategory') || 'Inne';
-    return api && typeof api.fieldsForCategory === 'function' ? api.fieldsForCategory(getTechnicalDefinitions(), cat) : [];
+    return api && typeof api.fieldsForCategory === 'function'
+      ? api.fieldsForCategory(getTechnicalDefinitions(), cat).filter(field=>!field.key.startsWith('cleaner_')||currentEditingId()==='hw_realization_cleaner') : [];
   }
   function h(tag, attrs, children){
     const el = document.createElement(tag);
