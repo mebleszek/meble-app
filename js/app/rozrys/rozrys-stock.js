@@ -68,6 +68,7 @@
         width: Math.max(0, Math.round(Number(row && row.width) || 0)),
         height: Math.max(0, Math.round(Number(row && row.height) || 0)),
         qty: Math.max(0, Math.round(Number(row && row.qty) || 0)),
+        ...(row.stockType?{stockType:row.stockType}:{}),
       })).filter((row)=> row.width > 0 && row.height > 0 && (cfg.includeZero || row.qty > 0));
     }catch(_){
       return [];
@@ -77,7 +78,7 @@
   function buildStockSignatureForMaterial(material){
     const rows = getSheetRowsForMaterial(material, { includeZero:true });
     if(FC.rozrysSheetModel && typeof FC.rozrysSheetModel.buildStockSignatureForRows === 'function'){
-      return FC.rozrysSheetModel.buildStockSignatureForRows(rows);
+      return FC.rozrysSheetModel.buildStockSignatureForRows(rows)+'|'+JSON.stringify(rows.map(row=>[row.id,row.stockType||'']));
     }
     return rows.map((row)=> `${row.width}x${row.height}:${row.qty}`).join('|');
   }
@@ -185,7 +186,6 @@
 
 
   async function applySheetStockLimit(material, st, parts, plan, opts, deps){
-    if(st?.fullProduct)return plan;
     const cfg = Object.assign({ onStatus:null }, opts || {});
     const api = Object.assign({ computePlanWithCurrentEngine:null, partSignature:null, isPartRotationAllowed:null }, deps || {});
     const basePlan = plan && typeof plan === 'object' ? plan : { sheets:[] };
@@ -195,6 +195,7 @@
     const areaOf = (row)=> (Math.max(0, Number(row && row.width) || 0) * Math.max(0, Number(row && row.height) || 0));
     const stockRows = getSheetRowsForMaterial(material, { includeZero:false })
       .filter((row)=> Math.max(0, Number(row && row.qty) || 0) > 0)
+      .filter(row=>!st?.fullProduct||row.stockType==='worktop'&&row.width===currentWmm&&row.height===currentHmm)
       .sort((a,b)=>{
         const aExact = sameSheetFormat(a && a.width, a && a.height, currentWmm, currentHmm) ? 1 : 0;
         const bExact = sameSheetFormat(b && b.width, b && b.height, currentWmm, currentHmm) ? 1 : 0;
@@ -206,6 +207,7 @@
         return (Number(a && a.height) || 0) - (Number(b && b.height) || 0);
       });
 
+    if(st?.fullProduct&&!stockRows.length)return plan;
     const stockSheets = [];
     let remainingParts = (Array.isArray(parts) ? parts : []).map((part)=> Object.assign({}, part, { qty: Math.max(0, Math.round(Number(part && part.qty) || 0)) })).filter((part)=> part.qty > 0);
     const notes = [];
@@ -241,7 +243,7 @@
         const usableCount = Math.min(rowQty, rowSheetsRaw.length);
         if(usableCount <= 0) continue;
         const usedSheetsRaw = rowSheetsRaw.slice(0, usableCount);
-        stockSheets.push(...clonePlanSheetsWithSupply(usedSheetsRaw, {
+        stockSheets.push(...clonePlanSheetsWithSupply(usedSheetsRaw.map(sheet=>({...sheet,stockId:row.id})), {
           supplySource:'stock',
           supplyText:'z magazynu',
           fullBoardW: rowW,

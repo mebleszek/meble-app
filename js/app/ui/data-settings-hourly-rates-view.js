@@ -84,7 +84,8 @@
     grid.appendChild(priceField);
     if(suggestion){
       const {estimate,settings}=suggestion;
-      const target=FC.companyFinance.profileBudget(settings,estimate,codeOf(row)).target;
+      const current=FC.companyFinance.staffForMonth(settings,FC.businessCosts.currentMonth());
+      const target=FC.companyFinance.profileBudget(current,estimate,codeOf(row)).target;
       if(target!==null){
         const suggested=(Math.ceil((target-1e-9)*100)/100).toFixed(2);
         FC.financeView.button(grid,'Wstaw sugestię '+suggested+' zł brutto/h'+(suggestion.estimated?' · szacunek':''),()=>{

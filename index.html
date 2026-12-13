@@ -76,7 +76,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <link href="css/drawing-editor.css?v=20261213_material_led_gtv_v1" rel="stylesheet"/>
 <link href="css/data-settings.css?v=20261208_agd_realistic_dimensions_v1" rel="stylesheet"/>
 <link href="css/shared-overlays-choice.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
-<link href="css/rozrys-main.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
+<link href="css/rozrys-main.css?v=PAKIET-09" rel="stylesheet"/>
 <link href="css/investor-table-sync.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
 <link href="css/wycena.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
 <link href="css/wywiad.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
@@ -438,6 +438,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <div>
 <label for="hardwareVatRate">VAT tej pozycji (%)</label>
 <input class="investor-form-input" id="hardwareVatRate" min="0" max="100" step="0.01" type="number"/>
+<label for="hardwareSharedExpense"><input id="hardwareSharedExpense" type="checkbox"/> Drobnica rozliczana w kosztach firmy</label>
 </div>
 <div style="display:none">
 <label>Źródło ceny</label>
@@ -1113,7 +1114,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="startup-foundation" defer="" src="js/app/cabinet/cabinet-appearance.js?v=20261209_uz819_bulk_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/ui/cabinet-appearance-svg.js?v=20261211_wnetrza_ar_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/settings/company-profile-store.js?v=dostawy_zrodla"></script>
-<script data-load-group="startup-foundation" defer="" src="js/app/settings/business-costs-store.js?v=transport_wyposazenie"></script>
+<script data-load-group="startup-foundation" defer="" src="js/app/settings/business-costs-store.js?v=PAKIET-09"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/data-storage-classifier.js?v=20261211_projektant_kuchni_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/investor/investor-deletion.js?v=20261118_room_quote_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/data-storage-keys.js?v=20260628_drawer_systems_materials_v1"></script>
@@ -1165,7 +1166,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-technical-read-snapshot.js?v=20261125_quote_preparation_v1"></script>
 <script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-technical-params.js?v=20261213_wyposazenie_folia_v1"></script>
 <script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-replacement-engine.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-catalog.js?v=20261213_material_led_gtv_v1"></script>
+<script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-catalog.js?v=PAKIET-09"></script>
 <script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-support-catalog.js?v=20261125_quote_preparation_v1"></script>
 <script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-lift-catalog.js?v=20261125_quote_preparation_v1"></script>
 <script data-load-group="business-domains" defer="" src="js/app/catalog/hardware-cargo-catalog.js?v=20261125_quote_preparation_v1"></script>
@@ -1240,7 +1241,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-bundle.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-supplier-prices.js?v=20261213_wspolne_koszty_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-replacements.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-form.js?v=20261213_wyposazenie_folia_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-form.js?v=PAKIET-09"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-field-help.js?v=20261213_wspolne_koszty_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-labor-conditions.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-item-form.js?v=20261213_material_led_gtv_v4"></script>
@@ -1263,17 +1264,17 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="ui-shell" defer="" src="js/app/ui/drawing-materials.js?v=20261213_material_led_gtv_v3"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-defaults-view.js?v=20261202_countertop_defaults_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-company-view.js?v=dostawy_zrodla"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/settings/company-finance.js?v=20261213_material_led_gtv_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/company-finance-view.js?v=20261213_wyposazenie_folia_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/finance-jobs-view.js?v=20261213_material_led_gtv_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-business-costs-view.js?v=transport_wyposazenie"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-hourly-rates-view.js?v=dostawy_zrodla"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-menu-view.js?v=transport_wyposazenie"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/settings/company-finance.js?v=PAKIET-09"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/company-finance-view.js?v=PAKIET-09"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/finance-jobs-view.js?v=PAKIET-09"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-business-costs-view.js?v=PAKIET-09"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-hourly-rates-view.js?v=PAKIET-09"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-menu-view.js?v=PAKIET-09"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-work-sources-view.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-backup-actions.js?v=20261025_storage_recovery_idb_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-backup-list.js?v=20261025_storage_recovery_idb_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-backup-view.js?v=20261025_storage_recovery_idb_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-modal.js?v=transport_wyposazenie"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/data-settings-modal.js?v=PAKIET-09"></script>
 
 <!-- load-group: app-runtime | Room / session / app runtime foundation -->
 <script data-load-group="app-runtime" defer="" src="js/app/material/material-part-options.js?v=20261210_studio_editor_v1"></script>
@@ -1420,7 +1421,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/project/project-status-scope-decision.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/project/project-schedule-status.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-client-offer-model.js?v=20261129_realization_pricing_v1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-snapshot.js?v=20261213_material_led_gtv_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-snapshot.js?v=PAKIET-09"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-pdf.js?v=20261203_drawing_install_docs_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-client-preview.js?v=20261129_realization_pricing_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-room-availability.js?v=20261118_room_quote_v1"></script>
@@ -1428,13 +1429,13 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-utils.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-catalog.js?v=20261108_material_catalog_authority_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-source.js?v=20261129_surface_materials_v1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-material-plan.js?v=20261213_material_led_gtv_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-material-plan.js?v=PAKIET-09"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-offer.js?v=dostawy_zrodla"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-lines.js?v=20261213_koszty_progi_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-lines.js?v=PAKIET-09"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-labor.js?v=dostawy_zrodla"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/pricing/realization-quote.js?v=dostawy_zrodla"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/pricing/labor-work-plan.js?v=dostawy_zrodla"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-work-plan-view.js?v=transport_wyposazenie"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/pricing/realization-quote.js?v=PAKIET-09"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/pricing/labor-work-plan.js?v=PAKIET-09"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-work-plan-view.js?v=PAKIET-09"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core.js?v=dostawy_zrodla"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-context-repair.js?v=20261019_project_context"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-helpers.js?v=20260628_drawer_systems_materials_v1"></script>
@@ -1460,7 +1461,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-status-bridge.js?v=20261118_room_acceptance_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-status-actions.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-summary-details-modal.js?v=20261024_session_quota_exact_v1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-preview.js?v=20261206_finance_from_quote_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-preview.js?v=PAKIET-09"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-diagnostics.js?v=20261019_project_context"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-route-request.js?v=20261124_quote_route_request_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-shell.js?v=20261203_drawing_install_docs_v1"></script>
@@ -1478,7 +1479,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="optimizer-and-stock" defer="" src="js/app/optimizer/speed-max-sheet-plan.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="optimizer-and-stock" defer="" src="js/app/optimizer/speed-max-half-sheet.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="optimizer-and-stock" defer="" src="js/app/optimizer/speed-max.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="optimizer-and-stock" defer="" src="js/app/material/magazyn.js?v=20261108_material_catalog_authority_v1"></script>
+<script data-load-group="optimizer-and-stock" defer="" src="js/app/material/magazyn.js?v=PAKIET-09"></script>
 
 <!-- load-group: rozrys-shared | ROZRYS shared APIs kept on startup -->
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-choice.js?v=20261011_drawer_picker_back_style_v2"></script>
@@ -1491,7 +1492,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-print.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-print-layout.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-engine.js?v=20261213_wspolny_rozrys_v1"></script>
-<script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-stock.js?v=20261129_surface_materials_v1"></script>
+<script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-stock.js?v=PAKIET-09"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-cache.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-lists.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-render.js?v=20261013_c2_1b2c2"></script>

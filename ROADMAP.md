@@ -16,6 +16,10 @@ Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozlic
 
 **Materiał i cenniki.** F07 uzupełnia wskazane braki cen zakupu, M01 warianty uchwytów, a M04 materiał panelu LED w rysunku i kalkulacji. R02 umożliwia przeniesienie powiązanych czynności przed wyłączeniem stawki. R04 dodaje ilości z geometrii blatów, cokołów, wycięć i frezowań. R05 rozdziela masę rozłączonych elementów oraz jedno pakowanie korpusu szufladowego.
 
+**Rozliczenia i okresy.** F09 obejmuje datowane koszty cykliczne, składy ekip i parametry wynagrodzeń. S01 prowadzi eksport do zewnętrznej analizy i zatwierdzanie części faktur. S02–S03 obejmują wykonanie warsztatu, montażu, pomocnika oraz oddzielne godziny pomiaru, projektu, transportu i wnoszenia. Statystyki pokazują kompletność danych osobno dla czasu i wyniku finansowego.
+
+**Magazyn.** Punkt 37 dodaje kategorie i porównanie potrzebnych odcinków z fizycznym zapasem. Pozycje użyte w ROZRYSIE i materiały przypisane do zakupu można rozliczyć po wskazaniu partii.
+
 **Dostawy i źródła robocze.** R08 rozlicza oddzielne dostawy bez wprowadzania odrzuconych dodatkowych norm. R04 dodaje źródła wspólnego planu z rysunku, R02 zapewnia przekierowanie czynności przed dezaktywacją stawki. Całościowa kontrola pozostałych źródeł i pomiary wydajności z R03 pozostają planem dalszej kontroli.
 
 > **Jak czytać:** `ROADMAP.md` przechowuje plan, zależności i decyzje przyszłe. **Aktualny stan wykonania, zaliczone CI/Pages, blokery i jeden następny ruch są wyłącznie w [CURRENT_STATE.md](CURRENT_STATE.md)**. Nie aktualizować obu plików równoległymi kopiami statusów. Starsze sekcje poniżej są historią planowania i nie anulują późniejszych wydań.

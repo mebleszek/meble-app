@@ -8,6 +8,12 @@
   'use strict';
   window.FC = window.FC || {};
   const FC = window.FC;
+  const categories=Object.freeze({
+    sheet:'Płyty i HDF',worktop:'Blaty',led:'Profile i taśmy LED',strip:'Drążki, cokoły i listwy',
+    edging:'PCV',hardware:'Okucia i akcesoria',other:'Pozostałe materiały',
+  });
+  const dimensional=kind=>kind==='sheet'||kind==='worktop';
+  const lengthStock=kind=>['led','strip','edging'].includes(kind);
 
   function sk(){
     return (FC.constants && FC.constants.STORAGE_KEYS) ? FC.constants.STORAGE_KEYS : (typeof STORAGE_KEYS !== 'undefined' ? STORAGE_KEYS : {});
@@ -27,8 +33,9 @@
   function saveAll(data){
     try{
       const key = sk().sheets;
-      if(FC.storage && FC.storage.setJSON) FC.storage.setJSON(key, data);
-    }catch(_){ }
+      if(!FC.storage?.setJSON)return false;
+      return FC.storage.setJSON(key, data)!==false;
+    }catch(_){return false;}
   }
 
   function uid(){
@@ -39,33 +46,43 @@
     const data = getAll();
     const e = entry || {};
     const id = e.id || uid();
+    const old=data.sheets.find(row=>row.id===id);
+    const stockType=e.stockType||old?.stockType;
+    if(stockType&&!Object.hasOwn(categories,stockType))return false;
+    const origin=e.origin??old?.origin;
+    if(origin&&!['unknown','warehouse','charged'].includes(origin))return false;
+    const net=e.unitEconomic??old?.unitEconomic;
+    if(net!=null&&net!==''&&(net<0||!Number.isFinite(Number(net))))return false;
     const norm = {
       id,
       material: String(e.material||'').trim(),
       width: Math.round(Number(e.width)||0),
       height: Math.round(Number(e.height)||0),
       qty: Math.round(Number(e.qty)||0),
+      ...(stockType?{stockType}:{}),...(origin?{origin}:{}),
+      ...(net!=null&&net!==''?{unitEconomic:Number(net)}:{}),
+      ...(Number(e.thicknessMm)>0?{thicknessMm:Number(e.thicknessMm)}:old?.thicknessMm?{thicknessMm:old.thicknessMm}:{}),
     };
-    if(!(norm.width>0 && norm.height>0)) return false;
+    if(!norm.material||!(norm.width>0 && norm.height>0))return false;
     if(norm.qty < 0) norm.qty = 0;
     const idx = data.sheets.findIndex(s=>String(s.id)===String(id));
     if(idx>=0) data.sheets[idx] = norm;
     else data.sheets.unshift(norm);
-    saveAll(data);
-    return true;
+    return saveAll(data);
   }
 
   function removeSheet(id){
     const data = getAll();
     data.sheets = data.sheets.filter(s=>String(s.id)!==String(id));
-    saveAll(data);
+    return saveAll(data);
   }
 
   function findForMaterial(material){
     const m = String(material||'').trim();
     const data = getAll();
     const catalog=FC.catalogSelectors,owner=catalog?.findSheetMaterial(m);
-    return data.sheets.filter(s=>owner?catalog.findSheetMaterial(s.material)?.id===owner.id:String(s.material||'').trim()===m);
+    return data.sheets.filter(s=>(!s.stockType||dimensional(s.stockType))&&
+      (owner?catalog.findSheetMaterial(s.material)?.id===owner.id:String(s.material||'').trim()===m));
   }
 
   function addSheetStock(material, width, height, qtyDelta){
@@ -75,11 +92,74 @@
     const delta = Math.max(1, Math.round(Number(qtyDelta) || 0));
     if(!(mat && w > 0 && h > 0 && delta > 0)) return false;
     const rows = findForMaterial(mat);
-    const exact = rows.find((row)=> Math.round(Number(row && row.width) || 0) === w && Math.round(Number(row && row.height) || 0) === h);
+    const exact = rows.find(row=>!row.stockType&&!row.origin&&Math.round(Number(row.width)||0)===w&&Math.round(Number(row.height)||0)===h);
     if(exact){
       return upsertSheet({ id: exact.id, material: mat, width: w, height: h, qty: Math.max(0, Math.round(Number(exact.qty) || 0)) + delta });
     }
     return upsertSheet({ material: mat, width: w, height: h, qty: delta });
+  }
+
+  function planLengths({catalogId,kind,required,purchaseLength,rows=getAll().sheets}){
+    if(!lengthStock(kind)||!Array.isArray(required)||required.some(length=>!Number.isInteger(length)||length<=0)||
+      !Number.isInteger(purchaseLength)||purchaseLength<=0)throw Error('Podaj długości odcinków i długość jednostki zakupowej w milimetrach.');
+    const pieces=[];
+    for(const row of rows.filter(r=>r.stockType===kind&&r.material===catalogId)){
+      const usable=Math.min(row.qty,required.length);
+      for(let index=0;index<usable;index++)pieces.push({id:row.id,length:row.width,left:row.width,cuts:[]});
+    }
+    const missing=[];
+    for(const length of required.slice().sort((a,b)=>b-a)){
+      let fit=pieces.filter(slot=>slot.left>=length).sort((a,b)=>a.left-b.left)[0];
+      if(!fit){
+        if(length>purchaseLength){missing.push(length);continue;}
+        fit={id:null,length:purchaseLength,left:purchaseLength,cuts:[]};pieces.push(fit);
+      }
+      fit.left-=length;fit.cuts.push(length);
+    }
+    const used=pieces.filter(piece=>piece.cuts.length);
+    const count=used.filter(piece=>!piece.id).length;
+    return {used,missing,count,purchaseLength:count*purchaseLength,remnants:used.map(piece=>piece.left).filter(Boolean)};
+  }
+
+  function prepareUse(row,purchase,asked){
+    const type=row.stockType||'sheet',count=Number(asked);
+    if(!row.qty||!(count>0)||!Number.isFinite(count)||row.material!==purchase.catalogId)
+      throw Error('Sprawdź pozycję zapasu i ilość do rozliczenia.');
+    const length=lengthStock(type);
+    if(length?purchase.unit!=='mb':type==='sheet'?!['ark.','m²'].includes(purchase.unit):!['szt.','kpl.'].includes(purchase.unit))
+      throw Error('Jednostka zapasu i planu zakupu musi być zgodna.');
+    const mm=length?Math.round(count*1000):0;
+    if(length?(mm<=0||mm>row.width||Math.abs(mm-count*1000)>1e-6):(!Number.isInteger(count)||count>row.qty))
+      throw Error('Potrzebna jest odpowiednia liczba sztuk lub jeden wystarczająco długi odcinek.');
+    const amount=length?mm/row.width:count;
+    const format=type==='sheet'&&FC.catalogSelectors?.materialFormat?.({materialId:row.material});
+    const fraction=type==='sheet'?(purchase.unit==='m²'?row.width*row.height/1e6:
+      format?Math.min(1,row.width*row.height/(format.width*format.height)):1):1;
+    const quantity=count*fraction;
+    const already=[...(purchase.importedLots||[]),...(purchase.stockLots||[])].reduce((sum,lot)=>sum+lot.quantity,0);
+    if(already+quantity>purchase.quantity+1e-8)throw Error('Zużycie przekracza pozostałą ilość planowanego zakupu.');
+    const estimated=row.origin!=='charged'&&(row.origin!=='warehouse'||!Number.isFinite(row.unitEconomic));
+    const finance=FC.companyFinance;
+    const economic=finance.value(purchase.planEconomic)??finance.purchase(purchase.plan,purchase.vat,purchase.deduction)??finance.value(purchase.plan);
+    if(estimated&&economic===null)throw Error('Podaj koszt zakupu lub potwierdź pochodzenie zapasu.');
+    const unitCost=row.origin==='charged'?0:estimated?economic*quantity/purchase.quantity:row.unitEconomic*amount;
+    return {snapshot:{...row},items:length?1:count,remaining:length?row.width-mm:0,
+      lot:{id:row.id,quantity,economic:unitCost,estimated}};
+  }
+
+  function applyUsage(pending){
+    const data=getAll();
+    for(const entry of pending){
+      const current=data.sheets.find(row=>row.id===entry.snapshot.id);
+      if(!current||JSON.stringify(current)!==JSON.stringify(entry.snapshot))throw Error('Zapas zmienił się podczas pracy. Otwórz ponownie rozliczenie.');
+      current.qty-=entry.items;
+      if(entry.remaining){
+        const unitEconomic=current.unitEconomic;
+        data.sheets.push({...current,id:uid(),qty:1,width:entry.remaining,
+          ...(unitEconomic==null?{}:{unitEconomic:unitEconomic*entry.remaining/current.width})});
+      }
+    }
+    if(!saveAll(data))throw Error('Nie potwierdzono rozchodu magazynu.');
   }
 
   function sortByAreaDesc(list){
@@ -130,6 +210,7 @@
       for(const k in attrs){
         if(k==='class') el.className = attrs[k];
         else if(k==='html') el.innerHTML = attrs[k];
+        else if(k==='text') el.textContent = attrs[k];
         else el.setAttribute(k, attrs[k]);
       }
     }
@@ -145,44 +226,73 @@
 
     root.innerHTML = '';
     const card = h('div', { class:'card' });
-    card.appendChild(h('h3', { style:'margin:0', html:'Magazyn płyt' }));
-    card.appendChild(h('div', { class:'muted', style:'margin-top:6px', html:'Dodaj formaty płyt, żeby ROZRYS mógł je podpowiadać. Możesz też dodać realną pół płytę, np. 2800×1030, żeby końcówka mogła ją wykorzystać, jeśli jest na stanie.' }));
+    card.appendChild(h('h3', { style:'margin:0', text:'Magazyn materiałów' }));
 
     // add form
     const form = h('div', { class:'mag-stock-form', style:'margin-top:12px' });
     const topRow = h('div', { class:'mag-stock-form__top' });
-    topRow.appendChild(h('div', { class:'mag-stock-field mag-stock-field--material' }, [
-      h('label', { html:'Materiał (klucz z Materiały)' }),
-      h('input', { id:'magMat', placeholder:'np. Korpus: laminat • Egger W1100' })
-    ]));
+    const select=(label,id,items)=>h('label',{class:'mag-stock-field'},[
+      h('span',{text:label}),h('select',{id},items.map(([value,name])=>h('option',{value,text:name}))),
+    ]);
+    const kind=select('Rodzaj zapasu','magKind',Object.entries(categories));
+    const material=select('Pozycja z cennika','magMat',[]);
+    topRow.append(kind,material);
     form.appendChild(topRow);
 
     const bottomRow = h('div', { class:'mag-stock-form__bottom' });
     bottomRow.appendChild(h('div', { class:'mag-stock-field mag-stock-field--dim' }, [
-      h('label', { html:'Szer. (mm)' }),
+      h('label', { text:'Długość (mm)' }),
       h('input', { id:'magW', type:'number', placeholder:'2800' })
     ]));
     bottomRow.appendChild(h('div', { class:'mag-stock-field mag-stock-field--dim' }, [
-      h('label', { html:'Wys. (mm)' }),
+      h('label', { text:'Szerokość (mm)' }),
       h('input', { id:'magH', type:'number', placeholder:'2070' })
     ]));
     bottomRow.appendChild(h('div', { class:'mag-stock-field mag-stock-field--qty' }, [
-      h('label', { html:'Ilość (szt.)' }),
+      h('label', { text:'Liczba jednostek' }),
       h('input', { id:'magQty', type:'number', placeholder:'1', value:'1', min:'1' })
     ]));
+    const origin=select('Pochodzenie','magOrigin',[
+      ['unknown','Nieustalone / szacunek'],['warehouse','Zakup na magazyn'],['charged','Rozliczono w poprzednim zleceniu'],
+    ]);
+    const cost=h('label',{class:'mag-stock-field'},[h('span',{text:'Koszt po VAT za zapisaną jednostkę (zł)'}),
+      h('input',{id:'magCost',type:'number',min:'0',step:'0.01'})]);
+    bottomRow.append(origin,cost);
+    const typeInput=kind.querySelector('select'), materialInput=material.querySelector('select');
+    const width=bottomRow.querySelector('#magW'),height=bottomRow.querySelector('#magH');
+    const sheetList=()=>FC.catalogSelectors?.getSheetMaterials?.()||[];
+    const hardwareList=()=>FC.catalogSelectors?.getAccessories?.()||[];
+    const find=()=>[...sheetList(),...hardwareList()].find(item=>item.id===materialInput.value);
+    function updateDimensions(){
+      const selected=find();
+      if(dimensional(typeInput.value)){
+        width.value=selected?.sheetWidthMm||'';height.value=selected?.sheetHeightMm||'';
+      }
+    }
+    function updateCatalog(){
+      const type=typeInput.value;
+      const pool=type==='hardware'||type==='led'?hardwareList():type==='other'||type==='strip'?[...sheetList(),...hardwareList()]:sheetList();
+      const rows=pool.filter(item=>item.status!=='inactive'&&item.status!=='archived'&&
+        (type==='sheet'?['laminat','hdf'].includes(item.materialType):type==='worktop'?item.materialType==='blat':
+        type==='edging'?item.materialType==='obrzeże':type==='led'?/led/i.test(item.hardwareCategory||''):true));
+      materialInput.replaceChildren(h('option',{value:'',text:'— wybierz —'}),...rows.map(item=>h('option',{value:item.id,text:[item.symbol,item.name].filter(Boolean).join(' · ')})));
+      width.parentElement.hidden=!dimensional(type)&&!lengthStock(type);height.parentElement.hidden=!dimensional(type);
+      updateDimensions();
+    }
+    typeInput.addEventListener('change',updateCatalog);materialInput.addEventListener('change',updateDimensions);updateCatalog();
 
     const btnRow = h('div', { class:'mag-stock-form__actions' });
     const addBtn = h('button', { class:'btn-success', type:'button' });
     addBtn.textContent = 'Dodaj do magazynu';
     addBtn.addEventListener('click', () => {
-      const mat = document.getElementById('magMat')?.value || '';
-      const w = document.getElementById('magW')?.value;
-      const hh = document.getElementById('magH')?.value;
-      const qty = document.getElementById('magQty')?.value;
-      if(!mat.trim()) return (FC.infoBox && FC.infoBox.open ? FC.infoBox.open({ title:'Brak materiału', message:'Wpisz materiał (klucz).' }) : alert('Wpisz materiał (klucz)'));
-      if(!(Number(w)>0 && Number(hh)>0)) return (FC.infoBox && FC.infoBox.open ? FC.infoBox.open({ title:'Brak formatu', message:'Podaj format płyty.' }) : alert('Podaj format płyty'));
-      const delta = Math.max(1, Math.round(Number(qty || 1) || 1));
-      const perform=()=>{addSheetStock(mat.trim(), Number(w), Number(hh), delta);
+      const selected=find(), stockType=typeInput.value, source=origin.querySelector('select').value;
+      const w=dimensional(stockType)||lengthStock(stockType)?Number(width.value):1;
+      const hh=dimensional(stockType)?Number(height.value):1,qty=Number(bottomRow.querySelector('#magQty').value);
+      const unitEconomic=cost.querySelector('input').value;
+      if(!selected||!Number.isInteger(w)||w<=0||!Number.isInteger(hh)||hh<=0||!Number.isInteger(qty)||qty<1||
+        source==='warehouse'&&unitEconomic==='')return FC.infoBox?.open({title:'Uzupełnij zapas',message:'Wybierz pozycję, podaj wymiary, liczbę jednostek i koszt zakupu na magazyn.',okOnly:true});
+      const perform=()=>{if(!upsertSheet({material:selected.id,width:w,height:hh,qty,stockType,origin:source,
+        unitEconomic,thicknessMm:selected.thicknessMm}))throw Error('Nie potwierdzono zapisu magazynu.');
        const done=()=>{const qtyEl=document.getElementById('magQty');if(qtyEl)qtyEl.value='1';render();};if(FC.applicationWrite)FC.applicationWrite.afterCommit(done);else done();};
       if(FC.applicationWrite)void FC.applicationWrite.globals(perform).catch(()=>{render();FC.infoBox?.open({title:'Nie zapisano magazynu',message:'Zachowano poprzednie dane. Nie potwierdzono trwałego zapisu.',okOnly:true});});else perform();
     });
@@ -191,11 +301,28 @@
     form.appendChild(bottomRow);
 
     card.appendChild(form);
+    const findName=id=>[...sheetList(),...hardwareList()].find(item=>item.id===id)?.name||id;
+    const lengthForm=h('details',{class:'mag-stock-plan'},[
+      h('summary',{text:'Sprawdź zakup odcinków'}),
+      h('label',{},[h('span',{text:'Potrzebne długości w mm, oddzielone spacjami'}),h('input',{id:'magRequested',inputmode:'numeric'})]),
+      h('label',{},[h('span',{text:'Długość kupowanego odcinka w mm'}),h('input',{id:'magPurchased',type:'number',min:'1',step:'1'})]),
+    ]);
+    const planButton=h('button',{class:'btn btn-primary',type:'button',text:'Porównaj z zapasem'}),output=h('output');
+    planButton.addEventListener('click',()=>{
+      try{
+        if(!find())throw Error('Wybierz pozycję z cennika i typ odcinka.');
+        const required=lengthForm.querySelector('#magRequested').value.trim().split(/\s+/).map(Number);
+        const plan=planLengths({catalogId:materialInput.value,kind:typeInput.value,required,purchaseLength:Number(lengthForm.querySelector('#magPurchased').value)});
+        output.textContent='Zakup '+plan.count+' szt. / '+plan.purchaseLength/1000+' m · pozostałości '+(plan.remnants.join(' / ')||'0')+' mm'+
+          (plan.missing.length?' · brak odpowiedniej długości dla '+plan.missing.join(' / ')+' mm':'');
+      }catch(error){output.textContent=error.message;}
+    });
+    lengthForm.append(planButton,output);card.appendChild(lengthForm);
 
     card.appendChild(h('div', { class:'hr' }));
 
     if(!data.sheets.length){
-      card.appendChild(h('div', { class:'muted', html:'Brak zapisanych płyt w magazynie.' }));
+      card.appendChild(h('div', { class:'muted', text:'Brak zapisanych zapasów.' }));
       root.appendChild(card);
       return;
     }
@@ -204,8 +331,12 @@
     const list = h('div', { style:'display:flex;flex-direction:column;gap:10px' });
     data.sheets.forEach(s=>{
       const row = h('div', { class:'card', style:'margin:0' });
-      row.appendChild(h('div', { style:'font-weight:900', html: (s.material||'—') }));
-      row.appendChild(h('div', { class:'muted xs', style:'margin-top:4px', html:`${s.width} × ${s.height} mm • ilość: ${s.qty}` }));
+      const type=s.stockType||'sheet';
+      const size=dimensional(type)?s.width+' × '+s.height+' mm'+(s.thicknessMm?' · '+s.thicknessMm+' mm grubości':''):
+        lengthStock(type)?s.width+' mm na odcinek':'';
+      row.appendChild(h('div', { style:'font-weight:900', text:findName(s.material) }));
+      row.appendChild(h('div', { class:'muted xs', text:[categories[type],size,'ilość '+s.qty,
+        ({charged:'Rozliczony',warehouse:'Zakup na magazyn'})[s.origin]||'Koszt niepotwierdzony'].filter(Boolean).join(' · ') }));
       const actions = h('div', { style:'display:flex;gap:8px;justify-content:flex-end;margin-top:8px' });
       const del = h('button', { class:'btn-danger', type:'button' });
       del.textContent = 'Usuń';
@@ -225,8 +356,11 @@
           ok = confirm('Usunąć z magazynu?');
         }
         if(!ok) return;
-        const perform=()=>{removeSheet(s.id);render();};
-        if(FC.applicationWrite)await FC.applicationWrite.globals(perform);else perform();
+        const perform=()=>{if(!removeSheet(s.id))throw Error('Nie potwierdzono usunięcia.');};
+        try{
+          if(FC.applicationWrite)await FC.applicationWrite.globals(perform);else perform();
+          render();
+        }catch(error){FC.infoBox?.open({title:'Nie zapisano magazynu',message:error.message,okOnly:true});}
       });
       actions.appendChild(del);
       row.appendChild(actions);
@@ -237,6 +371,7 @@
   }
 
   FC.magazyn = {
+    categories,planLengths,lengthStock,dimensional,prepareUse,applyUsage,
     getAll,
     saveAll,
     upsertSheet,

@@ -114,6 +114,27 @@
       if(value.services)body.appendChild(el('p','Zakres zapisany w harmonogramie: '+(Object.keys(serviceLabels).filter(key=>value.services[key]).map(key=>serviceLabels[key]).join(', ')||'wykonanie warsztatowe')+'.'));
       if(value.status!=='READY')body.appendChild(el('p','Harmonogram i koszty codzienne montażu są niekompletne. Uzupełnij aktualny czas trasy.'));
     }
+    if(quote?.id&&value?.status==='READY'){
+      const details=body.closest?.('details');
+      details?.addEventListener('toggle',()=>{
+        if(!details.open||body.querySelector?.('[data-schedule-actual]'))return;
+        const job=FC.businessCosts?.read()?.jobs?.find(row=>row.id===quote.id&&row.frozen);
+        const finance=FC.companyFinance;
+        if(!job||!finance)return;
+        const plan=finance.result(job),actual=finance.result(job,true),status=el('div');
+        status.dataset.scheduleActual='true';
+        for(const [key,label,done] of [['workshop','Warsztat',actual.actualWorkshop],['assembly','Montaż',actual.actualAssembly]]){
+          const text=done?actual[key].toFixed(2)+' osoboh wykonania · plan '+plan[key].toFixed(2):plan[key].toFixed(2)+' osoboh według planu';
+          status.appendChild(el('p',label+' · '+text));
+        }
+        if(job.separateStages)for(const step of job.stages||[]){
+          const label=({measurement:'Pomiar',design:'Projekt',transport:'Transport',carrying:'Wnoszenie'})[step.kind];
+          const measured=finance.value(step.actual);
+          status.appendChild(el('p',label+' · '+(measured===null?step.hours.toFixed(2)+' h ekipy z planu':measured.toFixed(2)+' h ekipy wykonania')));
+        }
+        body.appendChild(status);
+      });
+    }
     if(!draft)return;
     if(draft.services?.delivery!==false)deliveryField(body,draft);
     const label=el('label','Dodatkowa trzecia osoba — godziny do nowej wyceny');

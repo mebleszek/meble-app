@@ -119,9 +119,11 @@
       computePlanPanelProAsync:(params,items,progress,control,panel)=>engine.computePlanPanelProAsync(params,optimizerParts(items),progress,control,panel,engineOptions),
     });
     let plan=engine?.computePlanWithCurrentEngine?await compute(st,parts):null;
+    const orderOnlyPlan=plan;
     assertCurrent();
     if(FC.rozrysStock && typeof FC.rozrysStock.applySheetStockLimit === 'function'){
       plan = await FC.rozrysStock.applySheetStockLimit(material, st, parts, plan, {}, {computePlanWithCurrentEngine:compute,partSignature:projectMode?FC.projectPcvResolver.planKey:FC.rozrysPrefs?.partSignature,isPartRotationAllowed});
+      if(plan?.sheets?.some(sheet=>sheet.stockId)&&orderOnlyPlan)plan={...plan,orderOnlyPlan};
     }
     assertCurrent();
     if(projectMode)plan=FC.projectPcvResolver.attachPlanProvenance(plan,parts,Object.assign({},engineOptions,{complete:true}));
@@ -311,12 +313,13 @@
     const billingIncrement=sheetMaterial?(mode==='own'?'m2':mode==='supplier'?(priceItem.billingIncrement==='half-sheet'?'half-sheet':'sheet'):(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))):'exact';
     let billedAreaM2=0,equivalentSheets=0;
     const parts=partCount(selectedParts);
+    const billingPlan=planInfo?.plan?.orderOnlyPlan||planInfo?.plan;
     let sheetCount=0;
     if(partCount(selectedParts)===0){qty=0;note='Brak elementów do rozliczenia.';}else if(whole||(sheetMaterial?billingIncrement!=='m2':priceUnit==='sheet')){
-      const sheets=(Array.isArray(planInfo?.plan?.sheets)?planInfo.plan.sheets:[]).filter(sheet=>sheet?.placements?.length);
+      const sheets=(Array.isArray(billingPlan?.sheets)?billingPlan.sheets:[]).filter(sheet=>sheet?.placements?.length);
       sheetCount=sheets.length;
       const placed=sheets.reduce((sum,sheet)=>sum+sheet.placements.length,0);
-      if(!planInfo?.plan||planInfo.plan.workerFailed||planInfo.plan.unsorted?.length||planInfo.plan.unplaced?.length||sheets.some(sheet=>sheet.placements.some(row=>row.unplaced))||placed!==partCount(selectedParts))throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie potwierdzono kompletnego rozkroju materiału: '+material);
+      if(!billingPlan||billingPlan.workerFailed||billingPlan.unsorted?.length||billingPlan.unplaced?.length||sheets.some(sheet=>sheet.placements.some(row=>row.unplaced))||placed!==partCount(selectedParts))throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie potwierdzono kompletnego rozkroju materiału: '+material);
       if(whole){
         const format={width:Number(priceItem.sheetWidthMm),height:Number(priceItem.sheetHeightMm)};
         equivalentSheets=sheetCount;
@@ -328,7 +331,7 @@
       }else{
         // Fractions are assigned only by the real layout/half-format solver.
         const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(material,2800,2070)||FC.catalogSelectors?.materialFormat(material)||{width:2800,height:2070};
-        equivalentSheets=sheets.reduce((sum,sheet)=>sum+(FC.rozrysSheetModel?.billableSheetFraction(sheet,format,planInfo?.plan?.meta?.trim)|| (sheet.virtualFraction===0.5?0.5:1)),0);
+        equivalentSheets=sheets.reduce((sum,sheet)=>sum+(FC.rozrysSheetModel?.billableSheetFraction(sheet,format,billingPlan.meta?.trim)|| (sheet.virtualFraction===0.5?0.5:1)),0);
         const billedSheets=billingIncrement==='half-sheet'?Math.ceil(equivalentSheets*2)/2:Math.ceil(equivalentSheets);
         billedAreaM2=billedSheets*format.width*format.height/1000000;
         qty=priceUnit==='m2'?billedAreaM2:billedSheets;
@@ -358,6 +361,8 @@
     if(whole&&originalUnit==='sheet')purchaseQty=sheetCount;
     if(whole&&originalUnit==='mb')purchaseQty=sheetCount*Math.max(priceItem.sheetWidthMm,priceItem.sheetHeightMm)/1000;
     const purchase=priceItem?.purchasePrice;
+    const stockProposal=(planInfo?.plan?.sheets||[]).filter(sheet=>sheet.stockId&&sheet.placements?.length);
+    if(stockProposal.length)note+=' · rozkrój proponuje z magazynu '+stockProposal.length+' szt.';
     return {
       key:utils.slug(material),
       type:'material',
@@ -366,6 +371,9 @@
       unit:unitLabel(priceUnit),
       unitPrice,
       total:round(qty * unitPrice, 2),
+      sku:String(priceItem?.symbol||''),
+      ...(stockProposal.length?{stockIds:stockProposal.map(sheet=>sheet.stockId)}:{}),
+      ...(purchaseQty>0?{purchaseQuantity:purchaseQty,purchaseUnit:unitLabel(originalUnit)}:{}),
       ...(purchaseQty!==null && purchase!=null && purchase!=='' && Number.isFinite(Number(purchase)) ? {purchaseGrossTotal:round(purchaseQty*Number(purchase),2)} : {}),
       ...(Number.isFinite(priceItem?.purchaseVat)?{purchaseVat:priceItem.purchaseVat}:{}),
       ...(priceItem?.purchaseEstimated===true?{purchaseEstimated:true}:{}),

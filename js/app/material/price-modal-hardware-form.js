@@ -409,7 +409,7 @@
     'hardwareCategory','hardwareUnit','hardwareType','hardwareStatus','hardwareSeries','hardwareDrawerProfile','hardwareDrawerLengthMm','hardwareDrawerLoadKg','hardwareDrawerReinforced','hardwareColor','hardwareUsage','hardwareTechnicalNote','hardwareSupplierId','hardwarePriceSource',
     'hardwareVatRate','hardwareCatalogPriceNet','hardwareCatalogPriceGross','hardwareSupplierDiscountPercent',
     'hardwarePurchasePriceNet','hardwarePurchasePriceGross','hardwareQuoteBase','hardwarePricingMode','hardwareManualBaseGross',
-    'hardwareMarkupPercent','hardwareQuotePriceNet','hardwareQuotePriceGross','hardwarePriceUpdatedAt','hardwareNote',
+    'hardwareMarkupPercent','hardwareQuotePriceNet','hardwareQuotePriceGross','hardwarePriceUpdatedAt','hardwareNote','hardwareSharedExpense',
     'hardwareBundleCostMode'
   ];
 
@@ -565,6 +565,7 @@
       : syncHardwareTypeFromTechnicalParams({ updateAction:false, remountChoice:false });
     return {
       manufacturer:String((ctx.byId('formManufacturer') && ctx.byId('formManufacturer').value) || '').trim(),
+      ...(ctx.byId('hardwareSharedExpense')?.checked?{sharedExpense:true}:{}),
       symbol:String((ctx.byId('formSymbol') && ctx.byId('formSymbol').value) || '').trim(),
       name:String((ctx.byId('formName') && ctx.byId('formName').value) || '').trim(),
       price:priceGross,
@@ -596,6 +597,10 @@
     if(ctx.byId('formName')) ctx.byId('formName').value = String(data && data.name || '');
     if(ctx.byId('formPrice')) ctx.byId('formPrice').value = data && data.price != null ? data.price : '';
     if(ctx.byId('formHasGrain')) ctx.byId('formHasGrain').checked = false;
+    if(ctx.byId('hardwareSharedExpense')){
+      ctx.byId('hardwareSharedExpense').checked=data.sharedExpense===true;
+      ctx.byId('hardwareSharedExpense').disabled=/^hw_realization_/.test(data.id);
+    }
     if(ctx.buildHardwareCategoryOptions) ctx.setSelectOptions(ctx.byId('hardwareCategory'), ctx.buildHardwareCategoryOptions(data && data.hardwareCategory), String(data && data.hardwareCategory || 'Inne'), String(data && data.hardwareCategory || 'Inne'));
     if(ctx.buildHardwareUnitOptions) ctx.setSelectOptions(ctx.byId('hardwareUnit'), ctx.buildHardwareUnitOptions(data && data.hardwareUnit), String(data && data.hardwareUnit || 'szt.'), String(data && data.hardwareUnit || 'szt.'));
     if(ctx.buildHardwareTypeOptions) ctx.setSelectOptions(ctx.byId('hardwareType'), ctx.buildHardwareTypeOptions(data && data.hardwareCategory, data && data.hardwareType, { manufacturer:data && data.manufacturer, hardwareSystem:data && (data.hardwareSystem || data.series), currentId:data && data.id || currentEditingId() }), String(data && data.hardwareType || ''), String(data && data.hardwareType || ''));

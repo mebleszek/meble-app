@@ -1,5 +1,21 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — szczegółowe wykonanie i statystyki
+
+Przyjęte oferty z nowym harmonogramem pokazują oddzielny koszt czasu pomiaru, projektu, transportu i wnoszenia. W rozliczeniu można wpisać faktyczne godziny ekipy albo zero. Etapy bez wpisu pozostają oparte na pierwotnym planie. Oddzielny tryb zapobiega dodaniu tych godzin drugi raz do warsztatu i montażu.
+
+Trybik daje bezpośrednie wejścia „Pracownicy” i „Statystyki i rentowność” do wspólnego modelu finansów. Statystyki mają zakres kwartału, roku albo wybranych dat, z oddzielnym wynikiem zleceń i pełnych miesięcy. Oznaczenie drobnicy w jej cenniku pozostawia SKU przy kalkulacji technicznej i rozlicza zakup w kosztach wspólnych. Folia i czyścik ze startowych norm pozostają pozycjami bezpośrednimi zgodnie z raportem.
+
+## 13.12.2026 — zapasy i potwierdzony rozchód
+
+MAGAZYN rejestruje płyty, blaty, odcinki LED, listwy, PCV, okucia i inne pozycje z katalogu. Długości można porównać z fizycznymi zapasami i kupowanymi sztukami. Pozycja z rozkroju pozostaje sugestią do chwili jawnego zatwierdzenia rozchodu w rozliczeniu przyjętej oferty. Wydatek z magazynu i wynik rzeczywisty zapisują się wspólnie. Koszt wcześniej rozliczonego materiału wynosi zero, udokumentowany koszt nowej partii przechodzi do zlecenia, a brak potwierdzonego pochodzenia widnieje jako szacunek. Cena dla klienta nadal wynika z cennika.
+
+## 13.12.2026 — kalendarz kosztów i import rozliczenia zakupów
+
+Koszt cykliczny oraz ekipa mogą mieć zmianę obowiązującą od wybranego miesiąca. Budżet miesiąca uwzględnia ostatnie zapisane wartości i jednorazowe wydatki przypisane do tego okresu. Można wprowadzić parametry szacunku wynagrodzeń dla danego roku lub pełny koszt z listy płac. Wykonanie rozróżnia czas wynikający z oferty, wpisany montaż i godziny dodatkowego pomocnika. Statystyki mają zakres dat i pokazują zmierzony czas także dla prac bez kompletnej rentowności.
+
+Wewnętrzny plik JSON przenosi ilości, jednostki, SKU i planowane koszty zakupu bez danych klienta i bez wysyłania do usługi AI. Import po podglądzie odkłada przypisane części dokumentów do wskazanych zakupów. Niewykorzystana ilość pozostaje widoczna w dokumencie, a część zakupu bez dokumentu pozostaje w planie. Korekta istniejącego numeru wymaga świadomego wyboru.
+
 ## 13.12.2026 — ceny zakupu, uchwyty i materiał panelu LED
 
 Cennik ma 17 brakujących wariantów czarnych uchwytów HEXA i UZ-819 z konkretnymi SKU, cenami i źródłami. Warianty bazowe płyt, blatów i frontów rozdzielają zakup, VAT i sprzedaż. Ceny zastępcze akrylu, lakieru i uniwersalnego blatu są oznaczone jako szacunek. Dodawanie pozycji uwzględnia istniejące rekordy użytkownika.

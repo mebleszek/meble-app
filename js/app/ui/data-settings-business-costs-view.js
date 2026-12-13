@@ -38,7 +38,8 @@
     active.addEventListener('click', ()=>{ row.active = !row.active; refresh(true); });
     const remove = h('button', { type:'button', class:'btn btn-sm btn-danger', text:'Usuń' });
     remove.addEventListener('click', ()=>{ draft.rows = draft.rows.filter((item)=> item.id !== row.id); refresh(true); });
-    head.appendChild(h('strong', { text:rowTitle(row) }));
+    remove.disabled=draft.rows.some(item=>item.seriesId===row.id);
+    head.appendChild(h('strong',{text:rowTitle(row)+(row.effectiveFrom?' · od '+row.effectiveFrom:'')}));
     const actions = h('div', { class:'data-settings-cost-row__actions' }, [active, remove]);
     head.appendChild(actions);
     card.appendChild(head);
@@ -61,7 +62,10 @@
     grid.appendChild(makeInput('Dzień płatności', row.paymentDay, (val)=>{ row.paymentDay = text(val); refresh(); }, { inputmode:'numeric' }));
     grid.appendChild(makeInput('Notatka', row.note, (val)=>{ row.note = text(val); refresh(); }, { multiline:true }));
     const view=FC.financeView;
-    view.choices(grid,'Okres',row,'billingPeriod',Object.entries({monthly:'Miesiąc',quarterly:'Kwartał',halfYear:'Półrocze',yearly:'Rok',once:'Jednorazowo'}),()=>refresh(true));
+    const periods={monthly:'Miesiąc',quarterly:'Kwartał',halfYear:'Półrocze',yearly:'Rok'};
+    if(!row.effectiveFrom&&!remove.disabled)periods.once='Jednorazowo';
+    view.choices(grid,'Okres',row,'billingPeriod',Object.entries(periods),()=>refresh(true));
+    if(row.effectiveFrom)view.field(grid,'Obowiązuje od miesiąca',row,'effectiveFrom',{type:'month',change:refresh});
     if(row.billingPeriod==='once')view.field(grid,'Miesiąc ujęcia wydatku',row,'month',{type:'month',change:refresh});
     row.costType ??= 'fixed'; row.allocation ??= 'firm';
     view.choices(grid,'Charakter kosztu',row,'costType',[['fixed','Stały'],['variable','Zmienny']],refresh);
@@ -79,6 +83,14 @@
     update();refreshers.push(update);
     card.appendChild(summary);
     card.appendChild(grid);
+    if(row.billingPeriod!=='once')view.button(card,'Zaplanuj zmianę od miesiąca',()=>{
+      const seriesId=row.seriesId||row.id, seed=FC.businessCosts.createBlankRow(), effectiveFrom=FC.businessCosts.currentMonth();
+      if(draft.rows.some(item=>item.seriesId===seriesId&&item.effectiveFrom===effectiveFrom)){
+        dom.info?.('Zmiana już istnieje','Zmień miesiąc na obecnym wpisie albo edytuj istniejącą zmianę.');
+        return;
+      }
+      draft.rows.push({...row,id:seed.id,seriesId,effectiveFrom});refresh(true);
+    });
     return card;
   }
 
@@ -92,7 +104,7 @@
     return Array.from(map.entries());
   }
 
-  function render(scroll,openRates){
+  function render(scroll,openRates,entry){
     if(!(scroll && h && FC.businessCosts)) return;
     let draft = FC.businessCosts.normalizeCosts(FC.businessCosts.read());
     const source=JSON.stringify(draft);
@@ -154,7 +166,7 @@
       const cancelBtn = h('button', { type:'button', class:'btn btn-primary', text:'Anuluj zmiany' });
       const saveBtn = h('button', { type:'button', class:'btn btn-success', text:'Zapisz' });
       resetBtn.addEventListener('click', ()=>{ draft.rows = FC.businessCosts.normalizeCosts(FC.businessCosts.DEFAULT_BUSINESS_COSTS).rows; draw(); });
-      cancelBtn.addEventListener('click', ()=> render(scroll,openRates));
+      cancelBtn.addEventListener('click', ()=> render(scroll,openRates,entry));
       saveBtn.addEventListener('click',async()=>{
         if(![...card.querySelectorAll('input')].every(input=>input.reportValidity?.()!==false)) return;
         saveBtn.disabled=true;
@@ -164,11 +176,15 @@
           const save=()=>{
             if(JSON.stringify(FC.businessCosts.read())!==source) throw Error('Koszty zmieniły się podczas edycji. Otwórz ponownie aktualne dane.');
             FC.financeJobsView.checkNew(draft,JSON.parse(source));
+            if(draft.pendingStock?.length){
+              if(!FC.applicationWrite||!FC.magazyn?.applyUsage)throw Error('Nie można potwierdzić wspólnego zapisu magazynu i rozliczenia.');
+              FC.magazyn.applyUsage(draft.pendingStock);
+            }
             if(!FC.businessCosts.write(draft)) throw Error('Nie potwierdzono zapisu.');
             return true;
           };
           await (FC.applicationWrite ? FC.applicationWrite.globals(save) : save());
-          render(scroll,openRates);dom.info?.('Zapisano','Dane finansowe zostały zapisane.');
+          render(scroll,openRates,entry);dom.info?.('Zapisano','Dane finansowe zostały zapisane.');
         }catch(error){dom.info?.('Nie zapisano',String(error.message||error));}
         finally{saveBtn.disabled=false;}
       });
@@ -190,8 +206,14 @@
         el.classList.toggle('is-open',el.open);
         summary?.setAttribute('aria-expanded',String(Boolean(el.open)));
       }
+      const target=!drawn&&entry&&card.querySelector?.('[data-finance-entry="'+entry+'"]');
       drawn=true;
-      scroll.scrollTop=top;
+      if(target){
+        for(const detail of card.querySelectorAll('details[open]'))if(detail.parentNode===target.parentNode)detail.open=false;
+        target.open=true;
+        target.querySelector?.('summary')?.setAttribute('aria-expanded','true');
+        scroll.scrollTop=top+target.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+      }else scroll.scrollTop=top;
       pristine??=JSON.stringify(draft);
     }
     draw();
@@ -282,7 +304,8 @@
     const store=FC.businessCosts,view=FC.financeView,read=store.read(),baseline=JSON.stringify(read);
     const all=read.rows,category='Materiały eksploatacyjne',entry={name:'Taśmy i drobnica (zakup zbiorczy)'};
     const names=[entry.name,'Taśma żółta','Taśma Washi Delicate','Taśma niebieska','Markery, ołówki i długopisy',
-      'Ściereczki, ręczniki i czyściwa','Rękawice i worki na odpady','Materiały ścierne i ostrza','Sprzątanie warsztatu','Własna pozycja'];
+      'Ściereczki, ręczniki i czyściwa','Rękawice i worki na odpady','Materiały ścierne i ostrza','Sprzątanie warsztatu',
+      'Konfirmaty, kołki i zwykłe wkręty','Zaślepki, podpórki i odbojniki','Klipsy cokołu','Własna pozycja'];
     function draw(){
       const top=scroll.scrollTop;scroll.innerHTML='';
       const card=h('section',{class:'data-settings-card data-settings-costs-card','data-finance-accordions':'','data-accordion-group':''});

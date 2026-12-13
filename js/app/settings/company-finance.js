@@ -42,23 +42,31 @@
     if(!nominal || !fte || absence===null || productive===null || absence>nominal*fte/100)return null;
     return (nominal*fte/100-absence)*productive/100/12;
   }
-  // Budget for an employment contract in 2026, averaged over the year.
+  const defaultPayroll2026=Object.freeze({
+    minimum:4806,employeeSocial:13.71,health:9,tax:12,taxCredit:300,taxExpense:250,taxLimit:120000,employer:20.48,
+  });
+  function wageParameters(settings,year=settings.year){
+    return settings.payrollParameters?.find(row=>row.year===year)||(year===2026?defaultPayroll2026:null);
+  }
   // Continuous monthly PIT estimate, one job, first tax band, no PPK or relief.
-  function wageBudget(w,year){
+  function wageBudget(w,year,settings={}){
     const hourly=value(w.netHourly),fte=percent(w.fte),extra=value(w.otherPay);
-    if(year!==2026 || !hourly || !fte || extra===null)return null;
-    const target=hourly*annualHours(year)*fte/100/12;
-    const social=0.0976+0.015+0.0245;
-    const afterSocial=Math.max(target/0.91,(target-330)/0.79);
-    const gross=Math.ceil(Math.max(4806*fte/100,afterSocial/(1-social))*100)/100;
-    if((gross*(1-social)-250)*12>120000)return null;
+    const nominal=annualHours(year),p=wageParameters(settings,year);
+    if(!nominal||!p||!hourly||!fte||extra===null||Object.keys(defaultPayroll2026).some(k=>value(p[k])===null))return null;
+    if([p.health,p.tax,p.employeeSocial,p.employer].some(rate=>percent(rate)===null))return null;
+    const social=p.employeeSocial/100,health=p.health/100,tax=p.tax/100;
+    if(social>=1||health+tax>=1)return null;
+    const target=hourly*nominal*fte/100/12;
+    const afterSocial=Math.max(target/(1-health),(target-p.taxCredit-p.taxExpense*tax)/(1-health-tax));
+    const gross=Math.ceil(Math.max(p.minimum*fte/100,afterSocial/(1-social))*100)/100;
+    if((gross*(1-social)-p.taxExpense)*12>p.taxLimit)return null;
     const cents=n=>Math.round((n+Number.EPSILON)*100)/100;
-    const charges=cents([0.0976,0.065,0.0167,0.0245,0.001].reduce((sum,r)=>sum+cents(gross*r),0));
+    const charges=p===defaultPayroll2026?cents([0.0976,0.065,0.0167,0.0245,0.001].reduce((sum,r)=>sum+cents(gross*r),0)):cents(gross*p.employer/100);
     return {target:cents(target),gross,charges,total:cents(gross+charges+extra)};
   }
-  function workerCost(worker,year){
+  function workerCost(worker,year,settings){
     if(worker.employment==='external')return null;
-    if(worker.payMode==='hourlyNet')return wageBudget(worker,year)?.total??null;
+    if(worker.payMode==='hourlyNet')return wageBudget(worker,year,settings)?.total??null;
     if(worker.payMode!=='parts')return value(worker.cost);
     const parts=[worker.grossPay,worker.employerCharges,worker.otherPay].map(value);
     return parts.includes(null)?null:parts.reduce((sum,n)=>sum+n,0);
@@ -80,20 +88,25 @@
     const workers=new Map(workersWithIds(settings.workers).map(w=>[w.id,w]));
     return assignment.workerIds.map(id=>workers.get(id));
   }
-  function personRate(worker,year){
+  function personRate(worker,year,settings){
     if(!worker)return null;
     const external=worker.employment==='external';
     const hours=external?1:workerHours(worker,annualHours(year));
-    const cost=external?value(worker.hourlyCost):workerCost(worker,year);
-    return hours>0&&cost!==null?{name:worker.name,hourly:cost/hours,...(external?{external:true}:{})}:null;
+    const cost=external?value(worker.hourlyCost):workerCost(worker,year,settings);
+    return hours>0&&cost!==null?{name:worker.name,hourly:cost/hours,...(worker.id?{id:worker.id}:{}),...(external?{external:true}:{})}:null;
+  }
+  function staffForMonth(settings,period){
+    if(!settings.staffPeriods?.length)return settings;
+    const dated=settings.staffPeriods.filter(row=>row.period<=(period??FC.businessCosts.currentMonth())).sort((a,b)=>b.period.localeCompare(a.period))[0];
+    return dated?{...settings,workers:dated.workers,rateCrews:dated.rateCrews,crew:dated.crew}:settings;
   }
   function calculate(costs,period) {
     costs=FC.businessCosts?.withOwnerBudget?.(costs)||costs;
-    const s=costs.finance || options(), nominal=annualHours(s.year), gaps=[];
+    const s=staffForMonth(costs.finance||options(),period), nominal=annualHours(s.year), gaps=[];
     let hours=0, paidHours=0, payroll=0, overhead=0, overheadGross=0, overheadDeduction=0, unconfiguredVAT=false;
     const categories=new Map(), types={fixed:0,variable:0};
     const rolling=FC.businessCosts?.consumableMonths?.(period)||[];
-    for(const row of costs.rows){
+    for(const row of FC.businessCosts?.rowsForMonth?.(costs.rows,period)||costs.rows){
       const consumable=row.rollup==='consumables';
       if(!row.active||['job','payroll','vehicle'].includes(row.allocation)||(consumable?!rolling.includes(row.month):row.billingPeriod==='once'))continue;
       if((row.amountGrossBudget??row.amountNet)==='')continue;
@@ -124,7 +137,7 @@
     const employees=s.workers.filter(w=>w.employment!=='external');
     if(!employees.length || !nominal) gaps.push('zespół i rok');
     for(const w of employees){
-      const cost=workerCost(w,s.year), capacity=workerHours(w,nominal);
+      const cost=workerCost(w,s.year,s), capacity=workerHours(w,nominal);
       if(cost===null || capacity===null)gaps.push(w.name||'dane pracownika');
       if(nominal && percent(w.fte)!==null)paidHours+=nominal*percent(w.fte)/100/12;
       if(capacity!==null)hours+=capacity;
@@ -152,7 +165,7 @@
   function profileBudget(settings,estimate,code){
     const crew=crewFor(settings,code);
     const count=code==='specialist_cutting'?2:code==='assembly'?value(settings.crew):1;
-    const people=crew?.map(w=>personRate(w,settings.year));
+    const people=crew?.map(w=>personRate(w,settings.year,settings));
     const assigned=people!=null;
     const team=people?.length&&people.every(Boolean)?people:null;
     const external=team?.filter(w=>w.external).length??0;
@@ -184,7 +197,10 @@
     const buys=purchaseLines(quote).map(({row,kind})=>{
       const economic=value(row.purchaseEconomicTotal);
       const gross=value(row.purchaseGrossTotal);
+      const quantity=value(row.purchaseQuantity??row.qty),unit=row.purchaseUnit||row.unit;
       return {name:row.name,kind,plan:gross??'',actual:'',
+        ...(quantity>0&&unit?{quantity,unit,sku:row.sku||row.symbol||''}:{}),
+        ...(row.catalogId?{catalogId:row.catalogId}:{}),...(row.stockIds?.length?{stockIds:row.stockIds}:{}),
         ...(economic!==null&&gross!==null&&economic<=gross?{planEconomic:economic}:{}),
         ...(row.purchaseEstimated===true?{estimated:true}:{}),
         vat:value(row.purchaseVat)??setting('buyVat')??'',deduction:setting('deduction')??''};
@@ -194,15 +210,16 @@
       gross:quote.totals?.grand??'', vat:setting('vat'), labor:base.labor??'', shared:base.shared??'', crew:setting('crew'),
       workshop:time('workshop')===''?'':time('workshop')+(value(schedule.completedMinutes)??0)/60,
       assembly:time('assembly'), helper:schedule?(schedule.helperHours??0):'',
+      ...(schedule?.status==='READY'&&schedule.financialStages?.length?{stages:schedule.financialStages.map(row=>({kind:row.kind,group:row.group,hours:row.minutes/60}))}:{}),
       purchases:buys, sales:[], actualSales:[], days:[], actualWorkshop:'', workshopConfirmed:false, purchasesConfirmed:false,
-      revenueConfirmed:false, datesConfirmed:false, planConfirmed:false, type:'', closed:'', actualGross:''};
+      revenueConfirmed:false, datesConfirmed:false, planConfirmed:false, type:'', closed:'', actualGross:'',actualHelper:''};
   }
   function planningRates(costs){
-    const settings=costs.finance||options(), factory=options(settings.year);
+    const settings=staffForMonth(costs.finance||options()), factory=options(settings.year);
     const example=!settings.workers.length && factory.workers.length>0;
     const workers=example?factory.workers:settings.workers;
     const budget=FC.businessCosts?.withOwnerBudget?.(costs)||costs;
-    const rates=calculate({...budget,finance:{...settings,workers,overheadConfirmed:true}});
+    const rates=calculate({...budget,finance:{...settings,staffPeriods:[],workers,overheadConfirmed:true}});
     const profiles=Object.fromEntries([...new Set(['workshop','assembly','helper','specialist_cutting',...(settings.rateCrews||[]).map(row=>row.rateId)])].map(code=>{
       const budget=profileBudget({...settings,workers},rates,code);
       return [code,{assigned:budget.assigned,hourly:budget.hourly,size:budget.size,internal:budget.internal,externalHourly:budget.externalHourly,team:budget.team}];
@@ -296,7 +313,16 @@
     return {job,plan:result(job),assumptions};
   }
   function prepareJob(quote,costs,existing){
-    if(existing?.basisVersion||existing?.frozen)return existing;
+    if(existing?.basisVersion||existing?.frozen){
+      const planned=fromQuote(quote).purchases;
+      const updated=existing.purchases.map(row=>{
+        const matches=planned.filter(p=>p.name===row.name&&p.kind===row.kind);
+        const p=matches[0];
+        return row.id&&!row.quantity&&matches.length===1&&p.quantity>0&&value(p.plan)===value(row.plan)
+          ?{...row,quantity:p.quantity,unit:p.unit,sku:p.sku,...(p.catalogId?{catalogId:p.catalogId}:{})}:row;
+      });
+      return updated.some((row,i)=>row!==existing.purchases[i])?{...existing,purchases:updated}:existing;
+    }
     const {job}=previewBudget(quote,costs);
     if(!existing)return job;
     for(const key of ['gross','vat','labor','shared','crew','workshop','assembly','helper']){
@@ -318,7 +344,7 @@
     }
     // Keep prior manual additions and removals.
     return {...existing,...job,frozen:existing.frozen===true,purchases,
-      ...Object.fromEntries(['sales','actualSales','days','actualWorkshop','workshopConfirmed','purchasesConfirmed',
+      ...Object.fromEntries(['sales','actualSales','days','actualWorkshop','actualHelper','workshopConfirmed','purchasesConfirmed',
         'revenueConfirmed','datesConfirmed','type','closed','actualGross'].map(key=>[key,existing[key]??job[key]])),
       ...(existing.assemblyNotPerformed!==undefined?{assemblyNotPerformed:existing.assemblyNotPerformed}:{})};
   }
@@ -332,7 +358,7 @@
       }
       const ids=invoice.rows, items=ids.map(id=>rows.get(id));
       if(!items.length||new Set(ids).size!==ids.length||items.some((row,i)=>!row||row.extra||covered.has(ids[i])||
-        row.kind!==items[0]?.kind||value(row.actual)!==null)){
+        row.kind!==items[0]?.kind||value(row.actual)!==null||row.importedLots?.length||row.stockLots?.length)){
         gaps.push('Sprawdź pozycje zastępowane przez fakturę: '+invoice.name);continue;
       }
       ids.forEach(id=>covered.add(id));
@@ -372,7 +398,7 @@
       external*=ratio;
       hours=time;
     }
-    const workshop=hours;
+    let workshop=hours;
     const days=job.days||[];
     const skippedAssembly=actual&&job.assemblyNotPerformed===true&&!days.length;
     const actualAssembly=actual&&(skippedAssembly||Boolean(days.length&&(job.datesConfirmed||job.closed||!job.basisVersion)));
@@ -395,11 +421,25 @@
       const size=basis.assemblySize??get(job.crew,'skład ekipy');
       addSegments('assembly',get(job.assembly,'czas montażu'),size,basis.assemblyInternal??size,basis.assemblyHourly??labor*size,
         basis.assemblyExternalHourly??0,'koszt ekipy montażowej');
-      add(get(job.helper,'czas pomocnika'),basis.helperSize??1,basis.helperInternal??1,basis.helperHourly??labor,
-        basis.helperExternalHourly??0,'koszt dodatkowego pomocnika');
+    }
+    const actualHelper=actual&&has(job.actualHelper);
+    add(get(actualHelper?job.actualHelper:job.helper,'czas pomocnika'),basis.helperSize??1,basis.helperInternal??1,basis.helperHourly??labor,
+      basis.helperExternalHourly??0,'koszt dodatkowego pomocnika');
+    let stagesMeasured=0;
+    if(actual&&job.separateStages)for(const row of job.stages||[]){
+      const shop=row.group==='workshop',groupMeasured=shop?actualWorkshop:actualAssembly;
+      const size=shop?basis.workshopSize??1:basis.assemblySize??(value(job.crew)||1);
+      const internal=shop?basis.workshopInternal??size:basis.assemblyInternal??size;
+      const hourly=shop?basis.workshopHourly??labor*size:basis.assemblyHourly??labor*size;
+      const outside=shop?basis.workshopExternalHourly??0:basis.assemblyExternalHourly??0;
+      const measured=has(row.actual), span=measured?get(row.actual,'czas etapu'):row.hours;
+      if(measured)stagesMeasured++;
+      if(!groupMeasured&&measured)add(-row.hours,size,internal,hourly,outside,'koszt planowanego etapu');
+      if(groupMeasured||measured)add(span,size,internal,hourly,outside,'koszt etapu');
+      if(shop)workshop+=groupMeasured?span*size:measured?(span-row.hours)*size:0;
     }
     return {hours,workshop,assembly:hours-workshop,direct,external,shared:get(job.shared,'koszty firmy')*sharedHours,
-      actualWorkshop,actualAssembly,skippedAssembly};
+      actualWorkshop,actualAssembly,actualHelper,skippedAssembly,stagesMeasured};
   }
   function result(job,actual=false) {
     const gaps=[], get=(x,label)=>{const n=value(x);if(n===null)gaps.push(label);return n??0;};
@@ -430,13 +470,32 @@
     }
     for(const row of job.purchases){
       if(coverage.covered.has(row.id)||row.extra&&!actual)continue;
+      const lots=actual?[...(row.importedLots||[]),...(row.stockLots||[])]:[];
       const useActual=actual&&has(row.actual);
+      if(lots.length&&useActual)gaps.push('Zakup rozliczony już z importu: '+row.name);
       const reserve=!useActual&&row.source==='reserve';
-      const gross=useActual?row.actual:row.plan;
       const vat=(useActual?percent(row.actualVat):null)??percent(row.vat)??(job.basisVersion?23:null);
       const deduction=(useActual?percent(row.actualDeduction):null)??percent(row.deduction)??percent(job.purchaseDeduction);
+      const remaining=lots.length?1-lots.reduce((sum,lot)=>sum+lot.quantity,0)/(value(row.quantity)||0):1;
+      if(lots.length){
+        if(!Number.isFinite(remaining)||remaining < -1e-8)gaps.push('Ilość po imporcie: '+row.name);
+        for(const lot of lots){
+          if(Number.isFinite(lot.economic)){
+            if(row.kind==='other')other+=lot.economic;else materials+=lot.economic;
+            if(lot.estimated)plannedPurchases++;
+            continue;
+          }
+          if(lot.gross>0&&lot.vat>0&&deduction===null)estimatedTax=true;
+          addPurchase(lot.gross,lot.vat,deduction??0,row.kind,row.name);
+        }
+        actualPurchases++;
+        if(remaining<=1e-8)continue;
+      }
+      const amount=value(useActual?row.actual:row.plan);
+      const gross=amount===null?'':amount*remaining;
       if(reserve){reservePurchases++;plannedPurchases++;addPurchase(gross,0,0,row.kind,row.name);continue;}
-      const economic=useActual?null:value(row.planEconomic);
+      const planEconomic=value(row.planEconomic);
+      const economic=useActual||planEconomic===null?null:planEconomic*remaining;
       if(economic!==null&&value(gross)!==null&&economic<=value(gross)){
         plannedPurchases++;
         if(row.kind==='other')other+=economic;else materials+=economic;
@@ -455,8 +514,8 @@
     const work=laborResult(job,actual,get,has);
     const {direct,shared,actualWorkshop,actualAssembly}=work;
     const profit=gaps.length?null:revenue-materials-other-direct-shared;
-    const confirmed=actual&&profit!==null&&job.frozen&&!!job.closed&&(
-      actualWorkshop&&actualAssembly&&plannedPurchases===0&&!estimatedTax&&(job.revenueConfirmed||actualRevenue));
+    const confirmed=actual&&profit!==null&&job.frozen&&!!job.closed&&(!job.separateStages||work.stagesMeasured===(job.stages||[]).length)&&(
+      actualWorkshop&&actualAssembly&&(!value(job.helper)||work.actualHelper)&&plannedPurchases===0&&!estimatedTax&&(job.revenueConfirmed||actualRevenue));
     return {gaps,profit,confirmed,...work,revenue,gross,salesVAT:gross-revenue,materials,other,purchaseVAT,
       actualPurchases,plannedPurchases,reservePurchases,actualRevenue,estimatedTax};
   }
@@ -475,10 +534,11 @@
   function monthBudget(costs,period){
     const year=Number(period.slice(0,4)), finance={...(costs.finance||options(year)),year};
     const baseline=calculate({...costs,finance},period);
-    const shared=costs.rows.filter(row=>row.active&&row.billingPeriod==='once'&&row.month===period&&row.rollup!=='consumables'&&!['job','payroll','vehicle'].includes(row.allocation));
+    const shared=costs.rows.filter(row=>!row.effectiveFrom&&row.active&&row.billingPeriod==='once'&&row.month===period&&row.rollup!=='consumables'&&!['job','payroll','vehicle'].includes(row.allocation));
     const expenses=shared.map(row=>FC.businessCosts.costAmounts(row,finance));
     const incomplete=shared.some((row,i)=>!expenses[i]&&(row.amountGrossBudget??row.amountNet)!=='');
-    const missingPayroll=finance.workers.some(w=>w.employment!=='external'&&workerCost(w,year)===null);
+    const selected=staffForMonth(finance,period);
+    const missingPayroll=selected.workers.some(w=>w.employment!=='external'&&workerCost(w,year,selected)===null);
     return {
       payroll:missingPayroll?'':Math.round(baseline.payroll*100)/100,
       overhead:incomplete||baseline.gaps.some(reason=>reason.startsWith('Wyposażenie: '))?'':Math.round((baseline.overhead+expenses.reduce((sum,x)=>sum+(x?.expense??0),0))*100)/100
@@ -526,5 +586,5 @@
       bottleneck:!remaining.length?'popyt':remaining.every(order=>order.availableDay>=days)?'termin materiałów':
         remaining.some(order=>order.packed)?'montaż':'warsztat / stanowiska'};
   }
-  FC.companyFinance={periods,isMonth,value,percent,options,annualHours,workerHours,wageBudget,workerCost,workersWithIds,crewFor,personRate,calculate,rateBudget,profileBudget,purchase,fromQuote,planningRates,previewBudget,prepareJob,invoiceCoverage,result,monthSummary,monthResult,monthBudget,simulateCapacity};
+  FC.companyFinance={periods,isMonth,value,percent,options,annualHours,workerHours,wageBudget,wageParameters,workerCost,workersWithIds,crewFor,personRate,staffForMonth,calculate,rateBudget,profileBudget,purchase,fromQuote,planningRates,previewBudget,prepareJob,invoiceCoverage,result,monthSummary,monthResult,monthBudget,simulateCapacity};
 })();

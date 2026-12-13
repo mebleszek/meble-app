@@ -50,6 +50,19 @@
     return Object.values(collections).flatMap(rows=>(rows||[]).flatMap(parent=>
       (Array.isArray(parent.details)?parent.details:[parent]).map(row=>({row,parent,roomId:parent.roomId||row.roomId||''}))));
   }
+  function financialStages(collections,workRows,travelMinutes,carryingExtras){
+    const design=new Set(flatten({project:collections.project||[]}).map(read=>read.row));
+    const rows=[{kind:'measurement',group:'workshop',minutes:0},{kind:'design',group:'workshop',minutes:0},
+      {kind:'transport',group:'assembly',minutes:travelMinutes},{kind:'carrying',group:'assembly',minutes:carryingExtras}];
+    for(const row of workRows){
+      const code=row.laborDefinitionId||row.sourceId||'';
+      const service=serviceFor(row);
+      const index=/^realization_survey(?:_travel)?$/.test(code)?0:
+        design.has(row)||/^project_design|^realization_changes$/.test(code)?1:service==='delivery'?2:service==='carrying'?3:-1;
+      if(index>=0)rows[index].minutes+=n(row.hours)*60;
+    }
+    return rows.filter(row=>row.minutes>0);
+  }
   function trim(collections,defs){
     for(const rows of Object.values(collections))for(let i=rows.length-1;i>=0;i--){
       const parent=rows[i],keep=row=>{
@@ -194,6 +207,8 @@
       schedule.extraTravelMinutes=(trips-assemblyDays)*travelMinutes;
       if(schedule.assembly)schedule.assembly.totalMinutes+=schedule.extraTravelMinutes;
     }
+    schedule.financialStages=financialStages(collections,workRows,trips*travelMinutes,
+      assemblyDays*carryDaily.reduce((sum,row)=>sum+n(row.hours)*60,0));
     const transitions=schedule.assembly?.betweenDays||0;
     if(transitions)for(const row of between)extras.push({...row,qty:transitions,quantity:transitions,
       quantitySourceValue:transitions,hours:row.hours*transitions,baseHours:row.baseHours*transitions,total:row.total*transitions});

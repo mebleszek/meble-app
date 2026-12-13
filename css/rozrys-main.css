@@ -228,13 +228,16 @@
 
 .mag-stock-form{display:flex;flex-direction:column;gap:12px;}
 .mag-stock-form__top,.mag-stock-form__bottom{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;}
-.mag-stock-form__bottom{grid-template-columns:minmax(0,.9fr) minmax(0,.9fr) minmax(0,.7fr) auto;align-items:end;}
+.mag-stock-form__bottom{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;}
 .mag-stock-field{min-width:0;}
-.mag-stock-field input{width:100%;}
+.mag-stock-field input,.mag-stock-field select{width:100%;min-width:0;}
+.mag-stock-field span,.mag-stock-plan label,.mag-stock-plan output{display:block;}
+.mag-stock-plan{margin-top:12px;}
+.mag-stock-plan label,.mag-stock-plan output{margin:8px 0;}
 .mag-stock-form__actions{display:flex;align-items:flex-end;justify-content:flex-end;}
 .mag-stock-form__actions .btn-success{white-space:nowrap;}
 @media (max-width:640px){
-  .mag-stock-form__bottom{grid-template-columns:minmax(0,.85fr) minmax(0,.85fr) minmax(0,.68fr) auto;gap:8px;}
+  .mag-stock-form__bottom{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .mag-stock-form__actions .btn-success{padding-left:10px;padding-right:10px;}
 }
 

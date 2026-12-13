@@ -123,8 +123,7 @@
     return FC.cabinetCutlist?.getCabinetCutList?.(cabinet,detached?room:roomId,detached?{projectId:roomId,roomId}:undefined)||[];
   }
 
-  function ledParts(roomId,cabinet,room){
-    const rows=cabinetParts(roomId,cabinet,room);
+  function ledParts(roomId,cabinet,room,rows=cabinetParts(roomId,cabinet,room)){
     const options=[];
     for(const row of rows){
       const roles=row.partRoleIds||[];
@@ -148,10 +147,10 @@
     return options;
   }
 
-  function cabinetLedFacts(total,accessories,roomId,cabinet,room){
+  function cabinetLedFacts(total,accessories,roomId,cabinet,room,partsFor){
     const lighting=cabinet.details?.cabinetLed;
     if(!lighting)return;
-    const options=ledParts(roomId,cabinet,room);
+    const options=ledParts(roomId,cabinet,room,partsFor(cabinet));
     let traverses=n(lighting.traverse);
     const selected=options.filter(row=>row.key==='traverse'?traverses-->0:
       ['left','right','top','bottom'].includes(row.key)?lighting[row.key]:lighting.partitions?.includes(row.key));
@@ -286,8 +285,7 @@
     return {roll,length,units:length/roll};
   }
 
-  function estimatedPackages(roomId,cabinet,room,materialScope){
-    const rows=cabinetParts(roomId,cabinet,room);
+  function estimatedPackages(cabinet,rows,materialScope){
     const isFront=row=>row.isFront===true||row.studioPartKind==='front'||(row.partRoleIds||[]).some(id=>id.startsWith('front.'));
     if(materialScope?.includeCorpus===false){
       return rows.filter(row=>isFront(row)&&row.a>0&&row.b>0).map(row=>({w:row.a*10,d:row.b*10,h:row.thicknessMm||18,qty:row.qty||1}));
@@ -321,6 +319,11 @@
       const room=project?.[roomId];
       if(!room)continue;
       const cabinets=room.cabinets||[];
+      const readParts=new Map();
+      const partsFor=cabinet=>{
+        if(!readParts.has(cabinet))readParts.set(cabinet,cabinetParts(roomId,cabinet,room));
+        return readParts.get(cabinet);
+      };
       const surfaces=room.drawing2d?.surfaces||[];
       const finish=materialScope?.kind!=='material'?room.drawing2d?.finish:null;
       const local={};
@@ -348,9 +351,9 @@
         const generalWrap=cabinets.filter(cabinet=>drawerWrap?.active===false||!drawerWrap||
           !FC.workQuantityFacts?.getCabinetFact?.(roomId,cabinet,'labor.drawer.batch')?.value);
         addFacts(local,'wrap',generalWrap.length);
-        for(const cabinet of cabinets)cabinetLedFacts(local,accessories,roomId,cabinet,room);
+        for(const cabinet of cabinets)cabinetLedFacts(local,accessories,roomId,cabinet,room,partsFor);
       }
-      if(film&&packaging==null&&materialScope?.kind!=='material')for(const cabinet of cabinets)packs.push(...estimatedPackages(roomId,cabinet,room,materialScope));
+      if(film&&packaging==null&&materialScope?.kind!=='material')for(const cabinet of cabinets)packs.push(...estimatedPackages(cabinet,partsFor(cabinet),materialScope));
       for(const [key,qty] of Object.entries(local))addFacts(totals,key,qty);
       roomFacts.push({roomId,values:{'worktop.length_m':local.countertop,'plinth.length_m':local.drawnPlinth??local.plinth,
         'cutout.count':local.appliance_cut,'routing.count':local.routingOperations}});
