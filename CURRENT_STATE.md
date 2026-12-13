@@ -2,6 +2,8 @@
 
 ## 14.12.2026 — kontrola raportu 01–39 po #230–237
 
+Pierwszą próbę PR #238 zatrzymał test android-globals-recovery-smoke. Plik katalogów zawierał wcześniejsze sumy źródeł global-data-contract.js i business-costs-store.js. Ponowne wygenerowanie katalogów zmieniło wyłącznie dowody pochodzenia. Po aktualizacji manifestu test odzyskiwania przeszedł lokalnie (7/7).
+
 Mapa wcześniejszych zmian pozostaje poniżej. Kontrola objęła kod i scenariusze na danych testowych. Poprawki dotyczą punktów 01, 09–12, 37, 38, 38A i 39.
 
 - Nowe wyceny uwzględniają skład z miesiąca wyceny. Eksport zakupów przyjętej oferty działa także przed uzupełnieniem finansów. Podgląd importu pokazuje przydziały, dostawcę i datę. Rozliczenie rozróżnia magazyn i faktury.
