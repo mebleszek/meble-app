@@ -39,6 +39,7 @@
     ...fields('isHourlyRate systemRate nonDeletable active internalOnly',boolean),
     ...fields('minimumLevels liftLevels disassemblyWeightKg breakAfterHours workdayHours startPrice includedQty timeBlockHours defaultMultiplier startHours startQty stepEveryQty stepHours volumePricePerM3 volumeTimePerM3 fixedPrice',nonnegative),
     ...fields('supplierCutPurchaseGross supplierCutPurchaseVat',(v,p)=>{if(v!=='')nonnegative(v,p);}),
+    ...fields('cartridgeCoverageM',nonnegative),
     conditions:list(shape({source:string,operator:choice('range'),min:nullable(number),max:nullable(number)},['source','operator','min','max'])),quantityTiers:list(tier),volumeTimeTiers:list(tier)
   },['id','name','price']);
   const definition=shape({...fields('id',id),...fields('category key label unit legacyField',string),fieldType:choice('text','boolean','numberRange'),options:list(string),...fields('keyFeature typePart active',boolean),compareMode:string,order:number},['id','category','key','fieldType']);

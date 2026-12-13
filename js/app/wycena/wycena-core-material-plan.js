@@ -58,7 +58,7 @@
     const assertCurrent=options && options.assertCurrent || (()=>{});
     assertCurrent();
     const projectMode=options && options.pcvMode === 'project';
-    const engineOptions=Object.assign({},options,{isPartRotationAllowed,partSignature:FC.rozrysPrefs && FC.rozrysPrefs.partSignature});
+    const engineOptions=Object.assign({},options,{isPartRotationAllowed,partSignature:FC.rozrysPrefs?.partSignature,loadEdgeStore:FC.rozrysPrefs?.loadEdgeStore});
     const unit = String(readRozrysControl('rozUnit', 'cm') || 'cm');
     const st = {
       material,
@@ -69,7 +69,8 @@
       edgeTrim: Number(readRozrysControl('rozTrim', unit === 'mm' ? 10 : 1)) || (unit === 'mm' ? 10 : 1),
       minScrapW: Number(readRozrysControl('rozMinScrapW', 0)) || 0,
       minScrapH: Number(readRozrysControl('rozMinScrapH', 0)) || 0,
-      heur: String(readRozrysControl('rozHeur', 'max') || 'max'),
+      heur: options?.engineMode==='sync'||typeof Worker!=='function'?'max':'optimax',
+      optimaxProfile: String(readRozrysControl('rozHeur', 'max') || 'max'),
       direction: String(readRozrysControl('rozDir', 'start-optimax') || 'start-optimax'),
       edgeSubMm: Math.max(0, Number(readRozrysControl('rozEdgeSub', 0)) || 0),
     };
@@ -80,9 +81,9 @@
     st.grain = !!(FC.rozrysPrefs && typeof FC.rozrysPrefs.getMaterialGrainEnabled === 'function' ? FC.rozrysPrefs.getMaterialGrainEnabled(material, hasGrain) : hasGrain);
     st.grainExceptions = grainExceptions || {};
     const mmToUnit = (unitName, mm)=> unitName === 'mm' ? Math.round(Number(mm)||0) : Math.round((Number(mm)||0)/10*10)/10;
-    const largest = FC.rozrysStock && typeof FC.rozrysStock.getLargestSheetFormatForMaterial === 'function'
-      ? FC.rozrysStock.getLargestSheetFormatForMaterial(material, unit === 'mm' ? 2800 : 2800, unit === 'mm' ? 2070 : 2070)
-      : { width:2800, height:2070 };
+    const format = FC.catalogSelectors?.materialFormat?.(material);
+    const largest = FC.rozrysStock?.getLargestSheetFormatForMaterial?.(material,Math.round(st.boardW*(unit==='mm'?1:10)),Math.round(st.boardH*(unit==='mm'?1:10)))
+      || format || {width:st.boardW*(unit==='mm'?1:10),height:st.boardH*(unit==='mm'?1:10)};
     if(largest && largest.width && largest.height){
       st.boardW = mmToUnit(unit, largest.width);
       st.boardH = mmToUnit(unit, largest.height);
@@ -102,7 +103,8 @@
     st.stockSignature = FC.rozrysStock && typeof FC.rozrysStock.buildStockSignatureForMaterial === 'function'
       ? FC.rozrysStock.buildStockSignatureForMaterial(material)
       : '';
-    if(parts.some(part=>part.drawingSource))FC.drawingCutParts?.useFullFormat(st,material);
+    st.stockPolicy='stock_limit_v4';
+    FC.drawingCutParts?.useFullFormat(st,material);
     const cache = !projectMode && !options?.onStudioPlan && FC.rozrysCache && typeof FC.rozrysCache.loadPlanCache === 'function' ? (FC.rozrysCache.loadPlanCache() || {}) : {};
     const cacheKey = !projectMode && !options?.onStudioPlan && FC.rozrysCache && typeof FC.rozrysCache.makePlanCacheKey === 'function'
       ? FC.rozrysCache.makePlanCacheKey(st, parts, { partSignature:FC.rozrysPrefs && FC.rozrysPrefs.partSignature, isPartRotationAllowed, loadEdgeStore:FC.rozrysPrefs && FC.rozrysPrefs.loadEdgeStore })
@@ -110,16 +112,16 @@
     if(cacheKey && cache[cacheKey] && cache[cacheKey].plan){
       return { plan:cache[cacheKey].plan, source:'cache' };
     }
-    let plan = null;
-    if(FC.rozrysEngine && typeof FC.rozrysEngine.computePlanWithCurrentEngine === 'function'){
-      plan = await FC.rozrysEngine.computePlanWithCurrentEngine(st, parts, {}, {
-        computePlan:projectMode ? (state,rows)=>FC.rozrysEngine.computePlan(state,rows.map(FC.projectPcvResolver.withQuantity),engineOptions) : FC.rozrysEngine.computePlan,
-        computePlanPanelProAsync:projectMode ? (state,rows,progress,control,panel)=>FC.rozrysEngine.computePlanPanelProAsync(state,rows.map(FC.projectPcvResolver.withQuantity),progress,control,panel,engineOptions) : FC.rozrysEngine.computePlanPanelProAsync,
-      });
-    }
+    const engine=FC.rozrysEngine;
+    const optimizerParts=rows=>projectMode?rows.map(FC.projectPcvResolver.withQuantity):rows;
+    const compute=(state,rows)=>engine.computePlanWithCurrentEngine(state,rows,{}, {
+      computePlan:(params,items)=>engine.computePlan(params,optimizerParts(items),engineOptions),
+      computePlanPanelProAsync:(params,items,progress,control,panel)=>engine.computePlanPanelProAsync(params,optimizerParts(items),progress,control,panel,engineOptions),
+    });
+    let plan=engine?.computePlanWithCurrentEngine?await compute(st,parts):null;
     assertCurrent();
     if(FC.rozrysStock && typeof FC.rozrysStock.applySheetStockLimit === 'function'){
-      plan = await FC.rozrysStock.applySheetStockLimit(material, st, parts, plan, {}, { computePlanWithCurrentEngine:(nextSt, nextParts)=> FC.rozrysEngine.computePlanWithCurrentEngine(nextSt, nextParts, {}, { computePlan:projectMode ? (state,rows)=>FC.rozrysEngine.computePlan(state,rows.map(FC.projectPcvResolver.withQuantity),engineOptions) : FC.rozrysEngine.computePlan, computePlanPanelProAsync:projectMode ? (state,rows,progress,control,panel)=>FC.rozrysEngine.computePlanPanelProAsync(state,rows.map(FC.projectPcvResolver.withQuantity),progress,control,panel,engineOptions) : FC.rozrysEngine.computePlanPanelProAsync }), partSignature:projectMode ? FC.projectPcvResolver.planKey : FC.rozrysPrefs && FC.rozrysPrefs.partSignature, isPartRotationAllowed });
+      plan = await FC.rozrysStock.applySheetStockLimit(material, st, parts, plan, {}, {computePlanWithCurrentEngine:compute,partSignature:projectMode?FC.projectPcvResolver.planKey:FC.rozrysPrefs?.partSignature,isPartRotationAllowed});
     }
     assertCurrent();
     if(projectMode)plan=FC.projectPcvResolver.attachPlanProvenance(plan,parts,Object.assign({},engineOptions,{complete:true}));
@@ -278,7 +280,7 @@
   function buildMaterialLine(material, selectedParts, priceItem, planInfo, mode){
     const originalUnit = normalizeUnit(priceItem && priceItem.priceUnit, material);
     const drawn=selectedParts.some(part=>part.drawingSource);
-    const whole=drawn&&FC.drawingCutParts?.isFullProduct(priceItem);
+    const whole=FC.drawingCutParts?.isFullProduct(priceItem);
     const priceUnit = whole&&priceItem.materialType==='blat'?'piece':mode==='own'?'m2':mode==='supplier'?'sheet':originalUnit;
     let unitPrice = Number(priceItem && priceItem.price) || 0;
     const drawerPlate=String(priceItem?.id||'').match(/^m_drawer_bottom_(10|16)_(?:white|grey)$/);
@@ -388,7 +390,7 @@
       let planInfo = { plan:null, source:'missing' };
       const sheet=['laminat','hdf'].includes(String(priceItem.materialType).toLowerCase());
       const mode=sheet && opts.realization ? opts.realization.cutting[priceItem.id]||'supplier' : '';
-      const fullProduct=selectedParts.some(part=>part.drawingSource)&&FC.drawingCutParts?.isFullProduct(priceItem);
+      const fullProduct=FC.drawingCutParts?.isFullProduct(priceItem);
       if(opts.onStudioPlan||fullProduct||(sheet ? mode==='supplier'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet')){
         try{ planInfo = await computePlanForMaterial(material, selectedParts,opts); }catch(error){ if(opts.pcvMode === 'project'||opts.onStudioPlan)throw error; }
       }

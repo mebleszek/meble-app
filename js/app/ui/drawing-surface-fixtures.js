@@ -41,7 +41,14 @@
       const confirm=node('label',{},'Potwierdź wycięcie do wyceny');
       const check=node('input',{type:'checkbox',name:prefix+'confirmed'});
       check.checked=!!saved?.confirmed;
-      confirm.prepend(check);box.append(confirm);parent.append(box);
+      confirm.prepend(check);box.append(confirm);
+      const cutout=node('fieldset',{class:'studio-grid'});
+      cutout.append(node('legend',{},'Rzeczywiste wycięcie do zabezpieczenia krawędzi'));
+      field(cutout,'Szerokość wycięcia',prefix+'cutWidth',saved?.cutout?.width??'',1);
+      field(cutout,'Głębokość wycięcia',prefix+'cutDepth',saved?.cutout?.depth??'',1);
+      box.append(cutout);parent.append(box);
+      const syncCutout=()=>{cutout.hidden=!check.checked;};
+      check.addEventListener('change',syncCutout);syncCutout();
     }
   }
 
@@ -52,6 +59,14 @@
       if(!kind)continue;
       const row=Object.fromEntries(['along','inset','width','depth'].map(key=>[key,Number(data.get(prefix+key))]));
       row.confirmed=data.has(prefix+'confirmed');
+      const cutWidth=data.get(prefix+'cutWidth'),cutDepth=data.get(prefix+'cutDepth');
+      if(cutWidth||cutDepth){
+        const width=Number(cutWidth),depth=Number(cutDepth);
+        if(validate&&(!Number.isSafeInteger(width)||!Number.isSafeInteger(depth)||width<=0||depth<=0||width>row.width||depth>row.depth)){
+          throw Error('Wpisz oba rzeczywiste wymiary wycięcia. Muszą zmieścić się w obrysie sprzętu.');
+        }
+        if(width>0&&depth>0)row.cutout={width,depth};
+      }
       const locked=['width','depth'].filter(key=>data.get(prefix+key+'Locked')==='1');
       if(locked.length)row.dimensionLocks=Object.fromEntries(locked.map(key=>[key,true]));
       if(validate&&(row.width<=1||row.depth<=1||!FC.drawingSurfaces.fitsFixture(row,section)))

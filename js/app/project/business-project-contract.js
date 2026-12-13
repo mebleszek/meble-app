@@ -32,6 +32,10 @@
   FC.projectExportContract.dependencies({investor,project});return true;
  }
  const draftKey='fc_quote_offer_drafts_v1';
+ function validDelivery(value){
+  return value===null||!!(value&&Object.keys(value).length===3&&['manual','simulation'].includes(value.source)
+    &&Number.isInteger(value.count)&&value.count>=0&&value.count<=80&&typeof value.scope==='string'&&value.scope.length<=16000);
+ }
  function draftRows(raw){
   const rows=JSON.parse(raw||'[]');
   if(!Array.isArray(rows))fail();
@@ -47,7 +51,8 @@
     ||investors.filter(i=>i.id===row.investorId).length!==1
     ||!Array.isArray(row.selection?.selectedRooms)||!row.selection.materialScope
     ||!Array.isArray(row.rateSelections)||!row.commercial||typeof row.commercial.versionName!=='string'
-    ||!Number.isFinite(row.helperHours)||row.helperHours<0)fail();
+    ||!Number.isFinite(row.helperHours)||row.helperHours<0
+    ||row.delivery!==undefined&&!validDelivery(row.delivery))fail();
    seen.add(row.projectId);
   }
  }
@@ -96,5 +101,5 @@
   document.integrity={algorithm:'SHA-256',canonicalization:'sorted-json-v1',payloadSha256:await c.sha(c.encode?c.encode(payload):new TextEncoder().encode(c.canonical(payload))),documentSha256:await c.sha(new TextEncoder().encode(c.canonical(document)))};
   return {ok:true,document,utf8Bytes:new TextEncoder().encode(c.canonical(document)).length};
  }
- FC.businessProjectContract={validate,build,validateOfferDraftChange,dependencies:payload=>FC.projectExportContract.dependencies(payload)};
+ FC.businessProjectContract={validate,build,validateOfferDraftChange,validDelivery,dependencies:payload=>FC.projectExportContract.dependencies(payload)};
 })();

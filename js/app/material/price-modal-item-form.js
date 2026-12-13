@@ -467,7 +467,7 @@
     }
   }
 
-  const ruleFieldIds={minimumLevels:'laborMinimumLevels',liftLevels:'laborLiftLevels',disassemblyWeightKg:'laborDisassemblyWeightKg',breakAfterHours:'laborBreakAfterHours',workdayHours:'laborWorkdayHours'};
+  const ruleFieldIds={minimumLevels:'laborMinimumLevels',liftLevels:'laborLiftLevels',disassemblyWeightKg:'laborDisassemblyWeightKg',breakAfterHours:'laborBreakAfterHours',workdayHours:'laborWorkdayHours',cartridgeCoverageM:'laborCartridgeCoverageM'};
   const supplierCutIds=new Set(['realization_supplier_cut','realization_supplier_hdf']);
   function getRuleParametersDraft(){
     const id=String(ctx.appUiState().editingId||'');
@@ -657,7 +657,7 @@
       'formMaterialPurchasePrice','formMaterialPricingMode','formMaterialMarkup','formMaterialOwnCutMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formPrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
       'laborAutomationMode','laborPricingMode','laborRateType','laborTimeBlockHours','laborDefaultMultiplier','laborQuantitySource','laborQuantityMode','laborTierText',
       'laborStartPrice','laborIncludedQty','laborStartHours','laborStartQty','laborStepEveryQty','laborStepHours','laborVolumePricePerM3','laborVolumeTimeMode','laborVolumeTimePerM3',
-      'laborVolumeTimeTierText','laborActive','laborInternalOnly','laborBillingScope','laborDailyStages','formEdgeWastePercent','laborMinimumLevels','laborLiftLevels','laborDisassemblyWeightKg','laborBreakAfterHours','laborWorkdayHours','laborUnitPriceSource'
+      'laborVolumeTimeTierText','laborActive','laborInternalOnly','laborBillingScope','laborDailyStages','formEdgeWastePercent','laborMinimumLevels','laborLiftLevels','laborDisassemblyWeightKg','laborBreakAfterHours','laborWorkdayHours','laborCartridgeCoverageM','laborUnitPriceSource'
     ].concat((ctx.priceModalHardwareForm && Array.isArray(ctx.priceModalHardwareForm.FIELD_IDS)) ? ctx.priceModalHardwareForm.FIELD_IDS : []).forEach((id)=>{
       const el = ctx.byId(id);
       if(!el) return;

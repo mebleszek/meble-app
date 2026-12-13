@@ -139,7 +139,7 @@
   };
   const surfaceGeometry=fields('along inset elevation length depth height',millimeters);
   const fixture=shape({along:wallOffset,inset:wallOffset,width:wallMeasure,depth:wallMeasure,confirmed:boolean,
-    dimensionLocks:shape({width:boolean,depth:boolean})},
+    dimensionLocks:shape({width:boolean,depth:boolean}),cutout:shape({width:wallMeasure,depth:wallMeasure},['width','depth'])},
     ['along','inset','width','depth','confirmed']);
   const surfaceSection=shape({...fields('wallId length depth height',wallMeasure),
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),
@@ -447,6 +447,7 @@
         if(section.fixtures&&(surface.kind!=='countertop'||section.fixtures.hob&&section.fixtures['gas-hob']))bad(p);
         for(const row of Object.values(section.fixtures||{})){
           if(!Number.isSafeInteger(row.along+row.width)||!Number.isSafeInteger(row.inset+row.depth))bad(p);
+          if(row.cutout&&(row.cutout.width>row.width||row.cutout.depth>row.depth))bad(p);
         }
       }
     }

@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — rozkrój, kursy dostawy i zabezpieczanie wycięć
+
+WYCENA i Studio używają ustawień i silnika ROZRYSU do wyliczenia pełnych formatów do zakupu. Studio pozwala wybrać cięcie własne albo w hurtowni dla każdego materiału płytowego. Podgląd pokazuje materiały i robociznę z tych samych reguł co WYCENA. Przy cenniku arkuszy zachowano rzeczywiste formaty i dostępne zapasy.
+
+Zakres usług WYCENY umożliwia użycie liczby kursów z symulatora załadunku. W Harmonogramie można wpisać ją ręcznie. Wspólne przejazdy liczą się według większej z liczby kursów z meblami i dni pracy ekipy na miejscu. Dodatkowy kurs liczy przejazd w obie strony. Zapis kursów dotyczy zakresu roboczej wyceny. Pomiar i inne już wykonane czynności są widoczne osobno od prac pozostałych.
+
+We właściwościach zlewu i płyty można wpisać rzeczywiste wymiary wycięcia. Obwód potwierdzonego wycięcia nalicza ochronę surowej krawędzi i osobny silikon transparentny. Wydajność kartuszy można zmienić w regułach robocizny. Brak wymiaru pozostawia dotychczasowe naliczenie otworu i pokazuje uwagę o niezabezpieczonym w kalkulacji obwodzie.
+
 ## 13.12.2026 — ekipy, rozliczenia i pierwsze korekty z raportu 39 ustaleń
 
 W **Kosztach firmy** można przypisać konkretne osoby do stawek i porównać progi oraz sugerowane stawki brutto z cennikiem. Koszt godzin osób dorywczych trafia bezpośrednio do robót. Rozliczenie używa zapisanego składu z wyceny lub składu wybranego na dany dzień. Pusta lista dni zostawia plan montażu. Zero godzin wymaga oznaczenia, że montażu nie wykonano. Koszt jednorazowy ma miesiąc ujęcia. Przy rozliczaniu miesiąca można pobrać bieżący budżet i zapisać go z rzeczywistymi korektami.

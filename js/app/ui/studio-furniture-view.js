@@ -66,11 +66,14 @@
     }
     const layouts=[];
     const edgeMetersByMode=draft.edgeMode==='front'?{front:edges,body:0}:{front:0,body:edges};
+    const cutting={...FC.realizationSettings?.read().cutting,...draft.cutting};
     const lines=await FC.wycenaCoreMaterialPlan.collectMaterialLines({materials:Object.keys(groups),groups,selectedRooms:[]},
-      {},{studioEdgeBasis:{edgeMetersByMode},onStudioPlan:(material,plan)=>layouts.push({material,plan})});
-    const hours=labor.reduce((sum,row)=>sum+row.calc.pricedHours,0);
+      {},{realization:{cutting},studioEdgeBasis:{edgeMetersByMode},onStudioPlan:(material,plan)=>layouts.push({material,plan})});
     const hardware=FC.wycenaCoreLines.studioEquipment(draft);
-    return {lines:[...lines,...hardware],layouts,edges,hours,labor:labor.reduce((sum,row)=>sum+row.calc.total,0)};
+    const realization=FC.realizationQuote.collect({selectedRooms:[],project:{},materialLines:lines,accessoryLines:hardware,
+      stock:FC.catalogSelectors.getQuoteRates()});
+    const hours=labor.reduce((sum,row)=>sum+row.calc.pricedHours,0)+realization.work.reduce((sum,row)=>sum+row.hours,0);
+    return {lines:[...lines,...hardware,...realization.work],layouts,edges,hours,labor:labor.reduce((sum,row)=>sum+row.calc.total,0)};
   }
 
   function sheetViews(layouts){
@@ -282,6 +285,17 @@
     function renderParts(expanded){
       const materials=materialOptions();
       parts.replaceChildren(make('h3','Formatki'));
+      const currentCutting=FC.realizationSettings?.read().cutting||{};
+      const sheetIds=new Set(draft.parts.map(part=>part.materialId));
+      for(const row of materials.filter(item=>sheetIds.has(item.id)&&['laminat','hdf'].includes(item.materialType))){
+        parts.append(select('Cięcie · '+row.name,[['','Ustawienie projektu · '+(currentCutting[row.id]==='own'?'u nas':'w hurtowni')],['own','Tniemy u nas'],['supplier','Tniemy w hurtowni']],
+          draft.cutting?.[row.id]||'',value=>{
+            remember();
+            if(value)(draft.cutting??={})[row.id]=value;
+            else if(draft.cutting)delete draft.cutting[row.id];
+            updateView();
+          }));
+      }
       for(const part of draft.parts){
         const details=make('details','','studio-part');details.open=part.id===expanded;
         const heading=make('summary',part.name);details.append(heading);

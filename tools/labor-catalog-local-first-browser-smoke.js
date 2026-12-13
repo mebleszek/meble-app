@@ -124,7 +124,7 @@ async function main(){
   assert.equal(bootProof.tables.control.find(r=>r.key==='application').version,2);
   for(const name of ['replicas','protected','outbox'])assert.deepEqual(bootProof.tables[name],baseline.tables[name]);
   assert.equal(JSON.parse(baseline.native.fc_quote_rates_v1).length,61);
-  assert.equal(bootProof.catalog.length,207);
+  assert.equal(bootProof.catalog.length,208);
   for(const row of old.labor){const actual=bootProof.catalog.find(r=>r.id===row.id);
    if(!correctedIds.includes(row.id)){assert.deepEqual(actual,row,'startup preserves every unrelated original field');continue;}
    const allowed=new Set(['rateType','note','minimumLevels','liftLevels','disassemblyWeightKg','unitPriceSource']);
@@ -146,8 +146,8 @@ async function main(){
   console.log('PASS real form action-state keeps Save hidden when no item is edited');
 
 
-  await browser.gracefulClose();await open(false);let before=await proof();assert.equal(before.catalog.length,207);assert.equal(before.tables.outbox[0].phase,'uncertain');
-  await browser.evaluate('window.dirty=false;window.acceptSave=true;saveForm()');let same=await proof();assert.equal(same.catalog.length,207);assert.equal(same.rows.fc_quote_rates_v1,before.rows.fc_quote_rates_v1);
+  await browser.gracefulClose();await open(false);let before=await proof();assert.equal(before.catalog.length,208);assert.equal(before.tables.outbox[0].phase,'uncertain');
+  await browser.evaluate('window.dirty=false;window.acceptSave=true;saveForm()');let same=await proof();assert.equal(same.catalog.length,208);assert.equal(same.rows.fc_quote_rates_v1,before.rows.fc_quote_rates_v1);
   console.log('PASS unchanged Save only closes the form and does not change the automatically completed catalog');
   await browser.evaluate('openForm()');before=await proof();
   await browser.evaluate('window.dirty=true;window.acceptSave=false;window.formName="Synthetic edited corpus";saveForm()');same=await proof();assert.deepEqual(same,before);
@@ -160,7 +160,7 @@ async function main(){
   console.log('PASS observed native quota failure rolls back the image/cache and preserves the form for retry');
   await browser.evaluate('window.authorized=false;saveForm()');await browser.evaluate('window.authorized=true;true');same=await proof();assert.deepEqual(same.tables,before.tables);assert.deepEqual(same.catalog,before.catalog);
   console.log('PASS revoked access prevents the catalog write');
-  assert.equal(await browser.evaluate('saveForm()'),true,JSON.stringify(await browser.evaluate('({notices:window.notices,status:authority.status()})')));const after=await proof();assert.equal(after.catalog.length,207);assert.equal(after.form,false);assert.deepEqual(after.native,before.native);assert.deepEqual(after.ram,before.ram);
+  assert.equal(await browser.evaluate('saveForm()'),true,JSON.stringify(await browser.evaluate('({notices:window.notices,status:authority.status()})')));const after=await proof();assert.equal(after.catalog.length,208);assert.equal(after.form,false);assert.deepEqual(after.native,before.native);assert.deepEqual(after.ram,before.ram);
   for(const name of ['replicas','protected','outbox'])assert.deepEqual(after.tables[name],before.tables[name]);
   assert.deepEqual(after.tables.control.filter(row=>row.key!=='application'),before.tables.control.filter(row=>row.key!=='application'));
   assert.equal(after.tables.control.find(row=>row.key==='application').version,before.tables.control.find(row=>row.key==='application').version+1);
@@ -182,7 +182,7 @@ async function main(){
    const failed=await browser.evaluate('(async()=>({seen:window.startupFaultObserved,tables:await tables(),native:nativeRows(),baseline:startupBaseline,catalog:FC.catalogStore.getQuoteRates()}))()');
    assert.equal(failed.seen,true);if(fault==='cas'){const expected=structuredClone(failed.baseline.tables);expected.control.find(row=>row.key==='application').version++;assert.deepEqual(failed.tables,expected);}else assert.deepEqual(failed.tables,failed.baseline.tables);assert.equal(failed.catalog.length,61);
    assert.deepEqual(failed.native,failed.baseline.native);
-   phase=profile+':graceful';await browser.gracefulClose();await open(false);assert.equal((await proof()).catalog.length,207);await browser.close();
+   phase=profile+':graceful';await browser.gracefulClose();await open(false);assert.equal((await proof()).catalog.length,208);await browser.close();
    console.log('PASS startup '+fault+' leaves the old image/queue/cache intact; next independent start completes defaults');
   }
   profile='private-records';sourceRows=structuredClone(raw);
@@ -193,17 +193,17 @@ async function main(){
   privateRows.push({...model.labor.find(row=>row.id==='pdf_door_adjust'),active:false});
   privateRows.push({...privateRows.find(row=>row.id==='labor_body_h090'),id:'synthetic-custom-norm',name:'Synthetic custom norm',timeBlockHours:0.75});
   sourceRows.fc_quote_rates_v1=JSON.stringify(privateRows);
-  await open(true);let personal=await proof();assert.equal(personal.catalog.length,208);
+  await open(true);let personal=await proof();assert.equal(personal.catalog.length,209);
   for(const row of privateRows)assert.deepEqual(personal.catalog.find(r=>r.id===row.id),row);
   const stored=personal.rows.fc_quote_rates_v1;await browser.gracefulClose();await open(false);
-  personal=await proof();assert.equal(personal.rows.fc_quote_rates_v1,stored);assert.equal(new Set(personal.catalog.map(r=>r.id)).size,208);await browser.close();
+  personal=await proof();assert.equal(personal.rows.fc_quote_rates_v1,stored);assert.equal(new Set(personal.catalog.map(r=>r.id)).size,209);await browser.close();
   console.log('PASS private fractional rate, inactive defaults, private norm and 45-minute history remain exact and idempotent');
   }
   // A fully populated catalog missing the loading rule gains only that rule.
   profile='existing-loading-catalog';sourceRows={...raw,fc_quote_rates_v1:JSON.stringify(model.labor.filter(row=>row.id!=='labor_delivery_loading')),fc_services_v1:null};
   await open(true);const loadingUpgrade=await proof(),loadingBaseline=await browser.evaluate('startupBaseline');
   const oldLoadingRows=JSON.parse(loadingBaseline.native.fc_quote_rates_v1),newLoadingRows=JSON.parse(loadingUpgrade.rows.fc_quote_rates_v1);
-  assert.equal(oldLoadingRows.length,206);assert.equal(newLoadingRows.length,207);
+  assert.equal(oldLoadingRows.length,207);assert.equal(newLoadingRows.length,208);
   assert.deepEqual(newLoadingRows.slice(0,oldLoadingRows.length),oldLoadingRows);
   assert.deepEqual(newLoadingRows.at(-1),model.labor.find(row=>row.id==='labor_delivery_loading'));
   for(const table of ['outbox','replicas','protected'])assert.deepEqual(loadingUpgrade.tables[table],loadingBaseline.tables[table]);
@@ -266,12 +266,12 @@ async function main(){
   await open(true);
   await loadNativeProjectRuntime();
   for(const file of ['ui/accordion-behavior','quote/quote-offer-store','pricing/labor-work-plan','wycena/wycena-work-plan-view'])await browser.evaluate(fs.readFileSync(path.join(root,'js/app/'+file+'.js'),'utf8')+'\ntrue');
-  await browser.evaluate(`(()=>{FC.projectStore={getCurrentProjectId:()=>localStorage.getItem('fc_current_project_id_v1')};FC.investors={getCurrentId:()=>localStorage.getItem('fc_current_investor_v1')};window.helperInvalidations=0;FC.sessionNavigation={invalidateCalculationContext(){window.helperInvalidations++;}};window.helperRoot=document.createElement('div');document.body.append(helperRoot);FC.wycenaWorkPlanView.schedule(helperRoot,{schedule:{status:'READY',workshop:{minutes:60,totalMinutes:90,days:1},assembly:{minutes:0,totalMinutes:0,days:0},trips:0}});helperRoot.querySelector('.rozrys-material-accordion__trigger').click();window.saveHelper=async()=>{helperRoot.querySelector('input[data-helper-hours]').value='2.5';helperRoot.querySelector('input').dispatchEvent(new Event('input',{bubbles:true}));const button=helperRoot.querySelector('[data-helper-save]');button.click();const deadline=Date.now()+5000;while(button.disabled&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));if(button.disabled)throw Error('HELPER_TIMEOUT');return helperRoot.textContent;};})()`);
+  await browser.evaluate(`(()=>{FC.projectStore={getCurrentProjectId:()=>localStorage.getItem('fc_current_project_id_v1')};FC.investors={getCurrentId:()=>localStorage.getItem('fc_current_investor_v1')};window.helperInvalidations=0;FC.sessionNavigation={invalidateCalculationContext(){window.helperInvalidations++;}};window.helperRoot=document.createElement('div');document.body.append(helperRoot);FC.wycenaWorkPlanView.schedule(helperRoot,{schedule:{status:'READY',workshop:{minutes:60,totalMinutes:90,days:1},assembly:{minutes:0,totalMinutes:0,days:0},trips:0}});helperRoot.querySelector('.rozrys-material-accordion__trigger').click();window.saveHelper=async()=>{helperRoot.querySelector('input[data-helper-hours]').value='2.5';helperRoot.querySelector('[data-helper-hours]').dispatchEvent(new Event('input',{bubbles:true}));const button=helperRoot.querySelector('[data-helper-save]');button.click();const deadline=Date.now()+5000;while(button.disabled&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));if(button.disabled)throw Error('HELPER_TIMEOUT');return helperRoot.textContent;};})()`);
   assert.equal(await browser.evaluate("helperRoot.querySelector('[data-helper-save]').hidden"),true);
   const helperBefore=await proof();
   assert.match(await browser.evaluate(`(()=>{const native=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(value,...args){if(this.name==='control'&&value?.key==='application'){IDBObjectStore.prototype.put=native;throw new DOMException('synthetic quota','QuotaExceededError');}return native.call(this,value,...args);};return saveHelper();})()`),/Nie potwierdzono zapisu/);
   assert.equal(await browser.evaluate('window.helperInvalidations'),0);
-  assert.deepEqual((await proof()).tables,helperBefore.tables);assert.equal(await browser.evaluate("helperRoot.querySelector('input').value"),'2.5');
+  assert.deepEqual((await proof()).tables,helperBefore.tables);assert.equal(await browser.evaluate("helperRoot.querySelector('[data-helper-hours]').value"),'2.5');
   assert.match(await browser.evaluate('saveHelper()'),/Zapisano do nowej wyceny/);
   assert.equal(await browser.evaluate("helperRoot.querySelector('[data-helper-save]').hidden"),true);
   assert.equal(await browser.evaluate('window.helperInvalidations'),1);

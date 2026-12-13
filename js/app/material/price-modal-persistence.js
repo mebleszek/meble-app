@@ -28,6 +28,9 @@
     return true;
   }
   function validateServiceForm(data){
+    if(data.cartridgeCoverageM!==undefined&&!(data.cartridgeCoverageM>0)){
+      ctx.info('Sprawdź wydajność kartusza','Wpisz dodatnią liczbę metrów na kartusz.');return false;
+    }
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę usługi, zanim ją zapiszesz.'); return false; }
     if(!String(data && data.category || '').trim()){ ctx.info('Brak kategorii', 'Wybierz kategorię usługi.'); return false; }
     if((data.supplierCutPurchaseGross!==undefined&&data.supplierCutPurchaseGross!==''&&(!Number.isFinite(data.supplierCutPurchaseGross)||data.supplierCutPurchaseGross<0))||

@@ -52,7 +52,7 @@
     return {trips,unloaded};
   }
 
-  function open({selection}={}){
+  function open({selection,accept,refresh}={}){
     const {node,field}=FC.drawingEditorControls;
     const content=node('div',{class:'panel-box-form'}),scroll=node('div',{class:'panel-box-form__scroll'}),settings=node('form',{class:'studio-grid'});
     const rows=node('div'),result=node('div',{role:'status'}),actions=node('div',{class:'panel-box-form__footer'});
@@ -108,6 +108,8 @@
       });
       return vehicle;
     }
+    let revision=0,pending=false;
+    const invalidateResult=()=>{revision++;result.replaceChildren();};
     const addRow=(initial={})=>{
       const row=node('fieldset',{class:'studio-grid'});row.append(node('legend',{},'Sztuka albo paczka w folii'));
       const name=node('input',{type:'text',name:'name','aria-label':'Nazwa',placeholder:'Np. paczka boków',maxlength:100});name.value=initial.name||'';row.append(name);
@@ -117,17 +119,22 @@
       const rotate=node('input',{type:'checkbox',name:'rotate'}),rotation=node('label',{},'Można obrócić na podłodze o 90°');rotation.append(rotate);
       const stack=node('input',{type:'checkbox',name:'stack'}),stacking=node('label',{},'Można piętrować');stacking.append(stack);
       const remove=node('button',{type:'button',class:'btn'},'Usuń');remove.onclick=()=>row.remove();
-      row.append(quantity,rotation,stacking,remove);rows.append(row);
+      row.append(quantity,rotation,stacking,remove);rows.append(row);invalidateResult();
     };
     const fromProject=node('button',{type:'button',class:'btn'},'Dodaj złożone korpusy z wyceny');
     fromProject.onclick=()=>{
-      const entries=FC.wycenaCoreSource.selectedCabinets(selection?.selectedRooms||[]);
+      const entries=selection?.materialScope?.includeCorpus===false||selection?.materialScope?.kind==='material'?[]:
+        FC.wycenaCoreSource.selectedCabinets(selection?.selectedRooms||[]).filter(({cabinet,roomId})=>
+          FC.cabinetCutlist.getCabinetCutList(cabinet,roomId).some(part=>part.role!=='front'&&!part.isFront));
       if(!entries.length){result.textContent='W bieżącym zakresie wyceny nie ma korpusów.';return;}
       for(const {cabinet:c,roomLabel} of entries)addRow({name:`${roomLabel} · ${c.studioFurniture?.name||c.subType}`,w:Math.round(c.width*10),d:Math.round(c.depth*10),h:Math.round(c.height*10)});
       fromProject.disabled=true;
     };
     const add=node('button',{type:'button',class:'btn'},'Dodaj sztukę lub paczkę');add.onclick=()=>addRow();
     const simulate=node('button',{type:'button',class:'btn btn-success'},'Sprawdź załadunek');
+    scroll.addEventListener('input',invalidateResult);
+    scroll.addEventListener('change',invalidateResult);
+    rows.addEventListener('click',event=>{if(event.target.closest('button'))invalidateResult();});
     simulate.onclick=()=>{
       result.replaceChildren();
       try{
@@ -141,11 +148,26 @@
           result.append(group);
         }
         if(output.unloaded.length)result.append(node('h3',{},'Sztuki bez przydziału'),...output.unloaded.map(x=>node('p',{},`${x.label} · ${x.reason}`)));
+        else if(accept){
+          const validRevision=revision;
+          const commit=node('button',{type:'button',class:'btn btn-success'},'Zastosuj kursy w wycenie');
+          const notice=node('p',{role:'status'});
+          commit.onclick=async()=>{
+            if(pending||revision!==validRevision)return;
+            pending=true;commit.disabled=simulate.disabled=true;
+            try{
+              if(!await accept(output.trips.length))throw Error();
+              pending=false;FC.panelBox.close();refresh?.();
+            }catch(_){notice.textContent='Nie potwierdzono zapisu. Sprawdź bieżący zakres wyceny.';}
+            finally{pending=false;commit.disabled=simulate.disabled=false;}
+          };
+          result.append(commit,notice);
+        }
       }catch(error){result.textContent=error.message;}
     };
     scroll.append(node('p',{},'Wpisz wymiary gotowej paczki w folii lub pojedynczego elementu. Piętrowanie wymaga pełnego podparcia przez inną paczkę oznaczoną do piętrowania.'),profilePanel,settings,fromProject,add,rows,result);
     actions.append(simulate);content.append(scroll,actions);
-    FC.panelBox.open({title:'Symulator załadunku',contentNode:content,boxClass:'panel-box--rozrys'});
+    FC.panelBox.open({title:'Symulator załadunku',contentNode:content,boxClass:'panel-box--rozrys',beforeClose:()=>!pending});
   }
 
   function plan(vehicle,trip){

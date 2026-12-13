@@ -163,11 +163,15 @@
   }
 
   function validate(model){
-    if(!closed(model,['id','name','category','parts','connections','operations','noWork'],['recipe','hardware','imports','edgeMode','groups'])||!id(model.id)||!name(model.name)){
+    if(!closed(model,['id','name','category','parts','connections','operations','noWork'],['recipe','hardware','imports','edgeMode','groups','cutting'])||!id(model.id)||!name(model.name)){
       invalid('Podaj nazwę mebla.');
     }
     if(!categories.includes(model.category))invalid('Wybierz kategorię mebla.');
     if(model.edgeMode!==undefined&&!['body','front'].includes(model.edgeMode))invalid('Sprawdź sposób rozliczenia PCV.');
+    if(model.cutting!==undefined&&(!closed(model.cutting,[],Object.keys(model.cutting||{}))||
+      Object.entries(model.cutting).length>100||Object.entries(model.cutting).some(([key,mode])=>!id(key)||!['own','supplier'].includes(mode)))){
+      invalid('Sprawdź miejsca cięcia materiałów.');
+    }
     if(!Array.isArray(model.parts)||!model.parts.length||model.parts.length>100)invalid('Dodaj od 1 do 100 formatek.');
     const ids=new Set();
     for(const part of model.parts){

@@ -80,9 +80,13 @@
       if(templates)addFacts(total,'countertop_fit_prep');
       addFacts(total,'countertop_fit',templates);
       const fixtures=(surface.sections||[]).flatMap((section,index)=>Object.entries(section.fixtures||{})
-        .filter(([,row])=>row.confirmed&&FC.drawingSurfaces.fitsFixture(row,section,countertop?.pieces[index])).map(([kind])=>kind));
-      const sinkCuts=fixtures.filter(kind=>kind==='sink').length;
-      addFacts(total,'appliance_cut',Math.max(n(work.sinkCuts),sinkCuts)+Math.max(n(work.hobCuts),fixtures.length-sinkCuts));
+        .filter(([,row])=>row.confirmed&&FC.drawingSurfaces.fitsFixture(row,section,countertop?.pieces[index])));
+      const sinkCuts=fixtures.filter(([kind])=>kind==='sink').length;
+      const cuts=Math.max(n(work.sinkCuts),sinkCuts)+Math.max(n(work.hobCuts),fixtures.length-sinkCuts);
+      const measured=fixtures.filter(([,row])=>n(row.cutout?.width)>0&&n(row.cutout?.depth)>0);
+      addFacts(total,'appliance_cut',cuts);
+      addFacts(total,'unmeasuredCutouts',cuts-measured.length);
+      for(const [,row] of measured)addFacts(total,'cutout_seal',2*metre(row.cutout.width+row.cutout.depth));
       addFacts(total,'sink',n(work.sinks));
       addFacts(total,'gas_hob_mount',n(work.gasHobMounts));
       return;
@@ -256,18 +260,22 @@
       addFacts(totals,'tools_in',1+floor);
       addFacts(totals,'tools_out',1+floor);
     }
-    // Mapesil AC 310 ml: 25 metres of a triangular 5 × 5 mm bead per cartridge.
-    // Share opened cartridges over the selected rooms of this installation.
-    if(services?.assembly!==false && materialScope?.includeCorpus!==false && materialScope?.kind!=='material' && totals.silicone>0){
-      accessories.silicone=Math.ceil(round(totals.silicone)/25);
+    const defs=new Map((stock||[]).map(def=>[def.id,FC.laborCatalog.normalizeDefinition(def)]));
+    if(services?.assembly!==false && materialScope?.includeCorpus!==false && materialScope?.kind!=='material'){
+      for(const [operation,sku] of [['silicone','silicone'],['cutout_seal','cutout_silicone']]){
+        const id='realization_'+operation;
+        const {cartridgeCoverageM}=FC.laborCatalog.ruleParameters(defs.get(id)||{id});
+        if(totals[operation]>0&&defs.get(id)?.active!==false)accessories[sku]=Math.ceil(totals[operation]/cartridgeCoverageM-1e-9);
+      }
     }
     const bought=accessoryRows(accessories,accessoryCatalog);
     countOrders(totals,materialLines,[...accessoryLines,...bought]);
-    const defs=new Map((stock||[]).map(def=>[def.id,FC.laborCatalog.normalizeDefinition(def)]));
     const rates=FC.laborCatalog.buildHourlyRates([...defs.values()]);
     const work=Object.entries(totals).map(([id,qty])=>priced(id,qty,defs,rates,{
       ...(['survey','survey_travel','survey_km','changes'].includes(id)?{completedWork:true}:{}),
       ...(outdoor.includes(id)?{note:'Jednorazowo dla wspólnej ekipy.'}:{}),
+      ...(id==='appliance_cut'&&totals.unmeasuredCutouts
+        ?{note:`Wycięcia bez podanego obwodu: ${totals.unmeasuredCutouts}. Uzupełnij wymiary wycięć, aby doliczyć zabezpieczenie.`}:{}),
     })).filter(Boolean);
     const between=hasSiteWork && services?.assembly!==false && !toolsDaily
       ? ['tools_store','tools_open'].map(id=>priced(id,1,defs,rates)).filter(Boolean):[];
