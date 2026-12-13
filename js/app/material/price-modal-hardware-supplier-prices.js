@@ -21,7 +21,10 @@
   function getSuppliers(){ const s = store(); return s && s.getHardwareSuppliers ? s.getHardwareSuppliers() : []; }
   function getSettings(){ const s = store(); return s && s.getHardwareSettings ? s.getHardwareSettings() : ((FC.hardwareCatalog && FC.hardwareCatalog.DEFAULT_SETTINGS) || {}); }
   function supplierById(id){ const key = text(id); return getSuppliers().find((row)=> text(row && row.id) === key) || null; }
-  function vatFor(_id){ return num(getSettings().defaultVatRate) || 23; }
+  function vatFor(){
+    const rate=text(byId('hardwareVatRate')?.value);
+    return rate===''?(getSettings().defaultVatRate??23):num(rate);
+  }
   function discountFor(id){ const supplier = supplierById(id); return num(supplier && supplier.defaultDiscountPercent); }
   function netToGross(value, vat){ return FC.hardwareCatalog && FC.hardwareCatalog.netToGross ? FC.hardwareCatalog.netToGross(value, vat) : round2(num(value) * (1 + num(vat) / 100)); }
   function grossToNet(value, vat){ return FC.hardwareCatalog && FC.hardwareCatalog.grossToNet ? FC.hardwareCatalog.grossToNet(value, vat) : round2(num(value) / (1 + num(vat) / 100)); }
@@ -59,7 +62,8 @@
   }
   function normalizePrices(list, legacy){
     const hw = FC.hardwareCatalog || {};
-    const settings = Object.assign({}, getSettings(), { hardwareSuppliers:getSuppliers() });
+    const settings = Object.assign({}, getSettings(), { hardwareSuppliers:getSuppliers(),
+      defaultVatRate:legacy?.vatRate===''?(getSettings().defaultVatRate??23):legacy?.vatRate??getSettings().defaultVatRate??23 });
     if(hw && typeof hw.normalizeSupplierPrices === 'function') return hw.normalizeSupplierPrices(list, legacy || {}, settings.hardwareSuppliers, settings);
     return Array.isArray(list) ? list.slice() : [];
   }
@@ -103,13 +107,12 @@
   function applySelectedToLegacyFields(){
     const selected = getSelectedPrice();
     const supplier = selected ? supplierById(selected.supplierId) : null;
-    const vat = selected ? vatFor(selected.supplierId) : (num(getSettings().defaultVatRate) || 23);
-    const discount = selected ? discountFor(selected.supplierId) : 0;
+    const previous=text(byId('hardwareSupplierId')?.value), existingDiscount=byId('hardwareSupplierDiscountPercent')?.value;
+    const discount=selected?(previous===selected.supplierId&&text(existingDiscount)!==''?num(existingDiscount):discountFor(selected.supplierId)):0;
     const gross = selected ? num(selected.catalogPriceGross) : 0;
     const net = selected ? num(selected.catalogPriceNet) : 0;
     setLegacyValue('hardwareSupplierId', selected ? selected.supplierId : '');
     setLegacyValue('hardwarePriceSource', supplier ? supplier.name : '');
-    setLegacyValue('hardwareVatRate', vat || '');
     setLegacyValue('hardwareSupplierDiscountPercent', discount || 0);
     setLegacyValue('hardwareCatalogPriceNet', fmt(net));
     setLegacyValue('hardwareCatalogPriceGross', fmt(gross));
@@ -133,13 +136,13 @@
     }), row.supplierId);
     const launch = h('div', { id:selectId + 'Launch' });
     const summary = h('div', { class:'hardware-price-selected-summary' });
-    const vat = vatFor(row.supplierId);
-    const discount = discountFor(row.supplierId);
+    const vat = vatFor();
+    const discount = selected===row?num(byId('hardwareSupplierDiscountPercent')?.value):discountFor(row.supplierId);
     const purchaseGross = round2(num(row.catalogPriceGross) * (1 - discount / 100));
     const purchaseNet = round2(num(row.catalogPriceNet) * (1 - discount / 100));
     summary.appendChild(h('div', { text:`Podgląd: ${supplier.name || supplier.id}${selected && text(selected.supplierId) === text(row.supplierId) ? ' — DO WYCENY' : ''}` }));
     summary.appendChild(h('div', { text:`Katalogowo: ${fmt(row.catalogPriceNet) || '—'} netto / ${fmt(row.catalogPriceGross) || '—'} brutto` }));
-    summary.appendChild(h('div', { text:`VAT globalny ${vat}% • rabat ${discount}% • zakup: ${purchaseNet ? purchaseNet.toFixed(2) : '—'} netto / ${purchaseGross ? purchaseGross.toFixed(2) : '—'} brutto` }));
+    summary.appendChild(h('div', { text:`VAT ${vat}% • rabat ${discount}% • zakup: ${purchaseNet ? purchaseNet.toFixed(2) : '—'} netto / ${purchaseGross ? purchaseGross.toFixed(2) : '—'} brutto` }));
     summary.appendChild(h('div', { text:`Status ceny: ${statusLabel(row.priceStatus)} • Data: ${row.priceDate || '—'}` }));
     if(selectedSupplier && text(selectedSupplier.id) !== text(row.supplierId)) summary.appendChild(h('div', { class:'muted xs', text:`Do wyceny nadal: ${selectedSupplier.name || selectedSupplier.id}` }));
     const setBtn = h('button', { type:'button', class:'btn', text:'Ustaw jako Do wyceny' });
@@ -176,7 +179,7 @@
     const input = h('input', { class:'investor-form-input hardware-supplier-price-input', type:'number', step:'0.01', inputmode:'decimal', value:fmt(row && row[field]), 'aria-label':label });
     input.addEventListener('input', ()=>{
       const raw = text(input.value);
-      const vat = vatFor(supplierId);
+      const vat = vatFor();
       const value = num(raw);
       const patch = {};
       if(raw === ''){ patch.catalogPriceNet = 0; patch.catalogPriceGross = 0; patch.enteredPriceType = ''; }
@@ -245,6 +248,13 @@
     ensureRowsForSuppliers();
     const selected = getSelectedPrice();
     previewSupplierId = selected ? text(selected.supplierId) : '';
+  }
+  function applyVat(){
+    const vat=vatFor();
+    for(const row of draftPrices.filter(hasPrice)){
+      if(row.enteredPriceType==='net')row.catalogPriceGross=netToGross(row.catalogPriceNet,vat);
+      else row.catalogPriceNet=grossToNet(row.catalogPriceGross,vat);
+    }
     render();
   }
   function getItems(){
@@ -263,5 +273,5 @@
       .filter((row)=> row.supplierId && hasPrice(row));
   }
 
-  ctx.priceModalHardwareSupplierPrices = { setItems, getItems, render, applySelectedToLegacyFields, getSelectedPrice };
+  ctx.priceModalHardwareSupplierPrices = { setItems, getItems, render, applySelectedToLegacyFields, getSelectedPrice, applyVat };
 })();

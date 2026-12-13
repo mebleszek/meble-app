@@ -92,8 +92,8 @@
     const body = h('div', { class:'panel-box-form hardware-settings-form' });
     const supplierSelect = h('select', { id:'hardwareSettingsDefaultSupplier' });
     const supplierLaunch = h('div', { id:'hardwareSettingsDefaultSupplierLaunch' });
-    const vat = h('input', { class:'investor-form-input', type:'number', step:'0.01', value:String(settings.defaultVatRate || 23) });
-    const markup = h('input', { class:'investor-form-input', type:'number', step:'0.01', value:String(settings.defaultMarkupPercent || 20) });
+    const vat = h('input', { class:'investor-form-input', type:'number', step:'0.01', value:String(settings.defaultVatRate ?? 23) });
+    const markup = h('input', { class:'investor-form-input', type:'number', step:'0.01', value:String(settings.defaultMarkupPercent ?? 20) });
     const quoteBase = h('select', { id:'hardwareSettingsQuoteBase' });
     const quoteBaseLaunch = h('div', { id:'hardwareSettingsQuoteBaseLaunch' });
     const pricingMode = h('select', { id:'hardwareSettingsPricingMode' });
@@ -124,7 +124,7 @@
     body.appendChild(h('div', { class:'muted', style:'margin-top:10px;line-height:1.35', text:'VAT jest globalny dla całego katalogu okuć. Rabat zostaje przy dostawcy.' }));
     backBtn.addEventListener('click', ()=>{ try{ FC.panelBox.close(); }catch(_){ } });
     saveBtn.addEventListener('click', (FC.applicationWrite?.handler||((fn)=>fn))(()=>{
-      try{ saveSettings({ defaultSupplierId:supplierSelect.value, defaultVatRate:number(vat.value) || 23, defaultMarkupPercent:number(markup.value), defaultQuoteBase:quoteBase.value || 'catalogGross', defaultPricingMode:pricingMode.value || 'markup' }); }catch(error){ if(ctx.info) ctx.info(error && error.partial ? 'Zapis częściowy' : (error && error.code === 'CATALOG_RECOVERY_REQUIRED' ? 'Wymagane odzyskanie katalogu' : 'Nie zapisano danych'), String(error && error.message || error)); return; }
+      try{ saveSettings({ defaultSupplierId:supplierSelect.value, defaultVatRate:vat.value.trim()===''?23:number(vat.value), defaultMarkupPercent:number(markup.value), defaultQuoteBase:quoteBase.value || 'catalogGross', defaultPricingMode:pricingMode.value || 'markup' }); }catch(error){ if(ctx.info) ctx.info(error && error.partial ? 'Zapis częściowy' : (error && error.code === 'CATALOG_RECOVERY_REQUIRED' ? 'Wymagane odzyskanie katalogu' : 'Nie zapisano danych'), String(error && error.message || error)); return; }
       try{ FC.panelBox.close(); }catch(_){ }
     }));
     footer.appendChild(backBtn); footer.appendChild(saveBtn); body.appendChild(footer);

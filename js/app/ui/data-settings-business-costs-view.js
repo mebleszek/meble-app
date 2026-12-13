@@ -61,7 +61,8 @@
     grid.appendChild(makeInput('Dzień płatności', row.paymentDay, (val)=>{ row.paymentDay = text(val); refresh(); }, { inputmode:'numeric' }));
     grid.appendChild(makeInput('Notatka', row.note, (val)=>{ row.note = text(val); refresh(); }, { multiline:true }));
     const view=FC.financeView;
-    view.choices(grid,'Okres',row,'billingPeriod',Object.entries({monthly:'Miesiąc',quarterly:'Kwartał',halfYear:'Półrocze',yearly:'Rok'}),refresh);
+    view.choices(grid,'Okres',row,'billingPeriod',Object.entries({monthly:'Miesiąc',quarterly:'Kwartał',halfYear:'Półrocze',yearly:'Rok',once:'Jednorazowo'}),()=>refresh(true));
+    if(row.billingPeriod==='once')view.field(grid,'Miesiąc ujęcia wydatku',row,'month',{type:'month',change:refresh});
     row.costType ??= 'fixed'; row.allocation ??= 'firm';
     view.choices(grid,'Charakter kosztu',row,'costType',[['fixed','Stały'],['variable','Zmienny']],refresh);
     view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['job','Osobno przy zleceniu'],['payroll','Uwzględniony w koszcie pracownika']],refresh);
@@ -96,6 +97,7 @@
     const source=JSON.stringify(draft);
     draft=FC.businessCosts.withOwnerBudget(draft);
     draft.finance ??= FC.companyFinance.options();
+    draft.finance.workers=FC.companyFinance.workersWithIds(draft.finance.workers);
     draft.finance.ownerBudgetReviewed=true;
     draft.jobs ??= [];
     draft.jobs=draft.jobs.map(job=>{

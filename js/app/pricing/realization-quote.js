@@ -15,6 +15,8 @@
     const result=FC.laborCatalog.calculateDefinition(def,{quantity,hourlyRates:rates});
     const source=names()[def.quantitySource];
     return {...def,...extra,key,qty:quantity,quantity,unit:source?.unit||'szt.',laborDefinitionId:key,
+      ...(Number.isFinite(def.supplierCutPurchaseGross)?{purchaseGrossTotal:round(quantity*def.supplierCutPurchaseGross),
+        ...(Number.isFinite(def.supplierCutPurchaseVat)?{purchaseVat:def.supplierCutPurchaseVat}:{})}:{}),
       sourceId:key,sourceKind:'automatic',sourceType:'realization',sourceRole:source?.code||key,
       quantitySourceUsed:true,quantitySourceValue:quantity,quantitySourceLabel:source?.label,
       hours:result.pricedHours,baseHours:result.quantityHours,multiplier:result.multiplier,hourlyRate:result.hourlyRate,
@@ -182,17 +184,18 @@
     const required=Object.entries(aligned).filter(([,qty])=>qty>0);
     if(!required.length)return [];
     const catalog=sourceCatalog||FC.catalogSelectors?.getAccessories?.()||FC.catalogStore?.getAccessories?.()||[];
-    const markup=n(FC.catalogStore?.getHardwareSettings?.()?.defaultMarkupPercent);
+    const defaultMarkup=n(FC.catalogStore?.getHardwareSettings?.()?.defaultMarkupPercent);
     return required.map(([id,qty])=>{
       const item=catalog.find(row=>row.id==='hw_realization_'+id);
       if(!item || item.active===false || item.status==='inactive')throw Error('LF_REALIZATION_ACCESSORY_REQUIRED');
-      const countertopAccessory=id.startsWith('counter_');
-      const unitPrice=countertopAccessory?FC.hardwareCatalog.resolveQuotePrice(item):round(n(item.purchasePriceGross)*(1+markup/100));
+      const markup=item.markupPercent??defaultMarkup;
+      const catalogPrice=item.pricingMode||Number.isFinite(item.price);
+      const unitPrice=catalogPrice?FC.hardwareCatalog.resolveQuotePrice(item):round(n(item.purchasePriceGross)*(1+markup/100));
       return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,unitPrice,total:round(qty*unitPrice),
         ...(item.purchasePriceGross!=null && item.purchasePriceGross!=='' && Number.isFinite(Number(item.purchasePriceGross))
           ? {purchaseGrossTotal:round(qty*Number(item.purchasePriceGross))} : {}),
         ...(Number.isFinite(item.vatRate)?{purchaseVat:item.vatRate}:{}),
-        note:'Katalog akcesoriów • narzut '+(countertopAccessory?item.markupPercent:markup)+'%'};
+        note:'Katalog akcesoriów • '+(item.pricingMode==='manualPrice'?'cena ręczna':'narzut '+markup+'%')};
     });
   }
 

@@ -61,7 +61,7 @@
     try{ if(l.ensureDefaultDefinitions) rows = l.ensureDefaultDefinitions(rows); }catch(_){ }
     try{ if(l.dedupeHourlyRateDefinitions) rows = l.dedupeHourlyRateDefinitions(rows); }catch(_){ }
     const rates = rows.filter(isHourly).map((row)=> normalizeRate(row, row)).filter((row)=> row.rateCode);
-    const order = ['workshop','assembly','specialist','helper'];
+    const order = ['workshop','assembly','specialist','specialist_cutting','helper'];
     return rates.sort((a,b)=>{
       const ai = order.indexOf(a.rateCode); const bi = order.indexOf(b.rateCode);
       if(ai !== bi){ if(ai >= 0 && bi >= 0) return ai - bi; if(ai >= 0) return -1; if(bi >= 0) return 1; }

@@ -63,7 +63,8 @@
       amountNet:src.amountNet === '' || src.amountNet == null ? '' : String(src.amountNet),
       ...(src.amountGrossBudget!=null?{amountGrossBudget:String(src.amountGrossBudget)}:{}),
       vatRate:text(src.vatRate)===''?23:Math.max(0, number(src.vatRate, 23)),
-      billingPeriod:['quarterly','halfYear','yearly'].includes(src.billingPeriod)?src.billingPeriod:'monthly',
+      billingPeriod:['quarterly','halfYear','yearly','once'].includes(src.billingPeriod)?src.billingPeriod:'monthly',
+      ...(src.month!=null?{month:text(src.month)}:{}),
       ...(src.deductible!==undefined?{deductible:src.deductible}:{}),
       ...(src.allocation?{allocation:src.allocation}:{}),
       ...(src.costType?{costType:src.costType}:{}),
@@ -143,7 +144,7 @@
   function monthlyTotals(input){
     const data = normalizeCosts(input || read());
     return data.rows.reduce((acc, row)=>{
-      if(!row.active || ['job','payroll'].includes(row.allocation)) return acc;
+      if(!row.active || ['job','payroll'].includes(row.allocation)||row.billingPeriod==='once') return acc;
       const months = {monthly:1,quarterly:3,halfYear:6,yearly:12}[row.billingPeriod];
       const amounts=costAmounts(row,data.finance);
       if(!amounts)return acc;

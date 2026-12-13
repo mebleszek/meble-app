@@ -21,8 +21,8 @@
     { id:'m2', materialType:'akryl', manufacturer:'Rehau', symbol:'A01', name:'Akryl Biały', price:380, priceUnit:'m2', hasGrain:false, starterPrice:true, note:'Cena startowa za m² gotowego frontu.' },
     { id:'m3', materialType:'lakier', manufacturer:'Start', symbol:'LAK-MAT', name:'Front lakierowany standard', price:450, priceUnit:'m2', hasGrain:false, starterPrice:true, note:'Cena startowa za m² gotowego frontu.' },
     { id:'m4', materialType:'hdf', manufacturer:'Swiss Krono', symbol:'HDF-3-BIALY', name:'HDF 3mm biała',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:3,billingIncrement:'m2',purchasePrice:9.65,price:18, priceUnit:'m2', hasGrain:false, starterPrice:true, note:'Zakup referencyjny: 55,94 zł brutto za arkusz 2800 × 2070 mm, 9,65 zł/m². Wszystko do Mebli, 28-3-24-110, 05.12.2026.' },
-    { id:'m5', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-STD', edgeWastePercent:10, name:'Obrzeże PCV standard', purchasePrice:6.20, price:10, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb; zapas według pola Zapas do wyceny (%) tej pozycji.' },
-    { id:'m7', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-FRONT', edgeWastePercent:10, name:'PCV pod kolor frontów', purchasePrice:6.20, price:20, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb PCV pod kolor frontów; zapas według pola Zapas do wyceny (%) tej pozycji.' },
+    { id:'m5', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-STD', edgeWastePercent:10, name:'Obrzeże PCV standard', purchasePrice:6.20, markupPercent:20, pricingMode:'markup', price:7.44, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb; zapas według pola Zapas do wyceny (%) tej pozycji.' },
+    { id:'m7', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-FRONT', edgeWastePercent:10, name:'PCV pod kolor frontów', purchasePrice:6.20, markupPercent:20, pricingMode:'markup', price:7.44, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb PCV pod kolor frontów; zapas według pola Zapas do wyceny (%) tej pozycji.' },
     { id:'m6', materialType:'blat', manufacturer:'Start', symbol:'BLAT-4100', name:'Blat roboczy 4100 mm', price:420, priceUnit:'piece', hasGrain:true, starterPrice:true, note:'Cena startowa za całą sztukę blatu 4,1 m.' },
     { id:'m_worktop_d4225_ov', materialType:'blat', manufacturer:'SWISS KRONO', symbol:'D4225 OV', name:'Dąb Artisan', sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:533,priceUnit:'piece',hasGrain:true,starterPrice:true,note:'Cena startowa brutto za całą sztukę, 130 zł/mb × 4,1 m. Oferta Kosmaz z 02.12.2026. Sprawdź przed wyceną.' },
     { id:'m_worktop_f800_st9', materialType:'blat', manufacturer:'EGGER', symbol:'F800 ST9', name:'Marmur Crystal', sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:666.65,priceUnit:'piece',hasGrain:false,starterPrice:true,note:'Cena startowa brutto za całą sztukę. Oferta Meble.pl z 02.12.2026. Sprawdź przed wyceną.' },
@@ -62,6 +62,7 @@
         { id:'labor_rate_workshop', category:'Stawki godzinowe', name:'Stawka warsztatowa', price:150, rateKey:'workshop', rateCode:'workshop', rateType:'workshop', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_rate_assembly', category:'Stawki godzinowe', name:'Stawka montażowa', price:250, rateKey:'assembly', rateCode:'assembly', rateType:'assembly', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_rate_specialist', category:'Stawki godzinowe', name:'Stawka specjalistyczna', price:300, rateKey:'specialist', rateCode:'specialist', rateType:'specialist', active:true, systemRate:true, nonDeletable:true },
+        { id:'labor_rate_specialist_cutting', category:'Stawki godzinowe', name:'Rozkrój we własnym warsztacie', price:300, rateKey:'specialist_cutting', rateCode:'specialist_cutting', rateType:'specialist_cutting', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_rate_helper', category:'Stawki godzinowe', name:'Stawka pomocnika', price:80, rateKey:'helper', rateCode:'helper', rateType:'helper', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_body_h090', category:'Korpusy', name:'Skręcenie korpusu do 90 cm', price:0, usage:'universal', rateType:'workshop', quantitySource:'cabinet.count', conditions:[{ source:'cabinet.body_height_mm', operator:'range', min:null, max:900 }], timeBlockHours:1, quantityMode:'linear', active:true, internalOnly:true, starterPrice:true, note:'Baza skręcenia niskiego korpusu. Wysokość liczona bez nóżek/cokołu.' },
         { id:'labor_body_h150', category:'Korpusy', name:'Skręcenie korpusu do 150 cm', price:0, usage:'universal', rateType:'workshop', quantitySource:'cabinet.count', conditions:[{ source:'cabinet.body_height_mm', operator:'range', min:901, max:1500 }], timeBlockHours:1, quantityMode:'linear', volumeTimeMode:'perM3', volumeTimePerM3:0.25, active:true, internalOnly:true, starterPrice:true, note:'Baza 60 min + gabarytoczas 0.25 h/m³ liczony z cabinet.body_volume_m3.' },
@@ -220,15 +221,20 @@
     return (Array.isArray(rows)?rows:[]).map(source=>{
       const src=Object.assign({},source);
       const seed=DEFAULT_SHEET_MATERIALS.find(x=>['PCV-STD','PCV-FRONT'].includes(x.symbol)&&x.id===src.id);
-      if(seed&&Object.keys(src).every(key=>Object.hasOwn(seed,key)||['priceUserEditedAt','userEditedAt'].includes(key))&&src.starterPrice===true&&!normalizeText(src.priceUserEditedAt||src.userEditedAt)&&src.pricingMode==null&&src.purchasePrice==null&&src.markupPercent==null
+      if(seed&&Object.keys(src).every(key=>Object.hasOwn(seed,key)||['priceUserEditedAt','userEditedAt'].includes(key))&&src.starterPrice===true&&!normalizeText(src.priceUserEditedAt||src.userEditedAt)&&src.pricingMode==null&&src.markupPercent==null
         &&['materialType','manufacturer','symbol','name','priceUnit','hasGrain','note','edgeWastePercent'].every(k=>src[k]===seed[k])
-        &&src.price===(seed.symbol==='PCV-STD'?3:5))src.price=seed.price;
+        &&(src.purchasePrice==null&&src.price===(seed.symbol==='PCV-STD'?3:5)
+          ||src.purchasePrice===seed.purchasePrice&&src.price===(seed.symbol==='PCV-STD'?10:20))){
+        Object.assign(src,{purchasePrice:seed.purchasePrice,markupPercent:seed.markupPercent,pricingMode:seed.pricingMode,price:seed.price});
+      }
       // Exact historical splitLegacyMaterials projection (2930e0d7): no note/edgeWaste survived,
       // then the old normalizer supplied note:'' and priceUserEditedAt:''. No private fields allowed.
       const projectionKeys=['id','materialType','manufacturer','symbol','name','price','priceUnit','hasGrain','starterPrice','priceUserEditedAt','note'];
       if(seed&&Object.keys(src).length===projectionKeys.length&&projectionKeys.every(key=>Object.hasOwn(src,key))
         &&['id','materialType','manufacturer','symbol','name','priceUnit','hasGrain','starterPrice'].every(key=>src[key]===seed[key])
-        &&src.note===''&&src.priceUserEditedAt===''&&src.price===(seed.symbol==='PCV-STD'?3:5))src.price=seed.price;
+        &&src.note===''&&src.priceUserEditedAt===''&&src.price===(seed.symbol==='PCV-STD'?3:5)){
+        Object.assign(src,{purchasePrice:seed.purchasePrice,markupPercent:seed.markupPercent,pricingMode:seed.pricingMode,price:seed.price,edgeWastePercent:seed.edgeWastePercent});
+      }
       if(['laminat','hdf'].includes(String(src.materialType).toLowerCase())&&src.billingIncrement==null)src.billingIncrement=String(src.materialType).toLowerCase()==='hdf'?'m2':'sheet';
       return src;
     });

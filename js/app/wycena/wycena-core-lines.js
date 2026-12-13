@@ -865,7 +865,7 @@
       const all=FC.catalogSelectors?.getQuoteRates?.() || [];
       if(replacements.some(id=>all.some(row=>text(row?.id)===id))){
         const stages=FC.wycenaCoreLabor.collectApplianceLabor({roomId,roomLabel,cabinet,number});
-        rows.push(...stages);return;
+        rows.push(...stages.filter(row=>replacements.includes(row.laborDefinitionId||row.laborCode)));return;
       }
       if(all.some(row=>text(row?.id)===text(appliance?.laborCode)&&row.active===false))return;
       const def = findLaborDefinitionById(defs, appliance && appliance.laborCode);
@@ -881,9 +881,11 @@
       const api = FC.laborApplianceRules;
       if(api && typeof api.isMountingEnabled === 'function' && typeof api.getApplianceForCabinet === 'function'){
         if(!api.isMountingEnabled(cabinet)) return;
-        const appliance = api.getApplianceForCabinet(cabinet);
-        if(appliance?.code==='hob'&&FC.realizationQuote?.gasReplacesCabinet(source.project?.()?.[roomId],cabinet))return;
-        if(appliance && appliance.serviceName) addAppliance(appliance, rl, roomId, cabinet, number);
+        const appliances=api.getAppliancesForCabinet?.(cabinet)||[api.getApplianceForCabinet(cabinet)];
+        for(const appliance of appliances){
+          if(!appliance?.serviceName||appliance.code==='hob'&&FC.realizationQuote?.gasReplacesCabinet(source.project?.()?.[roomId],cabinet))continue;
+          addAppliance(appliance,rl,roomId,cabinet,number);
+        }
         return;
       }
       const cab = cabinet || {};

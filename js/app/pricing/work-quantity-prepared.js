@@ -26,7 +26,7 @@
     FC.frontHardware?.getCabinetFrontCutListForMaterials,FC.frontHardware?.getCabinetFrontPartsForLocalDraft,
     FC.partProvenance?.context,FC.partProvenance?.bind,
     FC.hardwareLiftCatalog?.laborFacts,FC.hardwareLiftCatalog?.hingeFittingCount,
-    FC.hardwareCargoCatalog?.laborFacts,FC.laborApplianceRules?.getApplianceForCabinet,FC.laborApplianceRules?.isMountingEnabled];
+    FC.hardwareCargoCatalog?.laborFacts,FC.laborApplianceRules?.getAppliancesForCabinet,FC.laborApplianceRules?.isMountingEnabled];
   }catch(_){return null;}
  }
  const same=(a,b)=>!!a&&!!b&&a.length===b.length&&a.every((value,index)=>value===b[index]);

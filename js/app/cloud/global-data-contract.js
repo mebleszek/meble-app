@@ -38,6 +38,7 @@
   const labor=shape({...common,billingScope:choice('standard','room','quote','day'),dailyStages:choice('workshop','assembly','both'),automationMode:choice('manual','automatic'),unitPriceSource:choice('fuel','manual'),...fields('category label usage rateKey rateCode rateType pricingMode quantityMode quantitySource volumeTimeMode',string),
     ...fields('isHourlyRate systemRate nonDeletable active internalOnly',boolean),
     ...fields('minimumLevels liftLevels disassemblyWeightKg breakAfterHours workdayHours startPrice includedQty timeBlockHours defaultMultiplier startHours startQty stepEveryQty stepHours volumePricePerM3 volumeTimePerM3 fixedPrice',nonnegative),
+    ...fields('supplierCutPurchaseGross supplierCutPurchaseVat',(v,p)=>{if(v!=='')nonnegative(v,p);}),
     conditions:list(shape({source:string,operator:choice('range'),min:nullable(number),max:nullable(number)},['source','operator','min','max'])),quantityTiers:list(tier),volumeTimeTiers:list(tier)
   },['id','name','price']);
   const definition=shape({...fields('id',id),...fields('category key label unit legacyField',string),fieldType:choice('text','boolean','numberRange'),options:list(string),...fields('keyFeature typePart active',boolean),compareMode:string,order:number},['id','category','key','fieldType']);
@@ -45,17 +46,26 @@
   const preference=(v,p)=>{if(v===null)return;const s=v?.kind==='system'?{kind:choice('system'),systemKey:id}:{kind:choice('box'),runnerType:id,manufacturer:id,runnerSeries:id};shape(s,Object.keys(s))(v,p);};
   const updated=shape({updatedAt:date});
   const decimal=(v,p)=>{if(v==='')return;if(typeof v==='number'){nonnegative(v,p);return;}string(v,p);if(!/^\d+(?:[.,]\d+)?$/.test(v))fail('GLOBAL_VALUE_INVALID',p);};
-  const worker=shape({name:string,payMode:choice('total','parts','hourlyNet'),...fields('cost fte absence productive grossPay employerCharges otherPay netHourly',decimal)},['name','cost','fte','absence','productive']);
-  const finance=shape({year:integer,crew:integer,margin:decimal,vat:decimal,buyVat:decimal,deduction:decimal,overheadConfirmed:boolean,ownerBudgetReviewed:boolean,workers:list(worker),months:list(shape({period:string,payroll:decimal,overhead:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
+  const worker=shape({id,name:string,employment:choice('employee','external'),payMode:choice('total','parts','hourlyNet'),...fields('cost fte absence productive grossPay employerCharges otherPay netHourly hourlyCost',decimal)},['name','cost','fte','absence','productive']);
+  const finance=shape({year:integer,crew:integer,margin:decimal,vat:decimal,buyVat:decimal,deduction:decimal,overheadConfirmed:boolean,ownerBudgetReviewed:boolean,workers:list(worker),
+    rateCrews:list(shape({rateId:id,workerIds:list(id)},['rateId','workerIds'])),
+    months:list(shape({period:string,payroll:decimal,overhead:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
+  const teamMember=shape({name:string,hourly:nonnegative,external:boolean},['name','hourly']);
+  const workBasis=shape({
+    ...fields('workshopSize workshopInternal assemblySize assemblyInternal helperSize helperInternal',integer),
+    ...fields('workshopHourly workshopExternalHourly assemblyHourly assemblyExternalHourly helperHourly helperExternalHourly',decimal),
+    assemblyTeam:list(teamMember),
+    segments:list(shape({stage:choice('workshop','assembly'),time:nonnegative,size:integer,internal:integer,hourly:decimal,externalHourly:nonnegative},['stage','time','size','internal','hourly','externalHourly']))
+  });
   const job=shape({id,investorId:id,rooms:list(id),...fields('name type closed',string),
     ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop purchaseDeduction',decimal),
-    basisVersion:choice(1),assumptions:list(string),
-    ...fields('workshopConfirmed purchasesConfirmed datesConfirmed revenueConfirmed planConfirmed frozen',boolean),
+    basisVersion:choice(1),assumptions:list(string),workBasis,
+    ...fields('workshopConfirmed purchasesConfirmed datesConfirmed assemblyNotPerformed revenueConfirmed planConfirmed frozen',boolean),
     purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,...fields('plan actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
     invoices:list(shape({id,name:string,rows:list(id),...fields('gross vat deduction',decimal)},['id','name','rows','gross','vat','deduction'])),
     sales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
     actualSales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
-    days:list(shape({date:string,hours:decimal,people:decimal,team:list(shape({name:string,hourly:nonnegative},['name','hourly']))},['date','hours','people']))},
+    days:list(shape({date:string,hours:decimal,people:decimal,team:list(teamMember)},['date','hours','people']))},
     ['id','investorId','rooms','sales','purchases','days']);
   const schemas={
     materials:material,hardware,
@@ -68,7 +78,7 @@
     stock:shape({id,material:id,width:positive,height:positive,qty:integer},['id','material','width','height','qty']),
     programDefaults:(v,p)=>{if(v?.version===1){shape({version:choice(1),materials:shape(fields('bodyColor frontMaterial frontColor backMaterial',string)),hardware:shape(fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string))},['version','materials','hardware'])(v,p);return;}shape({version:choice(2),general:shape(fields('finishStandard blendStandard countertopMaterialId',string)),zones:shape({lower:zone,middle:zone,upper:zone},['lower','middle','upper']),hardware:shape({...fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string),drawerPreference:preference}),studioFurniture:(rows,path)=>{if(!FC.studioFurniture)fail('GLOBAL_DEPENDENCY_UNAVAILABLE',path);FC.studioFurniture.validateLibrary(rows);}},['version','general','zones','hardware'])(v,p);},
     company:shape({company:shape(fields('displayName legalName ownerName nip regon addressLine postalCode city country phone email website notes',string)),transport:shape({provider:string,profile:string,billingMode:choice('one_way','round_trip'),roundingKm:nonnegative,minimumBillableKm:nonnegative,...fields('minimumTravelMin roundingTravelMin fuelLitersPer100Km fuelPricePerLiter vehicleCostMultiplier',nonnegative),attribution:string}),meta:updated},['company','transport']),
-    businessCosts:shape({rows:list(shape({id,...fields('category name amountNet amountGrossBudget paymentDay note',string),vatRate:nonnegative,billingPeriod:choice('monthly','quarterly','halfYear','yearly'),active:boolean,deductible:decimal,allocation:choice('firm','job','payroll'),costType:choice('fixed','variable')},['id','name'])),meta:updated,finance,jobs:list(job)},['rows'])
+    businessCosts:shape({rows:list(shape({id,...fields('category name amountNet amountGrossBudget paymentDay note month',string),vatRate:nonnegative,billingPeriod:choice('monthly','quarterly','halfYear','yearly','once'),active:boolean,deductible:decimal,allocation:choice('firm','job','payroll'),costType:choice('fixed','variable')},['id','name'])),meta:updated,finance,jobs:list(job)},['rows'])
   };
   const single=new Set(['hardwareSettings','programDefaults','company','businessCosts']);
   const dictionary=new Set(['manufacturers','categories']);

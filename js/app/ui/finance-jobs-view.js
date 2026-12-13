@@ -92,8 +92,12 @@
     if(planned.profit!==null)FC.financeView.renderStatement(parent,planned,{assumptions:j.assumptions||[],estimated:!j.frozen||planned.reservePurchases>0||planned.estimatedTax});
     if(hasActual&&r.profit!==null)FC.financeView.renderStatement(parent,r,{actual:true,estimated:!r.confirmed});
     const purchases=r.actualPurchases?(r.plannedPurchases?'Zakupy częściowo z faktur':'Zakupy z faktur'):'Zakupy z wyceny';
-    line(parent,label,purchases+' · montaż '+(r.actualAssembly?'rzeczywisty':'z wyceny')+' · warsztat '+(r.actualWorkshop?'rzeczywisty':'z wyceny'));
-    if(!r.actualAssembly&&j.days.length)line(parent,'Montaż w toku','Wpisane dni '+j.days.length+' · wynik nadal według planu.');
+    const assemblyStatus=r.skippedAssembly?'pominięty':r.actualAssembly?'rzeczywisty':'z wyceny';
+    line(parent,label,purchases+' · montaż '+assemblyStatus+' · warsztat '+(r.actualWorkshop?'rzeczywisty':'z wyceny'));
+    if(!r.actualAssembly&&j.days.length){
+      const done=j.days.reduce((total,d)=>total+(f.value(d.hours)??0)*(f.value(d.people)??0),0);
+      line(parent,'Montaż w toku',done.toFixed(1)+' osobogodz. wpisanych · do planu '+Math.max(0,planned.assembly-done).toFixed(1)+' osobogodz.');
+    }
     if(r.profit!==null && f.value(j.incomeTax)!==null)line(parent,'Po przypisanym podatku dochodowym',money(r.profit-f.value(j.incomeTax))+(r.confirmed?'':' • szacunek'));
     if(r.gaps.length)line(parent,'Brak danych',Array.from(new Set(r.gaps)).join(', '));
     if(planned.profit!==null && r.profit!==null && hasActual){
@@ -122,6 +126,7 @@
     button(actual,'Rozbij końcową cenę według VAT',()=>{(j.actualSales??=[]).push({gross:'',vat:''});draw();});
     check(actual,'Potwierdzam końcowy przychód po korektach',j,'revenueConfirmed');
     field(actual,'Warsztat • suma osobogodzin',j,'actualWorkshop');
+    if(j.workBasis?.assemblyTeam?.length)line(actual,'Ekipa z wyceny',j.workBasis.assemblyTeam.map(w=>w.name).join(', '));
     for(const d of j.days){
       const block=h('div',{class:'data-settings-cost-grid'});
       field(block,'Dzień montażu',d,'date',{type:'date'});
@@ -132,23 +137,25 @@
         button(block,'Zmień skład',()=>{delete d.team;draw();});
       }else if(settings.workers.length){
         const roster=section(block,'Wybierz osoby na ten dzień');
-        const selected=[];
-        for(const w of settings.workers){
-          const capacity=f.workerHours(w,f.annualHours(settings.year)),cost=f.workerCost(w,settings.year);
-          if(!(capacity>0) || cost===null)continue;
-          const item={name:w.name,hourly:cost/capacity,checked:false};
-          selected.push(item);check(roster,w.name,item,'checked');
-        }
+        const selected=settings.workers.map(w=>f.personRate(w,settings.year)).filter(Boolean).map(w=>({...w,checked:false}));
+        for(const item of selected)check(roster,item.name+(item.external?' · dorywczo':''),item,'checked');
         button(roster,'Zastosuj skład',()=>{
-          const team=selected.filter(w=>w.checked).map(({name,hourly})=>({name,hourly}));
+          const team=selected.filter(w=>w.checked).map(({checked,...member})=>member);
           if(team.length){d.team=team;d.people=team.length;draw();}
         });
       }
       field(block,'Godziny na osobę',d,'hours',{max:24});
       button(block,'Usuń dzień',()=>{j.days=j.days.filter(x=>x!==d);draw();});actual.appendChild(block);
     }
-    button(actual,'Dodaj dzień montażu',()=>{const last=j.days.at(-1);j.days.push({date:'',people:last?.people??j.crew,hours:last?.hours??''});draw();});
-    check(actual,'Montaż zakończony · użyj wpisanych dni zamiast planu',j,'datesConfirmed');
+    button(actual,'Dodaj dzień montażu',()=>{
+      const last=j.days.at(-1), team=last?.team??j.workBasis?.assemblyTeam;
+      j.assemblyNotPerformed=false;
+      j.days.push({date:'',people:team?.length??last?.people??j.workBasis?.assemblySize??j.crew,hours:last?.hours??'',
+        ...(team?.length?{team:team.map(w=>({...w}))}:{})});
+      draw();
+    });
+    if(j.days.length)check(actual,'Montaż zakończony · użyj wpisanych dni zamiast planu',j,'datesConfirmed');
+    else check(actual,'Montażu nie wykonano · rozlicz 0 godzin',j,'assemblyNotPerformed');
     field(actual,'Podatek dochodowy przypisany do zlecenia po rozliczeniu (zł)',j,'incomeTax');
     field(actual,'Data zakończenia',j,'closed',{type:'date'});
     const update=()=>report(summary,j);body.addEventListener('input',update);body.addEventListener('change',update);update();
@@ -167,13 +174,15 @@
       if(row.vatRate!==''&&f.percent(row.vatRate)===null)return 'Sprawdź VAT kosztu: '+row.name;
     }
     if(f.value(s.margin)>=100)return 'Marża musi być mniejsza niż 100%.';
+    for(const row of draft.rows)if(row.active&&row.billingPeriod==='once'&&!f.isMonth(row.month))return 'Wybierz miesiąc wydatku: '+row.name;
     const periods=(s.months||[]).map(m=>m.period);
-    if(periods.some(p=>!/^\d{4}-\d{2}$/.test(p))||new Set(periods).size!==periods.length)return 'Wybierz osobny miesiąc dla każdego rozliczenia firmy.';
+    if(periods.some(p=>!f.isMonth(p))||new Set(periods).size!==periods.length)return 'Wybierz osobny miesiąc dla każdego rozliczenia firmy.';
     const ids=new Set();
     for(const j of draft.jobs){
       if(ids.has(j.id))return 'Oferta ma już rozliczenie.';ids.add(j.id);
       const coverage=f.invoiceCoverage(j);
       if(coverage.gaps.length)return coverage.gaps[0];
+      if(j.assemblyNotPerformed&&j.days.length)return 'Wybierz dni montażu albo oznacz brak montażu.';
       if(j.days.some(d=>d.team?.length && d.team.length!==Number(d.people)))return 'Skład ekipy i liczba osób różnią się.';
       if(j.days.some(d=>!d.date||!(f.value(d.hours)>0)||!(Number.isInteger(Number(d.people))&&Number(d.people)>0)))return 'Uzupełnij dzień, godziny i osoby na montażu.';
       if(new Set(j.days.map(d=>d.date)).size!==j.days.length)return 'Dzień montażu występuje dwa razy.';
@@ -260,6 +269,11 @@
         output.textContent=result===null?'Rozliczenie niepełne.':'Wynik przed podatkiem dochodowym: '+money(result.profit)+(result.confirmed?' · potwierdzony':' · szacunek');
       };
       card.addEventListener('input',refresh);card.addEventListener('change',refresh);refresh();
+      button(month,'Wstaw bieżące założenia kosztów dla tego miesiąca',()=>{
+        if(!f.isMonth(m.period)){FC.dataSettingsDom.info('Wybierz miesiąc','Ustaw miesiąc przed pobraniem kosztów.');return;}
+        const budget=f.monthBudget(draft,m.period);
+        m.payroll=budget.payroll;m.overhead=budget.overhead;m.complete=false;draw();
+      });
       button(month,'Usuń rozliczenie miesiąca',()=>{draft.finance.months=draft.finance.months.filter(x=>x!==m);draw();});
     }
     closing.appendChild(h('p',{class:'muted',text:'Przychód i zakupy przypisujemy do miesiąca zakończenia. Odejmujemy koszty całego miesiąca, również w okresie przestoju. Zlecenie w toku trafi do wyniku po zakończeniu.'}));

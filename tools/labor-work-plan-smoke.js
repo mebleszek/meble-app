@@ -69,6 +69,17 @@ test('unknown/stale route marks incomplete assembly, never silently assumes zero
 test('manual/automatic suppression stays suppressed; no creation from blocked automatic candidates',()=>{
  const r=setup(),d=r.definition('suppressed'),c=r.collections();c.labor=[r.item(d,'A',2)];c.labor[0].details[0].sourceKind='automatic-suppressed';const p=r.run(c);assert.equal(p.scoped.some(x=>x.id===d.id),false);
 });
+test('a manual room, quote or day rule only runs when selected and retains its explicit quantity',()=>{
+ for(const billingScope of ['room','quote','day']){
+  const r=setup(),d=r.definition('manual-'+billingScope,{billingScope,quantitySource:'',automationMode:'manual'});
+  const empty=r.collections();assert.equal(r.run(empty).scoped.some(row=>row.id===d.id),false);
+  const selected=r.collections();selected.labor=[r.item(d,'A',3)];
+  selected.labor[0].details[0].sourceKind='manual';
+  const plan=r.run(selected);
+  assert.equal(plan.scoped.some(row=>row.id===d.id),false);
+  assert.equal(selected.labor[0].details[0].quantity,3);
+ }
+});
 test('actual carrying uses the two-person assembly rate, NEVER helper rate/person-hours',()=>{
  const r=setup();r.load('js/app/pricing/carrying-logistics.js');r.FC.investorPersistence={getCurrentInvestorId:()=> 'synthetic',getInvestorById:()=>({carrying:{floorNumber:3,elevatorStatus:'no'}})};const c=r.FC.wycenaCoreLabor.collectCarryingLines(['kuchnia']);const rows=c.flatMap(r=>r.details);assert.ok(rows.length);for(const row of rows){assert.equal(row.rateType,'assembly');near(row.hourlyRate,250);near(row.total,row.hours*250);}
 });
@@ -114,7 +125,7 @@ test('shared delivery/carrying/assembly trip is never multiplied by rooms or num
  const amounts=r.FC.laborWorkPlan.hoursByStage([{details:[{hours:1,rateType:'workshop'},{hours:2,rateType:'assembly'},{hours:3,rateType:'helper'},{hours:0.5,rateType:'workshop',workStage:'assembly'}]}]);assert.deepEqual(clone(amounts),{workshop:1,assembly:2.5});
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,206);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,207);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -162,6 +173,7 @@ test('realization uses one settlement per address, unique orders, mutually exclu
    work:{lighting:{enabled:true,supply:true,switch:'toggle'}}};
  r.project.kuchnia.drawing2d={surfaces:[panel]};
  const catalog=r.rates(),settings={visits:[{travel:true,start:'09:00',finish:'10:12',driveMinutes:41,km:40},{travel:true,settled:true}],payments:[{amount:500},{amount:200,settled:true}],cutting:{}};
+ Object.assign(catalog.find(d=>d.id==='realization_supplier_hdf'),{supplierCutPurchaseGross:18,supplierCutPurchaseVat:8});
  const extra=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:r.project,settings,stock:catalog,
    materialLines:[{materialId:'white',realization:{mode:'own',parts:31}},{materialId:'hdf',realization:{mode:'supplier',parts:2,sheets:1,hdf:true}}],
    accessoryLines:[{resolvedHardwareItemId:'hinge',qty:2},{resolvedHardwareItemId:'hinge',qty:10}],
@@ -170,6 +182,9 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  near(row('survey').hours*60,75);near(row('survey_travel').hours*60,45);assert.equal(f.realizationSettings.paid(settings),500);
  near(row('order_parts').hours*60,10);near(row('order_boards').hours*60,10);
  assert.equal(row('order_hardware').qty,5);assert.equal(row('own_cut').qty,31);assert.equal(row('supplier_hdf').total,30);assert.equal(row('supplier_cut'),undefined);
+ assert.deepEqual([row('supplier_hdf').purchaseGrossTotal,row('supplier_hdf').purchaseVat],[18,8]);
+ near(row('own_cut').total+row('read_cut').total,310);
+ assert.equal(row('own_cut').rateType,'specialist_cutting');
  near(row('panel_screw').hours*60,36);near(row('led_panel').hours*60,60);near(row('led_route').hours*60,36);
  assert.equal(row('led_panel').qty,2);assert.equal(row('led_profile').qty,2);assert.equal(row('led_prep_panel').qty,2);
  near(row('tools_in').hours*60,40);near(row('tools_out').hours*60,40);
@@ -184,6 +199,7 @@ test('realization uses one settlement per address, unique orders, mutually exclu
   const quote=f.realizationQuote.collect({selectedRooms:['a','b'],project,stock:catalog});
   const item=quote.bought.find(x=>x.key==='hw_realization_silicone');
   assert.equal(item.qty,qty);assert.equal(item.purchaseGrossTotal,54.98*qty);
+  near(quote.work.find(x=>x.id==='realization_silicone').hours*60,15*length);
  }
  const collections=r.collections();collections.quoteRates=extra.work;
  collections.labor=[{rateType:'assembly',hours:12,total:3000}];

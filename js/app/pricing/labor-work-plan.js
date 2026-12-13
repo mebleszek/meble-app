@@ -5,6 +5,7 @@
   const clone=v=>JSON.parse(JSON.stringify(v));
   const n=v=>Math.max(0,Number(v)||0);
   const scope=d=>['room','quote','day'].includes(d?.billingScope)?d.billingScope:'standard';
+  const manual=(row,definition)=>row.sourceKind==='manual'||row.sourceType==='manual'||definition?.automationMode==='manual';
   const stage=d=>['workshop','assembly'].includes(d.workStage)?d.workStage:(d.rateType==='assembly'?'assembly':'workshop');
   const normalizeServices=value=>Object.fromEntries(['delivery','carrying','assembly'].map(key=>[key,value?.[key]!==false]));
   function serviceFor(row){
@@ -50,7 +51,10 @@
   }
   function trim(collections,defs){
     for(const rows of Object.values(collections))for(let i=rows.length-1;i>=0;i--){
-      const parent=rows[i],keep=row=>['automatic-blocked','automatic-suppressed'].includes(row.sourceKind)||scope(defs.get(row.laborDefinitionId||row.laborCode))==='standard';
+      const parent=rows[i],keep=row=>{
+        const definition=defs.get(row.laborDefinitionId||row.laborCode);
+        return manual(row,definition)||['automatic-blocked','automatic-suppressed'].includes(row.sourceKind)||scope(definition)==='standard';
+      };
       if(Array.isArray(parent.details)){
         parent.details=parent.details.filter(keep);
         parent.total=parent.details.reduce((s,r)=>s+n(r.total),0);parent.unitPrice=parent.total;
@@ -68,13 +72,13 @@
     };
     for(const {row,roomId} of leaves.slice().sort((a,b)=>String(a.row.key||a.roomId).localeCompare(String(b.row.key||b.roomId),'en'))){
       const def=definitions.get(row.laborDefinitionId||row.laborCode);
-      if(!def||scope(def)==='standard'||['automatic-suppressed','automatic-blocked'].includes(row.sourceKind))continue;
+      if(!def||manual(row,def)||scope(def)==='standard'||['automatic-suppressed','automatic-blocked'].includes(row.sourceKind))continue;
       // Shared offer-level selections are already scoped to the selected quote, not an arbitrary first room.
       const targets=roomId?[roomId]:rooms.filter(room=>!def.conditions?.length||entries.some(e=>e.roomId===room&&FC.wycenaCoreLabor.evaluateConditions(def,e).matched));
       for(const room of targets)add(def,room,(row.carrying?.highFronts?n(row.carrying.quantityPerItem)*n(row.carrying.itemCount):n(row.quantity??row.qty))/(roomId?1:Math.max(1,targets.length)),n(row.volumeM3)/(roomId?1:Math.max(1,targets.length)),row.matchedConditions||[]);
     }
     // Fixed/elapsed definitions without a quantity source are one event per scope.
-    for(const def of definitions.values())if(scope(def)!=='standard'&&!def.quantitySource&&def.active!==false&&!def.isHourlyRate){
+    for(const def of definitions.values())if(scope(def)!=='standard'&&!def.quantitySource&&def.active!==false&&!def.isHourlyRate&&!manual({},def)){
       for(const room of rooms){
         const candidates=entries.filter(e=>e.roomId===room);
         const matches=!def.conditions?.length||candidates.some(e=>FC.wycenaCoreLabor.evaluateConditions(def,e).matched);
@@ -154,6 +158,14 @@
     const conditional=kind=>daily.filter(r=>applicable(r,kind)&&r.id==='labor_daily_break').map(row=>({id:row.id,minutes:row.hours*60,afterMinutes:breakParams.breakAfterHours*60}));
     const perDay=kind=>daily.filter(r=>applicable(r,kind)&&r.id!=='labor_daily_break').reduce((s,r)=>s+n(r.hours)*60,0);
     const schedule={version:3,status:'READY',services,order:['workshop','assembly'],dayMinutes,billBreaks:billBreaks!==false,breakAfterHours:breakParams.breakAfterHours,helperHours:n(helperHours),rates:clone(rates),dailyRules:daily.map(r=>({id:r.id,dailyStages:r.dailyStages,quantity:r.quantity,minutes:r.hours*60,cost:r.total,hourlyRate:r.hourlyRate,rateType:r.rateType,quantitySource:r.quantitySource,contributingRooms:r.contributingRooms})),warnings:[]};
+    schedule.profileMinutes=schedule.order.flatMap(kind=>{
+      const byRate=new Map();
+      for(const row of base){
+        const code=row.rateType;
+        if(stage(row)===kind&&code&&n(row.hours)>0)byRate.set(code,(byRate.get(code)||0)+n(row.hours)*60);
+      }
+      return Array.from(byRate,([code,minutes])=>({stage:kind,code,minutes}));
+    });
     schedule.workshop=solve(minutes('workshop'),perDay('workshop'),0,{dayMinutes,conditional:conditional('workshop')});
     const travel=transport?.transport,known=travel&&(transport.durationKnown ?? (travel.durationMin!==''&&travel.durationMin!=null))&&!transport.isStale;
     const travelMinutes=known?2*n(transport.durationMin):0;

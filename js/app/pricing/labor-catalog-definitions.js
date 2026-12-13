@@ -8,6 +8,7 @@
     { key:'workshop', label:'Warsztatowa', system:true, price:150 },
     { key:'assembly', label:'Montażowa', system:true, price:250 },
     { key:'specialist', label:'Specjalistyczna', system:true, price:300 },
+    { key:'specialist_cutting', label:'Rozkrój we własnym warsztacie', system:true, price:300 },
     { key:'helper', label:'Pomocnika', system:true, price:80 },
   ];
 
@@ -42,6 +43,7 @@
     { id:'labor_rate_workshop', category:'Stawki godzinowe', name:'Stawka warsztatowa', price:150, rateKey:'workshop', rateCode:'workshop', rateType:'workshop', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
     { id:'labor_rate_assembly', category:'Stawki godzinowe', name:'Stawka montażowa', price:250, rateKey:'assembly', rateCode:'assembly', rateType:'assembly', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
     { id:'labor_rate_specialist', category:'Stawki godzinowe', name:'Stawka specjalistyczna', price:300, rateKey:'specialist', rateCode:'specialist', rateType:'specialist', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
+    { id:'labor_rate_specialist_cutting', category:'Stawki godzinowe', name:'Rozkrój we własnym warsztacie', price:300, rateKey:'specialist_cutting', rateCode:'specialist_cutting', rateType:'specialist_cutting', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Stawka brutto za godzinę ekipy rozkroju. Domyślnie dwie osoby.' },
     { id:'labor_rate_helper', category:'Stawki godzinowe', name:'Stawka pomocnika', price:80, rateKey:'helper', rateCode:'helper', rateType:'helper', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
   ];
 
@@ -252,8 +254,8 @@
     realization('order_hardware','Zamówienie i kompletowanie akcesoriów','artykuł',0,'workshop','Zamówienia',orderStep(0,1,1)),
     realization('order_parts','Przygotowanie zamówienia formatek','szt.',0,'workshop','Zamówienia',orderStep(30,30,5)),
     realization('order_boards','Rozpisanie zamówienia według płyt','rodzaj',5,'workshop','Zamówienia'),
-    realization('read_cut','Odczyt wymiaru formatki','szt.',1,'specialist','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
-    realization('own_cut','Wycięcie formatki','szt.',1,'specialist','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
+    realization('read_cut','Odczyt wymiaru formatki','szt.',1,'specialist_cutting','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
+    realization('own_cut','Wycięcie formatki','szt.',1,'specialist_cutting','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
     realization('supplier_cut','Cięcie płyty od 10 mm w hurtowni','ark.',0,'workshop','Cięcie płyt',{pricingMode:'perUnit',price:50,note:'Tniemy w hurtowni. Pełna cena również za półarkusz.'}),
     realization('supplier_hdf','Cięcie płyty HDF w hurtowni','ark.',0,'workshop','Cięcie płyt',{pricingMode:'perUnit',price:30,note:'Tniemy w hurtowni. Pełna cena również za półarkusz.'}),
     realization('wrap','Pakowanie korpusów','szt.',5,'workshop','Przygotowanie do dostawy'),
@@ -287,7 +289,7 @@
     realization('countertop_fit','Obróbka blatu według szablonu','szt.',30,'assembly','Blaty'),
     realization('appliance_cut','Wycięcie pod zlew lub płytę u klienta','szt.',30,'assembly','Blaty'),
     realization('sink','Osadzenie i uszczelnienie zlewu','szt.',60,'assembly','Blaty'),
-    realization('silicone','Silikonowanie wykończeniowe','mb',30,'assembly','Odbiór montażu'),
+    realization('silicone','Silikonowanie wykończeniowe','mb',15,'assembly','Odbiór montażu'),
     realization('cleanup','Sprzątanie końcowe','pomieszczenie',30,'assembly','Odbiór montażu'),
     realization('handover','Odbiór zabudowy z klientem','odbiór',15,'assembly','Odbiór montażu'),
     realization('panel_glue_prep','Przygotowanie panelu do wklejenia','szt.',15,'assembly','Panele'),
