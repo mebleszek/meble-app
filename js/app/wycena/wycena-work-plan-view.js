@@ -153,7 +153,7 @@
       }catch(_){status.textContent='Zapis niepotwierdzony. Zachowano wpisaną liczbę kursów.';}
       finally{save.disabled=false;}
     };
-    label.append(input);body.append(label,save,status);
+    label.appendChild(input);for(const node of [label,save,status])body.appendChild(node);
   }
   FC.wycenaWorkPlanView={activities,schedule,servicesLauncher};
 })();
