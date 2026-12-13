@@ -14,12 +14,12 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
  test('full validateBundle and runtime contracts, exact record IDs, dictionary closure, rates and quantity source references',async()=>{
   assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,5);
   assert.deepEqual(first.validation.dependencies.map(d=>d.kind),['programDefaults']);
-  assert.equal(m.materials.length,13);assert.equal(m.hardware.length,503);assert.equal(m.labor.length,212);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,54);
+  assert.equal(m.materials.length,13);assert.equal(m.hardware.length,520);assert.equal(m.labor.length,212);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,54);
   const silicone=m.hardware.find(row=>row.id==='hw_realization_silicone');
   assert.deepEqual([silicone.supplierId,silicone.manufacturer,silicone.hardwareUnit,silicone.purchasePriceGross],['castorama','Mapei','szt.',54.98]);
   for(const [id,symbol,name,hasGrain,price] of [
-   ['m_worktop_d4225_ov','D4225 OV','Dąb Artisan',true,533],
-   ['m_worktop_f800_st9','F800 ST9','Marmur Crystal',false,666.65],
+   ['m_worktop_d4225_ov','D4225 OV','Dąb Artisan',true,931.02],
+   ['m_worktop_f800_st9','F800 ST9','Marmur Crystal',false,1342.02],
   ]){
    const row=m.materials.find(row=>row.id===id);
    assert.deepEqual([row.materialType,row.symbol,row.name,row.sheetWidthMm,row.sheetHeightMm,row.thicknessMm,row.priceUnit,row.hasGrain,row.price],
@@ -110,7 +110,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   // Preserve the previous cross-product, including both new opening SKUs.
   // The157 sourced dimension variants are proven input-identical above; duplicating
   // this pure-engine invocation for 23,409 pairs adds no generator evidence.
-  const originalAndOpenings=m.hardware.filter(row=>!s.FC.hardwareDrawerCatalog.specFor(row.id)&&!/^hw_bivert_(?:axilo_|camar806_|blum_|lift_)/.test(row.id)&&!row.id.startsWith('hw_schach_camar816_')&&!row.id.startsWith('hw_gral_lift_duo_')&&!row.id.startsWith('hw_stolmet_lift_duo_')&&!row.id.startsWith('hw_bivert_cargo_')&&!row.id.startsWith('hw_realization_'));
+  const originalAndOpenings=m.hardware.filter(row=>!s.FC.hardwareDrawerCatalog.specFor(row.id)&&!/^hw_bivert_(?:axilo_|camar806_|blum_|lift_)/.test(row.id)&&!row.id.startsWith('hw_schach_camar816_')&&!row.id.startsWith('hw_gral_lift_duo_')&&!row.id.startsWith('hw_stolmet_lift_duo_')&&!row.id.startsWith('hw_bivert_cargo_')&&!row.id.startsWith('hw_realization_')&&!row.id.startsWith('hw_gtv_'));
   assert.equal(originalAndOpenings.length,18,'Preserve every released18×18 compatibility case; all new products have complete ordinary/prepared normalization equality above and actual requirement/cost tests');
   for(const source of originalAndOpenings)for(const candidate of originalAndOpenings){
    const compared=engine.compareItems(source,candidate,options),expected=engine.compareItems(normalizedRaw.get(source.id),candidate,options);
@@ -151,17 +151,49 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.deepEqual(result.materials.filter(row=>['m4','m5','m7'].includes(row.id)).map(row=>row.purchasePrice),[9.65,6.2,0]);
   assert.equal(plan({current:result,candidate:m,contract:c}),null);
  });
+ test('every technical HEXA/UZ-819 reference is available at its own catalog price and custom exact SKUs still win',async()=>{
+  const {planPricingFactoryAdditions:plan}=await import('../sync/pricing-factory-additions.mjs');
+  const old=clone(m);
+  const sku='UA-HEXA-256-596-20M';
+  const factory=old.hardware.find(row=>row.symbol===sku);
+  Object.assign(factory,{id:'private_hexa_596',price:30,purchasePriceGross:15,markupPercent:100,priceUserEditedAt:'2026-12-13'});
+  const missing='UZ-819480-20';
+  old.hardware=old.hardware.filter(row=>row.symbol!==missing);
+  const {model,added}=plan({current:old,candidate:m,contract:c});
+  assert.equal(model.hardware.filter(row=>row.symbol===sku).length,1);
+  assert.deepEqual(model.hardware.find(row=>row.symbol===sku),factory);
+  assert.ok(added.hardware.some(id=>model.hardware.find(row=>row.id===id).symbol===missing));
+  const design=m.hardware.filter(row=>/^UA-HEXA-|^UZ-819/.test(row.symbol));
+  assert.equal(design.length,18);
+  for(const row of design){
+   assert.ok(row.purchasePriceGross>0&&row.supplierId&&row.priceUpdatedAt&&/https:\/\//.test(row.note));
+   assert.ok(row.price>=row.purchasePriceGross);
+  }
+ });
+ test('legacy untouched material cost defaults may be completed, with manual sale and zero VAT preserved',async()=>{
+  const {planPricingFactoryAdditions:plan}=await import('../sync/pricing-factory-additions.mjs');
+  const old=clone(m);
+  const previous=old.materials.find(row=>row.id==='m1');
+  Object.assign(previous,{price:280,note:'Cena startowa — sprawdzić przed realną ofertą.'});
+  for(const field of ['purchasePrice','purchaseVat','purchaseEstimated','markupPercent','pricingMode'])delete previous[field];
+  const custom=old.materials.find(row=>row.id==='m2');
+  Object.assign(custom,{pricingMode:'manual',price:1200,purchaseVat:0,priceUserEditedAt:'2026-12-13'});
+  const {model}=plan({current:old,candidate:m,contract:c});
+  assert.equal(model.materials.find(row=>row.id==='m1').purchasePrice,429.10);
+  assert.deepEqual(model.materials.find(row=>row.id==='m2'),custom);
+  assert.equal(plan({current:model,candidate:m,contract:c}),null);
+ });
  test('approved pricing additions preserve every existing row and private/zero price; repeated update is a no-op',async()=>{
   const {planPricingFactoryAdditions:plan,matchesApprovedPricingAdditions:matches}=await import('../sync/pricing-factory-additions.mjs');
   const old=clone(m),newLabor=new Set(['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate','pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms','pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust','pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
   old.materials=old.materials.filter(row=>!row.id.startsWith('m_drawer_bottom_'));
   old.hardware=old.hardware.filter(row=>!s.FC.hardwareDrawerCatalog.specFor(row.id)&&!row.id.startsWith('hw_bivert_axilo_')&&!row.id.startsWith('hw_bivert_camar806_')&&!row.id.startsWith('hw_bivert_blum_')&&!row.id.startsWith('hw_bivert_lift_')&&!row.id.startsWith('hw_schach_camar816_')&&!row.id.startsWith('hw_gral_lift_duo_')&&!row.id.startsWith('hw_stolmet_lift_duo_')&&!row.id.startsWith('hw_bivert_cargo_')&&!['hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004'].includes(row.id));
-  old.hardware=old.hardware.filter(row=>!row.id.startsWith('hw_realization_'));
+  old.hardware=old.hardware.filter(row=>!row.id.startsWith('hw_realization_')&&!row.id.startsWith('hw_gtv_'));
   old.labor=old.labor.filter(row=>!newLabor.has(row.id)&&!row.id.startsWith('realization_'));old.suppliers=old.suppliers.filter(row=>!['castorama','bimeb','rik','wip_rumia','mf_akcesoria','intar','belmeb','schachermayer','stolmet'].includes(row.id));
   old.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options=old.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.filter(value=>value!=='AVENTOS HF środkowy134°');
   old.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options=['M','N','H','niska','średnia','wysoka'];
   old.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='kolor_okucia').options=['biały','szary','antracyt'];
-  old.materials[0].price=987;old.materials[0].priceUserEditedAt='2026-11-23';
+  old.materials[0].price=987;old.materials[0].pricingMode='manual';old.materials[0].priceUserEditedAt='2026-11-23';
   old.materials.push({...clone(m.materials.find(row=>row.id==='m_drawer_bottom_16_white')),price:0,purchasePrice:0,priceUserEditedAt:'2026-11-23'});
   const before=JSON.stringify(old),candidateBefore=JSON.stringify(m),result=plan({current:old,candidate:m,contract:c});
   assert.ok(result);assert.equal(JSON.stringify(old),before);assert.equal(JSON.stringify(m),candidateBefore);
@@ -169,7 +201,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   for(const [index,row]of old.technicalParams.entries()){const updated=result.model.technicalParams[index];assert.deepEqual({...updated,options:row.options},row);assert.deepEqual(updated.options?.slice(0,row.options?.length),row.options);}
   assert.equal(result.model.materials.find(row=>row.id==='m_drawer_bottom_16_white').price,0);
   for(const id of ['m_drawer_bottom_10_white','m_drawer_bottom_10_grey','m_drawer_bottom_16_grey'])assert.ok(result.added.materials.includes(id));
-  assert.equal(result.added.hardware.length,487);assert.ok(result.added.hardware.includes('hw_realization_silicone'));assert.ok(result.added.suppliers.includes('castorama'));for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,89);assert.ok(result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
+  assert.equal(result.added.hardware.length,504);assert.ok(result.added.hardware.includes('hw_realization_silicone'));assert.ok(result.added.suppliers.includes('castorama'));for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,89);assert.ok(result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
   const withOldSink=clone(result.model),sink=withOldSink.labor.find(row=>row.id==='realization_sink');
   sink.timeBlockHours=0.5;
   assert.equal(plan({current:withOldSink,candidate:m,contract:c}).model.labor.find(row=>row.id===sink.id).timeBlockHours,1);

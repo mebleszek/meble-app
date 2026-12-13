@@ -466,6 +466,7 @@
       includedQty:isHourly ? 0 : Math.max(0, num(src.includedQty != null ? src.includedQty : src.startIncludedQty, 0)),
       ...(Object.hasOwn(src,'billingScope')?{billingScope:['room','quote','day'].includes(src.billingScope)?src.billingScope:'standard'}:{}),
       ...(Object.hasOwn(src,'dailyStages')?{dailyStages:['workshop','assembly','both'].includes(src.dailyStages)?src.dailyStages:'both'}:{}),
+      ...(!isHourly&&['workshop','assembly','helper'].includes(src.workStage)?{workStage:src.workStage}:{}),
       ...Object.fromEntries(['minimumLevels','liftLevels','disassemblyWeightKg','breakAfterHours','workdayHours'].filter(key=>Object.hasOwn(src,key)).map(key=>[key,Math.max(0,num(src[key],0))])),
       ...(Object.hasOwn(src,'unitPriceSource')?{unitPriceSource:src.unitPriceSource==='fuel'?'fuel':'manual'}:{}),
       ...(Object.hasOwn(src,'supplierCutPurchaseGross')?{supplierCutPurchaseGross:src.supplierCutPurchaseGross===''?'':Math.max(0,num(src.supplierCutPurchaseGross,0))}:{}),

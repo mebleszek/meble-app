@@ -172,8 +172,9 @@
     const lines=quote.lines||{};
     const goods=[...(lines.materials||[]),...(lines.accessories||[])].filter(row=>row.qty>0);
     const direct=['agdServices','quoteRates','project','carrying'].flatMap(key=>lines[key]||[])
-      .filter(row=>row.qty>0&&(value(row.purchaseGrossTotal)!==null||
-        ['realization_supplier_cut','realization_supplier_hdf'].includes(row.laborDefinitionId||row.sourceId)));
+      .filter(row=>(row.qty>0||row.sourceType==='supplier-delivery'&&value(row.purchaseGrossTotal)!==null)&&
+        (value(row.purchaseGrossTotal)!==null||row.sourceType==='supplier-delivery'||
+          ['realization_supplier_cut','realization_supplier_hdf'].includes(row.laborDefinitionId||row.sourceId)));
     return [...goods.map(row=>({row,kind:'material'})),...direct.map(row=>({row,kind:'other'}))];
   }
   function fromQuote(quote) {
@@ -185,6 +186,7 @@
       const gross=value(row.purchaseGrossTotal);
       return {name:row.name,kind,plan:gross??'',actual:'',
         ...(economic!==null&&gross!==null&&economic<=gross?{planEconomic:economic}:{}),
+        ...(row.purchaseEstimated===true?{estimated:true}:{}),
         vat:value(row.purchaseVat)??setting('buyVat')??'',deduction:setting('deduction')??''};
     });
     const time=stage=>schedule?.status==='READY' && value(schedule[stage]?.totalMinutes)!==null ? schedule[stage].totalMinutes/60 : '';
@@ -285,6 +287,7 @@
       }else if(row.planEconomic==null&&row.vat>0&&deduction===null&&value(row.plan)>0)grossBudget=true;
     }
     if(reserved.length)assumptions.push('Rezerwa w wysokości ceny sprzedaży pozycji bez ceny zakupu: '+reserved.join(', ')+'.');
+    if(job.purchases.some(row=>row.estimated))assumptions.push('Pozycje z ceną referencyjną: '+job.purchases.filter(row=>row.estimated).map(row=>row.name).join(', ')+'.');
     if(grossBudget)assumptions.push('Zakupy bez kompletu danych VAT policzono w kwocie brutto.');
     assumptions.push('Do rozliczenia pozostają rzeczywiste wydatki, w tym dojazdy i usługi zewnętrzne, oraz podatek dochodowy.');
     job.basisVersion=1;job.planConfirmed=true;job.assumptions=assumptions;

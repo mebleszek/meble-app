@@ -60,7 +60,7 @@
       active.textContent = row.active !== false ? 'Aktywna' : 'Wyłączona';
       if(actions && actions.summary) actions.summary();
     }
-    active.addEventListener('click', ()=>{ row.active = row.active === false; syncHeader(); });
+    active.addEventListener('click', ()=>{ row.active = row.active === false; syncHeader(); actions.redraw(); });
     const rowActions = h('div', { class:'data-settings-cost-row__actions' }, [active]);
     if(row._new){
       const remove = h('button', { type:'button', class:'btn btn-sm btn-danger', text:'Usuń' });
@@ -102,7 +102,7 @@
     const costs=FC.businessCosts?.read();
     const estimate=costs?.finance?FC.companyFinance.rateBudget(costs):null;
     const suggestion=estimate?{estimate,settings:costs.finance,estimated:estimate.estimated}:null;
-    const readDraft=()=>({rows:FC.hourlyRatesSettings.read(),breakRule:FC.hourlyRatesSettings.readBreak()});
+    const readDraft=()=>({rows:FC.hourlyRatesSettings.read(),breakRule:FC.hourlyRatesSettings.readBreak(),replacements:{}});
     const signature=()=>JSON.stringify(FC.catalogStore.getPriceList('quoteRates'));
     let draft=readDraft(),baseline=JSON.stringify(draft),source=signature();
 
@@ -137,6 +137,24 @@
       if(!groups.own.length) ownBody.appendChild(h('div', { class:'muted', text:'Brak własnych stawek. Dodaj własną, jeśli potrzebujesz np. lakiernika albo programisty CNC.' }));
       card.appendChild(dom.makeAccordion ? dom.makeAccordion('Własne stawki', [ownBody], { open:!!groups.own.length, sub:String(groups.own.length), infoMessage:'Własna stawka po zapisie dostaje stały kod techniczny. Żeby przestała pojawiać się przy nowych czynnościach, ustaw ją jako wyłączoną.' }) : ownBody);
 
+      const dependencies=FC.hourlyRatesSettings.rateDependencies(draft.rows);
+      if(dependencies.length){
+        const panel=FC.financeView.section(card,'Przenieś czynności na aktywne stawki',true);
+        const targets=()=>draft.rows.filter(row=>row.active!==false&&row.rateCode).map(row=>({value:row.rateCode,label:row.name}));
+        const choose=async title=>FC.rozrysChoice.openRozrysChoiceOverlay({title,options:targets(),value:''});
+        FC.financeView.button(panel,'Przypisz jedną stawkę wszystkim poniższym',async()=>{
+          const value=await choose('Nowa stawka dla czynności');
+          if(value){for(const row of dependencies)draft.replacements[row.id]=value;draw();}
+        });
+        for(const row of dependencies){
+          const applied=targets().find(item=>item.value===draft.replacements[row.id])?.label;
+          FC.financeView.button(panel,row.name+' · '+(applied||'wybierz stawkę'),async()=>{
+            const value=await choose(row.name);
+            if(value){draft.replacements[row.id]=value;draw();}
+          });
+        }
+      }
+
       const breakBody=h('div',{class:'data-settings-cost-grid'});
       breakBody.appendChild(makeInput('Czas przerwy (min)',Number(draft.breakRule.timeBlockHours)*60,value=>{draft.breakRule.timeBlockHours=Number(value)/60;},{type:'number',inputmode:'decimal',id:'breakMinutes'}));
       breakBody.appendChild(makeInput('Przerwa po przekroczeniu czasu pracy (h)',draft.breakRule.breakAfterHours,value=>{draft.breakRule.breakAfterHours=Number(value);},{type:'number',inputmode:'decimal',id:'breakAfterHours',hint:'Do tego czasu włącznie — bez przerwy. Próg obejmuje przejazdy, ale nie samą przerwę.'}));
@@ -155,7 +173,7 @@
         try{
           const persist=()=>{
             if(signature()!==source)throw Error('Cennik zmienił się podczas edycji. Anuluj i otwórz ustawienia ponownie.');
-            const result=FC.hourlyRatesSettings.write(draft.rows,draft.breakRule);
+            const result=FC.hourlyRatesSettings.write(draft.rows,draft.breakRule,draft.replacements);
             if(!result?.ok)throw Error(result?.message||'Nie potwierdzono zapisu.');
             return result;
           };

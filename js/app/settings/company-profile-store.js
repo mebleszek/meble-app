@@ -98,6 +98,13 @@
     const vehicle=transport?.vehicles?.find(row=>row.id===id);
     return vehicle?vehicleBudget(vehicle,finance):{error:'Wybierz dostępny pojazd.'};
   }
+  function procurement(transport){
+    const saved=transport?.procurement;
+    return {
+      rates:{sheets:Math.max(0,number(saved?.rates?.sheets,200)),accessories:Math.max(0,number(saved?.rates?.accessories,50))},
+      sources:(saved?.sources||[]).map(row=>({materialId:text(row.materialId),supplierId:text(row.supplierId)})),
+    };
+  }
 
   function normalizeCompany(src){
     const source = src && typeof src === 'object' ? src : {};
@@ -139,6 +146,7 @@
       vehicleCostMultiplier:Math.max(0, number(source.vehicleCostMultiplier, def.vehicleCostMultiplier)),
       ...(Array.isArray(source.vehicles)?{vehicles:source.vehicles.map(normalizeVehicle),
         vehicleDefaults:{delivery:text(source.vehicleDefaults?.delivery),survey:text(source.vehicleDefaults?.survey)}}:{}),
+      ...(source.procurement?{procurement:procurement(source)}:{}),
       attribution:text(source.attribution || def.attribution)
     };
   }
@@ -225,7 +233,7 @@
     billingModeLabel,
     billableDistanceKm,
     billableTravelMin,
-    fuelPricePerKm,defaultVehicles,vehicleBudget,vehicleRate,
+    fuelPricePerKm,defaultVehicles,vehicleBudget,vehicleRate,procurement,
     buildSummary
   };
 })();

@@ -355,7 +355,7 @@ test('Import and dictionary batches report earlier confirmed writes when a later
 test('Read-only global diagnostic detects a real primary-confirmed / compatibility-copy write failure without retry or repair',()=>{
   const r=runtime();
   for(const file of ['js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/global-data-diagnostics.js'])r.load(file);
-  const next=r.FC.catalogStore.getSheetMaterials();next[0].price+=12.125;r.fail('fc_materials_v1','false');
+  const next=r.FC.catalogStore.getSheetMaterials();next[0].price+=12.125;next[0].pricingMode='manual';r.fail('fc_materials_v1','false');
   assert.throws(()=>r.FC.catalogStore.savePriceList('materials',next),error=>error.partial===true&&error.confirmedKeys.includes('fc_sheet_materials_v1'));
   const before=[...r.rows],ops=r.ops.length;
   const report=r.FC.globalDataDiagnostics.inspect(key=>r.s.localStorage.getItem(key)),materials=report.domains.find(row=>row.domain==='materials');

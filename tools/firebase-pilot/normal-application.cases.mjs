@@ -118,6 +118,7 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
   });
   const previous=structuredClone(selected);
   previous.materials[0].price+=1;
+  previous.materials[0].pricingMode='manual';
   const contract=runtime().FC.globalDataContract;
   const base=await contract.pack(uid,previous),next=await contract.pack(uid,selected);
   const head={ownerUid:uid,version:1,generation:1,revisionId:'1'.repeat(32),directoryHash:base.directoryHash,recordCount:base.records.length};

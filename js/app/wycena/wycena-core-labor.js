@@ -282,6 +282,7 @@
       stepEveryQty:Number(def.stepEveryQty) || 0,
       startQty:Number(def.startQty) || 0,
       pricingMode:text(def.pricingMode || ''),
+      ...(def.workStage?{workStage:def.workStage}:{}),
       quantityMode:text(def.quantityMode || 'none'),
       quantityTiers:Array.isArray(def.quantityTiers) ? def.quantityTiers.map((row)=> ({ min:Number(row && row.min) || 0, max:Number(row && row.max) || 0, hours:Number(row && row.hours) || 0, price:Number(row && row.price) || 0 })) : [],
       startPrice:Number(calc.startPrice != null ? calc.startPrice : def.startPrice) || 0,
@@ -777,6 +778,7 @@
     return (Array.isArray(defs) ? defs : []).filter((def)=> {
       if(!(def && def.active !== false && def.isHourlyRate !== true && text(def.quantitySource) && FC.laborCatalog?.isAutomaticDefinition(def))) return false;
       if(/^(transport|realization)\./.test(text(def.quantitySource)) || blocked.has(text(def.id)) || replacedLegacyDefinition(def, defs) || (!opts.applianceOnly && isApplianceAutomation(def)) || isCarryingAutomation(def)) return false;
+      if(FC.workQuantitySources?.isRoomSource?.(def.quantitySource))return false;
       if(opts.applianceOnly) return text(def.quantitySource).startsWith('labor.agd.');
       const project = isProjectAutomation(def);
       return projectOnly ? project : !project;

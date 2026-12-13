@@ -25,7 +25,37 @@
     }, row || {});
   }
 
+  const handleRows=[
+    ['UA-HEXA-32-20M',50,'32',4.35,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-32-20m-uchwyt-meblowy-hexa-c-32mm-cz,3,1642,148532'],
+    ['UA-HEXA-64-20M',96,'64',5.82,'bimeb','BIMEB','https://bimeb.pl/pl/products/uchwyt-meblowy-aluminiowy-gtv-hexa-64-mm-czarny-mat-u145-4416.html'],
+    ['UA-HEXA-160-20M',190,'160',7.36,'bivert','Bivert','https://bivert.pl/gtv-uchwyt-meblowy-hexa-c-160mm-l-190mm-czarny,3,1642,151156'],
+    ['UA-HEXA-192-20M',225,'192',7.58,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-160-20m-uchwyt-meblowy-hexa-c-192mm,3,1642,150942'],
+    ['UA-HEXA-256-20M',290,'256',9.94,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-256-20m-uchwyt-meblowy-hexa-c-256mm,3,2528,150937'],
+    ['UA-HEXA-320-20M',360,'320',11.96,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-320-20m-uchwyt-meblowy-hexa-c-320mm,3,1642,150940'],
+    ['UA-HEXA-256-596-20M',596,'2 × 256',26.26,'bimeb','BIMEB','https://bimeb.pl/pl/products/uchwyt-meblowy-krawedziowy-gtv-hexa-596-mm-rozstaw-2-x-256-mm-czarny-mat-12131.html'],
+    ['UA-HEXA-352-796-20M',796,'2 × 352',24.62,'rik','RiK','https://e-rik.pl/produkt/uchwyt-krawedziowy-hexa-czarny-796mm/'],
+    ['UA-HEXA-1200-20M',1200,'3 × 352',35.42,'bivert','Bivert','https://bivert.pl/uchwyt-meblowy-hexa-c-3x352mm-l-1200mm-czarny-m,3,1642,151392'],
+    ['UZ-819096-20',129,'96',8.53,'art_meb','Art-Meb','https://sklep-art-meb.pl/pl/p/Uchwyt-meblowy-UZ-819096-20-czarny/5712'],
+    ['UZ-819128-20',161,'128',7.57,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-128-czarny/'],
+    ['UZ-819160-20',193,'160',10.18,'belmeb','Belmeb','https://www.belmeb.pl/14216-uchwyt-meblowy-uz-819-160mm-czarny.html'],
+    ['UZ-819192-20',225,'192',10.94,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-192-czarny/'],
+    ['UZ-819256-20',289,'256',12.99,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-256-czarny/'],
+    ['UZ-819320-20',353,'320',13.22,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-320-czarny/'],
+    ['UZ-819416-20',439,'416',24.26,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-gtv-819-c416-mm-l439-mm-znal-czarny/'],
+    ['UZ-819480-20',511,'480',25.99,'trawers_hurt','Trawers (Allegro)','https://allegro.pl/produkt/uchwyt-meblowy-klasyczny-czarny-czarne-51-1-x-7-6-x-2-75-cm-0dc7d7a1-8367-4efe-bc0e-15aa2122c7c1'],
+  ];
+  const handleSeeds=handleRows.map(([symbol,length,spacing,gross,supplierId,supplier,url])=>{
+    const hexa=symbol.startsWith('UA-HEXA-'),series=hexa?'HEXA':'UZ-819',priceDate='2026-12-13';
+    const technicalNote=`L ${length} mm · rozstaw ${spacing} mm · ${hexa?'aluminium, czarny mat, krawędziowy':'ZnAl, czarny, nakładany'}`;
+    return seed({id:'hw_gtv_'+symbol.toLowerCase().replaceAll('-','_'),manufacturer:'GTV',symbol,series,
+      name:`Uchwyt GTV ${series} ${length} mm czarny`,hardwareCategory:'Uchwyty / profile',hardwareColor:hexa?'czarny mat':'czarny',
+      technicalNote,supplierId,catalogPriceGross:gross,purchasePriceGross:gross,priceSource:supplier,priceUpdatedAt:priceDate,
+      supplierPrices:[{supplierId,catalogPriceGross:gross,enteredPriceType:'gross',priceDate,priceStatus:'current',useForQuote:true}],
+      note:`Cena startowa brutto za sztukę. ${technicalNote}. Źródło ceny: ${url}`});
+  });
+
   const ACCESSORY_SEEDS = [
+    ...handleSeeds,
     seed({id:'hw_realization_cleaner',manufacturer:'LcM',symbol:'221112-222',name:'Czyścik LC 1/18 AN CLEANER Jabłko',
       hardwareCategory:'Drobnica',supplierId:'sas',quoteBase:'purchaseGross',purchasePriceGross:25,catalogPriceGross:25,
       priceSource:'SAS · cena startowa z raportu 39 ustaleń',priceUpdatedAt:'2026-12-13',priceStatus:'review',

@@ -12,7 +12,11 @@ Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozlic
 
 **Pakiet wyposażenia i materiałów eksploatacyjnych.** E01 korzysta z danych pakowania albo wymiarów elementów, E03–E04 obejmują historię zakupów drobnicy, E05 rezerwę na wymianę i serwis sprzętu. 38A porównuje warianty zatrudnienia przy ograniczeniach ekipy, stanowisk i popytu. Kolejka z aplikacji obejmuje przyjęte roboty z użytecznym rozliczeniem. Otwarte są powiązania zakupów wielomiesięcznych, modele dostaw z hurtowni i pozostałe osobne widoki z raportu.
 
-**Samochody i kursy.** F08 i 36 obejmują powiązanie kosztu kilometra z pomiarami, dostawą, montażem i wyborem auta w symulatorze. Niezależne przejazdy po płyty i akcesoria pozostają zakresem R08. Ustawienia firmy po okresach i rozliczenia rzeczywistych wydatków na transport są dalej powiązane z F09 i S01.
+**Samochody i kursy.** F08 i 36 obejmują powiązanie kosztu kilometra z pomiarami, dostawą, montażem i wyborem auta w symulatorze. R08 wprowadza osobne dostawy płyt i akcesoriów z możliwością nadpisania liczby. Ustawienia firmy po okresach i rozliczenia rzeczywistych wydatków na transport pozostają powiązane z F09 i S01.
+
+**Materiał i cenniki.** F07 uzupełnia wskazane braki cen zakupu, M01 warianty uchwytów, a M04 materiał panelu LED w rysunku i kalkulacji. R02 umożliwia przeniesienie powiązanych czynności przed wyłączeniem stawki. R04 dodaje ilości z geometrii blatów, cokołów, wycięć i frezowań. R05 rozdziela masę rozłączonych elementów oraz jedno pakowanie korpusu szufladowego.
+
+**Dostawy i źródła robocze.** R08 rozlicza oddzielne dostawy bez wprowadzania odrzuconych dodatkowych norm. R04 dodaje źródła wspólnego planu z rysunku, R02 zapewnia przekierowanie czynności przed dezaktywacją stawki. Całościowa kontrola pozostałych źródeł i pomiary wydajności z R03 pozostają planem dalszej kontroli.
 
 > **Jak czytać:** `ROADMAP.md` przechowuje plan, zależności i decyzje przyszłe. **Aktualny stan wykonania, zaliczone CI/Pages, blokery i jeden następny ruch są wyłącznie w [CURRENT_STATE.md](CURRENT_STATE.md)**. Nie aktualizować obu plików równoległymi kopiami statusów. Starsze sekcje poniżej są historią planowania i nie anulują późniejszych wydań.
 

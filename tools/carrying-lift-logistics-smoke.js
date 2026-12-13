@@ -112,6 +112,11 @@ assert.equal(noLift.fits, false, 'no elevator should not fit');
 
 const lightWeight = carrying.estimateBodyWeight('room_a', project.room_a.cabinets[0]);
 assert.ok(lightWeight.weightKg > 0, 'body weight should be calculated');
+assert.equal(lightWeight.detached.parts.length,2,'Separate loose shelves and fronts from the body');
+assert.ok(lightWeight.detached.weightKg>lightWeight.detached.parts[0].weightKg);
+const measured=carrying.evaluateCabinet('room_a',{...project.room_a.cabinets[0],details:{carryingBodyKg:46.5,carryingDetachedKg:15.5}},
+  {floorNumber:'2',elevatorStatus:'no'});
+assert.equal(measured.bodyWeightKg,46.5);assert.equal(measured.detached.weightKg,15.5);assert.equal(measured.requiresDisassembly,true);
 assert.ok(lightWeight.weightKg < 20, `light cabinet body should stay below threshold, got ${lightWeight.weightKg}`);
 assert.ok(lightWeight.parts.some((p)=>p.name === 'Bok lewy'), 'body side included');
 assert.ok(!lightWeight.parts.some((p)=>/^Półka|^Front|^Blenda/.test(p.name)), 'fronts/shelves/blends excluded');
@@ -209,10 +214,11 @@ Object.assign(editableCarrying,originalCarrying);
 
 const index = read('index.html');
 const devTests = read('dev_tests.html');
-assert.ok(index.includes('js/app/pricing/carrying-logistics.js?v=20261108_catalog_rule_authority_v1'), 'index loads carrying-logistics');
-assert.ok(index.includes('js/app/investor/investor-carrying.js?v=20261108_catalog_rule_authority_v1'), 'index loads investor-carrying');
-assert.ok(devTests.includes('js/app/pricing/carrying-logistics.js?v=20261108_catalog_rule_authority_v1'), 'dev_tests loads carrying-logistics');
-assert.ok(devTests.includes('js/app/investor/investor-carrying.js?v=20261108_catalog_rule_authority_v1'), 'dev_tests loads investor-carrying');
+const versions=require('./script-versions').versions;
+for(const file of ['js/app/pricing/carrying-logistics.js','js/app/investor/investor-carrying.js']){
+  assert.ok(versions[file],file+' version is pinned');
+  for(const entry of [index,devTests])assert.ok(entry.includes(file+'?v='+versions[file]),file+' loads with its pinned version');
+}
 
 const group = require(path.join(ROOT, 'tools/index-load-groups.js'));
 const business = group.INDEX_LOAD_GROUPS.find((row)=>row.id === 'business-domains');

@@ -121,6 +121,17 @@ async function checkRealizationControls(){
   await wait(()=>FC.realizationSettings.read().vehicles?.survey==='car');
   assert(FC.realizationSettings.read().expenses[0].gross===123,'Changing the vehicle preserves the previously saved purchase');
   FC.panelBox.close();
+  FC.realizationVisitView.openSupplierDeliveries(FC.utils.h);
+  form=document.querySelector('.panel-box form');
+  const count=[...form.querySelectorAll('input')].find(input=>input.labels[0].textContent==='Liczba transportów płyt');
+  const gross=[...form.querySelectorAll('input')].find(input=>input.labels[0].textContent==='Łączny zakup dostaw brutto (zł)');
+  assert(count.placeholder==='Automatycznie','A blank uses the selected suppliers');
+  count.value='0';gross.value='123';
+  clickLabel(form,'Zapisz dostawy');
+  await wait(()=>!document.querySelector('.panel-box form'));
+  const deliveries=FC.realizationSettings.read().supply;
+  assert(deliveries.sheets.count===0&&deliveries.sheets.gross===123&&deliveries.accessories.count==='',
+    'Explicit zero, gross purchasing cost and automatic accessories can coexist');
   host.replaceChildren();let saved={discountAmount:0,discountPercent:0},decline=true;
   FC.quoteOfferStore={async saveSettings(draft,patch){if(decline)return false;Object.assign(saved,patch.commercial);return true;}};
   FC.wycenaTabEditor.renderOfferEditor(host,{}, {h:FC.utils.h,getOfferDraft:()=>({commercial:saved}),getIsOpen:()=>true});

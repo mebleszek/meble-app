@@ -39,7 +39,7 @@ async function main(){
  assert.equal(f.rozrysSheetModel.billableSheetFraction({placements:[{x:0,y:0,w:1300,h:1900}],realHalfBoardW:1400,realHalfBoardH:2070},{width:2800,height:2070},10),.5);count++;
  const legacyHdf={...hdf,name:'HDF biały 3 mm',price:77};delete legacyHdf.sheetWidthMm;delete legacyHdf.sheetHeightMm;delete legacyHdf.thicknessMm;c.savePriceList('materials',seeds.map(x=>x.id==='m4'?legacyHdf:x));assert.equal(sel.findSheetMaterial('HDF 3mm biała').price,77);assert.equal(sel.findSheetMaterial('HDF 3mm biała').billingIncrement,'m2');count++;
  const renamed={...mat,name:'Moja płyta',aliases:[mat.name]};c.savePriceList('materials',c.getSheetMaterials().map(x=>x.id==='m1'?renamed:x));assert.equal(sel.findSheetMaterial(mat.name).id,'m1');assert.equal(sel.findSheetMaterial({materialId:'m1'}).name,'Moja płyta');count++;
- if(!f.globalDataContract)vm.runInContext(fs.readFileSync('js/app/cloud/global-data-contract.js','utf8'),r.s);for(const row of c.getSheetMaterials())f.globalDataContract.schemas.materials(row,'material');assert.throws(()=>f.globalDataContract.schemas.materials({...mat,pricingMode:'markup'},'material'),/GLOBAL_REQUIRED_FIELD/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,pricingMode:'markup',purchasePrice:100,markupPercent:20,price:999},'material'),/GLOBAL_VALUE_INVALID/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,hiddenMaterialHack:1},'material'),/GLOBAL_UNKNOWN_FIELD/);count++;
+ if(!f.globalDataContract)vm.runInContext(fs.readFileSync('js/app/cloud/global-data-contract.js','utf8'),r.s);for(const row of c.getSheetMaterials())f.globalDataContract.schemas.materials(row,'material');const incomplete={...mat,pricingMode:'markup'};delete incomplete.purchasePrice;assert.throws(()=>f.globalDataContract.schemas.materials(incomplete,'material'),/GLOBAL_REQUIRED_FIELD/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,pricingMode:'markup',purchasePrice:100,markupPercent:20,price:999},'material'),/GLOBAL_VALUE_INVALID/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,hiddenMaterialHack:1},'material'),/GLOBAL_UNKNOWN_FIELD/);count++;
  const channel={width:60,height:82,openingSystem:'korytkowy',bodyColor:'Moja płyta',details:{channelOrientation:'horizontal'}};
  const extra=(cab,scope)=>f.materialTabData.addChannelEdges({body:0,front:0,total:0},cab,scope);
  assert.equal(extra(channel).body,1.2);
@@ -158,6 +158,9 @@ async function main(){
   live.symbol='another handle';assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/konkretnego okucia/,'Changed SKU under the same ID must not bypass the fit proof');
   req=f.cabinetHardwareRequirements.getOpeningRequirements({}, {...opening,openingSystem:H.UZ},fronts)[0];
   assert.equal(req.expectedSymbol,'UZ-819128-20');
+  const pricedUz=records.findIndex(row=>row.symbol===req.expectedSymbol);
+  assert.ok(pricedUz>=0&&records[pricedUz].purchasePriceGross>0,'The exact UZ starter is available on a clean profile');
+  records.splice(pricedUz,1);
   assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/UZ-819128-20/);
   records.push({...live,id:'confirmed-exact-uz',symbol:req.expectedSymbol});
   assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(line=>line.resolvedHardwareItemId==='confirmed-exact-uz').total,198);
@@ -165,6 +168,8 @@ async function main(){
   f.wycenaCoreSource.selectedCabinets=()=>[{roomId:'test',roomLabel:'Kuchnia',cabinet:narrow}];
   assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),error=>error.quoteValidation&&error.code==='OPENING_HANDLE_FIT_UNCONFIRMED');
   const narrowSku='UZ-819096-20';
+  const vertical=records.findIndex(row=>row.symbol===narrowSku);
+  assert.ok(vertical>=0);records.splice(vertical,1);
   records.push({...live,id:'confirmed-vertical-uz',symbol:narrowSku});
   const correctedRoom={...room,drawing2d:{handleLayouts:{[narrow.id]:{orientation:'vertical'}}}};
   f.cabinetCutlist.getCabinetCutList=(cab)=>originalParts(cab,correctedRoom);

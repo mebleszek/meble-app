@@ -108,8 +108,7 @@
     return [];
   }
 
-  function estimateBodyWeight(roomId, cabinet){
-    const rows = cabinetCutList(roomId, cabinet).filter(isBodyPart);
+  function partWeights(rows){
     let total = 0;
     const parts = rows.map((part)=> {
       const qty = Math.max(0, num(part && part.qty, 0));
@@ -133,6 +132,23 @@
     });
     return { weightKg:round(total, 2), parts };
   }
+  function measuredWeight(input,estimate){
+    return typeof input==='number'&&Number.isFinite(input)&&input>=0&&input<=5000?input:estimate;
+  }
+  function estimateBodyWeight(roomId, cabinet, cut=cabinetCutList(roomId,cabinet)){
+    const fixed=cabinet?.details?.shelfType==='fixed';
+    const shelves=row=>/^(półka|polka)/i.test(text(row.name));
+    const drawers=row=>/szuflad/i.test(text(row.group))||[...(row.partRoleIds||[]),row.sourceFamily]
+      .some(role=>text(role).startsWith('drawer.'));
+    const loose=cut.filter(row=>drawers(row)||shelves(row)&&!fixed);
+    const looseSet=new Set(loose);
+    const body=partWeights(cut.filter(row=>!looseSet.has(row)&&(isBodyPart(row)||fixed&&shelves(row))));
+    const detached=partWeights([...loose,...frontCutList(roomId,cabinet,cut)]);
+    const remainingHardware=cut.filter(row=>row.hardwareRequirement&&!/szuflad|prowadnic/i.test(text(row.name))&&Number.isFinite(row.weightKgEach));
+    body.weightKg=round(body.weightKg+remainingHardware.reduce((sum,row)=>sum+Math.max(0,row.weightKgEach)*num(row.qty,1),0),2);
+    return {...body,weightKg:measuredWeight(cabinet?.details?.carryingBodyKg,body.weightKg),
+      detached:{...detached,weightKg:measuredWeight(cabinet?.details?.carryingDetachedKg,detached.weightKg)}};
+  }
 
 
   function isFrontPart(part){
@@ -140,7 +156,7 @@
     return name === 'front' || name.indexOf('front ') === 0 || name.indexOf('front-') === 0;
   }
 
-  function frontCutList(roomId, cabinet){
+  function frontCutList(roomId, cabinet, cut){
     let rows = [];
     try{
       const hw = FC.frontHardware || {};
@@ -150,7 +166,7 @@
     }catch(_){ rows = []; }
     rows = (Array.isArray(rows) ? rows : []).filter(isFrontPart);
     if(rows.length) return rows;
-    return cabinetCutList(roomId, cabinet).filter(isFrontPart);
+    return (cut||cabinetCutList(roomId, cabinet)).filter(isFrontPart);
   }
 
   function expandHighFrontItems(roomId, cabinet){
@@ -388,6 +404,7 @@
       dimensionsCm:{ width:round(dims[0], 1), height:round(dims[1], 1), depth:round(dims[2], 1) },
       bodyWeightKg:weight.weightKg,
       bodyWeightParts:weight.parts,
+      detached:weight.detached,
       liftFits:lift.fits,
       liftReason:lift.reason,
       liftOrientation:lift.orientation,
@@ -415,7 +432,8 @@
     const lift = e.liftFits ? 'winda: mieści się' : 'winda/schody';
     const dis = e.requiresDisassembly ? ` • rozkręcenie • po schodach: ${e.disassembled?.stairsItemCount || 0} elem. (jedna szafka)` : '';
     const hf = e.highFronts && e.highFronts.itemCount ? ` • fronty >2 m: ${e.highFronts.itemCount} szt.` : '';
-    return `${round(e.bodyWeightKg || 0, 1)} kg • ${e.floorUnits || 0} poziom(y) • ${e.peopleCount || 1} os. • ${lift}${dis}${hf}`;
+    const removed=e.detached?.weightKg>0?' · wyjęte elementy '+round(e.detached.weightKg,1)+' kg':'';
+    return `${round(e.bodyWeightKg || 0, 1)} kg${removed} • ${e.floorUnits || 0} poziom(y) • ${e.peopleCount || 1} os. • ${lift}${dis}${hf}`;
   }
 
   FC.carryingLogistics = {

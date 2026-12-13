@@ -168,6 +168,8 @@
       materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial,services:draft.services,transport,stock:catalog,toolsDaily:draft.commercial?.toolsDaily===true,
       packaging:FC.quoteOfferStore?.deliveryPackages?.(draft,normalizedSelection)});
     if(extra){quoteRateLines.push(...extra.work);accessoryLines.push(...extra.bought);}
+    const procurement=FC.realizationQuote?.procurementLines?.({materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial});
+    if(procurement)quoteRateLines.push(...procurement);
     const workPlan = deps.workPlan.build({selectedRooms,
       collections:{labor:laborLines,project:projectLines,carrying:carryingLines,agdServices:agdLines,quoteRates:quoteRateLines},
       catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours:draft.helperHours,

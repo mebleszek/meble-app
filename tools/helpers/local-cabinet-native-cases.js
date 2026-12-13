@@ -221,7 +221,7 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   profile.options=['M','N','H','niska','średnia','wysoka'];profile.label='Prywatna nazwa profilu';
   model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='kolor_okucia').options=['biały','szary','antracyt'];
   const privateRow=model.materials.find(row=>row.id==='m_drawer_bottom_16_white');privateRow.price=0;privateRow.purchasePrice=0;privateRow.priceUserEditedAt='2026-11-23';
-  model.materials[0].price=333;model.materials[0].priceUserEditedAt='2026-11-23';
+  model.materials[0].price=333;model.materials[0].pricingMode='manual';model.materials[0].priceUserEditedAt='2026-11-23';
   const newLiftNorms=['other_prepare','other_mount','hki_prepare','hki_mill_partial','hki_mill_full','arms','stabilizer_cut','stabilizer_mount','other_pack','other_rehang','other_gap_adjust'].map(id=>'pdf_lift_'+id).concat(["pdf_cargo_auto_runner","pdf_cargo_auto_catch","pdf_cargo_auto_fit","pdf_cargo_auto_tall_prepare","pdf_cargo_auto_tall_mount"]);
   model.labor=model.labor.filter(row=>!newLiftNorms.includes(row.id));
   for(const domain of ['materials','hardware','technicalParams','labor'])for(const key of c.sources[domain])localStorage.setItem(key,c.canonical(model[domain]));

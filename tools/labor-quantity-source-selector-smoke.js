@@ -52,7 +52,10 @@ assert(opts.some((row)=> row.value === 'front.count'), 'Opcje źródeł muszą z
 assert(opts.some((row)=> row.value === 'hinge.count'), 'Opcje źródeł muszą zawierać hinge.count.');
 assert(opts.some((row)=> row.value === 'shelf.count'), 'Opcje źródeł muszą zawierać shelf.count.');
 assert(!opts.some((row)=> row.value === 'appliance.type'), 'Tekstowy typ AGD nie powinien być źródłem ilości.');
-assert(!opts.some((row)=> row.value === 'routing.count'), 'Planowane routing.count nie powinno być aktywnym wyborem ilości.');
+for(const code of ['worktop.length_m','plinth.length_m','cutout.count','routing.count']){
+  assert(opts.some(row=>row.value===code), 'W pomiarach pomieszczenia brakuje '+code);
+  assert(sourceApi.isRoomSource(code)&&!sourceApi.conditionOptions().some(row=>row.value===code),'Ilości pomieszczenia nie są warunkami pojedynczej szafki: '+code);
+}
 const frontDef = labor.normalizeDefinition({ id:'labor_mount_front', category:'Elementy szafki', name:'Montaż frontu', quantitySource:'front.count', rateType:'assembly' });
 assert(frontDef.quantitySource === 'front.count', 'Montaż frontu ma jawnie zapisane front.count.');
 const noGuessDef = labor.normalizeDefinition({ id:'labor_mount_front', category:'Elementy szafki', name:'Montaż frontu', rateType:'assembly' });
@@ -66,4 +69,4 @@ assert(bad.quantitySource === '', 'Niepoprawny kod źródła ilości nie może w
 
 console.log('OK labor-quantity-source-selector smoke');
 console.log(' - wybór źródła ilości zapisuje się w cenniku robocizny');
-console.log(' - WYCENA używa quantitySource tylko w robociźnie szafek');
+console.log(' - ilości szafki i pomieszczenia trafiają do właściwych reguł');

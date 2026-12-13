@@ -534,7 +534,11 @@
     setWrapperVisible('formPrice',!markup);
     if(price)price.readOnly=markup;
     const preview=ctx.byId('formMaterialPricePreview'),value=markup?Math.round(purchase*(1+percent/100)*100)/100:Math.max(0,Number(price?.value)||0);
-    if(preview)preview.textContent=value.toFixed(2)+' PLN'+(readString('formMaterialPurchasePrice')===''?' • cena zakupu niepodana':' • różnica '+(value-purchase).toFixed(2)+' PLN');
+    const tax=Number(readNumber('formMaterialPurchaseVat')||'0');
+    const rate=readString('formMaterialPurchaseVat')===''?(FC.businessCosts?.read()?.finance?.buyVat??23):tax;
+    const net=purchase/(1+Math.min(100,Math.max(0,Number(rate)||0))/100);
+    if(preview)preview.textContent='Sprzedaż '+value.toFixed(2)+' zł brutto'+(readString('formMaterialPurchasePrice')===''
+      ?' · wpisz cenę zakupu':' · narzut '+(value-purchase).toFixed(2)+' zł · zakup netto '+net.toFixed(2)+' zł · VAT '+(purchase-net).toFixed(2)+' zł');
   }
   function getCurrentMaterialDraft(){
     const materialType = String((ctx.byId('formMaterialType') && ctx.byId('formMaterialType').value) || '');
@@ -547,6 +551,7 @@
       price:normalizePriceValue(ctx.byId('formPrice') && ctx.byId('formPrice').value),
       priceUnit,
       ...(readString('formMaterialPurchasePrice')===''?{}:{purchasePrice:Math.max(0,Number(readNumber('formMaterialPurchasePrice'))||0)}),pricingMode:readString('formMaterialPricingMode')==='markup'?'markup':'manual',markupPercent:Math.max(0,Number(readNumber('formMaterialMarkup'))||0),
+      ...(readString('formMaterialPurchaseVat')===''?{}:{purchaseVat:Number(readNumber('formMaterialPurchaseVat'))}),
       ...(['laminat','hdf'].includes(materialType)?{billingIncrement:readString('formMaterialBillingIncrement')||(materialType==='hdf'?'m2':'sheet'),...(readString('formMaterialOwnCutMarkup')!==''?{ownCutMarkupPercent:Math.max(0,Number(readNumber('formMaterialOwnCutMarkup'))||0)}:{})}:{}),
       ...(['laminat','hdf','blat','splashback'].includes(materialType.toLowerCase())?{
         ...(readString('formMaterialSheetWidth')&&readString('formMaterialSheetHeight')?{
@@ -669,7 +674,7 @@
   function wireItemDirtyEvents(){
     const convert=ctx.byId('laborTimeFromGrossBtn');if(convert)convert.onclick=deriveLaborTime;
     [
-      'formMaterialPurchasePrice','formMaterialPricingMode','formMaterialMarkup','formMaterialOwnCutMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formPrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
+      'formMaterialPurchasePrice','formMaterialPurchaseVat','formMaterialPricingMode','formMaterialMarkup','formMaterialOwnCutMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formPrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
       'laborAutomationMode','laborPricingMode','laborRateType','laborTimeBlockHours','laborTimeWithoutSale','laborDefaultMultiplier','laborQuantitySource','laborQuantityMode','laborTierText',
       'laborStartPrice','laborIncludedQty','laborStartHours','laborStartQty','laborStepEveryQty','laborStepHours','laborVolumePricePerM3','laborVolumeTimeMode','laborVolumeTimePerM3',
       'laborVolumeTimeTierText','laborActive','laborInternalOnly','laborBillingScope','laborDailyStages','formEdgeWastePercent','laborMinimumLevels','laborLiftLevels','laborDisassemblyWeightKg','laborBreakAfterHours','laborWorkdayHours','laborCartridgeCoverageM','laborUnitPriceSource'
@@ -709,7 +714,8 @@
     if(ctx.byId('formMaterialPriceUnit')) ctx.setSelectOptions(ctx.byId('formMaterialPriceUnit'), ctx.buildMaterialPriceUnitOptions ? ctx.buildMaterialPriceUnitOptions(unit) : [{ value:'sheet', label:'Arkusz' }, { value:'m2', label:'m²' }, { value:'mb', label:'mb' }, { value:'piece', label:'szt.' }], unit, unit);
     setValue('formEdgeWastePercent',item?.edgeWastePercent??10);syncEdgeWaste();
     if(ctx.byId('formHasGrain')) ctx.byId('formHasGrain').checked = !!(item && item.hasGrain);
-    setValue('formMaterialPurchasePrice',item?.purchasePrice??'');setValue('formMaterialPricingMode',item?.pricingMode==='markup'?'markup':'manual');setValue('formMaterialMarkup',item?.markupPercent??0);
+    setValue('formMaterialPurchasePrice',item?.purchasePrice??'');setValue('formMaterialPricingMode',item?.pricingMode==='markup'?'markup':'manual');setValue('formMaterialMarkup',item?.markupPercent??(item?.id?0:100));
+    setValue('formMaterialPurchaseVat',item?.purchaseVat??(item?.id?'':23));
     setValue('formMaterialBillingIncrement',item?.billingIncrement||(materialType==='hdf'?'m2':'sheet'));setValue('formMaterialOwnCutMarkup',item?.ownCutMarkupPercent??100);
     fillMaterialFormat(materialType,item);
     if(ctx.byId('formMaterialType'))ctx.byId('formMaterialType').dataset.materialType=materialType;

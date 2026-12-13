@@ -217,5 +217,28 @@ test('22 Empty rooms inherit stocked cabinet materials and the selected worktop'
   assert.equal(materials.reference(surface,room),oak.id);
   assert.equal(materials.reference({...surface,materialId:marble.id},room),marble.id);
 });
+test('23 LED inherits the selected laminate zone and saves explicit overrides',async()=>{
+  const r=runtime();
+  const upper={id:'white',name:'W1100',materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18};
+  const lower={...upper,id:'oak',name:'Dąb'};
+  const lookup=q=>[upper,lower].find(row=>[row.id,row.name].includes(q?.materialId||q));
+  r.FC.catalogSelectors={getSheetMaterials:()=>[upper,lower],findSheetMaterial:lookup};
+  r.load('js/app/ui/drawing-materials.js');
+  r.update(d=>{d.zones.lower.frontMaterial='laminat';d.zones.lower.frontColor='Dąb';});
+  const live=()=>r.s.projectData.kuchnia, surface={kind:'led'};
+  const material=(s=surface)=>r.FC.drawingMaterials.material(s,live())?.id;
+  assert.equal(material(),upper.id);
+  let form=r.room();
+  await pick(r,field(form,'Wybierz: Domyślny materiał panelu LED'),'lower');save(form);
+  assert.equal(material(),lower.id);
+  assert.equal(material({...surface,materialId:upper.id}),upper.id);
+  r.update(d=>{d.zones.lower.frontMaterial='akryl';});
+  assert.equal(material(),undefined,'Acrylic front requires explicit compatible material');
+  form=r.room();
+  await pick(r,field(form,'Wybierz: Domyślny materiał panelu LED'),'catalog:'+upper.id);save(form);
+  assert.equal(material(),upper.id);
+  assert.equal(live().preferences.surfaceMaterials.led,upper.id);
+  assert.equal(live().preferences.ledPanelMaterialZone,undefined);
+});
 (async()=>{ for(const [name,fn] of tests){await fn(); console.log('PASS '+name);} console.log(`program-defaults-v2-pcv-smoke: PASS (${tests.length}/${tests.length})`); })()
 .catch(error=>{console.error(error.stack || error); process.exitCode=1;});

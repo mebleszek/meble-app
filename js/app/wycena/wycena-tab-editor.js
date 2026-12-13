@@ -234,6 +234,8 @@
       if(FC.realizationVisitView){
         const expenses=h('button',{type:'button',class:'btn',text:'Koszty dodatkowe'});
         expenses.onclick=()=>FC.realizationVisitView.open(h);tools.appendChild(expenses);
+        const supply=h('button',{type:'button',class:'btn',text:'Dostawy z hurtowni'});
+        supply.onclick=()=>FC.realizationVisitView.openSupplierDeliveries(h);tools.appendChild(supply);
       }
       body.appendChild(tools);
       const grid = h('div', { class:'grid-2 quote-offer-grid', style:'margin-top:14px' });
