@@ -17,6 +17,7 @@
     const input=h('input',{type:'checkbox'});input.checked=!!obj[key];
     input.addEventListener('change',()=>{obj[key]=input.checked;change?.();});
     parent.appendChild(h('label',{class:'data-settings-form-field'},[h('span',{text:label}),input]));
+    return input;
   }
   function choices(parent,label,obj,key,items,change){
     const wrap=h('fieldset',{class:'data-settings-cost-row'},[h('legend',{text:label})]);
@@ -40,18 +41,48 @@
     const body=h('div',{class:'data-settings-cost-group','data-accordion-group':''});
     parent.appendChild(makeAccordion(title,[body],{open}));return body;
   }
+  function renderCrews(parent,settings){
+    const body=section(parent,'Składy ekip według stawek');
+    const rates=(FC.hourlyRatesSettings?.read()||[]).filter(row=>row.active!==false);
+    for(const rate of rates){
+      const code=rate.rateCode;
+      const workers=settings.workers.filter(w=>code!=='helper'||w.employment==='external');
+      const box=section(body,rate.name);
+      if(!workers.length)line(box,'Skład',code==='helper'?'Najpierw dodaj osobę dorywczą.':'Najpierw dodaj osobę do zespołu.');
+      const assigned=()=>settings.rateCrews?.find(row=>row.rateId===code)?.workerIds||[];
+      for(const w of workers){
+        const value={checked:assigned().includes(w.id)};
+        check(box,w.name,value,'checked',()=>{
+          const workerIds=value.checked?[...assigned(),w.id]:assigned().filter(id=>id!==w.id);
+          settings.rateCrews=(settings.rateCrews||[]).filter(row=>row.rateId!==code);
+          if(workerIds.length)settings.rateCrews.push({rateId:code,workerIds});
+        });
+      }
+    }
+  }
   function renderModel(card,draft,redraw,openRates){
     const s=draft.finance, settings=section(card,'Zespół, składki i czas pracy');
     field(settings,'Rok kalendarzowy (2025–2099)',s,'year',{numeric:true,integer:true,max:2099});
-    field(settings,'Liczba osób przy montażu',s,'crew',{numeric:true,integer:true});
+    field(settings,'Domyślna liczebność ekipy bez przypisanego składu',s,'crew',{numeric:true,integer:true});
     field(settings,'Docelowa marża na robociźnie (%)',s,'margin',{max:99.99});
     field(settings,'VAT sprzedaży stosowany do sugestii (%)',s,'vat',{max:100});
     field(settings,'Domyślny VAT zakupu (%)',s,'buyVat',{max:100}).placeholder='23';
     field(settings,'Domyślna część VAT do odliczenia (%)',s,'deduction',{max:100});
     check(settings,'Koszty wspólne i składki właściciela są kompletne',s,'overheadConfirmed');
     for(const w of s.workers){
-      const box=section(settings,w.name||'Pracownik');
+      const box=section(settings,(w.name||'Osoba')+(w.employment==='external'?' · dorywczo':''));
       field(box,'Osoba lub rola',w,'name',{type:'text'});
+      const remove=()=>{
+        s.workers=s.workers.filter(x=>x!==w);
+        s.rateCrews=(s.rateCrews||[]).map(row=>({...row,workerIds:row.workerIds.filter(id=>id!==w.id)})).filter(row=>row.workerIds.length);
+        redraw();
+      };
+      if(w.employment==='external'){
+        field(box,'Pełny koszt godziny dorywczej (zł)',w,'hourlyCost');
+        box.appendChild(h('p',{class:'muted',text:'Koszt trafia do robót, przy których pracuje ta osoba.'}));
+        button(box,'Usuń z zespołu',remove);
+        continue;
+      }
       w.payMode??='total';
       choices(box,'Koszt zatrudnienia',w,'payMode',[['total','Łącznie z listy płac'],['parts','Wynagrodzenie i obciążenia osobno'],['hourlyNet','Stawka na rękę za płatną godzinę (szacunek 2026)']],redraw);
       if(w.payMode==='parts'){
@@ -72,10 +103,15 @@
       field(box,'Wymiar etatu (%)',w,'fte',{max:100});
       field(box,'Urlop i inne nieobecności rocznie (h)',w,'absence');
       field(box,'Czas dostępny na zlecenia po nieobecnościach (%)',w,'productive',{max:100});
-      button(box,'Usuń z zespołu',()=>{s.workers=s.workers.filter(x=>x!==w);redraw();});
+      button(box,'Usuń z zespołu',remove);
     }
-    if(!s.workers.length && calc.options(s.year).workers.length)button(settings,'Wstaw montera i pomocnika ze stawek domyślnych',()=>{s.workers=calc.options(s.year).workers;redraw();});
-    button(settings,'Dodaj pracownika',()=>{s.workers.push({name:'Pracownik',cost:'',fte:'100',absence:'',productive:''});redraw();});
+    if(!s.workers.some(w=>w.employment!=='external')&&calc.options(s.year).workers.length)button(settings,'Wstaw montera i pomocnika ze stawek domyślnych',()=>{s.workers.push(...calc.options(s.year).workers);redraw();});
+    button(settings,'Dodaj pracownika',()=>{s.workers.push({id:crypto.randomUUID(),name:'Pracownik',cost:'',fte:'100',absence:'',productive:''});redraw();});
+    button(settings,'Dodaj osobę dorywczą',()=>{
+      s.workers.push({id:crypto.randomUUID(),employment:'external',name:'Pomoc dorywcza',hourlyCost:'',cost:'',fte:'',absence:'',productive:''});
+      redraw();
+    });
+    renderCrews(settings,s);
     const scenario=section(card,'Próba własnej stawki brutto'), trial={workshop:'',assembly:''};
     field(scenario,'Próbna stawka warsztatowa (zł brutto/h osoby)',trial,'workshop');
     field(scenario,'Próbna stawka montażowa (zł brutto/h ekipy)',trial,'assembly');
@@ -103,13 +139,14 @@
         line(panel,'Zatrudnienie na godzinę',money(f.payroll)+' ÷ '+f.hours.toFixed(1)+' h = '+money(estimate.labor));
         line(panel,'Koszty wspólne na godzinę',money(f.overhead)+' ÷ '+f.hours.toFixed(1)+' h = '+money(estimate.shared));
       }
-      const vat=calc.percent(s.vat)??23, crew=calc.value(s.crew);
-      for(const [key,label,count] of [['workshop','Warsztat • zł/h osoby',1],['assembly','Montaż • zł/h ekipy',crew]]){
-        const rate=rates.find(x=>(x.rateCode||x.rateKey)===key&&x.active!==false);
-        const floor=estimate.floor===null||!count?null:estimate.floor*count*(1+vat/100);
-        const goal=estimate.target===null||!count?null:estimate.target*count, current=calc.value(rate?.price);
+      const vat=calc.percent(s.vat)??23;
+      for(const rate of rates.filter(row=>row.active!==false)){
+        const key=rate.rateCode||rate.rateKey;
+        const {floor,target:goal,team,size}=calc.profileBudget(s,estimate,key);
+        const current=calc.value(rate.price);
         const status=current===null||floor===null?'':current<floor?' • poniżej kosztu':goal===null?'':current<goal?' • między progiem a celem':' • cel osiągnięty';
-        line(panel,label,'próg brutto '+money(floor)+' / cel brutto '+money(goal)+(estimated?' · szacunek':''));
+        const teamLabel=team?team.map(w=>w.name).join(', '):floor!==null?size+' os. · średni koszt':'uzupełnij skład lub koszt';
+        line(panel,rate.name+' · '+teamLabel,'próg brutto '+money(floor)+' / cel brutto '+money(goal)+(estimated&&floor!==null?' · szacunek':''));
         line(panel,'Obecna stawka brutto',money(current)+status);
         const test=calc.value(trial[key]);
         if(test!==null && floor!==null)line(panel,'Wynik przy stawce próbnej przed podatkiem',money((test-floor)/(1+vat/100))+'/h');
@@ -127,7 +164,9 @@
       ['Materiały i okucia',-cents(plan.materials)],
     ];
     if(plan.other!==0)rows.push(['Pozostałe koszty bezpośrednie',-cents(plan.other)]);
-    rows.push(['Koszt zatrudnienia',-cents(plan.direct)],['Udział w kosztach firmy',-cents(plan.shared)]);
+    rows.push(['Koszt zatrudnienia',-cents(plan.direct-(plan.external||0))]);
+    if(plan.external>0)rows.push(['Praca dorywcza',-cents(plan.external)]);
+    rows.push(['Udział w kosztach firmy',-cents(plan.shared)]);
     const profit=cents(plan.profit);
     const difference=profit-rows.reduce((sum,[,amount])=>sum+amount,0);
     const addRow=(list,label,amount,className,prefix='')=>{

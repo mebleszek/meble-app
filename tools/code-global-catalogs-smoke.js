@@ -12,9 +12,9 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   for(const key of ['storage','catalogStore','catalogMigration','catalogStoragePolicy'])assert.throws(()=>s.FC[key],/CODE_FACTORY_IO_FORBIDDEN/);
  });
  test('full validateBundle and runtime contracts, exact record IDs, dictionary closure, rates and quantity source references',async()=>{
-  assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,4);
+  assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,5);
   assert.deepEqual(first.validation.dependencies.map(d=>d.kind),['programDefaults']);
-  assert.equal(m.materials.length,13);assert.equal(m.hardware.length,500);assert.equal(m.labor.length,206);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,46);
+  assert.equal(m.materials.length,13);assert.equal(m.hardware.length,500);assert.equal(m.labor.length,207);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,46);
   const silicone=m.hardware.find(row=>row.id==='hw_realization_silicone');
   assert.deepEqual([silicone.supplierId,silicone.manufacturer,silicone.hardwareUnit,silicone.purchasePriceGross],['castorama','Mapei','szt.',54.98]);
   for(const [id,symbol,name,hasGrain,price] of [
@@ -58,7 +58,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.throws(()=>c.validateBundle(withJob),e=>e.code==='GLOBAL_REFERENCE_CONFLICT','Zero is a separate actual value and cannot also be covered by a grouped invoice');
  });
  test('every labor definition preserves current calculator results and exact approved rates/time norms/replacement mappings',()=>{
-  const rates=l.buildHourlyRates(m.labor),codes=['workshop','assembly','specialist','helper'];assert.deepEqual(codes.map(k=>rates[k]),[150,250,300,80]);
+  const rates=l.buildHourlyRates(m.labor),codes=['workshop','assembly','specialist','specialist_cutting','helper'];assert.deepEqual(codes.map(k=>rates[k]),[150,250,300,300,80]);
   for(const [index,row]of raw.labor.entries())for(const quantity of [0,1,2,3,6,13])for(const volumeM3 of [0,0.4]){
    const options={quantity,volumeM3,hourlyRates:rates};assert.deepEqual(clone(l.calculateDefinition(row,options)),clone(l.calculateDefinition(m.labor[index],options)));
   }
@@ -133,9 +133,14 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   for(const [id,unit,cost] of [['m4','m2',9.65],['m5','mb',6.2],['m7','mb',6.2]]){
    assert.equal(material(id).priceUnit,unit);assert.equal(material(id).purchasePrice,cost);
    delete material(id).purchasePrice;
+   if(id!=='m4'){
+    delete material(id).pricingMode;
+    delete material(id).markupPercent;
+    material(id).price=id==='m5'?10:20;
+   }
   }
   Object.assign(material('m4'),{manufacturer:'Start',note:'Cena startowa za m² pleców.'});
-  material('m7').purchasePrice=0;
+  Object.assign(material('m7'),{price:0,purchasePrice:0,pricingMode:'manual'});
   for(const [id,cost] of [['strip',19.8],['profile',8.74]]){
    const row=current.hardware.find(row=>row.id==='hw_realization_'+id);
    assert.equal(row.hardwareUnit,'mb');assert.equal(row.purchasePriceGross,cost);
@@ -186,7 +191,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.doesNotThrow(()=>c.validateBundle(fresh));
   const before=JSON.stringify(fresh),result=plan({current:fresh,candidate:m,contract:c});
   assert.equal(JSON.stringify(fresh),before);assert.doesNotThrow(()=>c.validateBundle(result.model));
-  assert.equal(result.model.labor.filter(row=>row.systemRate).length,4);
+  assert.equal(result.model.labor.filter(row=>row.systemRate).length,5);
   assert.equal(plan({current:result.model,candidate:m,contract:c}),null);
   const privateRates=clone(fresh);privateRates.labor.push({...clone(m.labor.find(row=>row.rateKey==='assembly')),id:'private-assembly-rate',price:0,name:'Private assembly'});
   const preserved=plan({current:privateRates,candidate:m,contract:c}).model;

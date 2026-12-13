@@ -17,6 +17,7 @@
   function validateAccessoryForm(data){
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę akcesorium, zanim je zapiszesz.'); return false; }
     if(!String(data && data.manufacturer || '').trim()){ ctx.info('Brak producenta', 'Wybierz producenta akcesorium.'); return false; }
+    if(data.vatRate!==''&&(!Number.isFinite(data.vatRate)||data.vatRate<0||data.vatRate>100)){ctx.info('Sprawdź VAT','Wpisz stawkę od 0 do 100%.');return false;}
     if(FC.hardwareCatalog && typeof FC.hardwareCatalog.uniqueTypeConflict === 'function'){
       const conflict = FC.hardwareCatalog.uniqueTypeConflict(ctx.currentList(), data, ctx.appUiState() && ctx.appUiState().editingId);
       if(conflict){
@@ -29,6 +30,10 @@
   function validateServiceForm(data){
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę usługi, zanim ją zapiszesz.'); return false; }
     if(!String(data && data.category || '').trim()){ ctx.info('Brak kategorii', 'Wybierz kategorię usługi.'); return false; }
+    if((data.supplierCutPurchaseGross!==undefined&&data.supplierCutPurchaseGross!==''&&(!Number.isFinite(data.supplierCutPurchaseGross)||data.supplierCutPurchaseGross<0))||
+       (data.supplierCutPurchaseVat!==undefined&&data.supplierCutPurchaseVat!==''&&(!Number.isFinite(data.supplierCutPurchaseVat)||data.supplierCutPurchaseVat<0||data.supplierCutPurchaseVat>100))){
+      ctx.info('Sprawdź koszt zakupu', 'Wpisz nieujemną kwotę oraz VAT od 0 do 100%.');return false;
+    }
     if(ctx.currentListKind && ctx.currentListKind() === 'quoteRates'){
       const labor = FC.laborCatalog || {};
       const isHourly = data && (data.isHourlyRate === true || (labor.isHourlyRateDefinition && labor.isHourlyRateDefinition(data)));
@@ -92,7 +97,11 @@
     const editingId = ctx.appUiState().editingId;
     if(editingId){
       const idx = next.findIndex((item)=> String(item && item.id) === String(editingId));
-      if(idx >= 0){next[idx] = Object.assign({}, next[idx], payload, { id:next[idx].id });if(ctx.currentListKind()==='materials'&&!Object.hasOwn(payload,'purchasePrice'))delete next[idx].purchasePrice;}
+      if(idx >= 0){
+        next[idx] = Object.assign({}, next[idx], payload, { id:next[idx].id });
+        if(ctx.currentListKind()==='materials'&&!Object.hasOwn(payload,'purchasePrice'))delete next[idx].purchasePrice;
+        if(ctx.currentListKind()==='accessories'&&!Object.hasOwn(payload,'manualBaseGross'))delete next[idx].manualBaseGross;
+      }
       else next.push(Object.assign({ id:editingId }, payload));
     }else next.push(Object.assign({ id:FC.utils.uid() }, payload));
     return ctx.saveCurrentList(next) === true;

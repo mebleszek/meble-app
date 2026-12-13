@@ -405,7 +405,7 @@
   const FIELD_IDS = [
     'hardwareCategory','hardwareUnit','hardwareType','hardwareStatus','hardwareSeries','hardwareDrawerProfile','hardwareDrawerLengthMm','hardwareDrawerLoadKg','hardwareDrawerReinforced','hardwareColor','hardwareUsage','hardwareTechnicalNote','hardwareSupplierId','hardwarePriceSource',
     'hardwareVatRate','hardwareCatalogPriceNet','hardwareCatalogPriceGross','hardwareSupplierDiscountPercent',
-    'hardwarePurchasePriceNet','hardwarePurchasePriceGross','hardwareQuoteBase','hardwarePricingMode',
+    'hardwarePurchasePriceNet','hardwarePurchasePriceGross','hardwareQuoteBase','hardwarePricingMode','hardwareManualBaseGross',
     'hardwareMarkupPercent','hardwareQuotePriceNet','hardwareQuotePriceGross','hardwarePriceUpdatedAt','hardwareNote',
     'hardwareBundleCostMode'
   ];
@@ -430,9 +430,9 @@
     return {
       manufacturer, symbol:'', name:'', price:'', hardwareCategory:category, hardwareType:'', hardwareUnit:'szt.', hardwareSystem:'', series:'', drawerProfile:'', drawerLengthMm:'', drawerLoadKg:'', drawerReinforced:false, hardwareColor:'', hardwareUsage:'', technicalNote:'', technicalParams:{},
       supplierId:supplier ? supplier.id : (settings.defaultSupplierId || ''), priceSource:supplier ? supplier.name : '',
-      vatRate:settings.defaultVatRate || 23, catalogPriceNet:'', catalogPriceGross:'',
+      vatRate:settings.defaultVatRate ?? 23, catalogPriceNet:'', catalogPriceGross:'',
       supplierDiscountPercent:supplier ? supplier.defaultDiscountPercent : 0, purchasePriceNet:'', purchasePriceGross:'',
-      quoteBase:settings.defaultQuoteBase || 'catalogGross', pricingMode:settings.defaultPricingMode || 'markup', markupPercent:settings.defaultMarkupPercent || 20,
+      quoteBase:settings.defaultQuoteBase || 'catalogGross', pricingMode:settings.defaultPricingMode || 'markup', markupPercent:settings.defaultMarkupPercent ?? 20,
       quotePriceNet:'', quotePriceGross:'', priceUpdatedAt:todayIso(), status:'active', note:'',
       bundleCostMode:'ownPrice', bundleItems:[], bundleComponentsCatalogGross:0, bundleComponentsPurchaseGross:0, supplierPrices:[],
     };
@@ -489,14 +489,18 @@
   }
 
   function syncQuotePrice(sourceId, vat, pricingMode, quoteBase, catalogGross, purchaseGross){
+    const manualBase=readString('hardwareManualBaseGross');
+    const baseRow=ctx.byId('hardwareManualBaseRow');
+    if(baseRow)baseRow.hidden=quoteBase!=='manualGross';
     let baseGross = catalogGross;
     if(quoteBase === 'purchaseGross') baseGross = purchaseGross;
-    if(quoteBase === 'manualGross') baseGross = num(readString('hardwareQuotePriceGross')) || catalogGross;
+    if(quoteBase === 'manualGross') baseGross = num(manualBase);
     let quoteGross = num(readString('hardwareQuotePriceGross'));
     let quoteNet = num(readString('hardwareQuotePriceNet'));
     if(pricingMode === 'markup'){
       const markup = num(readString('hardwareMarkupPercent'));
-      quoteGross = round2(baseGross * (1 + markup / 100)); quoteNet = quoteGross > 0 ? grossToNet(quoteGross, vat) : 0;
+      quoteGross = quoteBase==='manualGross'&&manualBase===''?quoteGross:round2(baseGross * (1 + markup / 100));
+      quoteNet = grossToNet(quoteGross, vat);
       setValue('hardwareQuotePriceGross', fmt(quoteGross)); setValue('hardwareQuotePriceNet', fmt(quoteNet));
       disableField('hardwareMarkupPercent', false);
       disableField('hardwareQuotePriceGross', true, 'Cena do wyceny jest liczona z ceny bazowej i narzutu. Zmień tryb na Cena ręczna, aby wpisać ją ręcznie.');
@@ -509,12 +513,12 @@
     const cleared = clearPairIfSourceEmpty(sourceId);
     quoteGross = num(readString('hardwareQuotePriceGross')); quoteNet = num(readString('hardwareQuotePriceNet'));
     if(!cleared){
-      if(sourceId === 'hardwareQuotePriceNet' && quoteNet > 0){ quoteGross = netToGross(quoteNet, vat); setValue('hardwareQuotePriceGross', fmt(quoteGross)); }
-      else if(sourceId === 'hardwareQuotePriceGross' && quoteGross > 0){ quoteNet = grossToNet(quoteGross, vat); setValue('hardwareQuotePriceNet', fmt(quoteNet)); }
+      if(sourceId === 'hardwareQuotePriceNet'){ quoteGross = netToGross(quoteNet, vat); setValue('hardwareQuotePriceGross', quoteGross); }
+      else if(sourceId === 'hardwareQuotePriceGross'){ quoteNet = grossToNet(quoteGross, vat); setValue('hardwareQuotePriceNet', quoteNet); }
       else if(quoteGross > 0 && quoteNet <= 0){ quoteNet = grossToNet(quoteGross, vat); setValue('hardwareQuotePriceNet', fmt(quoteNet)); }
     }
     quoteGross = num(readString('hardwareQuotePriceGross'));
-    const effective = baseGross > 0 && quoteGross > 0 ? round2(((quoteGross / baseGross) - 1) * 100) : 0;
+    const effective = baseGross > 0 && readString('hardwareQuotePriceGross')!=='' ? round2(((quoteGross / baseGross) - 1) * 100) : 0;
     setText('hardwareEffectiveMarkupPreview', 'Narzut wynikowy: ' + effective.toFixed(2) + '%');
     return quoteGross;
   }
@@ -522,7 +526,7 @@
   function syncHardwarePricing(opts){
     if(ctx.currentListKind && ctx.currentListKind() !== 'accessories') return;
     const cfg = Object.assign({ sourceId:'' }, opts || {});
-    const vat = num(readString('hardwareVatRate')) || 23;
+    const vat=readString('hardwareVatRate')===''?(getSettings().defaultVatRate??23):num(readString('hardwareVatRate'));
     const discount = num(readString('hardwareSupplierDiscountPercent'));
     const pricingMode = readString('hardwarePricingMode') || 'markup';
     const quoteBase = readString('hardwareQuoteBase') || 'catalogGross';
@@ -540,7 +544,7 @@
     if(!supplier) return;
     setValue('hardwarePriceSource', supplier.name || '');
     setValue('hardwareSupplierDiscountPercent', supplier.defaultDiscountPercent || 0);
-    setValue('hardwareVatRate', getSettings().defaultVatRate || 23);
+    if(readString('hardwareVatRate')==='')setValue('hardwareVatRate', getSettings().defaultVatRate ?? 23);
     syncHardwarePricing({ sourceId:'hardwareSupplierId' });
   }
 
@@ -548,7 +552,8 @@
     const cfg = Object.assign({ passive:false }, opts || {});
     const bundle = bundleApi();
     const totals = bundle && typeof bundle.getTotals === 'function' ? bundle.getTotals() : { catalogGross:0, purchaseGross:0 };
-    const priceGross = num(readString('hardwareQuotePriceGross')) || num(ctx.byId('formPrice') && ctx.byId('formPrice').value);
+    const enteredPrice=readString('hardwareQuotePriceGross');
+    const priceGross = enteredPrice!==''?num(enteredPrice):num(ctx.byId('formPrice')?.value);
     const supplier = findSupplier(readString('hardwareSupplierId'));
     const supplierPrices = supplierPricesApi();
     const dynamicTechnicalParams = readDynamicTechnicalParams();
@@ -567,6 +572,7 @@
       vatRate:readNumber('hardwareVatRate'), catalogPriceNet:readNumber('hardwareCatalogPriceNet'), catalogPriceGross:readNumber('hardwareCatalogPriceGross'), supplierDiscountPercent:readNumber('hardwareSupplierDiscountPercent'),
       purchasePriceNet:readNumber('hardwarePurchasePriceNet'), purchasePriceGross:readNumber('hardwarePurchasePriceGross'), purchasePrice:readNumber('hardwarePurchasePriceGross'),
       quoteBase:readString('hardwareQuoteBase') || 'catalogGross', pricingMode:readString('hardwarePricingMode') || 'markup', markupPercent:readNumber('hardwareMarkupPercent'),
+      ...(readString('hardwareManualBaseGross')!==''?{manualBaseGross:num(readString('hardwareManualBaseGross'))}:{}),
       quotePriceNet:readNumber('hardwareQuotePriceNet'), quotePriceGross:priceGross, priceUpdatedAt:readString('hardwarePriceUpdatedAt'), status:readString('hardwareStatus') || 'active', note:readString('hardwareNote'),
       bundleCostMode:(bundle && typeof bundle.isVisible === 'function' && bundle.isVisible()) ? (readString('hardwareBundleCostMode') || 'ownPrice') : 'ownPrice',
       bundleItems:(bundle && typeof bundle.isVisible === 'function' && bundle.isVisible() && typeof bundle.getItems === 'function') ? bundle.getItems() : [],
@@ -595,7 +601,7 @@
     if(ctx.buildHardwareQuoteBaseOptions) ctx.setSelectOptions(ctx.byId('hardwareQuoteBase'), ctx.buildHardwareQuoteBaseOptions(), String(data && data.quoteBase || 'catalogGross'), 'Cena katalogowa bez rabatu');
     if(ctx.buildHardwarePricingModeOptions) ctx.setSelectOptions(ctx.byId('hardwarePricingMode'), ctx.buildHardwarePricingModeOptions(), String(data && data.pricingMode || 'markup'), 'Narzut %');
     if(ctx.buildHardwareBundleCostModeOptions) ctx.setSelectOptions(ctx.byId('hardwareBundleCostMode'), ctx.buildHardwareBundleCostModeOptions(), String(data && data.bundleCostMode || 'ownPrice'), 'Własna cena zestawu');
-    setValue('hardwareSeries', data && (data.hardwareSystem || data.series) || ''); setValue('hardwarePriceSource', data && data.priceSource || ''); setValue('hardwareVatRate', getSettings().defaultVatRate || 23);
+    setValue('hardwareSeries', data && (data.hardwareSystem || data.series) || ''); setValue('hardwarePriceSource', data && data.priceSource || ''); setValue('hardwareVatRate', data.vatRate ?? getSettings().defaultVatRate ?? 23);
     setValue('hardwareDrawerProfile', data && data.drawerProfile || ''); setValue('hardwareDrawerLengthMm', data && data.drawerLengthMm != null ? data.drawerLengthMm : ''); setValue('hardwareDrawerLoadKg', data && data.drawerLoadKg != null ? data.drawerLoadKg : '');
     if(ctx.byId('hardwareDrawerReinforced')) ctx.byId('hardwareDrawerReinforced').checked = !!(data && data.drawerReinforced);
     setValue('hardwareColor', data && data.hardwareColor || ''); setValue('hardwareUsage', data && data.hardwareUsage || ''); setValue('hardwareTechnicalNote', data && data.technicalNote || '');
@@ -603,7 +609,8 @@
     setValue('hardwareCatalogPriceNet', data && data.catalogPriceNet != null ? data.catalogPriceNet : ''); setValue('hardwareCatalogPriceGross', data && data.catalogPriceGross != null ? data.catalogPriceGross : '');
     setValue('hardwareSupplierDiscountPercent', data && data.supplierDiscountPercent != null ? data.supplierDiscountPercent : ''); setValue('hardwarePurchasePriceNet', data && data.purchasePriceNet != null ? data.purchasePriceNet : '');
     setValue('hardwarePurchasePriceGross', data && (data.purchasePriceGross != null ? data.purchasePriceGross : data.purchasePrice) || ''); setValue('hardwareMarkupPercent', data && data.markupPercent != null ? data.markupPercent : '');
-    setValue('hardwareQuotePriceNet', data && data.quotePriceNet != null ? data.quotePriceNet : ''); setValue('hardwareQuotePriceGross', data && (data.quotePriceGross != null ? data.quotePriceGross : data.price) || '');
+    setValue('hardwareManualBaseGross', data.manualBaseGross ?? '');
+    setValue('hardwareQuotePriceNet', data.quotePriceNet ?? ''); setValue('hardwareQuotePriceGross', data.quotePriceGross ?? data.price ?? '');
     setValue('hardwarePriceUpdatedAt', data && data.priceUpdatedAt || ''); setValue('hardwareNote', data && data.note || '');
     if(supplierPrices && typeof supplierPrices.applySelectedToLegacyFields === 'function') supplierPrices.applySelectedToLegacyFields();
     if(bundle && typeof bundle.render === 'function') bundle.render();
@@ -636,6 +643,7 @@
         syncHardwareTypeFromTechnicalParams({ updateAction:false, remountChoice:false });
       }
       if((id === 'hardwareUnit' || id === 'hardwareBundleCostMode') && bundle && typeof bundle.render === 'function') bundle.render();
+      if(id==='hardwareVatRate')supplierPricesApi().applyVat?.();
       syncHardwarePricing({ sourceId:id });
     }
   }

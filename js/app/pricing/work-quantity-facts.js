@@ -247,26 +247,18 @@
   function cabinetKind(cabinet){
     return [text(cabinet && cabinet.type), text(cabinet && cabinet.subType)].filter(Boolean).join(' / ') || 'szafka';
   }
-  function applianceInfo(cabinet){
+  function mountedAppliances(cabinet){
     try{
       const api = applianceRules();
-      if(api && typeof api.getApplianceForCabinet === 'function') return api.getApplianceForCabinet(cabinet) || null;
+      if(api.isMountingEnabled&&!api.isMountingEnabled(cabinet))return [];
+      if(api.getAppliancesForCabinet)return api.getAppliancesForCabinet(cabinet);
+      const appliance=api.getApplianceForCabinet?.(cabinet);
+      if(appliance)return [appliance];
     }catch(_){ }
-    return null;
-  }
-  function mountedApplianceInfo(cabinet){
-    const appliance = applianceInfo(cabinet);
-    if(!appliance) return null;
-    try{
-      const api = applianceRules();
-      if(api && typeof api.isMountingEnabled === 'function' && !api.isMountingEnabled(cabinet)) return null;
-    }catch(_){ }
-    return appliance;
+    return [];
   }
   function applianceCountByCode(cabinet, code){
-    const appliance = mountedApplianceInfo(cabinet);
-    const match = appliance && text(appliance.code) === text(code);
-    return { appliance, qty:match ? 1 : 0 };
+    return {qty:mountedAppliances(cabinet).filter(appliance=>appliance.code===code).length};
   }
 
   function carryingEvaluation(roomId, cabinet){
@@ -382,13 +374,12 @@
       return makeFact('drawer.count', qty, { hasValue:Array.isArray(cache.drawerRows), displayValue:`${qty} szt.`, source:label ? `wymagania szuflad/prowadnic: ${label}` : 'wymagania szuflad/prowadnic' });
     },
     'appliance.count':(roomId, cabinet)=> {
-      const appliance = mountedApplianceInfo(cabinet);
-      const qty = appliance ? 1 : 0;
+      const qty = mountedAppliances(cabinet).length;
       return makeFact('appliance.count', qty, { displayValue:`${qty} szt.`, source:'typ AGD + montaż' });
     },
     'appliance.type':(roomId, cabinet)=> {
-      const appliance = mountedApplianceInfo(cabinet);
-      return makeFact('appliance.type', appliance && (appliance.label || appliance.serviceName), { hasValue:!!appliance, source:'typ AGD + montaż' });
+      const labels=mountedAppliances(cabinet).map(a=>a.label||a.serviceName);
+      return makeFact('appliance.type', labels.join(', '), { hasValue:labels.length>0, source:'typ AGD + montaż' });
     },
     'appliance.dishwasher.count':(roomId, cabinet)=> {
       const data = applianceCountByCode(cabinet, 'dishwasher');

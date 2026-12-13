@@ -82,11 +82,11 @@
     }, { readonly:existing, placeholder:'np. workshop albo painter', hint:existing ? 'Kod już istniejącej stawki jest zablokowany, żeby nie rozpiąć czynności w cenniku.' : 'Małe litery, cyfry i podkreślenia. Po zapisaniu kod zostanie zablokowany.' }));
     const priceField=makeInput('Kwota PLN/h', row.price, (val)=>{ row.price = val; syncHeader(); }, { inputmode:'decimal' });
     grid.appendChild(priceField);
-    const key=codeOf(row);
-    if(suggestion && ['assembly','workshop'].includes(key)){
-      const target=suggestion.target, count=key==='assembly'?suggestion.crew:1;
-      if(target!==null && count>0){
-        const suggested=(Math.ceil((target*count-1e-9)*100)/100).toFixed(2);
+    if(suggestion){
+      const {estimate,settings}=suggestion;
+      const target=FC.companyFinance.profileBudget(settings,estimate,codeOf(row)).target;
+      if(target!==null){
+        const suggested=(Math.ceil((target-1e-9)*100)/100).toFixed(2);
         FC.financeView.button(grid,'Wstaw sugestię '+suggested+' zł brutto/h'+(suggestion.estimated?' · szacunek':''),()=>{
           const input=priceField.querySelector('input');input.value=suggested;input.dispatchEvent(new Event('input',{bubbles:true}));
         });
@@ -100,7 +100,8 @@
   function render(scroll){
     if(!(scroll && h && FC.hourlyRatesSettings)) return;
     const costs=FC.businessCosts?.read();
-    const suggestion=costs?.finance?{...FC.companyFinance.rateBudget(costs),crew:costs.finance.crew}:null;
+    const estimate=costs?.finance?FC.companyFinance.rateBudget(costs):null;
+    const suggestion=estimate?{estimate,settings:costs.finance,estimated:estimate.estimated}:null;
     const readDraft=()=>({rows:FC.hourlyRatesSettings.read(),breakRule:FC.hourlyRatesSettings.readBreak()});
     const signature=()=>JSON.stringify(FC.catalogStore.getPriceList('quoteRates'));
     let draft=readDraft(),baseline=JSON.stringify(draft),source=signature();

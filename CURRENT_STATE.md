@@ -1,5 +1,13 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — ekipy, rozliczenia i pierwsze korekty z raportu 39 ustaleń
+
+W **Kosztach firmy** można przypisać konkretne osoby do stawek i porównać progi oraz sugerowane stawki brutto z cennikiem. Koszt godzin osób dorywczych trafia bezpośrednio do robót. Rozliczenie używa zapisanego składu z wyceny lub składu wybranego na dany dzień. Pusta lista dni zostawia plan montażu. Zero godzin wymaga oznaczenia, że montażu nie wykonano. Koszt jednorazowy ma miesiąc ujęcia. Przy rozliczaniu miesiąca można pobrać bieżący budżet i zapisać go z rzeczywistymi korektami.
+
+Rozkrój własny ma osobną stawkę i dwie minuty pracy ekipy na formatkę, po minucie na odczyt i cięcie. Cennik cięcia u dostawcy ma osobno cenę sprzedaży i opcjonalny koszt zakupu z VAT. WYCENA pobiera ceny akcesoriów z właściwego SKU, zachowuje jawne 0% narzutu i nie nakłada narzutu ponownie na wyliczoną kwotę. Fabryczne PCV do płyt ma 6,20 zł brutto zakupu, 7,44 zł brutto sprzedaży i 10% zapasu. Silikonowanie wykończeniowe ma normę 15 min/mb. Korekty fabryczne obejmują rozpoznane pierwotne pozycje. Zapisane oferty zachowują swój plan. Piekarnik i mikrofala w jednym module generują odrębne czynności według rzeczywistej konfiguracji.
+
+Pakiet implementacyjny. Wydanie i pozostałe punkty są opisane osobno w planie.
+
 ## 11.12.2026 — automatyczny układ kuchni, pomiar, załadunek i 3D
 
 RYSUNEK → **Zaproponuj układ** zaczyna od wyboru ścian i sprzętów. Przygotowuje podgląd układu prostego, L lub U z szafkami o standardowych szerokościach, z istniejącymi ustawieniami stref i z wyposażeniem pomieszczenia. Można wskazać ścianę urządzenia i jego odległość od początku ściany, użyć zmywarki 450 lub 600 mm, ustawić wysokość lodówki i wybrać piekarnik w słupku. Po wyborze wariantu szafki, fronty, położenie, blaty i elementy wykończenia zapisują się jednym mechanizmem RYSUNKU. Cofnięcie obejmuje całą operację. Urządzenia na blacie zachowują status wycięcia do potwierdzenia.

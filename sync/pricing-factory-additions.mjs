@@ -75,18 +75,28 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
  }
  // Replace only the exact published starter rows. Manual values (including
  // zero), custom supplier rows, names, notes and deletion remain authoritative.
- for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']],['labor',['realization_sink']]]){
+ for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']],
+  ['labor',['realization_sink','realization_silicone','realization_read_cut','realization_own_cut']]]){
   for(const id of ids){
    const index=current[domain].findIndex(row=>row.id===id);
    const fresh=candidate[domain].find(row=>row.id===id);
    if(index<0||!fresh)continue;
    const existing=current[domain][index],previous=copy(fresh);
+   let older=null;
    if(domain==='materials'){
     delete previous.purchasePrice;
     if(existing.priceUserEditedAt==='')previous.priceUserEditedAt='';
     if(id==='m4'){previous.manufacturer='Start';previous.note='Cena startowa za m² pleców.';}
+    else{
+     delete previous.pricingMode;
+     delete previous.markupPercent;
+     previous.price=id==='m5'?10:20;
+     older=copy(previous);
+     previous.purchasePrice=fresh.purchasePrice;
+    }
    }else if(domain==='labor'){
-    previous.timeBlockHours=0.5;
+    if(['realization_sink','realization_silicone'].includes(id))previous.timeBlockHours=0.5;
+    else previous.rateType='specialist';
    }else{
     const symbol=id==='hw_realization_strip'?'REALIZATION-STRIP':'REALIZATION-PROFILE';
     Object.assign(previous,{symbol,manufacturer:'',supplierId:'local',priceSource:'Hurtownia lokalna',note:'',
@@ -94,7 +104,7 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
      catalogPriceNet:24.39,catalogPriceGross:30,purchasePriceNet:24.39,purchasePriceGross:30,purchasePrice:30,
      quotePriceNet:29.27,quotePriceGross:36,price:36,marginGross:6,effectiveMarkupPercent:20,priceUpdatedAt:'2026-11-29'});
    }
-   if(!equal(existing,previous)||equal(existing,fresh))continue;
+   if((!equal(existing,previous)&&!(older&&equal(existing,older)))||equal(existing,fresh))continue;
    model[domain][index]=copy(fresh);
    (added[domain]??=[]).push(id);
   }

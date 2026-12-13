@@ -2,6 +2,7 @@
   'use strict';
   const FC = window.FC = window.FC || {};
   const periods = {monthly:1, quarterly:3, halfYear:6, yearly:12};
+  const isMonth=period=>/^\d{4}-(0[1-9]|1[0-2])$/.test(period);
   function value(input) {
     if(input == null || String(input).trim() === '') return null;
     const n = Number(String(input).replace(',','.'));
@@ -13,7 +14,7 @@
   }
   function options(year = new Date().getFullYear()) {
     const workers=year===2026?['Monter','Pomocnik'].map((name,i)=>({
-      name, payMode:'hourlyNet', netHourly:i===0?'33':'29', otherPay:'0',
+      id:i===0?'staff-monter':'staff-pomocnik', name, payMode:'hourlyNet', netHourly:i===0?'33':'29', otherPay:'0',
       cost:'', fte:'100', absence:'208', productive:'80'
     })):[];
     return {year, crew:2, margin:'', vat:23, buyVat:23, deduction:'', overheadConfirmed:false, workers};
@@ -56,10 +57,35 @@
     return {target:cents(target),gross,charges,total:cents(gross+charges+extra)};
   }
   function workerCost(worker,year){
+    if(worker.employment==='external')return null;
     if(worker.payMode==='hourlyNet')return wageBudget(worker,year)?.total??null;
     if(worker.payMode!=='parts')return value(worker.cost);
     const parts=[worker.grossPay,worker.employerCharges,worker.otherPay].map(value);
     return parts.includes(null)?null:parts.reduce((sum,n)=>sum+n,0);
+  }
+  function workersWithIds(workers){
+    const used=new Set(workers.map(w=>w.id).filter(Boolean));
+    let next=1;
+    return workers.map(w=>{
+      if(w.id)return w;
+      while(used.has('staff-'+next))next++;
+      const id='staff-'+next++;
+      used.add(id);
+      return {...w,id};
+    });
+  }
+  function crewFor(settings,code){
+    const assignment=settings.rateCrews?.find(row=>row.rateId===code);
+    if(!assignment)return null;
+    const workers=new Map(workersWithIds(settings.workers).map(w=>[w.id,w]));
+    return assignment.workerIds.map(id=>workers.get(id));
+  }
+  function personRate(worker,year){
+    if(!worker)return null;
+    const external=worker.employment==='external';
+    const hours=external?1:workerHours(worker,annualHours(year));
+    const cost=external?value(worker.hourlyCost):workerCost(worker,year);
+    return hours>0&&cost!==null?{name:worker.name,hourly:cost/hours,...(external?{external:true}:{})}:null;
   }
   function calculate(costs) {
     costs=FC.businessCosts?.withOwnerBudget?.(costs)||costs;
@@ -67,7 +93,7 @@
     let hours=0, paidHours=0, payroll=0, overhead=0, overheadGross=0, overheadDeduction=0, unconfiguredVAT=false;
     const categories=new Map(), types={fixed:0,variable:0};
     for(const row of costs.rows){
-      if(!row.active || ['job','payroll'].includes(row.allocation)) continue;
+      if(!row.active || ['job','payroll'].includes(row.allocation)||row.billingPeriod==='once') continue;
       if((row.amountGrossBudget??row.amountNet)==='')continue;
       const amounts=FC.businessCosts.costAmounts(row,s);
       if(!amounts){gaps.push('VAT lub kwota: '+row.name);continue;}
@@ -78,8 +104,9 @@
       overhead+=monthly;categories.set(row.category,(categories.get(row.category)||0)+monthly);
     }
     if(!s.overheadConfirmed) gaps.push('potwierdzenie kosztów firmy i składek właściciela');
-    if(!s.workers.length || !nominal) gaps.push('zespół i rok');
-    for(const w of s.workers){
+    const employees=s.workers.filter(w=>w.employment!=='external');
+    if(!employees.length || !nominal) gaps.push('zespół i rok');
+    for(const w of employees){
       const cost=workerCost(w,s.year), capacity=workerHours(w,nominal);
       if(cost===null || capacity===null)gaps.push(w.name||'dane pracownika');
       if(nominal && percent(w.fte)!==null)paidHours+=nominal*percent(w.fte)/100/12;
@@ -104,11 +131,30 @@
       ?calculate({...costs,finance:{...settings,overheadConfirmed:true}}):configured;
     return {...estimate,estimated:!settings.overheadConfirmed||configured.unconfiguredVAT};
   }
+  function profileBudget(settings,estimate,code){
+    const crew=crewFor(settings,code);
+    const count=code==='specialist_cutting'?2:code==='assembly'?value(settings.crew):1;
+    const people=crew?.map(w=>personRate(w,settings.year));
+    const assigned=people!=null;
+    const team=people?.length&&people.every(Boolean)?people:null;
+    const external=team?.filter(w=>w.external).length??0;
+    const size=assigned?(team?.length??0):count;
+    const internal=assigned?size-external:size;
+    const hourly=assigned?(team?team.reduce((sum,w)=>sum+w.hourly,0):null):
+      estimate.labor===null||code==='helper'||!size||!['workshop','assembly','specialist','specialist_cutting'].includes(code)?null:estimate.labor*size;
+    const shared=internal===0?0:estimate.shared===null?null:estimate.shared*internal;
+    const cost=hourly===null||shared===null?null:hourly+shared;
+    const vat=1+(percent(settings.vat)??23)/100, margin=percent(settings.margin);
+    return {assigned,team,size,internal,external,hourly,
+      externalHourly:team?.filter(w=>w.external).reduce((sum,w)=>sum+w.hourly,0)??0,
+      floor:cost===null?null:cost*vat,target:cost===null||margin===null||margin>=100?null:cost*vat/(1-margin/100)};
+  }
   function purchaseLines(quote){
     const lines=quote.lines||{};
     const goods=[...(lines.materials||[]),...(lines.accessories||[])].filter(row=>row.qty>0);
     const direct=['agdServices','quoteRates','project','carrying'].flatMap(key=>lines[key]||[])
-      .filter(row=>row.qty>0&&value(row.purchaseGrossTotal)!==null);
+      .filter(row=>row.qty>0&&(value(row.purchaseGrossTotal)!==null||
+        ['realization_supplier_cut','realization_supplier_hdf'].includes(row.laborDefinitionId||row.sourceId)));
     return [...goods.map(row=>({row,kind:'material'})),...direct.map(row=>({row,kind:'other'}))];
   }
   function fromQuote(quote) {
@@ -131,9 +177,52 @@
     const workers=example?factory.workers:settings.workers;
     const budget=FC.businessCosts?.withOwnerBudget?.(costs)||costs;
     const rates=calculate({...budget,finance:{...settings,workers,overheadConfirmed:true}});
-    return {labor:rates.labor,shared:rates.shared,crew:settings.crew,vat:settings.vat,
+    const profiles=Object.fromEntries([...new Set(['workshop','assembly','helper','specialist_cutting',...(settings.rateCrews||[]).map(row=>row.rateId)])].map(code=>{
+      const budget=profileBudget({...settings,workers},rates,code);
+      return [code,{assigned:budget.assigned,hourly:budget.hourly,size:budget.size,internal:budget.internal,externalHourly:budget.externalHourly,team:budget.team}];
+    }));
+    return {labor:rates.labor,shared:rates.shared,crew:settings.crew,vat:settings.vat,profiles,
       buyVat:percent(settings.buyVat)??23,deduction:settings.deduction??'',overheadConfirmed:settings.overheadConfirmed,
       example,hourly:workers.some(w=>w.payMode==='hourlyNet')};
+  }
+  function workBasis(quote,profiles){
+    if(!profiles)return null;
+    const schedule=quote.schedule;
+    const workshop=profiles.workshop, assembly=profiles.assembly, helper=profiles.helper;
+    const patch={};
+    if(workshop?.assigned){
+      patch.workshopSize=workshop.size;
+      patch.workshopHourly=workshop.hourly??'';
+      patch.workshopInternal=workshop.internal;
+      patch.workshopExternalHourly=workshop.externalHourly;
+    }
+    const segments=(schedule?.profileMinutes||[]).flatMap(({stage,code,minutes})=>{
+      const crew=Object.hasOwn(profiles,code)?profiles[code]:null;
+      return code!==stage&&minutes>0&&(crew?.assigned||code==='specialist_cutting'&&crew)
+        ? [{stage,time:minutes/60,size:crew.size,internal:crew.internal,hourly:crew.hourly??'',externalHourly:crew.externalHourly}]
+        : [];
+    });
+    if(segments.length)patch.segments=segments;
+    if(assembly?.assigned){
+      patch.assemblySize=assembly.size;
+      patch.assemblyHourly=assembly.hourly??'';
+      patch.assemblyInternal=assembly.internal;
+      patch.assemblyExternalHourly=assembly.externalHourly;
+      if(assembly.team)patch.assemblyTeam=assembly.team;
+    }
+    if(helper?.assigned){
+      patch.helperHourly=helper.hourly??'';
+      patch.helperExternalHourly=helper.externalHourly;
+      patch.helperSize=helper.size;
+      patch.helperInternal=helper.internal;
+    }else if(value(schedule?.helperHours)>0){
+      const reserve=value(schedule.rates?.helper);
+      patch.helperHourly=reserve??'';
+      patch.helperExternalHourly=reserve??0;
+      patch.helperSize=1;
+      patch.helperInternal=0;
+    }
+    return Object.keys(patch).length?patch:null;
   }
   function previewBudget(quote,costs){
     const job=fromQuote(quote), assumptions=[];
@@ -147,6 +236,13 @@
     if(!rates.overheadConfirmed)assumptions.push('Uwzględniono wpisane koszty firmy. Składki właściciela i kompletność kosztów wymagają potwierdzenia.');
     if(rates.hourly)assumptions.push('Koszt etatów według budżetu stawek na rękę.');
     if(value(job.crew)===null)job.crew=rates.crew??'';
+    // Historical snapshots without rate profiles keep their original assumptions.
+    const work=workBasis(quote,quote.financeBasis||quote.id?frozen?.profiles:rates.profiles);
+    if(work){
+      job.workBasis=work;
+      if(work.helperSize&&!rates.profiles?.helper?.assigned)assumptions.push(
+        'Koszt pomocy dorywczej oszacowano według kwoty brutto z wyceny. Dokładny koszt można ustawić w składzie stawki pomocnika.');
+    }
     if(percent(job.vat)===null){
       job.vat=percent(rates.vat)??23;
       assumptions.push('Założony VAT sprzedaży: '+job.vat+'%.');
@@ -196,7 +292,8 @@
     // Keep prior manual additions and removals.
     return {...existing,...job,frozen:existing.frozen===true,purchases,
       ...Object.fromEntries(['sales','actualSales','days','actualWorkshop','workshopConfirmed','purchasesConfirmed',
-        'revenueConfirmed','datesConfirmed','type','closed','actualGross'].map(key=>[key,existing[key]??job[key]]))};
+        'revenueConfirmed','datesConfirmed','type','closed','actualGross'].map(key=>[key,existing[key]??job[key]])),
+      ...(existing.assemblyNotPerformed!==undefined?{assemblyNotPerformed:existing.assemblyNotPerformed}:{})};
   }
   function invoiceCoverage(job){
     const rows=new Map(job.purchases.filter(row=>row.id).map(row=>[row.id,row]));
@@ -215,6 +312,67 @@
       invoices.push({...invoice,kind:items[0].kind});
     }
     return {covered,invoices,gaps};
+  }
+  function laborResult(job,actual,get,has){
+    const basis=job.workBasis||{};
+    const labor=get(job.labor,'koszt zatrudnienia');
+    let hours=0, sharedHours=0, direct=0, external=0;
+    function add(time,size,internal,hourly,externalHourly,label){
+      if(time===0)return;
+      hours+=time*size;
+      sharedHours+=time*internal;
+      direct+=time*get(hourly,label);
+      external+=time*externalHourly;
+    }
+    const actualWorkshop=actual&&has(job.actualWorkshop);
+    function addSegments(stage,time,size,internal,hourly,externalHourly,label){
+      for(const row of basis.segments||[]){
+        if(row.stage!==stage)continue;
+        const segment=Math.min(time,row.time);
+        add(segment,row.size,row.internal,row.hourly,row.externalHourly,label);
+        time-=segment;
+      }
+      add(time,size,internal,hourly,externalHourly,label);
+    }
+    const workshopTime=actualWorkshop?(value(job.workshop)??0):get(job.workshop,'czas warsztatu');
+    const workshopSize=basis.workshopSize??1;
+    addSegments('workshop',workshopTime,workshopSize,basis.workshopInternal??1,basis.workshopHourly??labor,basis.workshopExternalHourly??0,'koszt ekipy warsztatowej');
+    if(actualWorkshop){
+      const time=get(job.actualWorkshop,'czas warsztatu');
+      const ratio=hours>0?time/hours:0;
+      sharedHours=hours>0?sharedHours*ratio:time;
+      direct=hours>0?direct*ratio:time*labor;
+      external*=ratio;
+      hours=time;
+    }
+    const workshop=hours;
+    const days=job.days||[];
+    const skippedAssembly=actual&&job.assemblyNotPerformed===true&&!days.length;
+    const actualAssembly=actual&&(skippedAssembly||Boolean(days.length&&(job.datesConfirmed||job.closed||!job.basisVersion)));
+    if(actualAssembly&&!skippedAssembly){
+      const seen=new Set();
+      for(const day of days){
+        const time=get(day.hours,'godziny montażu'), people=get(day.people,'skład ekipy');
+        if(!day.date || seen.has(day.date) || time<=0 || time>24 || !Number.isInteger(people) || people<1)get(null,'dni montażu');
+        seen.add(day.date);
+        const team=day.team?.length?day.team:basis.assemblyTeam?.length===people?basis.assemblyTeam:null;
+        if(team){
+          if(team.length!==people)get(null,'liczebność wybranej ekipy');
+          const outside=team.filter(w=>w.external);
+          const teamHourly=team.reduce((sum,w)=>sum+get(w.hourly,'koszt osoby na montażu'),0);
+          const outsideHourly=outside.reduce((sum,w)=>sum+(value(w.hourly)??0),0);
+          add(time,people,people-outside.length,teamHourly,outsideHourly,'koszt ekipy montażowej');
+        }else add(time,people,people,people*labor,0,'koszt ekipy montażowej');
+      }
+    }else if(!actualAssembly){
+      const size=basis.assemblySize??get(job.crew,'skład ekipy');
+      addSegments('assembly',get(job.assembly,'czas montażu'),size,basis.assemblyInternal??size,basis.assemblyHourly??labor*size,
+        basis.assemblyExternalHourly??0,'koszt ekipy montażowej');
+      add(get(job.helper,'czas pomocnika'),basis.helperSize??1,basis.helperInternal??1,basis.helperHourly??labor,
+        basis.helperExternalHourly??0,'koszt dodatkowego pomocnika');
+    }
+    return {hours,workshop,assembly:hours-workshop,direct,external,shared:get(job.shared,'koszty firmy')*sharedHours,
+      actualWorkshop,actualAssembly,skippedAssembly};
   }
   function result(job,actual=false) {
     const gaps=[], get=(x,label)=>{const n=value(x);if(n===null)gaps.push(label);return n??0;};
@@ -260,42 +418,37 @@
       if(value(invoice.gross)>0&&vat>0&&deduction===null)estimatedTax=true;
       addPurchase(invoice.gross,vat,deduction??0,invoice.kind,invoice.name);
     }
-    const actualWorkshop=actual&&has(job.actualWorkshop);
-    const workshop=get(actualWorkshop?job.actualWorkshop:job.workshop,'czas warsztatu');
-    const actualAssembly=actual&&(job.datesConfirmed||Boolean(job.days.length&&(job.closed||!job.basisVersion)));
-    let assembly=0, crewDifference=0;
-    const labor=get(job.labor,'koszt zatrudnienia');
-    if(actualAssembly){
-      const seen=new Set();
-      for(const day of job.days){
-        const hours=get(day.hours,'godziny montażu'), people=get(day.people,'skład ekipy');
-        if(!day.date || seen.has(day.date) || hours<=0 || hours>24 || !Number.isInteger(people) || people<1)gaps.push('dni montażu');
-        seen.add(day.date);assembly+=hours*people;
-        if(day.team?.length){
-          if(day.team.length!==people)gaps.push('liczebność wybranej ekipy');
-          const crewHourly=day.team.reduce((sum,w)=>sum+get(w.hourly,'koszt osoby na montażu'),0);
-          crewDifference+=hours*(crewHourly-people*labor);
-        }
-      }
-    }else assembly=get(job.assembly,'czas montażu')*get(job.crew,'skład ekipy')+get(job.helper,'czas pomocnika');
-    const hours=workshop+assembly, direct=labor*hours+crewDifference, shared=get(job.shared,'koszty firmy')*hours;
+    const work=laborResult(job,actual,get,has);
+    const {direct,shared,actualWorkshop,actualAssembly}=work;
     const profit=gaps.length?null:revenue-materials-other-direct-shared;
     const confirmed=actual&&profit!==null&&job.frozen&&!!job.closed&&(
       actualWorkshop&&actualAssembly&&plannedPurchases===0&&!estimatedTax&&(job.revenueConfirmed||actualRevenue));
-    return {gaps,profit,confirmed,hours,assembly,workshop,revenue,gross,salesVAT:gross-revenue,materials,other,direct,shared,purchaseVAT,
-      actualPurchases,plannedPurchases,reservePurchases,actualWorkshop,actualAssembly,actualRevenue,estimatedTax};
+    return {gaps,profit,confirmed,...work,revenue,gross,salesVAT:gross-revenue,materials,other,purchaseVAT,
+      actualPurchases,plannedPurchases,reservePurchases,actualRevenue,estimatedTax};
   }
   function monthSummary(jobs,month){
-    if(!/^\d{4}-\d{2}$/.test(month.period))return null;
+    if(!isMonth(month.period))return null;
     const payroll=value(month.payroll), overhead=value(month.overhead);
     const rows=jobs.filter(j=>j.frozen && j.closed?.slice(0,7)===month.period).map(j=>result(j,true));
     if(payroll===null || overhead===null || rows.some(r=>r.profit===null))return null;
-    return {profit:rows.reduce((sum,r)=>sum+r.revenue-r.materials-r.other,0)-payroll-overhead,
+    return {profit:rows.reduce((sum,r)=>sum+r.revenue-r.materials-r.other-r.external,0)-payroll-overhead,
       confirmed:month.complete&&rows.every(r=>r.confirmed)};
   }
   function monthResult(jobs,month){
     const report=monthSummary(jobs,month);
     return report?.confirmed?report.profit:null;
   }
-  FC.companyFinance={periods,value,percent,options,annualHours,workerHours,wageBudget,workerCost,calculate,rateBudget,purchase,fromQuote,planningRates,previewBudget,prepareJob,invoiceCoverage,result,monthSummary,monthResult};
+  function monthBudget(costs,period){
+    const year=Number(period.slice(0,4)), finance={...(costs.finance||options(year)),year};
+    const baseline=calculate({...costs,finance});
+    const shared=costs.rows.filter(row=>row.active&&row.billingPeriod==='once'&&row.month===period&&!['job','payroll'].includes(row.allocation));
+    const expenses=shared.map(row=>FC.businessCosts.costAmounts(row,finance));
+    const incomplete=shared.some((row,i)=>!expenses[i]&&(row.amountGrossBudget??row.amountNet)!=='');
+    const missingPayroll=finance.workers.some(w=>w.employment!=='external'&&workerCost(w,year)===null);
+    return {
+      payroll:missingPayroll?'':Math.round(baseline.payroll*100)/100,
+      overhead:incomplete?'':Math.round((baseline.overhead+expenses.reduce((sum,x)=>sum+(x?.expense??0),0))*100)/100
+    };
+  }
+  FC.companyFinance={periods,isMonth,value,percent,options,annualHours,workerHours,wageBudget,workerCost,workersWithIds,crewFor,personRate,calculate,rateBudget,profileBudget,purchase,fromQuote,planningRates,previewBudget,prepareJob,invoiceCoverage,result,monthSummary,monthResult,monthBudget};
 })();

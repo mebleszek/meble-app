@@ -163,5 +163,33 @@ module.exports=function testOwnerFinance(){
   near(completeCompany.profit,17385);assert.equal(completeCompany.confirmed,false);
   prepared.invoices.push({...prepared.invoices[0],id:'duplicate'});
   assert.equal(f.result(prepared,true).profit,null);assert.equal(f.invoiceCoverage(prepared).gaps.length,1);
+  const missingDays={...job,days:[],datesConfirmed:true};
+  near(f.result(missingDays,true).assembly,48);
+  assert.equal(f.result(missingDays,true).actualAssembly,false);
+  near(f.result({...missingDays,assemblyNotPerformed:true},true).assembly,0);
+  const once={...annual,amountNet:'300',billingPeriod:'once',month:'2026-12'};
+  const teamCosts={rows:[annual,once],finance:{...costs.finance,workers:[
+    {...costs.finance.workers[0],id:'monter'},
+    {id:'freelancer',name:'Dorywczy',employment:'external',hourlyCost:'40',cost:'',fte:'',absence:'',productive:''}
+  ],rateCrews:[{rateId:'assembly',workerIds:['monter','freelancer']},{rateId:'helper',workerIds:['freelancer']}]}};
+  const budget=f.calculate(teamCosts);
+  near(budget.overhead,200);near(budget.payroll,7000);near(budget.hours,120);
+  const assembly=f.profileBudget(teamCosts.finance,budget,'assembly');
+  near(assembly.floor,(7000/120+40+200/120)*1.23);
+  near(assembly.target,assembly.floor/0.8);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.monthBudget(teamCosts,'2026-12'))),{payroll:7000,overhead:500});
+  assert.deepEqual(JSON.parse(JSON.stringify(f.monthBudget(teamCosts,'2026-11'))),{payroll:7000,overhead:200});
+  const planWithCrew=f.prepareJob({...quote,financeBasis:{...quote.financeBasis,planning:f.planningRates(teamCosts)},
+    schedule:{...quote.schedule,helperHours:2,profileMinutes:[{stage:'workshop',code:'specialist_cutting',minutes:20}]},
+    lines:{quoteRates:[{name:'Cięcie w hurtowni',qty:1,purchaseGrossTotal:123,purchaseVat:23,total:200,laborDefinitionId:'realization_supplier_cut'}]}},teamCosts);
+  const priced=f.result(planWithCrew);
+  near(priced.workshop,20+1/3);near(priced.assembly,50);near(priced.external,26*40);near(priced.other,100);
+  planWithCrew.closed='2026-12-10';
+  planWithCrew.frozen=true;
+  planWithCrew.days=[{date:'2026-12-10',people:2,hours:8}];
+  const performed=f.result(planWithCrew,true);
+  near(performed.external,320);
+  near(f.monthSummary([planWithCrew],month).profit,20000-100-320-18000);
+  assert.ok(priced.profit!==performed.profit);
   console.log('Owner finance: calendar, capacity, gross rates, mixed VAT, incomplete inputs, frozen plan and actual dated crew days OK');
 };

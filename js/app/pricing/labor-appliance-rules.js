@@ -48,17 +48,22 @@
     return {};
   }
 
-  function getApplianceForCabinet(cabinet){
+  function getAppliancesForCabinet(cabinet){
     const cab = cabinet && typeof cabinet === 'object' ? cabinet : {};
     const sub = String(cab.subType || '').trim();
+    if(FC.ovenModule?.isModule(cab)&&details(cab).ovenModule){
+      const slots=FC.ovenModule.layout(cab)?.rows||[];
+      return slots.map(row=>({subType:sub,...APPLIANCE_TYPES[row.kind==='microwave'?'microwave':'oven']}));
+    }
     const base = APPLIANCE_BY_SUBTYPE[sub] || null;
-    if(!base) return null;
+    if(!base) return [];
     if(sub === 'lodowkowa'){
       const fridgeMode = String(details(cab).fridgeOption || 'zabudowa');
-      if(fridgeMode !== 'zabudowa') return null;
+      if(fridgeMode !== 'zabudowa') return [];
     }
-    return Object.assign({ subType:sub }, base);
+    return [{subType:sub,...base}];
   }
+  const getApplianceForCabinet=cabinet=>getAppliancesForCabinet(cabinet)[0]||null;
 
   function normalizeMountingMode(value){
     const raw = String(value == null ? '' : value).trim();
@@ -81,10 +86,10 @@
   }
 
   function describeCabinetMounting(cabinet){
-    const appliance = getApplianceForCabinet(cabinet);
-    if(!appliance) return '';
+    const appliances=getAppliancesForCabinet(cabinet);
+    if(!appliances.length) return '';
     return isMountingEnabled(cabinet)
-      ? `Montaż sprzętu: ${appliance.label}`
+      ? 'Montaż sprzętu: '+appliances.map(appliance=>appliance.label).join(', ')
       : `Montaż sprzętu: bez montażu`;
   }
 
@@ -94,6 +99,7 @@
     APPLIANCE_TYPES,
     APPLIANCE_BY_SUBTYPE,
     getApplianceForCabinet,
+    getAppliancesForCabinet,
     normalizeMountingMode,
     getMountingMode,
     isMountingEnabled,

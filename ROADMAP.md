@@ -4,6 +4,8 @@
 
 Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozliczenie planu oraz wykonania przyjętych ofert. W WYCENIE przewidywany wynik otwierany na życzenie. Zatwierdzanie cen odbywa się w Stawkach i przerwach. Stan przygotowania pakietu i przypadek liczbowy opisuje CURRENT_STATE.
 
+**Zgoda właściciela 13.12.2026 — raport 39 ustaleń, pierwsza paczka.** Wdrożenie dotyczy składów i kosztów ekip, jednoznacznego rozliczenia dni montażowych, kosztów jednorazowych, stawek cięcia i cięcia zewnętrznego oraz korekt PCV, akcesoriów, czynności ręcznych i montażu sprzętów. W kolejnych paczkach pozostają między innymi import faktur, odrębne rozliczenie rabatów i nowych kosztów bezpośrednich, pełna historia miesięczna, powiązanie pojazdów i załadunku z kalkulacją, rezerwacje magazynowe oraz pozostałe usprawnienia Studio, ROZRYSU i statystyk. Zgoda na publikację pozostaje osobną decyzją dla gotowego pakietu.
+
 > **Jak czytać:** `ROADMAP.md` przechowuje plan, zależności i decyzje przyszłe. **Aktualny stan wykonania, zaliczone CI/Pages, blokery i jeden następny ruch są wyłącznie w [CURRENT_STATE.md](CURRENT_STATE.md)**. Nie aktualizować obu plików równoległymi kopiami statusów. Starsze sekcje poniżej są historią planowania i nie anulują późniejszych wydań.
 
 ## Rozwój funkcjonalny — cyfrowy bliźniak mebla (decyzja właściciela 09.12.2026)

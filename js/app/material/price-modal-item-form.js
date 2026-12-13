@@ -468,11 +468,16 @@
   }
 
   const ruleFieldIds={minimumLevels:'laborMinimumLevels',liftLevels:'laborLiftLevels',disassemblyWeightKg:'laborDisassemblyWeightKg',breakAfterHours:'laborBreakAfterHours',workdayHours:'laborWorkdayHours'};
+  const supplierCutIds=new Set(['realization_supplier_cut','realization_supplier_hdf']);
   function getRuleParametersDraft(){
     const id=String(ctx.appUiState().editingId||'');
     const defaults=FC.laborCatalog?.ruleParameters?.({id})||{};
     const result=Object.fromEntries(Object.keys(defaults).map(key=>[key,Math.max(0,Number(readNumber(ruleFieldIds[key]))||0)]));
     if(id==='transport_distance_km')result.unitPriceSource=readString('laborUnitPriceSource')==='fuel'?'fuel':'manual';
+    if(supplierCutIds.has(id)){
+      result.supplierCutPurchaseGross=readNumber('laborSupplierCutPurchaseGross');
+      result.supplierCutPurchaseVat=readNumber('laborSupplierCutPurchaseVat');
+    }
     return result;
   }
   function syncRulePrice(){
@@ -715,6 +720,10 @@
     const params=labor.ruleParameters(def);
     for(const [key,id] of Object.entries(ruleFieldIds)){setWrapperVisible(id,Object.hasOwn(params,key));setValue(id,params[key]??'');}
     setWrapperVisible('laborUnitPriceSource',def.id==='transport_distance_km');setValue('laborUnitPriceSource',def.unitPriceSource||'manual');
+    setWrapperVisible('laborSupplierCutPurchaseGross',supplierCutIds.has(def.id));
+    setWrapperVisible('laborSupplierCutPurchaseVat',supplierCutIds.has(def.id));
+    setValue('laborSupplierCutPurchaseGross',def.supplierCutPurchaseGross??'');
+    setValue('laborSupplierCutPurchaseVat',def.supplierCutPurchaseVat??'');
     syncRulePrice();
     setValue('laborUsage', 'universal');
     setValue('laborRateType', def.rateType || def.rateKey || 'workshop');
