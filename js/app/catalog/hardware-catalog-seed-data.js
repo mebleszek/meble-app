@@ -26,6 +26,11 @@
   }
 
   const ACCESSORY_SEEDS = [
+    seed({id:'hw_realization_cleaner',manufacturer:'LcM',symbol:'221112-222',name:'Czyścik LC 1/18 AN CLEANER Jabłko',
+      hardwareCategory:'Drobnica',supplierId:'sas',quoteBase:'purchaseGross',purchasePriceGross:25,catalogPriceGross:25,
+      priceSource:'SAS · cena startowa z raportu 39 ustaleń',priceUpdatedAt:'2026-12-13',priceStatus:'review',
+      technicalParams:{cleaner_ml_per_sheet:{from:80,to:''},cleaner_capacity_ml:{from:1000,to:''}},
+      note:'Budżet startowy 25 zł brutto za 1 l. Zużycie proporcjonalne do powierzchni laminatu przeznaczonego do produkcji.'}),
     seed({id:'hw_realization_counter_pcv',manufacturer:'Bez marki',name:'PCV blat',hardwareUnit:'mb',hardwareCategory:'Drobnica',
       supplierId:'local',quoteBase:'purchaseGross',catalogPriceGross:5,purchasePriceGross:5,markupPercent:500,
       priceUpdatedAt:'2026-12-07',priceSource:'Stawki właściciela'}),

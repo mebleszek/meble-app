@@ -17,7 +17,11 @@
     { value:'boolean', label:'Tak / nie' },
     { value:'numberRange', label:'Liczba / zakres od-do' },
   ];
+  const ADDED_CONSUMABLE_FIELDS=new Set(['cleaner_ml_per_sheet','cleaner_capacity_ml']);
   const DEFAULT_DEFINITIONS = [
+    {category:'Drobnica',key:'cleaner_ml_per_sheet',label:'Zużycie czyścika na płytę 2800 × 2070',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:10,active:true},
+    {category:'Drobnica',key:'cleaner_capacity_ml',label:'Pojemność butelki czyścika',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:20,active:true},
+    {category:'Drobnica',key:'uwagi_techniczne',label:'Uwagi techniczne',fieldType:'text',typePart:false,compareMode:'ignore',order:999,active:true},
     { category:'Zawiasy', key:'rola_kompletu', label:'Rola w komplecie zawiasowym', fieldType:'text', unit:'', options:['komplet zawiasowy','zawias'], keyFeature:true, typePart:false, compareMode:'equal', order:5, active:true },
     { category:'Zawiasy', key:'system_kompatybilnosci', label:'System kompatybilności', fieldType:'text', unit:'', options:['CLIP top','MODUL','GTV clip-on','GTV euro','uniwersalny euro'], keyFeature:true, typePart:false, compareMode:'equal', order:8, active:true },
     { category:'Zawiasy', key:'nalozenie', label:'Nałożenie', fieldType:'text', unit:'', options:['nakładany','półnakładany / bliźniaczy','wpuszczany','równoległy wpuszczany','lodówkowy nakładany'], keyFeature:true, typePart:true, compareMode:'equal', order:10, active:true },
@@ -347,7 +351,9 @@
         out.push(normalizeDefinition({ category:cat, key:'uwagi_techniczne', label:'Uwagi techniczne', fieldType:'text', keyFeature:false, typePart:false, compareMode:'ignore', order:999, active:true }, out.length));
       }
     });
-    return out.sort((a, b)=> text(a.category).localeCompare(text(b.category), 'pl') || (Number(a.order) || 0) - (Number(b.order) || 0) || text(a.label).localeCompare(text(b.label), 'pl'));
+    // Keep old persisted definitions in their original order when adding consumables.
+    const added=row=>row.category==='Drobnica'&&ADDED_CONSUMABLE_FIELDS.has(row.key)?1:0;
+    return out.sort((a, b)=> added(a)-added(b)||text(a.category).localeCompare(text(b.category), 'pl') || (Number(a.order) || 0) - (Number(b.order) || 0) || text(a.label).localeCompare(text(b.label), 'pl'));
   }
   function fieldsForCategory(definitions, category){
     const cat = text(category);

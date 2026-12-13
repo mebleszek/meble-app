@@ -21,6 +21,15 @@
       'M7.2 15.2h9.6',
       'M10 18.2l1.4 1.4 3.1-3.3',
     ],
+    building:['M3 21h18M5 21V5h9v16M14 9h5v12M8 8h3m-3 4h3m-3 4h3'],
+    wallet:['M19 8V5H6a3 3 0 0 0 0 6h14v9H6a3 3 0 0 1-3-3V8M20 14h-5a1 1 0 0 0 0 3h5'],
+    clock:['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2'],
+    box:['M3 7l9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10'],
+    layers:['m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5m-18 4 9 5 9-5'],
+    calculator:['M5 3h14v18H5zM8 6h8v4H8zM8 14h1m6 0h1m-8 3h1m6 0h1'],
+    shield:['M12 3 4 6v5c0 4 3 7 8 10 5-3 8-6 8-10V6l-8-3Zm-4 9 3 3 5-6'],
+    activity:['M3 12h4l3-7 4 14 3-7h4'],
+    layout:['M3 4h18v16H3zM3 9h18M9 9v11'],
   };
 
   function create(name, className){

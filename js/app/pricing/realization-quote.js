@@ -196,11 +196,27 @@
       const catalogPrice=item.pricingMode||Number.isFinite(item.price);
       const unitPrice=catalogPrice?FC.hardwareCatalog.resolveQuotePrice(item):round(n(item.purchasePriceGross)*(1+markup/100));
       return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,unitPrice,total:round(qty*unitPrice),
+        starterPrice:item.starterPrice===true&&!item.priceUserEditedAt,priceUserEditedAt:item.priceUserEditedAt||'',
         ...(item.purchasePriceGross!=null && item.purchasePriceGross!=='' && Number.isFinite(Number(item.purchasePriceGross))
           ? {purchaseGrossTotal:round(qty*Number(item.purchasePriceGross))} : {}),
         ...(Number.isFinite(item.vatRate)?{purchaseVat:item.vatRate}:{}),
         note:'Katalog akcesoriów • '+(item.pricingMode==='manualPrice'?'cena ręczna':'narzut '+markup+'%')};
     });
+  }
+
+  function cleanerUnits(materials,catalog){
+    const item=catalog?.find(row=>row.id==='hw_realization_cleaner'&&row.active!==false&&!['inactive','archived'].includes(row.status));
+    if(!item)return 0;
+    const sheets=materials.map(line=>line.realization).filter(sheet=>sheet&&!sheet.hdf&&Object.hasOwn(sheet,'productionAreaM2'));
+    if(!sheets.length)return 0;
+    const params=item.technicalParams||{};
+    const usage=Number(params.cleaner_ml_per_sheet?.from),capacity=Number(params.cleaner_capacity_ml?.from);
+    if(!Number.isFinite(usage)||usage<=0||!Number.isFinite(capacity)||capacity<=0||sheets.some(sheet=>!(sheet.productionAreaM2>0))){
+      throw Object.assign(Error('Sprawdź kompletny rozkrój i parametry zużycia czyścika w cenniku akcesoriów.'),
+        {code:'LCM_CLEANER_BASIS_INCOMPLETE',quoteValidation:true,title:'Niepełne dane o czyściku'});
+    }
+    const area=sheets.reduce((sum,sheet)=>sum+sheet.productionAreaM2,0);
+    return area/(2.8*2.07)*usage/capacity;
   }
 
   function gasReplacesCabinet(room,cabinet){
@@ -268,7 +284,9 @@
         if(totals[operation]>0&&defs.get(id)?.active!==false)accessories[sku]=Math.ceil(totals[operation]/cartridgeCoverageM-1e-9);
       }
     }
-    const bought=accessoryRows(accessories,accessoryCatalog);
+    const catalog=accessoryCatalog||FC.catalogSelectors?.getAccessories?.();
+    addFacts(accessories,'cleaner',cleanerUnits(materialLines,catalog));
+    const bought=accessoryRows(accessories,catalog);
     countOrders(totals,materialLines,[...accessoryLines,...bought]);
     const rates=FC.laborCatalog.buildHourlyRates([...defs.values()]);
     const work=Object.entries(totals).map(([id,qty])=>priced(id,qty,defs,rates,{
@@ -280,7 +298,13 @@
     const between=hasSiteWork && services?.assembly!==false && !toolsDaily
       ? ['tools_store','tools_open'].map(id=>priced(id,1,defs,rates)).filter(Boolean):[];
     const carryDaily=toolsDaily?work.filter(row=>['realization_tools_in','realization_tools_out'].includes(row.id)):[];
-    return {work:work.filter(row=>!carryDaily.includes(row)),bought,between,carryDaily};
+    const direct=(settings?.expenses||[]).filter(row=>!row.settled).map(row=>{
+      const {net,salesNet,salesGross,salesVat}=FC.realizationSettings.expenseTotals(row);
+      return {key:'expense-'+row.id,name:row.name,category:'Koszty dodatkowe',sourceType:'direct-expense',qty:1,quantity:1,unit:'szt.',
+        unitPrice:salesGross,total:salesGross,purchaseGrossTotal:row.gross,purchaseVat:row.vat,
+        note:`Zakup ${row.gross.toFixed(2)} zł brutto / ${net.toFixed(2)} zł netto · narzut ${row.markup}% · sprzedaż ${salesNet.toFixed(2)} zł netto + VAT ${salesVat}%`};
+    });
+    return {work:[...work.filter(row=>!carryDaily.includes(row)),...direct],bought,between,carryDaily};
   }
 
   function collectForActivities({selectedRooms,materialScope,catalog,transport,services}){
@@ -311,5 +335,5 @@
       accessoryLines,accessoryCatalog});
   }
 
-  FC.realizationQuote={collect,collectForActivities,ledParts,gasReplacesCabinet};
+  FC.realizationQuote={collect,collectForActivities,ledParts,gasReplacesCabinet,cleanerUnits};
 })();

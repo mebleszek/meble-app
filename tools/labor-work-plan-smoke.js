@@ -136,7 +136,7 @@ test('confirmed furniture trips share installation travel and still apply to del
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,208);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,212);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -231,6 +231,36 @@ test('confirmed cutouts use their measured perimeter and a separate cartridge',(
  assert.equal(row('appliance_cut').qty,2);assert.match(row('appliance_cut').note,/bez podanego obwodu: 1/);
  near(row('cutout_seal').qty,2.1);near(row('cutout_seal').hours*60,10.5);near(row('silicone').hours*60,60);
  for(const sku of accessoryCatalog)assert.equal(result.bought.find(x=>x.key===sku.id).qty,1);
+});
+test('direct purchase carries its actual purchase basis separately from the customer price',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
+ const expense={id:'parking',name:'Parking',gross:123,vat:23,markup:20,settled:false};
+ const settings={visits:[],payments:[{id:'advance',amount:500,settled:false}],cutting:{},expenses:[expense,{...expense,id:'before',settled:true}]};
+ assert.ok(f.realizationSettings.valid(settings));
+ assert.deepEqual(clone(f.realizationSettings.expenseTotals(expense,23)),{net:100,salesNet:120,salesGross:147.6,salesVat:23});
+ const collect=f.realizationQuote.collect({selectedRooms:['A','B'],project:{},settings,stock:r.rates()});
+ assert.equal(collect.bought.length,0);assert.equal(collect.work.length,1);
+ const row=collect.work[0];assert.deepEqual([row.key,row.total,row.purchaseGrossTotal,row.purchaseVat],['expense-parking',147.6,123,23]);
+ assert.equal(f.realizationSettings.paid(settings),500);
+ r.load('js/app/quote/quote-snapshot.js');
+ const saved=f.quoteSnapshot.buildSnapshot({id:'frozen',lines:{quoteRates:[row]}});
+ assert.deepEqual([saved.lines.quoteRates[0].total,saved.lines.quoteRates[0].purchaseGrossTotal,saved.lines.quoteRates[0].purchaseVat],[147.6,123,23]);
+ const forecast=r.run({...r.collections(),quoteRates:[row]},['A']);
+ assert.equal(forecast.schedule.workshop.days,0);
+});
+test('cleaner uses production sheets, including stock and half formats, with HDF excluded',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ const item={id:'hw_realization_cleaner',name:'Czyścik',purchasePriceGross:25,vatRate:23,hardwareUnit:'szt.',markupPercent:20,
+   technicalParams:{cleaner_ml_per_sheet:{from:80,to:''},cleaner_capacity_ml:{from:1000,to:''}}};
+ const area=2.8*2.07;
+ const out=f.realizationQuote.collect({selectedRooms:['A'],project:{},stock:r.rates(),accessoryCatalog:[item],materialLines:[
+  {materialId:'white',realization:{mode:'own',parts:70,sheets:0,productionAreaM2:area*30.5}},
+  {materialId:'grey',realization:{mode:'supplier',parts:1,sheets:1,productionAreaM2:area/2}},
+  {materialId:'backs',realization:{mode:'supplier',parts:2,hdf:true,sheets:1,productionAreaM2:area}},
+ ]});
+ const cleaner=out.bought.find(row=>row.key===item.id);
+ near(cleaner.qty,2.48);near(cleaner.total,74.4);near(cleaner.purchaseGrossTotal,62);
+ assert.throws(()=>f.realizationQuote.cleanerUnits([{realization:{hdf:false,productionAreaM2:null}}],[item]),{code:'LCM_CLEANER_BASIS_INCOMPLETE'});
 });
 test('own cutting bills material to the next 0.1 m²; supplier counts each half-sheet for the cutting fee',()=>{
  const r=setup(),f=r.FC;

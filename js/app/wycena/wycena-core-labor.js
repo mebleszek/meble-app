@@ -123,7 +123,7 @@
   }
   function calculate(def, ctx){
     try{ return FC.laborCatalog && typeof FC.laborCatalog.calculateDefinition === 'function' ? FC.laborCatalog.calculateDefinition(def, ctx) : null; }
-    catch(_){ return null; }
+    catch(error){ if(error?.code==='LABOR_TIER_RANGE_INVALID')throw error;return null; }
   }
   function factFor(entry, code){
     const key = text(code);

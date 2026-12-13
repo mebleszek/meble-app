@@ -70,6 +70,16 @@ async function checkRealizationControls(){
   await wait(()=>FC.realizationSettings.paid(FC.realizationSettings.read())===0);
   current='second-flat';assert(!FC.realizationSettings.read().visits.length,'New address has no visits');
   current='synthetic-flat';assert(FC.realizationSettings.read().payments[0].settled,'Read confirmed settlement on reopen');
+  FC.realizationVisitView.open(FC.utils.h);
+  clickLabel(document.querySelector('.panel-box'),'Dodaj koszt');
+  form=document.querySelector('.panel-box form');
+  form.querySelector('input[type=text]').value='Parking';
+  form.querySelector('input[type=number]').value='123';
+  form.querySelector('input[type=number]').dispatchEvent(new Event('input',{bubbles:true}));
+  assert(form.textContent.includes('147,60'),'Show customer gross independently from the purchase');
+  clickLabel(form,'Zapisz');await wait(()=>document.querySelector('.panel-box')?.textContent.includes('Parking'));
+  assert(FC.realizationSettings.read().expenses[0].gross===123,'Persist the expense and reopen its list');
+  FC.panelBox.close();
   FC.wycenaCoreCatalog={materialPriceLookup:()=>({id:'plyta',materialType:'laminat'})};
   const accordion=FC.rozrysAccordion.createMaterialAccordionSection('Płyta biała',{open:true},{});
   host.append(accordion.wrap);

@@ -754,7 +754,7 @@
       if(FC.laborCatalog && typeof FC.laborCatalog.calculateDefinition === 'function'){
         return FC.laborCatalog.calculateDefinition(def, { quantity:Math.max(0, Number(quantity) || 0), volumeM3:0, hourlyRates:rates || {} });
       }
-    }catch(_){ }
+    }catch(error){if(error?.code==='LABOR_TIER_RANGE_INVALID')throw error;}
     return null;
   }
   function rateLabel(rateType){

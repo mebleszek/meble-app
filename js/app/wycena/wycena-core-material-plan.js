@@ -277,6 +277,19 @@
     return 'Cena = ilość × cena jednostkowa z cennika materiałów.';
   }
 
+  function productionArea(material,plan,parts){
+    const sheets=(plan?.sheets||[]).filter(sheet=>sheet.placements?.length);
+    if(!sheets.length||plan.cancelled||plan.workerFailed||plan.unplaced?.length||plan.unsorted?.length||
+      sheets.reduce((sum,sheet)=>sum+sheet.placements.filter(item=>!item.unplaced).length,0)!==parts)return null;
+    const format=FC.catalogSelectors?.materialFormat?.(material);
+    return sheets.reduce((sum,sheet)=>{
+      const width=sheet.fullBoardW||plan.meta?.boardW||format?.width;
+      const height=sheet.fullBoardH||plan.meta?.boardH||format?.height;
+      const fraction=sheet.supplySource==='stock'?1:(sheet.virtualFraction===0.5?0.5:1);
+      return sum+width*height*fraction/1e6;
+    },0);
+  }
+
   function buildMaterialLine(material, selectedParts, priceItem, planInfo, mode){
     const originalUnit = normalizeUnit(priceItem && priceItem.priceUnit, material);
     const drawn=selectedParts.some(part=>part.drawingSource);
@@ -353,7 +366,8 @@
       total:round(qty * unitPrice, 2),
       ...(purchaseQty!==null && purchase!=null && purchase!=='' && Number.isFinite(Number(purchase)) ? {purchaseGrossTotal:round(purchaseQty*Number(purchase),2)} : {}),
       priceUnit,billingIncrement,materialId:String(priceItem?.id||''),billedAreaM2,equivalentSheets,
-      ...(sheetMaterial && mode ? {realization:{mode,parts,sheets:sheetCount,hdf:priceItem.materialType==='hdf',thickness:Number(priceItem.thicknessMm)||0}} : {}),
+      ...(sheetMaterial && mode ? {realization:{mode,parts,sheets:sheetCount,hdf:priceItem.materialType==='hdf',thickness:Number(priceItem.thicknessMm)||0,
+        productionAreaM2:productionArea(material,planInfo?.plan,parts)}} : {}),
       pricingMode:priceUnit,
       starterPrice:!!(priceItem && priceItem.starterPrice === true && !String(priceItem.priceUserEditedAt || '').trim()),
       priceUserEditedAt:String(priceItem && priceItem.priceUserEditedAt || ''),
@@ -391,7 +405,7 @@
       const sheet=['laminat','hdf'].includes(String(priceItem.materialType).toLowerCase());
       const mode=sheet && opts.realization ? opts.realization.cutting[priceItem.id]||'supplier' : '';
       const fullProduct=FC.drawingCutParts?.isFullProduct(priceItem);
-      if(opts.onStudioPlan||fullProduct||(sheet ? mode==='supplier'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet')){
+      if(opts.onStudioPlan||fullProduct||(sheet ? mode==='supplier'||mode==='own'&&priceItem.materialType==='laminat'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet')){
         try{ planInfo = await computePlanForMaterial(material, selectedParts,opts); }catch(error){ if(opts.pcvMode === 'project'||opts.onStudioPlan)throw error; }
       }
       if(opts.onStudioPlan){

@@ -296,6 +296,10 @@
     }
     return Math.max(0, num(raw, 0));
   }
+  function hoursFromGross(amount,rate){
+    const gross=Number(amount),hourly=Number(rate);
+    return amount!==''&&Number.isFinite(gross)&&gross>0&&Number.isFinite(hourly)&&hourly>0 ? gross/hourly : null;
+  }
   function normalizeMode(value, allowed, fallback){
     const raw = text(value) || fallback;
     return allowed.some((row)=> row.key === raw) ? raw : fallback;
@@ -372,15 +376,24 @@
   }
   function normalizeTier(row){
     const src = row && typeof row === 'object' ? row : {};
-    const min = Math.max(0, Math.floor(num(src.min, 0)));
-    const maxRaw = Math.floor(num(src.max, 0));
-    const max = maxRaw > 0 ? Math.max(min, maxRaw) : 0;
+    const min = src.min==null ? 0 : num(src.min,-1);
+    const max = src.max==null ? 0 : num(src.max,-1);
     const hours = Math.max(0, normalizeLegacyFortyFiveMinutes(src.hours));
     const price = Math.max(0, num(src.price, 0));
     return { min, max, hours, price };
   }
   function normalizeTiers(rows){
-    return (Array.isArray(rows) ? rows : []).map(normalizeTier).filter((row)=> row.min > 0 && (row.hours > 0 || row.price > 0)).sort((a,b)=> a.min - b.min);
+    return (Array.isArray(rows) ? rows : []).map(normalizeTier).sort((a,b)=>a.min-b.min);
+  }
+  function validTiers(rows){
+    const tiers=normalizeTiers(rows);
+    if(!tiers.length||![0,1].includes(tiers[0].min))return false;
+    return tiers.every((row,index)=>{
+      const previous=tiers[index-1],last=index===tiers.length-1;
+      if(row.min<0||row.max<0||(!row.max&&!last)||(row.max>0&&row.max<row.min))return false;
+      if(!previous)return true;
+      return (!row.max||row.max>previous.max)&&(row.min===previous.max||Number.isInteger(row.min)&&row.min===previous.max+1);
+    });
   }
   function parseTierText(value){
     const raw = text(value);
@@ -388,19 +401,16 @@
     return raw.split(/[;\n]+/).map((chunk)=>{
       const part = text(chunk);
       if(!part) return null;
-      const bits = part.split('=');
-      if(bits.length < 2) return null;
-      const range = text(bits[0]);
-      const val = Math.max(0, normalizeLegacyFortyFiveMinutes(parseDurationHours(bits.slice(1).join('='))));
-      const rangeBits = range.split('-');
-      const min = Math.max(0, Math.floor(num(rangeBits[0], 0)));
-      const max = Math.max(min, Math.floor(num(rangeBits.length > 1 ? rangeBits[1] : rangeBits[0], min)));
-      if(!(min > 0) || !(val > 0)) return null;
-      return { min, max, hours:val, price:0 };
+      const format=part.match(/^(\d+(?:[.,]\d+)?)\s*(?:(\+)\s*|[-–]\s*(\d+(?:[.,]\d+)?)\s*)?=\s*(\d.*)$/);
+      const hours=format?normalizeLegacyFortyFiveMinutes(parseDurationHours(format[4])):0;
+      if(!format||!(hours>0))return {min:-1,max:-1,hours:0,price:0};
+      const min=num(format[1],-1),max=format[2]?0:num(format[3]??format[1],-1);
+      return {min,max,hours,price:0};
     }).filter(Boolean);
   }
   function tiersToText(rows){
-    return normalizeTiers(rows).map((row)=> `${row.min}-${row.max || row.min}=${row.hours > 0 ? formatHoursAsMinutes(row.hours) : Number(row.price || 0)}`).join(';');
+    return normalizeTiers(rows).map((row,index,tiers)=>
+      `${row.max&&index<tiers.length-1?row.min+'-'+row.max:row.min+'+'}=${row.hours > 0 ? formatHoursAsMinutes(row.hours) : Number(row.price || 0)}`).join(';');
   }
   function parseVolumeTierText(value){ return parseTierText(value); }
   function volumeTiersToText(rows){ return tiersToText(rows); }
@@ -468,7 +478,9 @@
       systemRate:src.systemRate === true,
       nonDeletable:src.nonDeletable === true,
       rateType,
-      timeBlockHours:isHourly ? 0 : (text(src.id)==='labor_daily_break' ? Math.max(0,num(src.timeBlockHours,0)) : clampTimeBlock(src.timeBlockHours)),
+      timeBlockHours:isHourly ? 0 : (text(src.id)==='labor_daily_break'||pricingMode==='time'&&src.customTime===true ? Math.max(0,num(src.timeBlockHours,0)) : clampTimeBlock(src.timeBlockHours)),
+      ...(pricingMode==='time'&&src.customTime===true?{customTime:true}:{}),
+      ...(pricingMode==='time'&&src.billTime===false?{billTime:false}:{}),
       defaultMultiplier:isHourly || src.defaultMultiplier == null || text(src.defaultMultiplier) === '' ? 1 : Math.max(0, num(src.defaultMultiplier, 1)),
       quantityMode:isHourly ? 'none' : quantityMode,
       quantitySource:isHourly ? '' : inferQuantitySource(src),
@@ -555,7 +567,11 @@
     const qty = Math.max(0, Number(quantity) || 0);
     if(!(qty > 0)) return 0;
     const tiers = normalizeTiers(rows);
-    const match = tiers.find((row)=> qty >= row.min && (row.max <= 0 || qty <= row.max)) || tiers[tiers.length - 1] || null;
+    if(!validTiers(tiers))throw Object.assign(Error('Popraw w cenniku zakres progów tej czynności.'),
+      {code:'LABOR_TIER_RANGE_INVALID',quoteValidation:true,title:'Nieprawidłowe progi robocizny'});
+    // Older integer labels such as 1–2 and 3–5 keep their meaning at integers.
+    // Positive fractions belong to the first tier whose upper bound covers them.
+    const match = tiers.find((row,index)=>index===tiers.length-1||qty<=row.max);
     return match ? Math.max(0, Number(match[valueKey || 'hours']) || 0) : 0;
   }
 
@@ -617,7 +633,7 @@
     const volumeHours = computeVolumeTime(def, volumeM3);
     const multiplier = Math.max(0, num(c.multiplier == null ? def.defaultMultiplier : c.multiplier, 1));
     const pricedHours = (quantityHours + volumeHours) * multiplier;
-    const laborPrice = pricedHours * hourlyRate;
+    const laborPrice = def.billTime===false ? 0 : pricedHours * hourlyRate;
     const volumePrice = volumeHours > 0 ? 0 : (volumeM3 * Math.max(0, Number(def.volumePricePerM3) || 0));
     const fixedPrice = mode === 'advanced' ? Math.max(0, Number(def.fixedPrice ?? def.price) || 0) : Math.max(0, Number(def.fixedPrice) || 0);
     const total = laborPrice + volumePrice + fixedPrice;
@@ -714,6 +730,8 @@
     isFactoryAutomaticDefinition, automationMode,
     isManualDefinition,
     parseTierText,
+    validTiers,
+    hoursFromGross,
     tiersToText,
     parseVolumeTierText,
     volumeTiersToText,
