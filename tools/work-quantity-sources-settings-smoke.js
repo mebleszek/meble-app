@@ -63,7 +63,7 @@ const smokeList = fs.readFileSync(path.join(root, 'tools/app-dev-smoke-lib/file-
 [index, dev, loadConfig, smokeList].forEach((src, idx)=> assert(src.includes('js/app/pricing/work-quantity-sources.js'), `plik ładowania ${idx} zawiera work-quantity-sources.js`));
 [index, dev, loadConfig, smokeList].forEach((src, idx)=> assert(src.includes('js/app/ui/data-settings-work-sources-view.js'), `plik ładowania ${idx} zawiera data-settings-work-sources-view.js`));
 assert(menu.includes('Dane do czynności i wyceny') && menu.includes("setView('workSources')"), 'trybik ma kafelek Dane do czynności i wyceny');
-assert(modal.includes("next === 'workSources'") && modal.includes('dataSettingsWorkSourcesView'), 'modal ustawień obsługuje widok źródeł danych');
+assert(modal.includes("'workSources','company'") && modal.includes("view === 'workSources' && FC.dataSettingsWorkSourcesView) FC.dataSettingsWorkSourcesView.render(scroll)"), 'modal ustawień obsługuje widok źródeł danych');
 assert(view.includes('Nazwa techniczna') || view.includes('data-work-source-code'), 'widok pokazuje techniczną nazwę źródła');
 assert(view.includes('Tu ustalamy wspólny język programu') && view.includes('nie zapisuje kopii danych w szafkach'), 'widok jasno mówi, że to podgląd bez drugiego zapisu danych');
 assert(css.includes('data-settings-work-source__calc') && css.includes('data-settings-work-source__badge--planned'), 'CSS ma style listy źródeł i statusów');
