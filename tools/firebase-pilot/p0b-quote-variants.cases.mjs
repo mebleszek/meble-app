@@ -1,4 +1,4 @@
-import {confirmQuoteSources,waitForApplicationIdle} from './quote-ui-actions.mjs';
+import {confirmQuoteSources,saveQuoteDiscount,waitForApplicationIdle} from './quote-ui-actions.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,10 +10,7 @@ const quoteRows=(rows,value)=>JSON.parse(rows(value).fc_quote_snapshots_v1||'[]'
 async function generateVariant(page,name,discount,{first=false}={}){
  await waitForApplicationIdle(page);
  const field=label=>page.locator('.quote-offer-field').filter({has:page.getByText(label,{exact:true})}).locator('input');
- const amount=field('Rabat kwotowy');
- if(!await amount.isVisible())await page.locator('.quote-offer-accordion__trigger').click();
- await amount.fill(String(discount));await amount.blur();
- await page.waitForFunction(()=>window.FC.quoteOfferStore.settingsSettled());
+ await saveQuoteDiscount(page,'Rabat kwotowy (zł)',discount);
  if(first){
   const version=field('Nazwa wersji oferty');await version.fill(name);await version.blur();
   await page.waitForFunction(()=>window.FC.quoteOfferStore.settingsSettled());
@@ -67,9 +64,7 @@ export async function variantsCase(c){
   };
  },iid);
  // Only explicit synthetic commercial inputs differ, never a price list/rule.
- const amount=page.locator('.quote-offer-field').filter({has:page.getByText('Rabat kwotowy',{exact:true})}).locator('input');
- if(!await amount.isVisible())await page.locator('.quote-offer-accordion__trigger').click();
- await amount.fill('1');await amount.blur();await page.waitForFunction(()=>window.FC.quoteOfferStore.settingsSettled());
+ await saveQuoteDiscount(page,'Rabat kwotowy (zł)',1);
  const before=await image(phone),keys=Object.keys(rows(before));
  await page.evaluate(keys=>{
   const writer=window.FC.applicationWrite,method=writer.quote?'quote':'project',original=writer[method];

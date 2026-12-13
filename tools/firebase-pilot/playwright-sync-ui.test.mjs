@@ -1,4 +1,4 @@
-import {confirmQuoteSources} from './quote-ui-actions.mjs';
+import {confirmQuoteSources,saveQuoteDiscount} from './quote-ui-actions.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -395,7 +395,7 @@ test('E1 signed DEMO synchronized UI', async t => {
         await openCommercial();
         const field=label=>page.locator('.quote-offer-field').filter({has:page.getByText(label,{exact:true})}).locator('input,textarea');
         for(const [label,value] of [
-          ['Nazwa wersji oferty','DEMO ustawienia'],['Rabat kwotowy','25'],['Rabat kwotowy','0'],['Rabat %','3'],['Ważność oferty','10 dni'],
+          ['Nazwa wersji oferty','DEMO ustawienia'],['Ważność oferty','10 dni'],
           ['Termin realizacji','12 tygodni'],['Warunki montażu / transportu','DEMO warunki'],['Notatka dla klienta','DEMO notatka'],
         ]){
           const control=field(label);
@@ -403,6 +403,9 @@ test('E1 signed DEMO synchronized UI', async t => {
           await control.blur();
           await selected();
         }
+        await saveQuoteDiscount(page,'Rabat kwotowy (zł)',25);
+        await saveQuoteDiscount(page,'Rabat kwotowy (zł)',0);
+        await saveQuoteDiscount(page,'Rabat (%)',3);
         await page.locator('[data-action="tab"][data-tab="czynnosci"]').click();
         await idle(page);
         if(!await page.getByRole('button',{name:'Dodaj czynność',exact:true}).isVisible()){
