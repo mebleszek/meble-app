@@ -56,7 +56,7 @@ const versions = Object.freeze({
   "js/app/ui/wywiad-room-preferences.js":"20261205_zone_finishes_v1",
   "js/app/cabinet/cabinet-modal-standing-specials.js":"20261127_drawing_mobile_v1",
   "js/app/cabinet/cabinet-modal-fields.js":"20261208_hexa_uz819_v1",
-  "js/app/catalog/hardware-technical-params.js":"20261213_koszty_progi_v1",
+  "js/app/catalog/hardware-technical-params.js":"20261213_koszty_progi_v2",
   "js/app/catalog/hardware-catalog.js":"20261213_koszty_progi_v1",
   "js/app/cabinet/cabinet-inner-drawers.js":"20261127_drawing_mobile_v1",
   "js/app/cabinet/cabinet-hardware-requirements-panel.js":"20261123_drawer_construction_v1",

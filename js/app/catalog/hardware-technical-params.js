@@ -17,7 +17,6 @@
     { value:'boolean', label:'Tak / nie' },
     { value:'numberRange', label:'Liczba / zakres od-do' },
   ];
-  const ADDED_CONSUMABLE_FIELDS=new Set(['cleaner_ml_per_sheet','cleaner_capacity_ml']);
   const DEFAULT_DEFINITIONS = [
     {category:'Drobnica',key:'cleaner_ml_per_sheet',label:'Zużycie czyścika na płytę 2800 × 2070',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:10,active:true},
     {category:'Drobnica',key:'cleaner_capacity_ml',label:'Pojemność butelki czyścika',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:20,active:true},
@@ -351,8 +350,7 @@
         out.push(normalizeDefinition({ category:cat, key:'uwagi_techniczne', label:'Uwagi techniczne', fieldType:'text', keyFeature:false, typePart:false, compareMode:'ignore', order:999, active:true }, out.length));
       }
     });
-    // Keep old persisted definitions in their original order when adding consumables.
-    const added=row=>row.category==='Drobnica'&&ADDED_CONSUMABLE_FIELDS.has(row.key)?1:0;
+    const added=row=>row.category==='Drobnica'&&/^cleaner_(ml_per_sheet|capacity_ml)$/.test(row.key)?1:0;
     return out.sort((a, b)=> added(a)-added(b)||text(a.category).localeCompare(text(b.category), 'pl') || (Number(a.order) || 0) - (Number(b.order) || 0) || text(a.label).localeCompare(text(b.label), 'pl'));
   }
   function fieldsForCategory(definitions, category){
