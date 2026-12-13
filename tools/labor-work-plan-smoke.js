@@ -333,6 +333,10 @@ test('own cutting bills material to the next 0.1 m²; supplier counts each half-
  const sheet={virtualFraction:0.5,placements:[{}]};
  const hdf=f.wycenaCoreMaterialPlan.buildMaterialLine('HDF',plates,{id:'m2',materialType:'hdf',priceUnit:'m2',price:18,billingIncrement:'half-sheet'},{plan:{sheets:[sheet]}},'supplier');
  assert.equal(hdf.qty,0.5);assert.equal(hdf.realization.sheets,1);assert.equal(hdf.total,18);
+ const pricedWithStock=f.wycenaCoreMaterialPlan.buildMaterialLine('HDF',plates,
+   {id:'m2',materialType:'hdf',priceUnit:'m2',price:18,billingIncrement:'half-sheet'},
+   {plan:{sheets:[{stockId:'half',virtualFraction:0,placements:[{}]}],orderOnlyPlan:{sheets:[sheet]}}},'supplier');
+ assert.equal(pricedWithStock.total,hdf.total);
 });
 test('right-angle countertop seams independently govern blank sizes and bearing work',()=>{
  const r=setup(),f=r.FC;

@@ -52,6 +52,8 @@ Zapisuj oddzielnie dostawcę, cenę zakupu brutto, VAT, metodę sprzedaży i nar
 
 ## Wymiana kosztów faktur z AI
 
+Pozostałą ilość można przyjąć w całości jako osobną partię magazynową o potwierdzonym wymiarze i pozycji z cennika. Jej koszt powstaje z pozostałej kwoty brutto dokumentu po uwzględnieniu odliczenia VAT. Przyjęta ilość zostaje zarezerwowana w dokumencie, a ewentualna korekta tej pozycji wymaga osobnego rozliczenia. Porównanie ceny zakupu jest dostępne dla już zapisanych faktur z jednoznacznym SKU i jednostką. Dla okucia obowiązuje także zgodność dostawcy cennikowego i stawki VAT. Zmiana zachowuje narzut, ręczną cenę sprzedaży i zapisane oferty.
+
 W trybiku otwórz **Koszty firmy → Realizacje i historia wyników → Wymiana rozliczeń faktur z AI**. Pobierz plan zakupów do analizy zewnętrznej. Przekaż go wraz z dokumentami tylko wtedy, gdy chcesz użyć usługi zewnętrznej. Identyfikatory ofert i zakupów wybieraj z eksportu, a ilości i wartości wprowadzaj jako liczby JSON.
 
 Oczekiwany plik to obiekt z polem `schema:"meble-invoices-1"` i tablicą `invoices`. Każdy dokument zawiera `supplier`, `number`, `date` w formacie RRRR-MM-DD oraz `lines`. Pozycja ma stabilne `id`, opcjonalne `sku`, `name`, `unit`, `quantity`, `gross`, `vat` i tablicę `assignments` z polami `jobId`, `purchaseId` oraz `quantity`. Dla nieprzypisanej pozycji użyj pustej tablicy. Jeśli dopasowanie lub jednostka budzi wątpliwość, pozostaw ilość do decyzji właściciela. Aplikacja sama dzieli grosze dokumentu, przelicza VAT, porównuje wynik i stosuje zatwierdzone kwoty po zapisie.

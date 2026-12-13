@@ -244,7 +244,7 @@
   }
 
   function renderCapacity(scroll){
-    const costs=FC.businessCosts.read(),settings=costs.finance||calc.options(),budget=calc.calculate(costs);
+    const costs=FC.businessCosts.read(),settings=calc.staffForMonth(costs.finance||calc.options()),budget=calc.calculate(costs);
     const crew=(settings.workers||[]).filter(worker=>worker.employment!=='external').map(worker=>({
       workshop:true,assembly:true,productivity:1,hours:calc.workerHours(worker,budget.nominal)||0,
     }));
@@ -255,6 +255,7 @@
     });
     const scenario={newCount:1,hours:120,productivity:80,employmentCost:'',additionalCost:0,role:'workshop',days:20,
       stations:1,newStations:1,machineHours:8,crewSize:settings.crew||2,newCrewSize:settings.crew||2,
+      assemblyTeams:1,newAssemblyTeams:1,assemblyHours:8,
       manual:false,demand:'',workshop:'',assembly:'',net:'',purchases:'',availableDay:0};
     scroll.innerHTML='';
     const card=h('section',{class:'data-settings-card data-settings-costs-card'});scroll.appendChild(card);
@@ -263,6 +264,9 @@
     field(assumptions,'Dni pracy w porównywanym miesiącu',scenario,'days',{integer:true,min:1,max:31});
     field(assumptions,'Osób na ekipę montażową obecnie',scenario,'crewSize',{integer:true,min:1,max:20});
     field(assumptions,'Osób na ekipę w wariancie',scenario,'newCrewSize',{integer:true,min:1,max:20});
+    field(assumptions,'Równoległe ekipy montażowe obecnie',scenario,'assemblyTeams',{integer:true,max:10});
+    field(assumptions,'Równoległe ekipy montażowe w wariancie',scenario,'newAssemblyTeams',{integer:true,max:10});
+    field(assumptions,'Godziny montażu jednej ekipy dziennie',scenario,'assemblyHours',{max:24});
     field(assumptions,'Stanowiska produkcyjne obecnie',scenario,'stations',{integer:true,max:20});
     field(assumptions,'Stanowiska produkcyjne w wariancie',scenario,'newStations',{integer:true,max:20});
     field(assumptions,'Godziny pracy stanowiska dziennie',scenario,'machineHours',{max:24});
@@ -288,7 +292,7 @@
       output.replaceChildren();
       const read=key=>calc.value(scenario[key]);
       const days=read('days'),crewSize=read('crewSize'),newCrewSize=read('newCrewSize'),newCount=read('newCount');
-      if(![days,crewSize,newCrewSize,newCount,read('stations'),read('newStations')].every(Number.isInteger)||days<1||crewSize<1||newCrewSize<1||newCount<0||newCount>30)return;
+      if(![days,crewSize,newCrewSize,newCount,read('stations'),read('newStations'),read('assemblyTeams'),read('newAssemblyTeams')].every(Number.isInteger)||days<1||crewSize<1||newCrewSize<1||newCount<0||newCount>30)return;
       const manualValues=['workshop','assembly','net','purchases'].map(read);
       if(scenario.manual&&(!Number.isInteger(read('demand'))||read('demand')>100||manualValues.includes(null))){
         output.appendChild(h('p',{text:'Uzupełnij liczbę robót, czas, przychód i zakupy.'}));return;
@@ -297,9 +301,12 @@
       const additions=Array.from({length:newCount},()=>({workshop:scenario.role!=='assembly',assembly:scenario.role!=='workshop',
         hours:read('hours')||0,productivity:(read('productivity')||0)/100}));
       const addedCost=(read('employmentCost')??0)*newCount+(read('additionalCost')||0);
-      const month={days,machineHours:read('machineHours')||0,jobs:jobs.map(job=>({...job,availableDay:read('availableDay')||0}))};
-      for(const [label,people,size,positions,extra] of [['Obecnie',crew,crewSize,read('stations'),0],['Wariant',crew.concat(additions),newCrewSize,read('newStations'),addedCost]]){
-        const box=section(output,label,true),result=calc.simulateCapacity({...month,workers:people,crewSize:size,stations:positions});
+      const month={days,machineHours:read('machineHours')||0,assemblyHours:read('assemblyHours')||0,
+        jobs:jobs.map(job=>({...job,availableDay:read('availableDay')||0}))};
+      const alternatives=[['Obecnie',crew,crewSize,read('stations'),read('assemblyTeams'),0],
+        ['Wariant',crew.concat(additions),newCrewSize,read('newStations'),read('newAssemblyTeams'),addedCost]];
+      for(const [label,people,size,positions,assemblyTeams,extra] of alternatives){
+        const box=section(output,label,true),result=calc.simulateCapacity({...month,workers:people,crewSize:size,stations:positions,assemblyTeams});
         line(box,'Roboty ukończone / w kolejce',result.finished+' / '+result.queued);
         line(box,'Warsztat / montaż',result.workshop.toFixed(1)+' osobogodz. / '+result.mounting.toFixed(1)+' h ekip');
         line(box,'Dni z równoległą pracą',result.daysWithOverlap);line(box,'Ograniczenie',result.bottleneck);
