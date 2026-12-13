@@ -67,11 +67,24 @@ module.exports=function testOwnerFinance(){
   assert.equal(f.calculate(store.read()).overhead,2322);
   assert.equal(store.read().rows[2].amountGrossBudget,'320');
   const near=(a,b)=>{assert.equal(typeof a,'number');assert.ok(Math.abs(a-b)<0.00001,a+' != '+b);};
+  vm.runInNewContext(fs.readFileSync('js/app/settings/company-profile-store.js','utf8'),{window});
+  const vehicles=window.FC.companyProfile;
+  const [van,car]=vehicles.defaultVehicles();
+  near(vehicles.vehicleBudget(car,{deduction:0},[]).gross,1.68);
+  near(vehicles.vehicleBudget(van,{deduction:0},[]).gross,1.375);
+  near(vehicles.vehicleBudget({...van,multiplier:2},{deduction:0},[]).upkeep,0.675);
+  assert.match(vehicles.vehicleBudget({...van,km:''},{deduction:0},[]).error,/przebieg/);
+  const periods=store.consumableMonths();
+  const amended={...van,maintenance:[{name:'Serwis',gross:1200,vat:23,months:[{period:periods[0],gross:0,vat:23}]}]};
+  near(vehicles.vehicleBudget(amended,{deduction:50},periods).gross,0.755);
+  const fleetProfile=vehicles.normalizeProfile({transport:{vehicles:[van,car],vehicleDefaults:{survey:'car',delivery:'van'}}});
+  near(vehicles.vehicleRate(fleetProfile,'survey',null,{deduction:0}).gross,1.68);
+  near(vehicles.vehicleRate(fleetProfile,'survey','van',{deduction:0}).gross,1.375);
   assert.equal(f.annualHours(2026),2008);
   assert.equal(f.annualHours(2025),1992);
   assert.equal(f.annualHours(2024),null);
   const annual={name:'Polisa',category:'Warsztat',active:true,amountNet:'2400',vatRate:0,billingPeriod:'yearly'};
-  const costs={rows:[annual,{...annual,allocation:'job'},{...annual,allocation:'payroll'}],finance:{
+  const costs={rows:[annual,{...annual,allocation:'job'},{...annual,allocation:'payroll'},{...annual,allocation:'vehicle'}],finance:{
     ...f.options(2026),overheadConfirmed:true,vat:'23',margin:'20',
     workers:[{name:'Monter',cost:'7000',fte:'100',absence:'208',productive:'80'}]
   }};
@@ -86,6 +99,11 @@ module.exports=function testOwnerFinance(){
     schedule:{status:'READY',workshop:{totalMinutes:1200},assembly:{totalMinutes:1440},helperHours:0},
     lines:{materials:[{name:'Blat',qty:1,purchaseGrossTotal:6150,total:7900}]}};
   const job=f.fromQuote(quote);assert.equal(job.purchases[0].plan,6150);
+  const fleet=f.fromQuote({...quote,lines:{...quote.lines,quoteRates:[{name:'Transport',qty:1,purchaseGrossTotal:123,purchaseEconomicTotal:115}]}});
+  fleet.planConfirmed=true;
+  assert.equal(f.result(fleet).other,115);
+  fleet.purchases[1].actual='123';
+  assert.equal(f.result(fleet,true).other,100);
   assert.equal(f.result(job).profit,null);
   job.planConfirmed=true;const plan=f.result(job);
   near(plan.revenue,20000);near(plan.materials,5000);near(plan.hours,68);near(plan.profit,10920);
@@ -191,5 +209,27 @@ module.exports=function testOwnerFinance(){
   near(performed.external,320);
   near(f.monthSummary([planWithCrew],month).profit,20000-100-320-18000);
   assert.ok(priced.profit!==performed.profit);
+  const inventory=store.equipmentItems({});
+  assert.equal(inventory.length,74);assert.ok(inventory.every(row=>!row.owned&&row.renewGross===''));
+  const saw={...inventory[0],owned:true,years:10,renewGross:44280,resaleGross:7380,serviceGross:1476};
+  near(store.equipmentAmounts(saw,{deduction:100},'2026-12').reserve,250);
+  near(store.equipmentAmounts(saw,{deduction:100},'2026-12').expense,350);
+  near(store.equipmentAmounts({...saw,months:[{period:'2026-12',gross:246,vat:23}]},{deduction:100},'2026-12').expense,450);
+  const withEquipment={...teamCosts,finance:{...teamCosts.finance,deduction:100},equipment:[saw]};
+  assert.equal(f.monthBudget(withEquipment,'2026-11').overhead,550);
+  assert.equal(f.monthBudget({...withEquipment,equipment:[{...saw,renewGross:''}]},'2026-11').overhead,'');
+  assert.equal(f.monthBudget({...withEquipment,equipment:[{...saw,owned:false}]},'2026-11').overhead,200);
+  const purchaseMonth=store.consumableMonths()[0];
+  const tape={...annual,amountGrossBudget:'1476',vatRate:23,month:purchaseMonth,billingPeriod:'once',rollup:'consumables',costType:'variable'};
+  const withTape={...teamCosts,finance:{...teamCosts.finance,deduction:100},rows:[annual,tape]};
+  near(f.calculate(withTape).overhead,300);
+  assert.equal(f.monthBudget(withTape,purchaseMonth).overhead,1400);
+  const person={hours:40,productivity:1,workshop:true,assembly:true};
+  const crew=[person,person],placed=[{workshop:8,assembly:4,net:2500,purchases:1000},{workshop:24,assembly:0,net:5000,purchases:2000}];
+  const base=f.simulateCapacity({workers:crew,jobs:placed,days:2,machineHours:8});
+  const parallel=f.simulateCapacity({workers:[...crew,{...person,assembly:false}],jobs:placed,days:2,machineHours:8,stations:2});
+  assert.equal(base.finished,1);assert.equal(parallel.finished,2);assert.equal(parallel.daysWithOverlap,1);
+  assert.equal(f.simulateCapacity({workers:[person],jobs:placed.slice(0,1),days:20}).revenue,0);
+  assert.equal(f.simulateCapacity({workers:crew,jobs:[],days:20}).revenue,0);
   console.log('Owner finance: calendar, capacity, gross rates, mixed VAT, incomplete inputs, frozen plan and actual dated crew days OK');
 };

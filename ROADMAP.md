@@ -10,6 +10,10 @@ Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozlic
 
 **Pakiet rabatów, kosztów dodatkowych i reguł.** F06 rozdziela okna, dodaje pozycje zakupu i świadome wykorzystanie istniejących danych. R06 obejmuje progi ułamkowe, a R07 przeliczenie kwoty na normę i zachowanie czasu bez opłaty. Konwersja istniejących pozycji kwotowych nadal wymaga ustalenia ich przeznaczenia. R09 obejmuje ręczny wybór normy dla rur, przepustów i kratek. E02 nalicza czyścik ze wspólnego rozkroju, wraz z materiałem użytym z zapasów. Punkt 39 wprowadza podział dostępnych funkcji oraz ich ikony. Pozostałe osobne kafelki pojawią się razem z odpowiadającymi im widokami.
 
+**Pakiet wyposażenia i materiałów eksploatacyjnych.** E01 korzysta z danych pakowania albo wymiarów elementów, E03–E04 obejmują historię zakupów drobnicy, E05 rezerwę na wymianę i serwis sprzętu. 38A porównuje warianty zatrudnienia przy ograniczeniach ekipy, stanowisk i popytu. Kolejka z aplikacji obejmuje przyjęte roboty z użytecznym rozliczeniem. Otwarte są powiązania zakupów wielomiesięcznych, modele dostaw z hurtowni i pozostałe osobne widoki z raportu.
+
+**Samochody i kursy.** F08 i 36 obejmują powiązanie kosztu kilometra z pomiarami, dostawą, montażem i wyborem auta w symulatorze. Niezależne przejazdy po płyty i akcesoria pozostają zakresem R08. Ustawienia firmy po okresach i rozliczenia rzeczywistych wydatków na transport są dalej powiązane z F09 i S01.
+
 > **Jak czytać:** `ROADMAP.md` przechowuje plan, zależności i decyzje przyszłe. **Aktualny stan wykonania, zaliczone CI/Pages, blokery i jeden następny ruch są wyłącznie w [CURRENT_STATE.md](CURRENT_STATE.md)**. Nie aktualizować obu plików równoległymi kopiami statusów. Starsze sekcje poniżej są historią planowania i nie anulują późniejszych wydań.
 
 ## Rozwój funkcjonalny — cyfrowy bliźniak mebla (decyzja właściciela 09.12.2026)

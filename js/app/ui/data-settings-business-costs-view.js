@@ -66,7 +66,7 @@
     row.costType ??= 'fixed'; row.allocation ??= 'firm';
     view.choices(grid,'Charakter kosztu',row,'costType',[['fixed','Stały'],['variable','Zmienny']],refresh);
     if(row.allocation==='job')grid.appendChild(h('p',{class:'muted',text:'Dawny koszt przy zleceniu. Można go pobrać w WYCENIE w oknie Koszty dodatkowe. Pozostaje poza kosztami wspólnymi.'}));
-    else view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['payroll','Uwzględniony w koszcie pracownika']],refresh);
+    else view.choices(grid,'Rozliczenie',row,'allocation',[['firm','Koszt wspólny'],['payroll','Uwzględniony w koszcie pracownika'],['vehicle','Uwzględniony w koszcie kilometra']],refresh);
     const deduction=view.field(grid,'Odliczenie VAT (%) · puste dziedziczy ustawienie firmy',row,'deductible',{max:100,change:refresh});
     const summary=h('p',{class:'finance-cost-totals'});
     function update(){
@@ -197,5 +197,141 @@
     draw();
   }
 
-  FC.dataSettingsBusinessCostsView = { render };
+  function renderEquipment(scroll){
+    const store=FC.businessCosts,view=FC.financeView;
+    const read=store.read(),baseline=JSON.stringify(read),rows=store.equipmentItems(read),ownedOnly={show:false};
+    const rateChoices=[['','Koszt wspólny'],...(FC.hourlyRatesSettings?.read()||[]).filter(row=>row.active!==false)
+      .map(row=>[row.rateKey||row.rateCode||row.rateType,row.name])];
+    function draw(){
+      const top=scroll.scrollTop,open=new Set([...scroll.querySelectorAll('details[open][data-equipment]')].map(el=>el.dataset.equipment));
+      scroll.innerHTML='';
+      const card=h('section',{class:'data-settings-card data-settings-costs-card','data-finance-accordions':'','data-accordion-group':''});
+      card.appendChild(h('h3',{text:'Maszyny i narzędzia'}));
+      card.appendChild(h('p',{class:'muted',text:'Rezerwa obejmuje przyszłą wymianę wyposażenia. Przenieś tutaj jego koszty serwisu z Kosztów firmy, aby były uwzględnione raz.'}));
+      const filter=view.check(card,'Pokaż tylko posiadane',ownedOnly,'show');filter?.addEventListener('change',draw);
+      const summary=h('p',{class:'finance-cost-totals'});card.appendChild(summary);
+      const outputs=[];
+      function refresh(){
+        const valid=rows.filter(row=>row.owned).map(row=>store.equipmentAmounts(row,read.finance));
+        const reserve=valid.reduce((sum,row)=>sum+(row?.reserve||0),0),service=valid.reduce((sum,row)=>sum+(row?.service||0),0);
+        summary.textContent='Miesięcznie · rezerwa '+view.money(reserve)+' · serwis '+view.money(service)+
+          ' · razem '+view.money(reserve+service)+(valid.includes(null)?' · uzupełnij dane posiadanego sprzętu':'');
+        for(const update of outputs)update();
+      }
+      for(const [group,title] of [['stationary','Sprzęt warsztatowy stacjonarny'],['portable','Elektronarzędzia i sprzęt ręczny']]){
+        const block=view.section(card,title,true);
+        for(const row of rows.filter(row=>row.group===group&&(!ownedOnly.show||row.owned))){
+          const item=view.section(block,row.name,open.has(row.id));
+          item.closest('details').dataset.equipment=row.id;
+          view.check(item,'Posiadam',row,'owned')?.addEventListener('change',draw);
+          if(!row.owned)continue;
+          view.field(item,'Nazwa',row,'name',{type:'text'});view.field(item,'Liczba sztuk',row,'count',{min:1,integer:true});
+          view.field(item,'Okres eksploatacji (lata)',row,'years',{min:0.01});
+          view.field(item,'Wymiana brutto za sztukę (zł)',row,'renewGross');
+          view.field(item,'Odsprzedaż brutto za sztukę (zł)',row,'resaleGross');
+          view.field(item,'VAT sprzętu (%)',row,'vat',{max:100});
+          view.field(item,'Odliczenie VAT (%) · puste dziedziczy firmę',row,'deduction',{max:100});
+          view.field(item,'Budżet roczny brutto na serwis całej pozycji (zł)',row,'serviceGross');
+          view.field(item,'VAT serwisu (%)',row,'serviceVat',{max:100});
+          view.choices(item,'Przypisz do stawki',row,'rateId',rateChoices,draw);
+          if(row.rateId)view.field(item,'Planowane rozliczane godziny tej stawki w miesiącu',row,'rateHours',{min:0.01});
+          const totals=h('p',{class:'finance-cost-totals'});item.appendChild(totals);
+          outputs.push(()=>{
+            const amounts=store.equipmentAmounts(row,read.finance);
+            totals.textContent=amounts?'Wymiana netto '+view.money(amounts.purchaseNet)+' · odsprzedaż netto '+view.money(amounts.resaleNet)+
+              ' · rezerwa '+view.money(amounts.reserve)+'/mies. · serwis '+view.money(amounts.service)+'/mies.':
+              'Uzupełnij cenę, liczbę sztuk, okres używania i poprawne dane VAT.';
+          });
+          const service=view.section(item,'Rzeczywisty serwis według miesięcy');
+          for(const month of row.months){
+            const form=h('div',{class:'data-settings-form-grid'});service.appendChild(form);
+            view.field(form,'Miesiąc',month,'period',{type:'month'});view.field(form,'Łączny koszt brutto (zł)',month,'gross');
+            view.field(form,'VAT (%)',month,'vat',{max:100});
+            view.button(form,'Usuń wiersz',()=>{row.months=row.months.filter(entry=>entry!==month);draw();});
+          }
+          view.button(service,'Dodaj miesiąc serwisu',()=>{row.months.push({period:'',gross:'',vat:row.serviceVat});draw();});
+        }
+        view.button(block,'Dodaj sprzęt',()=>{const row=store.newEquipment({group});row.owned=true;rows.push(row);draw();});
+      }
+      const actions=h('div',{class:'data-settings-actions'});card.appendChild(actions);
+      view.button(actions,'Anuluj zmiany',()=>renderEquipment(scroll));
+      const save=view.button(actions,'Zapisz',async()=>{
+        if(![...card.querySelectorAll('input')].every(input=>input.reportValidity?.()!==false))return;
+        if(rows.some(row=>row.owned&&(!row.name.trim()||new Set(row.months.map(entry=>entry.period)).size!==row.months.length||
+          row.months.some(entry=>!FC.companyFinance.isMonth(entry.period)||FC.companyFinance.value(entry.gross)===null)))){
+          dom.info?.('Sprawdź wyposażenie','Każdy wpis serwisu wymaga innego miesiąca i kwoty.');return;
+        }
+        save.disabled=true;
+        try{
+          const commit=()=>{
+            if(JSON.stringify(store.read())!==baseline)throw Error('Koszty zmieniły się podczas edycji. Otwórz ponownie aktualne dane.');
+            if(!store.write({...read,equipment:rows}))throw Error('Nie potwierdzono zapisu.');
+            return true;
+          };
+          if(!await (FC.applicationWrite?.globals?FC.applicationWrite.globals(commit):commit()))throw Error('Nie potwierdzono zapisu.');
+          renderEquipment(scroll);
+        }catch(error){dom.info?.('Nie zapisano wyposażenia',error.message);}
+        finally{save.disabled=false;}
+      });
+      card.addEventListener('input',refresh);refresh();scroll.appendChild(card);scroll.scrollTop=top;
+    }
+    draw();
+  }
+
+  function renderConsumables(scroll){
+    const store=FC.businessCosts,view=FC.financeView,read=store.read(),baseline=JSON.stringify(read);
+    const all=read.rows,category='Materiały eksploatacyjne',entry={name:'Taśmy i drobnica (zakup zbiorczy)'};
+    const names=[entry.name,'Taśma żółta','Taśma Washi Delicate','Taśma niebieska','Markery, ołówki i długopisy',
+      'Ściereczki, ręczniki i czyściwa','Rękawice i worki na odpady','Materiały ścierne i ostrza','Sprzątanie warsztatu','Własna pozycja'];
+    function draw(){
+      const top=scroll.scrollTop;scroll.innerHTML='';
+      const card=h('section',{class:'data-settings-card data-settings-costs-card','data-finance-accordions':'','data-accordion-group':''});
+      card.appendChild(h('h3',{text:category}));
+      card.appendChild(h('p',{class:'muted',text:'Taśmy i drobnica obciążają koszty wspólne. Jeśli wpisujesz zbiorczy dokument, uwzględnij zawarte w nim zakupy tylko w tym dokumencie. Folia i czyścik są w cenniku akcesoriów i trafiają bezpośrednio do wyceny.'}));
+      const total=h('p',{class:'finance-cost-totals'});card.appendChild(total);
+      const rows=all.filter(row=>row.rollup==='consumables');
+      const periods=store.consumableMonths();
+      function refresh(){
+        const amounts=rows.filter(row=>row.active&&periods.includes(row.month)).map(row=>store.costAmounts(row,read.finance));
+        const sum=amounts.reduce((value,item)=>value+(item?.expense||0),0);
+        total.textContent='Na podstawie zapisanych wydatków z 12 miesięcy · '+view.money(sum/12)+' na miesiąc.';
+      }
+      const add=h('div',{class:'data-settings-form-grid'});card.appendChild(add);
+      view.choices(add,'Rodzaj wydatku',entry,'name',names.map(name=>[name,name]));
+      view.button(add,'Dodaj zakup',()=>{
+        all.push({...store.createBlankRow(),category,name:entry.name==='Własna pozycja'?'Nowy materiał':entry.name,
+          month:periods[0],rollup:'consumables',billingPeriod:'once',costType:'variable'});draw();
+      });
+      for(const row of rows){
+        const panel=view.section(card,(row.month||'Miesiąc do uzupełnienia')+' · '+row.name);
+        view.field(panel,'Nazwa wydatku',row,'name',{type:'text'});
+        view.field(panel,'Miesiąc zakupu',row,'month',{type:'month'});
+        view.field(panel,'Kwota dokumentu brutto (zł)',row,'amountGrossBudget');
+        view.field(panel,'VAT zakupu (%)',row,'vatRate',{max:100});
+        view.field(panel,'Odliczenie VAT (%) · puste dziedziczy firmę',row,'deductible',{max:100});
+        view.check(panel,'Uwzględnij zakup',row,'active',refresh);
+      }
+      const actions=h('div',{class:'data-settings-actions'});card.appendChild(actions);
+      view.button(actions,'Anuluj zmiany',()=>renderConsumables(scroll));
+      const save=view.button(actions,'Zapisz',async()=>{
+        if(rows.some(row=>row.active&&(!row.name.trim()||!FC.companyFinance.isMonth(row.month)||!store.costAmounts(row,read.finance)))){
+          dom.info?.('Sprawdź zakupy','Uzupełnij nazwę, miesiąc, kwotę i poprawne dane VAT.');return;
+        }
+        save.disabled=true;
+        try{
+          const commit=()=>{
+            if(JSON.stringify(store.read())!==baseline)throw Error('Koszty zmieniły się podczas edycji. Otwórz ponownie aktualne dane.');
+            return Boolean(store.write(read));
+          };
+          if(!await (FC.applicationWrite?.globals?FC.applicationWrite.globals(commit):commit()))throw Error('Nie potwierdzono zapisu.');
+          renderConsumables(scroll);
+        }catch(error){dom.info?.('Nie zapisano zakupów',error.message);}
+        finally{save.disabled=false;}
+      });
+      card.addEventListener('input',refresh);refresh();scroll.appendChild(card);scroll.scrollTop=top;
+    }
+    draw();
+  }
+
+  FC.dataSettingsBusinessCostsView = { render,renderEquipment,renderConsumables };
 })();

@@ -2,6 +2,7 @@
   'use strict';
   const FC=root.FC=root.FC||{};
   const profileKey='fc_delivery_vehicle_profiles_v1';
+  const starterProfile={name:'Fiat Ducato L2H2 · katalog',vehicle:{d:3120,w:1870,h:1932,doorW:1562,doorH:1790,doorX:154,wheels:[]}};
   const intersects=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.d&&b.y<a.y+a.d;
   const interior=(a,b)=>intersects(a,b)&&a.z<b.z+b.h&&b.z<a.z+a.h;
   const contains=(o,x,y,w,d)=>x>=o.x&&y>=o.y&&x+w<=o.x+o.w&&y+d<=o.y+o.d;
@@ -52,46 +53,59 @@
     return {trips,unloaded};
   }
 
-  function open({selection,accept,refresh}={}){
+  function open({selection,accept,refresh,vehicleId}={}){
     const {node,field}=FC.drawingEditorControls;
     const content=node('div',{class:'panel-box-form'}),scroll=node('div',{class:'panel-box-form__scroll'}),settings=node('form',{class:'studio-grid'});
     const rows=node('div'),result=node('div',{role:'status'}),actions=node('div',{class:'panel-box-form__footer'});
     const dimensions=[['w','Szerokość wnętrza'],['d','Długość wnętrza'],['h','Wysokość wnętrza'],['doorW','Szerokość tylnych drzwi'],['doorH','Wysokość tylnych drzwi'],['doorX','Lewa krawędź drzwi od lewej ściany auta']];
     const sides=['lewe','prawe'],wheelFields=[['w','Wystaje od boku'],['d','Długość'],['h','Wysokość'],['y','Od tylnych drzwi']];
     const profilePanel=node('fieldset',{class:'studio-grid'}),profileSelect=node('select',{'aria-label':'Profil auta'});
+    const fleet=FC.companyProfile?.read?.()?.transport?.vehicles||[];
+    const costVehicle=node('select',{'aria-label':'Pojazd do kosztu w wycenie'});
+    costVehicle.append(node('option',{value:''},'Pojazd przypisany w zleceniu'));
+    for(const row of fleet)costVehicle.append(node('option',{value:row.id},row.name));
+    costVehicle.value=fleet.some(row=>row.id===vehicleId)?vehicleId:'';
     const profileName=node('input',{type:'text',maxlength:80,'aria-label':'Nazwa profilu auta',placeholder:'Nazwa profilu auta'});
     const profileStatus=node('p',{role:'status'}),storeProfile=node('button',{type:'button',class:'btn'},'Zapisz profil auta');
+    const measured=node('input',{type:'checkbox'}),verification=node('label',{},'Sprawdzono drzwi i oba nadkola w tym aucie');
+    verification.prepend(measured);verification.hidden=true;
     let profiles=FC.storage.getJSON(profileKey,[]);
     if(!Array.isArray(profiles))profiles=[];
     function showProfiles(name){
       profileSelect.replaceChildren(node('option',{value:''},'Wybierz zapisane auto'));
+      profileSelect.append(node('option',{value:'@ducato'},starterProfile.name));
       for(const profile of profiles)profileSelect.append(node('option',{value:profile.name},profile.name));
       profileSelect.value=name||'';
     }
     profileSelect.onchange=()=>{
-      const profile=profiles.find(row=>row.name===profileSelect.value);
+      const starter=profileSelect.value==='@ducato';
+      const profile=starter?starterProfile:profiles.find(row=>row.name===profileSelect.value);
+      measured.checked=false;verification.hidden=!starter;
       if(!profile){profileName.value='';return;}
       profileName.value=profile.name;
+      if(starter&&fleet.some(vehicle=>vehicle.id==='van'))costVehicle.value='van';
       for(const key of dimensions.map(([key])=>key))settings.elements.namedItem(key).value=profile.vehicle[key];
       for(const side of sides){
         const wheel=profile.vehicle.wheels.find(w=>w.side===side);
         for(const [key] of wheelFields)settings.elements.namedItem(side+key).value=wheel?.[key]||0;
       }
-      result.replaceChildren();profileStatus.textContent='';
+      result.replaceChildren();
+      profileStatus.textContent=starter?'Wymiary katalogowe. Między nadkolami 1422 mm. Przed zastosowaniem sprawdź położenie drzwi oraz wymiary obu nadkoli.':'';
     };
     storeProfile.onclick=()=>{
       profileStatus.textContent='';
       try{
         const name=profileName.value.trim(),vehicle=readVehicle();
         if(!name)throw Error('Nadaj nazwę profilowi auta.');
+        if(!verification.hidden&&!measured.checked)throw Error('Sprawdź drzwi i nadkola przed zapisaniem profilu.');
         validateVehicle(vehicle);
         const saved=[...profiles.filter(item=>item.name!==name),{name,vehicle}];
         if(saved.length>30)throw Error('Maksymalnie 30 profili auta. Wybierz nazwę profilu do aktualizacji.');
         if(!FC.storage.setJSON(profileKey,saved))throw Error('Nie udało się zapisać profilu na tym urządzeniu.');
-        profiles=saved;showProfiles(name);profileStatus.textContent='Profil zapisany na tym urządzeniu.';
+        profiles=saved;showProfiles(name);verification.hidden=true;profileStatus.textContent='Profil zapisany na tym urządzeniu.';
       }catch(error){profileStatus.textContent=error.message;}
     };
-    profilePanel.append(node('legend',{},'Profile auta'),profileSelect,profileName,storeProfile,profileStatus);
+    profilePanel.append(node('legend',{},'Profile auta'),profileSelect,profileName,storeProfile,costVehicle,profileStatus,verification);
     showProfiles();
     for(const [key,label] of dimensions)field(settings,label,key,key==='doorX'?0:'',key==='doorX'?0:1);
     for(const side of sides){
@@ -118,8 +132,9 @@
       const quantity=node('label',{},'Liczba sztuk lub paczek');quantity.append(qty);
       const rotate=node('input',{type:'checkbox',name:'rotate'}),rotation=node('label',{},'Można obrócić na podłodze o 90°');rotation.append(rotate);
       const stack=node('input',{type:'checkbox',name:'stack'}),stacking=node('label',{},'Można piętrować');stacking.append(stack);
+      const wrap=node('input',{type:'checkbox',name:'wrap'}),wrapping=node('label',{},'Pakowana w folię');wrap.checked=true;wrapping.append(wrap);
       const remove=node('button',{type:'button',class:'btn'},'Usuń');remove.onclick=()=>row.remove();
-      row.append(quantity,rotation,stacking,remove);rows.append(row);invalidateResult();
+      row.append(quantity,rotation,stacking,wrapping,remove);rows.append(row);invalidateResult();
     };
     const fromProject=node('button',{type:'button',class:'btn'},'Dodaj złożone korpusy z wyceny');
     fromProject.onclick=()=>{
@@ -148,20 +163,22 @@
           result.append(group);
         }
         if(output.unloaded.length)result.append(node('h3',{},'Sztuki bez przydziału'),...output.unloaded.map(x=>node('p',{},`${x.label} · ${x.reason}`)));
-        else if(accept){
+        else if(accept&&(verification.hidden||measured.checked)){
           const validRevision=revision;
-          const commit=node('button',{type:'button',class:'btn btn-success'},'Zastosuj kursy w wycenie');
+          const commit=node('button',{type:'button',class:'btn btn-success'},'Zastosuj kursy i paczki w wycenie');
           const notice=node('p',{role:'status'});
           commit.onclick=async()=>{
             if(pending||revision!==validRevision)return;
             pending=true;commit.disabled=simulate.disabled=true;
             try{
-              if(!await accept(output.trips.length))throw Error();
+              if(!await accept(output.trips.length,units.filter(row=>row.wrap).map(({w,d,h,qty})=>({w,d,h,qty})),costVehicle.value))throw Error();
               pending=false;FC.panelBox.close();refresh?.();
             }catch(_){notice.textContent='Nie potwierdzono zapisu. Sprawdź bieżący zakres wyceny.';}
             finally{pending=false;commit.disabled=simulate.disabled=false;}
           };
           result.append(commit,notice);
+        }else if(accept){
+          result.append(node('p',{},'Potwierdź drzwi i nadkola, aby przenieść wynik do wyceny.'));
         }
       }catch(error){result.textContent=error.message;}
     };

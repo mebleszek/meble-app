@@ -4,7 +4,7 @@
   const moduleUrl=path=>new URL('js/app/'+path,document.baseURI).href;
   const sources={
     survey:()=>import(moduleUrl('ui/drawing-survey.js?v=20261211_projektant_kuchni_v1')).then(()=>FC.drawingSurvey),
-    load:()=>import(moduleUrl('investor/delivery-simulator.js?v=20261213_wspolny_rozrys_v1')).then(()=>FC.deliverySimulator),
+    load:()=>import(moduleUrl('investor/delivery-simulator.js?v=transport_wyposazenie')).then(()=>FC.deliverySimulator),
     layouts:()=>import(moduleUrl('ui/drawing-layout-suggestions.js?v=20261211_projektant_kuchni_v1')).then(()=>FC.drawingLayoutSuggestions),
     motion:()=>import(moduleUrl('ui/drawing-3d-motion.js?v=20261211_projektant_kuchni_v1')).then(()=>FC.drawing3dMotion),
     ar:()=>import(moduleUrl('ui/drawing-3d-ar.js?v=20261211_wnetrza_ar_v1')).then(()=>FC.drawingRoomAr),

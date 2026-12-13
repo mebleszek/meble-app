@@ -40,8 +40,10 @@
   function valid(data){
     const rows=(list,check)=>Array.isArray(list) && list.length<=200 && list.every(check)
       && new Set(list.map(item=>item.id)).size===list.length;
-    return data && Object.keys(data).every(key=>['visits','payments','cutting','expenses'].includes(key))
+    return data && Object.keys(data).every(key=>['visits','payments','cutting','expenses','vehicles'].includes(key))
       && rows(data.visits,visit) && rows(data.payments,payment) && (!Object.hasOwn(data,'expenses')||rows(data.expenses,expense))
+      && (!Object.hasOwn(data,'vehicles')||data.vehicles&&Object.keys(data.vehicles).every(key=>['delivery','survey'].includes(key)&&
+        (data.vehicles[key]===''||validId(data.vehicles[key]))))
       && data.cutting && typeof data.cutting==='object' && !Array.isArray(data.cutting)
       && Object.keys(data.cutting).length<=200
       && Object.entries(data.cutting).every(([id,mode])=>validId(id) && ['own','supplier'].includes(mode));

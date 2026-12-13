@@ -76,7 +76,7 @@
     body.appendChild(footer);
 
     function renderFooter(){ backBtn.style.display = view === 'menu' ? 'none' : ''; footer.style.display = view === 'menu' ? 'none' : ''; }
-    function setView(next){ view = (next === 'backup' || next === 'defaults' || next === 'cabinetAppearance' || next === 'workSources' || next === 'company' || next === 'businessCosts' || next === 'hourlyRates' || next === 'security' && FC.projectTakeoverPin) ? next : 'menu'; render(); }
+    function setView(next){ view = (['backup','defaults','cabinetAppearance','workSources','company','businessCosts','hourlyRates','equipment','consumables','growth','vehicles'].includes(next)||next==='security'&&FC.projectTakeoverPin) ? next : 'menu'; render(); }
     function render(){
       const version = ++renderVersion;
       disposeView?.();
@@ -88,7 +88,11 @@
       else if(view === 'cabinetAppearance') disposeView = FC.dataSettingsCabinetAppearanceView.render(scroll);
       else if(view === 'workSources' && FC.dataSettingsWorkSourcesView) FC.dataSettingsWorkSourcesView.render(scroll);
       else if(view === 'company' && FC.dataSettingsCompanyView) FC.dataSettingsCompanyView.render(scroll);
+      else if(view === 'vehicles') FC.dataSettingsCompanyView.renderVehicles(scroll);
       else if(view === 'businessCosts' && FC.dataSettingsBusinessCostsView) FC.dataSettingsBusinessCostsView.render(scroll,()=>setView('hourlyRates'));
+      else if(view === 'equipment') FC.dataSettingsBusinessCostsView.renderEquipment(scroll);
+      else if(view === 'consumables') FC.dataSettingsBusinessCostsView.renderConsumables(scroll);
+      else if(view === 'growth') FC.financeView.renderCapacity(scroll);
       else if(view === 'hourlyRates' && FC.dataSettingsHourlyRatesView) FC.dataSettingsHourlyRatesView.render(scroll);
       else FC.dataSettingsMenuView.render(scroll, setView);
     }

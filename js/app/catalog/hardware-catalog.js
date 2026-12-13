@@ -23,6 +23,7 @@
     { id:'meble_pl', name:'Meble.pl', defaultDiscountPercent:0, active:true },
     { id:'castorama', name:'Castorama', defaultDiscountPercent:0, active:true },
     { id:'sas', name:'SAS', defaultDiscountPercent:0, active:true },
+    { id:'dominopack', name:'Dominopack', defaultDiscountPercent:0, active:true },
     { id:'invoice', name:'Faktura / zakup ręczny', defaultDiscountPercent:0, active:true },
     { id:'local', name:'Hurtownia lokalna', defaultDiscountPercent:0, active:true },
   ];

@@ -44,6 +44,35 @@
     meta:{ updatedAt:'' }
   });
 
+  const EQUIPMENT={stationary:[
+    ['Piła formatowa',15],['Piła panelowa',15],['Piła pionowa',15],['Okleiniarka automatyczna',12],['Centrum obróbcze CNC',10],
+    ['Wiertarka wielowrzecionowa',15],['Wiertarka stołowa',15],['Frezarka dolnowrzecionowa',15],['Wyrówniarka',15],['Grubościówka',15],
+    ['Pilarka taśmowa',15],['Szlifierka szerokotaśmowa',12],['Szlifierka krawędziowa',12],['Tokarka do drewna',15],['Prasa do klejenia',15],
+    ['Prasa próżniowa',10],['Ostrzarka',10],['Sprężarka',10],['Odciąg trocin',12],['Instalacja odciągowa',20],
+    ['Oczyszczacz powietrza',8],['Stół montażowy',15],['Stół podnośnikowy',15],['Wózek do transportu płyt',15],['Wózek paletowy',10],
+    ['Regały magazynowe',20],['Ściski warsztatowe – zestaw',10],['Komputer stacjonarny',6],['Monitor',8],['Drukarka',5],
+  ],portable:[
+    ['Wkrętarka',5],['Zakrętarka udarowa',5],['Wiertarka',7],['Młotowiertarka',7],['Zagłębiarka',7],['Pilarka tarczowa',7],
+    ['Ukośnica',8],['Wyrzynarka',6],['Multitool oscylacyjny',5],['Frezarka górnowrzecionowa',7],['Frezarka krawędziowa',7],['Lamelownica',8],
+    ['Frezarka typu Domino',8],['Okleiniarka ręczna',7],['Strug elektryczny',7],['Szlifierka mimośrodowa',5],['Szlifierka taśmowa',6],
+    ['Szlifierka kątowa',5],['Opalarka',5],['Gwoździarka',7],['Zszywacz elektryczny',7],['Pistolet do kleju',5],
+    ['Pistolet do silikonu',5],['Odkurzacz przemysłowy',7],['Odkurzacz akumulatorowy',5],['Akumulatory',3],['Ładowarki',8],
+    ['Laser krzyżowy',5],['Dalmierz laserowy',5],['Detektor przewodów',5],['Wilgotnościomierz',5],['Poziomice',8],['Szyny prowadzące',10],
+    ['Szablony wiertarskie',10],['Przyssawki montażowe',5],['Podnośnik do szafek',10],['Narzędzia ręczne – zestaw',10],
+    ['Ściski montażowe – zestaw',8],['Walizki i organizery',8],['Przedłużacze',5],['Oświetlenie montażowe',5],['Drabiny i podesty',10],['Laptop',5],['Tablet',5],
+  ]};
+  function newEquipment({id=uid(),group='portable',name='Nowe narzędzie',years=5}={}){
+    return {id,group,name,years,owned:false,count:1,renewGross:'',resaleGross:'',vat:23,deduction:'',rateId:'',rateHours:'',serviceGross:'',serviceVat:23,months:[]};
+  }
+  function equipmentItems(costs){
+    const saved=new Map((costs.equipment||[]).map(row=>[row.id,row]));
+    const defaults=Object.entries(EQUIPMENT).flatMap(([group,rows])=>rows.map(([name,years],i)=>{
+      const id=`equipment-${group}-${i+1}`,row=saved.get(id)||newEquipment({id,group,name,years});
+      saved.delete(id);return row;
+    }));
+    return defaults.concat([...saved.values()]);
+  }
+
   function text(value){ return String(value == null ? '' : value).trim(); }
   function number(value, fallback){
     const n = Number(String(value == null ? '' : value).replace(',', '.'));
@@ -68,6 +97,7 @@
       ...(src.deductible!==undefined?{deductible:src.deductible}:{}),
       ...(src.allocation?{allocation:src.allocation}:{}),
       ...(src.costType?{costType:src.costType}:{}),
+      ...(src.rollup==='consumables'?{rollup:'consumables'}:{}),
       paymentDay:text(src.paymentDay),
       note:text(src.note),
       active:src.active !== false
@@ -81,6 +111,7 @@
       rows:rows.map(normalizeRow),
       ...(src.finance?{finance:deepClone(src.finance)}:{}),
       ...(src.jobs?{jobs:deepClone(src.jobs)}:{}),
+      ...(Array.isArray(src.equipment)?{equipment:deepClone(src.equipment)}:{}),
       meta:{ updatedAt:text(src.meta && src.meta.updatedAt) }
     };
   }
@@ -141,10 +172,39 @@
     return {gross,net,tax,deductible,expense:gross-deductible,unconfigured:vat>0&&amount>0&&policy===null};
   }
 
+  function consumableMonths(period){
+    if(period)return [period];
+    const now=new Date();
+    return Array.from({length:12},(_,i)=>{
+      const month=new Date(now.getFullYear(),now.getMonth()-i,1,12);
+      return month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0');
+    });
+  }
+
+  function equipmentAmounts(row,finance,period){
+    const moneyFor=(amount,vat)=>costAmounts({amountGrossBudget:amount,vatRate:vat,deductible:row.deduction},finance);
+    const renew=moneyFor(row.renewGross,row.vat),resale=moneyFor(row.resaleGross===''?0:row.resaleGross,row.vat);
+    const annual=moneyFor(row.serviceGross===''?0:row.serviceGross,row.serviceVat);
+    const units=Number(row.count),lifetime=Number(row.years)*12;
+    if(!renew||!resale||!annual||!Number.isInteger(units)||units<=0||!Number.isFinite(lifetime)||lifetime<=0||resale.gross>renew.gross)return null;
+    const reserve=(renew.expense-resale.expense)*units/lifetime;
+    const baseline={gross:annual.gross/12,deductible:annual.deductible/12,expense:annual.expense/12,unconfigured:annual.unconfigured};
+    const records=new Map((row.months||[]).map(entry=>[entry.period,entry]));
+    function at(month){const entry=records.get(month);return entry?moneyFor(entry.gross,entry.vat):baseline;}
+    const past=consumableMonths(period);
+    const entries=past.map(at);
+    if(entries.some(entry=>!entry))return null;
+    const avg=field=>entries.reduce((sum,entry)=>sum+entry[field],0)/entries.length;
+    const gross=(renew.gross-resale.gross)*units/lifetime+avg('gross');
+    const deductible=(renew.deductible-resale.deductible)*units/lifetime+avg('deductible');
+    return {reserve,service:avg('expense'),expense:reserve+avg('expense'),gross,deductible,
+      unconfigured:renew.unconfigured||resale.unconfigured||entries.some(entry=>entry.unconfigured),purchaseNet:renew.net,resaleNet:resale.net};
+  }
+
   function monthlyTotals(input){
     const data = normalizeCosts(input || read());
     return data.rows.reduce((acc, row)=>{
-      if(!row.active || ['job','payroll'].includes(row.allocation)||row.billingPeriod==='once') return acc;
+      if(!row.active || ['job','payroll','vehicle'].includes(row.allocation)||row.billingPeriod==='once') return acc;
       const months = {monthly:1,quarterly:3,halfYear:6,yearly:12}[row.billingPeriod];
       const amounts=costAmounts(row,data.finance);
       if(!amounts)return acc;
@@ -174,7 +234,7 @@
     write,
     reset,
     createBlankRow,
-    monthlyTotals,costAmounts,
+    monthlyTotals,costAmounts,newEquipment,equipmentItems,equipmentAmounts,consumableMonths,
     buildSummary,
     formatMoney
   };

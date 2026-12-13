@@ -56,6 +56,7 @@
       unitPrice: Math.max(0, num(row.unitPrice, 0)),
       total: Math.max(0, num(row.total, 0)),
       ...(Number.isFinite(row.purchaseGrossTotal)?{purchaseGrossTotal:row.purchaseGrossTotal}:{}),
+      ...(Number.isFinite(row.purchaseEconomicTotal)?{purchaseEconomicTotal:row.purchaseEconomicTotal}:{}),
       ...(Number.isFinite(row.purchaseVat)?{purchaseVat:row.purchaseVat}:{}),
       priceUnit: String(row.priceUnit || '').trim(),
       pricingMode: String(row.pricingMode || '').trim(),

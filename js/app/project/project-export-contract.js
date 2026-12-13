@@ -54,6 +54,7 @@
       payments:array(shape({id:ident,amount:positive,settled:boolean})),
       cutting:dict(oneOf(['own','supplier'])),
       expenses:array(shape({id:ident,name:text,gross:amountUpTo(1e8),vat:amountUpTo(100),markup:amountUpTo(10000),settled:boolean},['id','name','gross','vat','markup','settled'])),
+      vehicles:shape(fields('delivery survey',text)),
     },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
   const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});

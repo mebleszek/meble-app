@@ -208,6 +208,8 @@
         r.total*=factor;r.hours=n(r.hours)*factor;r.baseHours=n(r.baseHours)*factor;
         if(!travelTime){r.startPrice=n(r.startPrice)*trips;r.includedQty=n(r.includedQty)*trips;r.billableQty=n(r.billableQty)*trips;}
         r.qty=n(r.qty)*factor;r.quantity=n(r.quantity)*factor;r.quantitySourceValue=n(r.quantitySourceValue)*factor;
+        if(Number.isFinite(r.purchaseGrossTotal))r.purchaseGrossTotal*=trips;
+        if(Number.isFinite(r.purchaseEconomicTotal))r.purchaseEconomicTotal*=trips;
         r.trips=trips;r.note=(r.note||'')+' • wyjazdy: '+trips+(r.sourceRole==='transport-travel-time'?' • tam i z powrotem':'');
         r.calculation='Cena = '+r.total+' zł; wyjazdy: '+trips;
       }
@@ -219,11 +221,12 @@
   }
   function collect(selectedRooms,helperHours=0,services=FC.quoteOfferStore?.getCurrentDraft?.()?.services){
     const core=FC.wycenaCoreLabor,offer=FC.wycenaCoreOffer;
-    const collections={labor:core.collectCabinetLabor(selectedRooms),project:core.collectProjectPreparationLines(selectedRooms),carrying:core.collectCarryingLines(selectedRooms),agdServices:FC.wycenaCoreLines?.collectBuiltInAppliances?.(selectedRooms)||[],quoteRates:offer.collectQuoteRateLines()};
-    const catalog=FC.catalogSelectors.getQuoteRates();
-    const transport=FC.investorTransport?.getCurrentTransportContext?.();
     const draft=FC.quoteOfferStore?.getCurrentDraft?.();
     const materialScope=draft?.selection?.materialScope;
+    const vehicle=FC.quoteOfferStore?.deliveryVehicle?.(draft,{selectedRooms,materialScope});
+    const transport=FC.investorTransport?.getCurrentTransportContext?.(vehicle);
+    const collections={labor:core.collectCabinetLabor(selectedRooms),project:core.collectProjectPreparationLines(selectedRooms),carrying:core.collectCarryingLines(selectedRooms),agdServices:FC.wycenaCoreLines?.collectBuiltInAppliances?.(selectedRooms)||[],quoteRates:offer.collectQuoteRateLines(transport)};
+    const catalog=FC.catalogSelectors.getQuoteRates();
     const deliveryTrips=FC.quoteOfferStore?.deliveryTrips?.(draft,{selectedRooms,materialScope});
     const extra=FC.realizationQuote?.collectForActivities({selectedRooms,materialScope,catalog,transport,services});
     if(extra)collections.quoteRates.push(...extra.work);

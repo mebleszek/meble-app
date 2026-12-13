@@ -1,5 +1,19 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 13.12.2026 — samochody, koszty przejazdów i załadunek
+
+W trybiku, w „Samochody i transport”, można prowadzić profile pojazdów i wskazać domyślne auto do pomiaru oraz dostawy. Przykładowe koszty dostawczego i osobowego to budżety z raportu. Wybór pozostaje świadomy, aby zachować dotychczasowe ustawienia. Koszty utrzymania dzielone są przez roczny przebieg, a mnożnik obejmuje wyłącznie paliwo. Kwoty udokumentowane zastępują budżet danego miesiąca. Istniejący koszt auta można oznaczyć jako ujęty w kilometrówce, aby wyłączyć go z kosztów wspólnych.
+
+W WYCENIE wybór pojazdu można zmienić w kosztach dodatkowych i przy zastosowaniu kursów z symulatora. Symulator oferuje katalogowe wymiary Fiat Ducato L2H2 i prosi o sprawdzenie otworu i nadkoli przed przeniesieniem takiego wyniku. Pomiary oraz dostawy zapisują zakup brutto i koszt po VAT osobno od ceny dla klienta. Analiza korzysta z zapisanego kosztu albo z rzeczywistych dokumentów w rozliczeniu.
+
+## 13.12.2026 — maszyny, materiały eksploatacyjne, folia i symulacja zespołu
+
+Maszyny i narzędzia zawierają 74 pozycje fabryczne i własne wpisy. Miesięczna rezerwa wynika z kosztu wymiany, odsprzedaży i okresu eksploatacji. Serwis można rozliczyć z budżetu lub z udokumentowanych miesięcy. Brak danych posiadanego sprzętu jest widoczny jako niepełny koszt. Można wskazać stawkę i jej planowane godziny, aby uwzględnić sprzęt w sugestii tej stawki.
+
+Materiały eksploatacyjne liczą zapisane zakupy taśm i drobnicy do kosztów wspólnych ze średnią dwunastomiesięczną. Folia stretch trafia bezpośrednio do wyceny. Można przekazać wymiary zapakowanych sztuk i osobnych paczek z symulatora załadunku. Bez danych z symulatora rozpoczyna od szacunku z wymiarów elementów.
+
+Symulator rozwoju firmy porównuje istniejącą ekipę z wybranym zatrudnieniem, wydajnością, stanowiskami i kolejką. Model pozwala wykonywać warsztat i montaż równolegle przy dostępnych osobach. Wynik opiera się na przyjętych robotach z rozliczeniem lub jawnie wpisanych zamówieniach próbnych. Symulacja nie zapisuje zmian w danych firmy ani w projektach.
+
 ## 13.12.2026 — dodatkowe zakupy, progi i robocizna według czasu
 
 W Ustawieniach nowej oferty osobne okna otwierają Rabaty i Koszty dodatkowe. Koszty dodatkowe obejmują pomiary, rozrachunki pomiarów i własne pozycje zakupu. Użytkownik podaje cenę zakupu brutto, VAT i narzut. Oferta zapisuje cenę dla klienta, a wynik roboty otrzymuje osobno wydatek zakupu i jego VAT. Zachowane starsze pozycje „Osobno przy zleceniu” można wykorzystać jako podstawę kosztu w nowej wycenie przez świadome zapisanie. Są nadal wyłączone z kosztów wspólnych.

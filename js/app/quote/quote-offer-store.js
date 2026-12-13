@@ -135,6 +135,12 @@
     const value=draft?.delivery;
     return value&&validDelivery(value)&&value.scope===deliveryScope(selection)?value.count:null;
   }
+  function deliveryPackages(draft,selection){
+    return deliveryTrips(draft,selection)!==null?draft.delivery?.wrapped:null;
+  }
+  function deliveryVehicle(draft,selection){
+    return deliveryTrips(draft,selection)!==null?draft.delivery?.vehicleId:undefined;
+  }
   function normalizeDraft(draft, scope){
     const src = draft && typeof draft === 'object' ? draft : {};
     const srcMeta = src.meta && typeof src.meta === 'object' ? src.meta : {};
@@ -274,8 +280,9 @@
   function saveSettings(scope, patch){
     return commitSettings(scope,()=>patchDraft(patch,scope));
   }
-  function saveDelivery(draft,count,source){
-    const scope=deliveryScope(draft.selection),delivery=count===null?null:{count,source,scope};
+  function saveDelivery(draft,count,source,wrapped,vehicleId=deliveryVehicle(draft,draft.selection)){
+    const scope=deliveryScope(draft.selection),packages=wrapped??deliveryPackages(draft,draft.selection);
+    const delivery=count===null?null:{count,source,scope,...(Array.isArray(packages)?{wrapped:packages}: {}),...(vehicleId?{vehicleId}:{})};
     if(!validDelivery(delivery))return false;
     return commitSettings(draft,()=>{
       const current=getDraft();
@@ -307,7 +314,7 @@
 
   FC.quoteOfferStore = {
     DRAFT_KEY,
-    normalizeDraft,deliveryScope,deliveryTrips,validDelivery,saveDelivery,
+    normalizeDraft,deliveryScope,deliveryTrips,deliveryPackages,deliveryVehicle,validDelivery,saveDelivery,
     normalizeSelection,
     defaultVersionName,
     normalizeCommercial,

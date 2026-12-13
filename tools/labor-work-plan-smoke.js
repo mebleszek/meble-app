@@ -127,10 +127,13 @@ test('shared delivery/carrying/assembly trip is never multiplied by rooms or num
 test('confirmed furniture trips share installation travel and still apply to delivery alone',()=>{
  const r=setup();
  for(const [hours,deliveryTrips,days,trips,extra] of [[15,2,3,3,0],[1,2,1,2,60],[0,3,0,3,180]]){
-  const c=r.collections();c.labor=[{hours,rateType:'assembly'}];c.quoteRates=[{sourceType:'transport',sourceRole:'transport-travel-time',hours:0.5,total:125}];
+  const c=r.collections();c.labor=[{hours,rateType:'assembly'}];c.quoteRates=[{sourceType:'transport',sourceRole:'transport-travel-time',hours:0.5,total:125},
+   {sourceType:'transport',sourceRole:'transport-distance',qty:40,total:60,purchaseGrossTotal:55,purchaseEconomicTotal:51}];
   const {schedule}=r.run(c,['A'],{deliveryTrips});
   assert.equal(schedule.assembly.days,days);assert.equal(schedule.trips,trips);near(schedule.extraTravelMinutes,extra);
   near(c.quoteRates.find(row=>row.sourceRole==='transport-travel-time').total,trips*250);
+  const vehicle=c.quoteRates.find(row=>row.sourceRole==='transport-distance');
+  near(vehicle.total,trips*60);near(vehicle.purchaseGrossTotal,trips*55);near(vehicle.purchaseEconomicTotal,trips*51);
  }
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,transport:null}).schedule.status,'BLOCKED');
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
@@ -261,6 +264,15 @@ test('cleaner uses production sheets, including stock and half formats, with HDF
  const cleaner=out.bought.find(row=>row.key===item.id);
  near(cleaner.qty,2.48);near(cleaner.total,74.4);near(cleaner.purchaseGrossTotal,62);
  assert.throws(()=>f.realizationQuote.cleanerUnits([{realization:{hdf:false,productionAreaM2:null}}],[item]),{code:'LCM_CLEANER_BASIS_INCOMPLETE'});
+});
+test('stretch film uses actual parcel dimensions and never weighs furniture',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ const item={technicalParams:Object.fromEntries(Object.entries({film_width_cm:50,film_microns:23,film_gross_kg:2.25,film_core_kg:0.25,film_overlap_cm:10,film_extra_turns:1}).map(([key,from])=>[key,{from}]))};
+ const packages=[{w:600,d:560,h:720,qty:1}];
+ const estimate=f.realizationQuote.filmConsumption(packages,item);
+ near(estimate.length,6.96);assert.equal(Number(estimate.roll.toFixed(2)),189.04);
+ item.technicalParams.film_overlap_cm.from=50;
+ assert.throws(()=>f.realizationQuote.filmConsumption(packages,item),{code:'FILM_PARAMETERS_INVALID'});
 });
 test('own cutting bills material to the next 0.1 m²; supplier counts each half-sheet for the cutting fee',()=>{
  const r=setup(),f=r.FC;

@@ -47,7 +47,9 @@
     const api = techApi();
     const cat = category || readString('hardwareCategory') || 'Inne';
     return api && typeof api.fieldsForCategory === 'function'
-      ? api.fieldsForCategory(getTechnicalDefinitions(), cat).filter(field=>!field.key.startsWith('cleaner_')||currentEditingId()==='hw_realization_cleaner') : [];
+      ? api.fieldsForCategory(getTechnicalDefinitions(), cat).filter(field=>
+        (!field.key.startsWith('cleaner_')||currentEditingId()==='hw_realization_cleaner')&&
+        (!field.key.startsWith('film_')||currentEditingId()==='hw_realization_film')) : [];
   }
   function h(tag, attrs, children){
     const el = document.createElement(tag);

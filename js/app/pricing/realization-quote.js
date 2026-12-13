@@ -12,7 +12,7 @@
     const key=id==='hob_mount'?id:'realization_'+id;
     const def=defs.get(key);
     if(!def || def.active===false) return null;
-    const result=FC.laborCatalog.calculateDefinition(def,{quantity,hourlyRates:rates});
+    const result=FC.laborCatalog.calculateDefinition(def,{quantity,hourlyRates:rates,vehiclePricePerKm:extra.vehiclePricePerKm});
     const source=names()[def.quantitySource];
     return {...def,...extra,key,qty:quantity,quantity,unit:source?.unit||'szt.',laborDefinitionId:key,
       ...(Number.isFinite(def.supplierCutPurchaseGross)?{purchaseGrossTotal:round(quantity*def.supplierCutPurchaseGross),
@@ -219,6 +219,31 @@
     return area/(2.8*2.07)*usage/capacity;
   }
 
+  function filmConsumption(packages,item){
+    const read=key=>{const value=item.technicalParams?.['film_'+key]?.from;return value===''||value==null?NaN:Number(value);};
+    const width=read('width_cm')/100,microns=read('microns'),gross=read('gross_kg'),core=read('core_kg'),overlap=read('overlap_cm')/100,extra=read('extra_turns');
+    if(![width,microns,gross,core,overlap,extra].every(Number.isFinite)||width<=0||microns<=0||core<0||gross<=core||overlap<0||overlap>=width||!Number.isInteger(extra)||extra<0){
+      throw Object.assign(Error('Sprawdź szerokość, zakładkę, masę rolki i gilzy oraz liczbę owinięć w cenniku akcesoriów.'),
+        {code:'FILM_PARAMETERS_INVALID',quoteValidation:true,title:'Niepełne dane o folii stretch'});
+    }
+    const roll=(gross-core)/(width*microns*0.00092);
+    const length=packages.reduce((sum,row)=>{
+      const turns=1+Math.ceil(Math.max(0,metre(row.h)-width)/(width-overlap)-1e-9)+extra;
+      return sum+row.qty*2*metre(row.w+row.d)*turns;
+    },0);
+    return {roll,length,units:length/roll};
+  }
+
+  function estimatedPackages(roomId,cabinet,room,materialScope){
+    const rows=cabinetParts(roomId,cabinet,room);
+    const isFront=row=>row.isFront===true||row.studioPartKind==='front'||(row.partRoleIds||[]).some(id=>id.startsWith('front.'));
+    if(materialScope?.includeCorpus===false){
+      return rows.filter(row=>isFront(row)&&row.a>0&&row.b>0).map(row=>({w:row.a*10,d:row.b*10,h:row.thicknessMm||18,qty:row.qty||1}));
+    }
+    return rows.some(row=>!isFront(row))&&cabinet.width>0&&cabinet.depth>0&&cabinet.height>0?
+      [{w:cabinet.width*10,d:cabinet.depth*10,h:cabinet.height*10,qty:1}]:[];
+  }
+
   function gasReplacesCabinet(room,cabinet){
     const drawing=room?.drawing2d;
     const placement=drawing?.placements?.find(row=>row.cabinetId===cabinet.id);
@@ -232,8 +257,10 @@
     }));
   }
 
-  function collect({selectedRooms,project,materialScope,materialLines=[],accessoryLines=[],accessoryCatalog,settings,services,transport,stock,toolsDaily}){
+  function collect({selectedRooms,project,materialScope,materialLines=[],accessoryLines=[],accessoryCatalog,settings,services,transport,stock,toolsDaily,packaging}){
     const totals={},accessories={};
+    const packs=[],catalog=accessoryCatalog||FC.catalogSelectors?.getAccessories?.();
+    const film=catalog?.find(row=>row.id==='hw_realization_film'&&row.active!==false&&!['inactive','archived'].includes(row.status));
     if(settings)Object.assign(totals,FC.realizationSettings.surveyFacts(settings));
     let rooms=0,hasSiteWork=false;
     for(const roomId of selectedRooms){
@@ -266,6 +293,7 @@
         addFacts(totals,'wrap',cabinets.length);
         for(const cabinet of cabinets)cabinetLedFacts(totals,accessories,roomId,cabinet,room);
       }
+      if(film&&packaging==null&&materialScope?.kind!=='material')for(const cabinet of cabinets)packs.push(...estimatedPackages(roomId,cabinet,room,materialScope));
     }
     if(hasSiteWork && services?.assembly!==false){
       addFacts(totals,'floor');
@@ -284,13 +312,23 @@
         if(totals[operation]>0&&defs.get(id)?.active!==false)accessories[sku]=Math.ceil(totals[operation]/cartridgeCoverageM-1e-9);
       }
     }
-    const catalog=accessoryCatalog||FC.catalogSelectors?.getAccessories?.();
     addFacts(accessories,'cleaner',cleanerUnits(materialLines,catalog));
+    const usage=film&&(packaging??packs).length?filmConsumption(packaging??packs,film):null;
+    if(usage)addFacts(accessories,'film',usage.units);
     const bought=accessoryRows(accessories,catalog);
+    if(usage){
+      const row=bought.find(row=>row.key==='hw_realization_film');
+      row.note+=(packaging==null?' · Szacunek z wymiarów elementów':' · Z paczek w symulatorze')+
+        ' · zużycie '+round(usage.length)+' m · długość rolki '+round(usage.roll)+' m';
+    }
     countOrders(totals,materialLines,[...accessoryLines,...bought]);
     const rates=FC.laborCatalog.buildHourlyRates([...defs.values()]);
+    const company=FC.companyProfile;
+    const survey=totals.survey_km>0&&company?.vehicleRate?.(company.read(),'survey',settings?.vehicles?.survey,FC.businessCosts?.read()?.finance);
+    if(survey?.error)throw Object.assign(Error(survey.error),{code:'VEHICLE_COST_INCOMPLETE',quoteValidation:true,title:'Uzupełnij koszty pojazdu do pomiaru'});
     const work=Object.entries(totals).map(([id,qty])=>priced(id,qty,defs,rates,{
       ...(['survey','survey_travel','survey_km','changes'].includes(id)?{completedWork:true}:{}),
+      ...(id==='survey_km'&&survey?{vehiclePricePerKm:survey.gross,purchaseGrossTotal:round(qty*survey.gross),purchaseEconomicTotal:round(qty*survey.expense),note:survey.name}:{}),
       ...(outdoor.includes(id)?{note:'Jednorazowo dla wspólnej ekipy.'}:{}),
       ...(id==='appliance_cut'&&totals.unmeasuredCutouts
         ?{note:`Wycięcia bez podanego obwodu: ${totals.unmeasuredCutouts}. Uzupełnij wymiary wycięć, aby doliczyć zabezpieczenie.`}:{}),
@@ -335,5 +373,5 @@
       accessoryLines,accessoryCatalog});
   }
 
-  FC.realizationQuote={collect,collectForActivities,ledParts,gasReplacesCabinet,cleanerUnits};
+  FC.realizationQuote={collect,collectForActivities,ledParts,gasReplacesCabinet,cleanerUnits,filmConsumption};
 })();
