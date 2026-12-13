@@ -37,6 +37,7 @@
         field(p,'Odliczana część VAT (%)',row,'deduction',{max:100});
         if(!coverage.covered.has(row.id))button(p,'Usuń zakup',()=>{j.purchases=j.purchases.filter(x=>x!==row);draw();});
       }else line(p,row.source==='reserve'?'Rezerwa brutto':row.source==='manual'?'Plan wpisany ręcznie':'Plan brutto z wyceny',money(f.value(row.plan)));
+      if(f.value(row.planEconomic)!==null)line(p,'Planowany koszt po VAT',money(f.value(row.planEconomic)));
       const covered=coverage.covered.has(row.id);
       if(covered)line(p,'Źródło kosztu','Faktura zbiorcza');
       const source=h('p',{class:'finance-result-sources'});

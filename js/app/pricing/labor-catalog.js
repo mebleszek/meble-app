@@ -607,7 +607,7 @@
     const rates = c.hourlyRates && typeof c.hourlyRates === 'object' ? c.hourlyRates : {};
     const hourlyRate = Math.max(0, num(rates[def.rateType] == null ? c.hourlyRate : rates[def.rateType], 0));
     const mode = text(def.pricingMode) || 'fixed';
-    const unitPrice = effectiveUnitPrice(def);
+    const unitPrice = def.unitPriceSource==='fuel'&&Number.isFinite(c.vehiclePricePerKm)?c.vehiclePricePerKm:effectiveUnitPrice(def);
     const startPrice = Math.max(0, Number(def.startPrice) || 0);
     const includedQty = Math.max(0, Number(def.includedQty) || 0);
 
@@ -661,7 +661,9 @@
     if(row.unitPriceSource !== 'fuel') return Math.max(0,num(row.price,0));
     const company=FC.companyProfile;
     // One visible binding; neither the quote nor the catalog keeps a derived copy.
-    return company?.fuelPricePerKm ? Math.max(0,num(company.fuelPricePerKm(company.read()),0)) : 0;
+    if(!company?.fuelPricePerKm)return 0;
+    const profile=company.read(),kind=row.id==='realization_survey_km'?'survey':'delivery';
+    return company.vehicleRate?.(profile,kind)?.gross??Math.max(0,num(company.fuelPricePerKm(profile),0));
   }
   function ruleParameters(row){
     const defaults={labor_carrying_cabinet:{minimumLevels:1,liftLevels:2},labor_carrying_disassembly:{disassemblyWeightKg:45},labor_daily_break:{breakAfterHours:4,workdayHours:8},

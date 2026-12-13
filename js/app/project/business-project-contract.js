@@ -33,8 +33,11 @@
  }
  const draftKey='fc_quote_offer_drafts_v1';
  function validDelivery(value){
-  return value===null||!!(value&&Object.keys(value).length===3&&['manual','simulation'].includes(value.source)
-    &&Number.isInteger(value.count)&&value.count>=0&&value.count<=80&&typeof value.scope==='string'&&value.scope.length<=16000);
+  return value===null||!!(value&&Object.keys(value).every(key=>['source','count','scope','wrapped','vehicleId'].includes(key))&&['manual','simulation'].includes(value.source)
+    &&Number.isInteger(value.count)&&value.count>=0&&value.count<=80&&typeof value.scope==='string'&&value.scope.length<=16000
+    &&(value.vehicleId===undefined||typeof value.vehicleId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value.vehicleId))
+    &&(value.wrapped===undefined||Array.isArray(value.wrapped)&&value.wrapped.length<=80&&value.wrapped.every(unit=>
+      unit&&Object.keys(unit).length===4&&['w','d','h','qty'].every(key=>Number.isSafeInteger(unit[key])&&unit[key]>0&&unit[key]<=(key==='qty'?80:30000)))));
  }
  function draftRows(raw){
   const rows=JSON.parse(raw||'[]');

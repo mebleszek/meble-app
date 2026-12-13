@@ -30,6 +30,10 @@
     shield:['M12 3 4 6v5c0 4 3 7 8 10 5-3 8-6 8-10V6l-8-3Zm-4 9 3 3 5-6'],
     activity:['M3 12h4l3-7 4 14 3-7h4'],
     layout:['M3 4h18v16H3zM3 9h18M9 9v11'],
+    wrench:['M15 5a5 5 0 0 0-5.8 6.8L4 17a2.1 2.1 0 0 0 3 3l5.2-5.2A5 5 0 0 0 19 9l-3 3-3-3 2-4Z'],
+    trend:['m3 17 6-6 4 4 8-8m-6 0h6v6'],
+    package:['M4 6 6 3h12l2 3v15H4zM4 6h16M9 10h6v5H9z'],
+    truck:['M2 5h12v12H2zM14 9h5l3 4v4h-8M6 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z'],
   };
 
   function create(name, className){

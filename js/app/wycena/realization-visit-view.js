@@ -161,6 +161,35 @@
   }
   function open(h){
     const body=h('div',{});
+    const company=FC.companyProfile,view=FC.financeView;
+    const fleet=company?.read?.()?.transport?.vehicles||[];
+    if(fleet.length&&view){
+      const witness=settings().capture(),selected={delivery:'',survey:'',...witness.initial.vehicles};
+      const fields=h('section',{class:'quote-realization-visits'});
+      const status=h('p',{role:'status'});
+      fields.append(h('h4',{text:'Pojazdy w zleceniu'}));
+      for(const [purpose,label] of [['delivery','Dostawy i montaż'],['survey','Pomiary']]){
+        view.choices(fields,label,selected,purpose,[['','Ustawienie firmy'],...fleet.map(row=>[row.id,row.name])]);
+      }
+      const save=view.button(fields,'Zapisz wybór pojazdów',async()=>{
+        save.disabled=true;
+        try{
+          const finance=FC.businessCosts.read().finance;
+          for(const [purpose,id] of Object.entries(selected)){
+            if(!id)continue;
+            const rate=company.vehicleRate(company.read(),purpose,id,finance);
+            if(rate.error)throw Error(rate.error);
+          }
+          const ok=await settings().save(witness,data=>({...data,vehicles:selected}));
+          if(!ok)throw Error('Zapis niepotwierdzony. Wybór został w formularzu.');
+          FC.panelBox.close();
+          open(h);
+        }catch(error){status.textContent=error.message;}
+        finally{save.disabled=false;}
+      });
+      fields.append(status);
+      body.append(fields);
+    }
     render(body,h,()=>open(h));
     const costs=FC.businessCosts?.read?.();
     const included=new Set((settings().read().expenses||[]).map(row=>row.id));

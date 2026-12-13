@@ -63,12 +63,14 @@
     ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop purchaseDeduction',decimal),
     basisVersion:choice(1),assumptions:list(string),workBasis,
     ...fields('workshopConfirmed purchasesConfirmed datesConfirmed assemblyNotPerformed revenueConfirmed planConfirmed frozen',boolean),
-    purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,...fields('plan actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
+    purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,...fields('plan planEconomic actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
     invoices:list(shape({id,name:string,rows:list(id),...fields('gross vat deduction',decimal)},['id','name','rows','gross','vat','deduction'])),
     sales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
     actualSales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
     days:list(shape({date:string,hours:decimal,people:decimal,team:list(teamMember)},['date','hours','people']))},
     ['id','investorId','rooms','sales','purchases','days']);
+  const vehicleCosts=list(shape({name:string,gross:decimal,vat:decimal,months:list(shape({period:string,gross:decimal,vat:decimal},['period','gross','vat']))},['name','gross','vat','months']));
+  const vehicle=shape({id,name:string,fuel:string,...fields('litres price multiplier km fuelVat deduction',decimal),maintenance:vehicleCosts},['id','name','maintenance']);
   const schemas={
     materials:material,hardware,
     manufacturers:string,categories:string,
@@ -79,8 +81,11 @@
     labor,workshopServices:labor,
     stock:shape({id,material:id,width:positive,height:positive,qty:integer},['id','material','width','height','qty']),
     programDefaults:(v,p)=>{if(v?.version===1){shape({version:choice(1),materials:shape(fields('bodyColor frontMaterial frontColor backMaterial',string)),hardware:shape(fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string))},['version','materials','hardware'])(v,p);return;}shape({version:choice(2),general:shape(fields('finishStandard blendStandard countertopMaterialId',string)),zones:shape({lower:zone,middle:zone,upper:zone},['lower','middle','upper']),hardware:shape({...fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string),drawerPreference:preference}),studioFurniture:(rows,path)=>{if(!FC.studioFurniture)fail('GLOBAL_DEPENDENCY_UNAVAILABLE',path);FC.studioFurniture.validateLibrary(rows);}},['version','general','zones','hardware'])(v,p);},
-    company:shape({company:shape(fields('displayName legalName ownerName nip regon addressLine postalCode city country phone email website notes',string)),transport:shape({provider:string,profile:string,billingMode:choice('one_way','round_trip'),roundingKm:nonnegative,minimumBillableKm:nonnegative,...fields('minimumTravelMin roundingTravelMin fuelLitersPer100Km fuelPricePerLiter vehicleCostMultiplier',nonnegative),attribution:string}),meta:updated},['company','transport']),
-    businessCosts:shape({rows:list(shape({id,...fields('category name amountNet amountGrossBudget paymentDay note month',string),vatRate:nonnegative,billingPeriod:choice('monthly','quarterly','halfYear','yearly','once'),active:boolean,deductible:decimal,allocation:choice('firm','job','payroll'),costType:choice('fixed','variable')},['id','name'])),meta:updated,finance,jobs:list(job)},['rows'])
+    company:shape({company:shape(fields('displayName legalName ownerName nip regon addressLine postalCode city country phone email website notes',string)),transport:shape({provider:string,profile:string,billingMode:choice('one_way','round_trip'),roundingKm:nonnegative,minimumBillableKm:nonnegative,...fields('minimumTravelMin roundingTravelMin fuelLitersPer100Km fuelPricePerLiter vehicleCostMultiplier',nonnegative),attribution:string,
+      vehicles:list(vehicle),vehicleDefaults:shape(fields('delivery survey',string))}),meta:updated},['company','transport']),
+    businessCosts:shape({rows:list(shape({id,...fields('category name amountNet amountGrossBudget paymentDay note month',string),vatRate:nonnegative,billingPeriod:choice('monthly','quarterly','halfYear','yearly','once'),active:boolean,deductible:decimal,allocation:choice('firm','job','payroll','vehicle'),costType:choice('fixed','variable'),rollup:choice('consumables')},['id','name'])),meta:updated,finance,jobs:list(job),
+      equipment:list(shape({id,name:string,group:choice('stationary','portable'),owned:boolean,rateId:string,...fields('years count renewGross resaleGross vat deduction rateHours serviceGross serviceVat',decimal),
+        months:list(shape({period:string,gross:decimal,vat:decimal},['period','gross','vat']))},['id','name','group','owned','years','count','months']))},['rows'])
   };
   const single=new Set(['hardwareSettings','programDefaults','company','businessCosts']);
   const dictionary=new Set(['manufacturers','categories']);

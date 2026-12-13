@@ -122,8 +122,8 @@
     }));
     const finance = [buildTile({
       icon:'building',
-      title:'Dane firmy i transport',
-      sub:'Adres firmy, telefon, e-mail, OpenRouteService i zasady kilometrów.',
+      title:'Dane firmy',
+      sub:'Dane kontaktowe i ustawienia tras.',
       section:'company',
       infoKey:'company',
       onClick:()=> setView('company'),
@@ -141,6 +141,18 @@
       section:'hourlyRates',
       infoKey:'hourlyRates',
       onClick:()=> setView('hourlyRates'),
+    }),buildTile({
+      icon:'truck',title:'Samochody i transport',sub:'Pojazdy, paliwo, utrzymanie i koszt kilometra.',section:'vehicles',
+      onClick:()=>setView('vehicles'),
+    }),buildTile({
+      icon:'wrench',title:'Maszyny i narzędzia',sub:'Rezerwa na wymianę i koszty serwisu.',section:'equipment',
+      onClick:()=>setView('equipment'),
+    }),buildTile({
+      icon:'package',title:'Materiały eksploatacyjne',sub:'Taśmy, drobnica i zakupy według miesięcy.',section:'consumables',
+      onClick:()=>setView('consumables'),
+    }),buildTile({
+      icon:'trend',title:'Symulator rozwoju firmy',sub:'Zespół, kolejka i przepustowość warsztatu.',section:'growth',
+      onClick:()=>setView('growth'),
     })];
     system.push(buildTile({
       icon:'tests',

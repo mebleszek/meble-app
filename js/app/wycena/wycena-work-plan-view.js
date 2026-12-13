@@ -52,7 +52,8 @@
       const simulation=el('button','Symulator załadunku','btn');simulation.type='button';
       simulation.onclick=()=>FC.designTools.open('load',api=>{
         const active=FC.quoteOfferStore.getCurrentDraft();
-        api.open({selection:active.selection,accept:count=>FC.quoteOfferStore.saveDelivery(active,count,'simulation'),refresh:()=>deps.render?.(ctx)});
+        api.open({selection:active.selection,vehicleId:FC.quoteOfferStore.deliveryVehicle(active),
+          accept:(count,wrapped,vehicleId)=>FC.quoteOfferStore.saveDelivery(active,count,'simulation',wrapped,vehicleId),refresh:()=>deps.render?.(ctx)});
       },()=>simulation.isConnected);
       card.appendChild(simulation);
     }
