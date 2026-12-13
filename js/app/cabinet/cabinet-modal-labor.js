@@ -168,7 +168,7 @@
       control.addEventListener('change',()=>{
         draft.details = draft.details || {};
         if(!options && control.value === '') delete draft.details[key];
-        else if(control.validity.valid)draft.details[key] = options ? control.value :
+        else if(options||control.checkValidity?.()!==false)draft.details[key] = options ? control.value :
           Math.max(0,decimal?Number(control.value):Math.floor(Number(control.value)||0));
         if(typeof rerender === 'function') rerender();
       });

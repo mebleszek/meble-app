@@ -190,7 +190,7 @@ const versions = Object.freeze({
   "js/app/pricing/work-quantity-facts.js":"20261213_wspolne_koszty_v1",
   "js/app/cabinet/cabinet-derived-facts.js": "20261129_surface_materials_v1",
   "js/app/cabinet/cabinet-modal-draft.js": "20261211_projektant_kuchni_v1",
-  "js/app/cabinet/cabinet-modal-labor.js":"dostawy_zrodla",
+  "js/app/cabinet/cabinet-modal-labor.js":"20261213_material_led_gtv_v5",
   "js/app/quote/quote-calculation-register.js": "dostawy_zrodla",
   "js/app/quote/quote-snapshot.js":"20261213_material_led_gtv_v1",
   "js/app/quote/quote-client-offer-model.js":"20261129_realization_pricing_v1",
