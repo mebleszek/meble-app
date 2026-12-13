@@ -53,7 +53,7 @@
     rateCrews:list(shape({rateId:id,workerIds:list(id)},['rateId','workerIds'])),
     staffPeriods:list(shape({period:string,crew:integer,workers:list(worker),rateCrews:list(shape({rateId:id,workerIds:list(id)},['rateId','workerIds']))},['period','crew','workers'])),
     payrollParameters:list(shape({year:integer,...fields('minimum employeeSocial health tax taxCredit taxExpense taxLimit employer',decimal)},['year'])),
-    months:list(shape({period:string,payroll:decimal,overhead:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
+    months:list(shape({period:string,payroll:decimal,overhead:decimal,paidHours:decimal,productiveHours:decimal,workedDays:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
   const teamMember=shape({id,name:string,hourly:nonnegative,external:boolean},['name','hourly']);
   const workBasis=shape({
     ...fields('workshopSize workshopInternal assemblySize assemblyInternal helperSize helperInternal',integer),
@@ -70,6 +70,7 @@
     purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,estimated:boolean,
       sku:string,unit:string,quantity:positive,importedLots:list(shape({quantity:positive,gross:nonnegative,vat:nonnegative,number:string},['quantity','gross','vat','number'])),
       catalogId:id,stockIds:list(id),stockLots:list(shape({id,quantity:positive,economic:nonnegative,estimated:boolean},['id','quantity','economic','estimated'])),
+      stockSuggestion:shape({order:nonnegative,packMm:positive,packs:integer},['order','packMm','packs']),
       ...fields('plan planEconomic actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
     invoices:list(shape({id,name:string,rows:list(id),...fields('gross vat deduction',decimal)},['id','name','rows','gross','vat','deduction'])),
     sales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),

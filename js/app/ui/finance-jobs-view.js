@@ -37,6 +37,10 @@
         field(p,'Odliczana część VAT (%)',row,'deduction',{max:100});
         if(!coverage.covered.has(row.id))button(p,'Usuń zakup',()=>{j.purchases=j.purchases.filter(x=>x!==row);draw();});
       }else line(p,row.source==='reserve'?'Rezerwa brutto':row.estimated?'Szacowany zakup brutto':row.source==='manual'?'Plan wpisany ręcznie':'Plan brutto z wyceny',money(f.value(row.plan)));
+      if(row.stockSuggestion){
+        const {packs,packMm,order}=row.stockSuggestion;
+        line(p,'Proponowany zakup według stanu zapasu z dnia wyceny',packs+' × '+packMm+' mm · '+order+' mb');
+      }
       if(f.value(row.planEconomic)!==null)line(p,'Planowany koszt po VAT',money(f.value(row.planEconomic)));
       const covered=coverage.covered.has(row.id);
       if(covered)line(p,'Źródło kosztu','Faktura zbiorcza');
@@ -387,6 +391,8 @@
     const payrollYears=(s.payrollParameters||[]).map(row=>row.year);
     if(payrollYears.some(year=>!f.annualHours(year))||new Set(payrollYears).size!==payrollYears.length)
       return 'Ustaw osobny rok dla każdego zestawu parametrów wynagrodzeń.';
+    if((draft.finance.months||[]).some(month=>f.value(month.paidHours)!==null&&
+      f.value(month.productiveHours)>f.value(month.paidHours)))return 'Godziny produktywne nie mogą przekroczyć płatnych osobogodzin.';
     const ids=new Set();
     for(const j of draft.jobs){
       if(ids.has(j.id))return 'Oferta ma już rozliczenie.';ids.add(j.id);
@@ -414,8 +420,7 @@
       if(job.frozen&&draft.jobs.some(x=>x!==job&&x.frozen&&x.investorId===job.investorId&&x.rooms.some(id=>job.rooms.includes(id))))throw Error('Pomieszczenie ma już rozliczenie. Drugi wariant może być symulacją.');
     }
   }
-  function salesBreakdown(completed){
-    const quotes=new Map((FC.quoteSnapshotStore?.readAll()||[]).map(quote=>[quote.id,quote]));
+  function salesBreakdown(completed,quotes){
     const result={count:0,materials:0,work:0};
     for(const {j,r} of completed){
       const quote=quotes.get(j.id),totals=quote?.totals;
@@ -433,7 +438,7 @@
     }
     return result;
   }
-  function statistics(parent,jobs,filter,closedPeriods){
+  function statistics(parent,jobs,filter,closedPeriods,quotes){
     parent.textContent='';
     const filtered=jobs.filter(j=>j.frozen&&j.closed&&(!filter.period||j.closed.startsWith(filter.period))&&
       (!filter.start||j.closed>=filter.start)&&(!filter.end||j.closed<=filter.end)&&(!filter.kind||j.type===filter.kind));
@@ -470,7 +475,7 @@
       FC.financeView.bar(parent,title,sum(key),revenue-profit);
     line(parent,'Średni zysk na osobogodzinę',money(hours>0?profit/hours:null));
     line(parent,'Marża ważona przychodem',revenue?(100*profit/revenue).toFixed(1)+'%':'brak przychodu');
-    const contributions=salesBreakdown(completed);
+    const contributions=salesBreakdown(completed,quotes);
     if(contributions.count){
       line(parent,'Nadwyżka na materiałach i okuciach',money(contributions.materials));
       line(parent,'Nadwyżka na robociźnie',money(contributions.work));
@@ -502,7 +507,8 @@
     const jobs=section(card,'Realizacje i historia wyników');
     for(const j of draft.jobs)jobForm(jobs,j,draw,draft.finance,draft);
     const offers=section(jobs,'Rozpocznij rozliczenie zapisanej oferty');
-    for(const q of FC.quoteSnapshotStore?.readAll()||[]){
+    const quotes=new Map((FC.quoteSnapshotStore?.readAll()||[]).map(quote=>[quote.id,quote]));
+    for(const q of quotes.values()){
       if(!q.id||q.meta?.offlineUnconfirmed||q.meta?.unsavedDueToStorage||draft.jobs.some(j=>j.id===q.id))continue;
       button(offers,quoteName(q)+(q.meta?.selectedByClient?' • zaakceptowana':' • symulacja'),()=>{
         draft.jobs.push(f.prepareJob(q,draft));draw();
@@ -515,11 +521,16 @@
       field(month,'Miesiąc',m,'period',{type:'month'}).disabled=m.complete===true;
       field(month,'Pełny koszt zatrudnienia w miesiącu (zł)',m,'payroll').disabled=m.complete===true;
       field(month,'Pozostałe koszty wspólne po odliczeniu VAT (zł)',m,'overhead').disabled=m.complete===true;
+      field(month,'Rzeczywiste dni pracy firmy',m,'workedDays',{integer:true,max:31}).disabled=m.complete===true;
+      field(month,'Rzeczywiste płatne osobogodziny zespołu',m,'paidHours').disabled=m.complete===true;
+      field(month,'Rzeczywiste produktywne osobogodziny zespołu',m,'productiveHours').disabled=m.complete===true;
       check(month,'Uwzględniono wszystkie zakończone zlecenia i koszty tego miesiąca',m,'complete',draw);
       const output=h('output');month.appendChild(output);
       const refresh=()=>{
         const result=f.monthSummary(draft.jobs,m);
-        output.textContent=result===null?'Rozliczenie niepełne.':'Wynik przed podatkiem dochodowym: '+money(result.profit)+(result.confirmed?' · potwierdzony':' · szacunek');
+        const monthText=result===null?'Rozliczenie niepełne.':'Wynik przed podatkiem dochodowym: '+money(result.profit)+(result.confirmed?' · potwierdzony':' · szacunek');
+        const paid=f.value(m.paidHours),productive=f.value(m.productiveHours);
+        output.textContent=monthText+(paid>0&&productive!==null?' · Czas produktywny '+(100*productive/paid).toFixed(1)+'% płatnych godzin':'');
       };
       card.addEventListener('input',refresh);card.addEventListener('change',refresh);refresh();
       button(month,'Wstaw założenia obowiązujące w tym miesiącu',()=>{
@@ -534,7 +545,7 @@
     button(closing,'Dodaj rozliczenie miesiąca',()=>{(draft.finance.months??=[]).push({period:'',payroll:'',overhead:'',complete:false});draw();});
     const stats=section(card,'Statystyki zleceń'),out=h('div'),filter={period:'',kind:'',start:'',end:''};
     stats.closest?.('details')?.setAttribute('data-finance-entry','profitability');
-    const update=()=>statistics(out,draft.jobs,filter,draft.finance.months);
+    const update=()=>statistics(out,draft.jobs,filter,draft.finance.months,quotes);
     const monthInput=field(stats,'Miesiąc zakończenia',filter,'period',{type:'month',change:update});
     const beginInput=field(stats,'Zakończenie od',filter,'start',{type:'date',change:update});
     const endInput=field(stats,'Zakończenie do',filter,'end',{type:'date',change:update});
