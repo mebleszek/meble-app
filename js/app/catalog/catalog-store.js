@@ -486,7 +486,9 @@
   function migrateLegacy(options){
     const preferStoredSplit = resolvePreferStoredSplit(options);
     const legacyDefaults = DEFAULT_SHEET_MATERIALS.concat(DEFAULT_ACCESSORIES.map((row)=> Object.assign({ materialType:'akcesoria', hasGrain:false }, row)));
-    const legacyMaterials = normalizeList(readList('materials', legacyDefaults), normalizeMaterialRow, legacyDefaults);
+    const storedLegacyMaterials=readList('materials',null);
+    const storedAccessories=readList('accessories',null);
+    const legacyMaterials = normalizeList(storedLegacyMaterials, normalizeMaterialRow, legacyDefaults);
     const legacyServices = normalizeList(readList('services', DEFAULT_QUOTE_RATES), normalizeServiceRow, DEFAULT_QUOTE_RATES);
 
     const seeds = migration && typeof migration.buildSeeds === 'function'
@@ -495,7 +497,7 @@
           legacyMaterials,
           legacyServices,
           storedSheetMaterials: readList('sheetMaterials', null),
-          storedAccessories: readList('accessories', null),
+          storedAccessories,
           storedQuoteRates: readList('quoteRates', null),
           storedWorkshopServices: readList('workshopServices', null),
           storedServiceOrders: readList('serviceOrders', null),
@@ -547,7 +549,8 @@
     currentHardwareSettings = Object.assign({}, hardwareSettings, { hardwareSuppliers, hardwareCategories, hardwareTypes, hardwareTechnicalParams });
     const sheetMaterials = ensureStarterMaterialSeeds(normalizeList(seeds.sheetMaterials, normalizeMaterialRow, DEFAULT_SHEET_MATERIALS)).filter((row)=> String(row.materialType || '').trim().toLowerCase() !== 'akcesoria');
     const accessorySeedRows = hardwareSeeds && typeof hardwareSeeds.mergeAccessorySeeds === 'function'
-      ? hardwareSeeds.mergeAccessorySeeds(seeds.accessories)
+      ? hardwareSeeds.mergeAccessorySeeds(!Array.isArray(storedLegacyMaterials)&&!(preferStoredSplit&&Array.isArray(storedAccessories))
+        ?DEFAULT_ACCESSORIES:seeds.accessories)
       : seeds.accessories;
     const accessories = normalizeList(accessorySeedRows, normalizeAccessoryRow, DEFAULT_ACCESSORIES);
     const quoteRateSeed = laborCatalog && typeof laborCatalog.ensureDefaultDefinitions === 'function'
