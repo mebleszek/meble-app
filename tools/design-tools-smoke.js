@@ -4,13 +4,29 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
   for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
-    'project/project-export-contract','ui/drawing-layout-suggestions','material/material-part-options','cabinet/studio-cabinet-import']){
+    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
   const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
     drawing2d:{version:1,walls:[{id:1,length:3200,height:2600}],placements:[],obstacles:[],surfaces:[]}};
   s.projectData[roomId]=room;
   const [layout]=f.drawingLayoutSuggestions.propose(roomId,room,{walls:[1],sink:{},dishwasher:{width:450},oven:{},hob:{}});
+  s.structuredClone=structuredClone;
+  const before=JSON.stringify(layout),config={upperWalls:[1],upper:'standard',standard:'compare',chosen:[],prices:{},drawers:'auto'};
+  const customize=override=>f.layoutOptions.configure(roomId,room,layout,{...config,...override},'economy');
+  const simple=customize({});
+  assert.equal(simple.summary.drawerCount,1);
+  assert.equal(simple.cabinets.find(c=>c.subType==='szuflady').frontCount,3);
+  assert.equal(customize({drawers:'none',upperWalls:[],upper:'none'}).summary.upper,0);
+  assert.equal(customize({drawers:'none'}).summary.drawerCount,0);
+  assert.ok(customize({upper:'double'}).summary.upper>simple.summary.upper);
+  assert.ok(customize({upper:'ceiling'}).cabinets.filter(c=>c.type==='wisząca').every(c=>
+    c.height*10+layout.added.find(p=>p.cabinetId===c.id).elevation===2600));
+  const equipped=customize({chosen:['sorter'],prices:{sorter:{price:270}}});
+  assert.equal(equipped.cabinets.find(c=>c.subType==='zlewowa').details.layoutExtra.price,270);
+  assert.equal(customize({chosen:['sorter']}).summary.missing.length,1);
+  assert.equal(JSON.stringify(layout),before);
+  assert.equal(room.cabinets.length,0);
   const automatic=layout.cabinets.find(cab=>cab.type==='wisząca'&&cab.width===60);
   const manual={...f.cabinetModalDraft.buildFreshDraft(roomId,'wisząca'),id:'manual-parity'};
   f.projectPcvGuard={read:()=>({ok:true,mode:'legacy'})};
@@ -25,6 +41,9 @@ function compareProductionSources(){
     const labor=f.wycenaCoreLabor.collectCabinetLabor([roomId])[0],hardware=f.wycenaCoreLines.collectAccessories([roomId]);
     return {one,bill:Array.from(bill),labor,hardware};
   }
+  const sortCab=equipped.cabinets.find(c=>c.subType==='zlewowa');
+  const extra=calculation(sortCab).hardware.filter(row=>row.name.includes('Segregator odpadów'));
+  assert.equal(extra.length,1);assert.equal(extra[0].total,270);
   const first=calculation(manual),second=calculation(automatic);
   assert.deepEqual(first.bill,second.bill,'Equivalent manual and proposed cabinet has the same material and part dimensions');
   assert.equal(first.labor.total,second.labor.total);

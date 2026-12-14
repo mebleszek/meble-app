@@ -271,7 +271,8 @@
         for(const [left,right] of split(scope,blocked(wall,0,upper?upperDepth:depth,upper?base:0,base+height+(upper?0:mm(room.settings?.counterThickness,38))))){
           const offset=reverse?right:left;
           let along=offset;
-          for(const width of modules(right-left,upper)){
+          const reserveCargo=options.cargo&&!upper&&right-left>=600&&!newCabinets.some(c=>c.type==='stojąca'&&c.subType==='standardowa'&&c.width===30);
+          for(const width of reserveCargo?[300,...modules(right-left-300,false)]:modules(right-left,upper)){
             if(reverse)along-=width;
             const cab=makeCabinet(roomId,sample.type,'standardowa',width,{height});
             const inset=upper?0:Math.max(0,depth-30-mm(cab.depth,510));
@@ -447,7 +448,7 @@
     const put=(tag,props)=>{const el=root.document.createElementNS(NS,tag);for(const [k,v] of Object.entries(props))el.setAttribute(k,v);svg.append(el);return el;};
     const line=(a,b,color,width)=>put('line',{x1:a.x,x2:b.x,y1:a.y,y2:b.y,stroke:color,'stroke-width':width});
     for(const wall of walls)line(G.toPlan(wall,0,0),G.toPlan(wall,wall.length,0),'#31464b',18);
-    const symbols={zlewowa:'ZL',zmywarkowa:'ZM',lodowkowa:'L',rogowa_slepa:'R',piekarnikowa:'P'};
+    const symbols={szuflady:'SZ',cargo:'C',zlewowa:'ZL',zmywarkowa:'ZM',lodowkowa:'L',rogowa_slepa:'R',piekarnikowa:'P'};
     for(const {box,p,cabinet,shape} of items.filter(it=>it.cabinet.type==='stojąca')){
       const added=entry.added.includes(p),oven=p===entry.locations.oven,hob=p===entry.locations.hob;
       const label=oven&&hob?'P+PG':oven?'P':hob?'PG':symbols[cabinet.subType]||mm(cabinet.width,0);
@@ -518,10 +519,13 @@
       }
       picks.append(group);
     }
-    panel.append(wallPicks,picks,node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
-    panel.addEventListener('input',()=>results.replaceChildren());
+    panel.append(wallPicks,picks);
+    FC.layoutOptions.fields(panel,walls,check);
+    const compare=FC.layoutComparison.create({results,scroll,roomId,room,walls,save,allowed,preview});
+    panel.append(node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
+    panel.addEventListener('input',compare.clear);
     panel.onsubmit=event=>{
-      event.preventDefault();results.replaceChildren();if(!allowed())return;
+      event.preventDefault();compare.clear();if(!allowed())return;
       try{
         const data=new FormData(panel),options={walls:data.getAll('wall').map(Number)};
         for(const role of data.getAll('appliance')){
@@ -531,34 +535,12 @@
           options[role]={width:Number(data.get(role+'-width')),height:Number(data.get(role+'-height')),model:data.get(role+'-model'),wallId,
             ...(along?{along:Number(along)}:{})};
         }
+        const settings=FC.layoutOptions.settings(data,options);
+        options.cargo=settings.chosen.includes('cargo');
         const entries=propose(roomId,room,options);
         if(!entries.length)results.textContent=options.sink&&points.some(o=>o.kind==='drain')?
           'Brak miejsca na taki układ z narożnikami i odpływem wewnątrz szafki zlewowej. Sprawdź ścianę, wysokość odpływu i pozycje sprzętów.':'Brak wariantu mieszczącego zaznaczone sprzęty. Sprawdź ściany, otwory, położenie sprzętów i dostępne miejsce.';
-        for(const [index,entry] of entries.entries()){
-          const panel=node('fieldset',{class:'drawing-layout-variant'});
-          panel.append(node('legend',{},'Wariant '+(index+1)),preview(room,walls,entry),
-            node('p',{},'Dół · R narożna, ZL zlew, ZM zmywarka, L lodówka, P piekarnik, PG płyta. Liczby w mm.'));
-          if(points.length)panel.append(node('p',{},'Niebieskie koło · odpływ. Brązowy kwadrat · gniazdko.'));
-          const byId=new Map([...room.cabinets,...entry.cabinets].map(c=>[c.id,c]));
-          for(const w of walls){
-            const parts=entry.added.filter(p=>p.wallId===w.id).sort((a,b)=>a.along-b.along);
-            const describe=p=>{
-              const cab=byId.get(p.cabinetId),role=Object.keys(entry.locations).find(k=>entry.locations[k]===p);
-              const name=role?(role==='oven'&&entry.locations.hob===p?'P + PG':role==='oven'&&options.oven.model==='tower'?'słupek P':roles[role][0]):
-                cab.subType==='rogowa_slepa'?'narożna':cab.subType==='okap'?'okap':'';
-              return (name?name+' ':'')+mm(cab.width,0);
-            };
-            const list=upper=>parts.filter(p=>(byId.get(p.cabinetId).type==='wisząca')===upper&&byId.get(p.cabinetId).type!=='moduł').map(describe).join(' · ');
-            if(parts.length)panel.append(node('p',{},FC.drawingGeometry.wallName(w)+' — '+list(false)+(list(true)?' / góra '+list(true):'')));
-          }
-          for(const note of entry.notes)panel.append(node('p',{},note));
-          const choose=node('button',{type:'button',class:'btn btn-success'},'Zastosuj wariant');
-          choose.onclick=async()=>{if(!allowed())return;choose.disabled=true;try{
-            if(await save(entry.drawing,()=>{},undefined,{cabinets:entry.cabinets,fronts:entry.fronts}))FC.panelBox.close();
-          }finally{choose.disabled=false;}};
-          panel.append(choose);results.append(panel);
-        }
-        if(entries.length)scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+        if(entries.length)compare.show(entries,settings,()=>propose(roomId,room,{...options,cargo:true}));
       }catch(error){results.textContent=error.message;}
     };
     scroll.append(panel,results);

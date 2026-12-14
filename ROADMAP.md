@@ -4,6 +4,8 @@
 
 Przy połączeniu wybranych ścian projektant ma uwzględniać rzeczywistą szafkę narożną i dostęp do frontu. Punkty instalacji podajemy do środka od początku ściany i podłogi. Przy wybranym zlewie odpływy na projektowanych ścianach muszą zmieścić się w szafce zlewowej. Gniazdka wpływają na dobór miejsca urządzeń. Układ wymaga zatwierdzenia przez użytkownika.
 
+W „Zaproponuj układ” standard, wyposażenie, liczba szafek szufladowych, zabudowa górna i limit brutto klienta sterują propozycjami. Budżet służy do porównania, bez zmiany cen ani rezygnowania z wybranych wymagań dla obniżenia kwoty. Tylko kompletnie wycenione propozycje spełniające wymagania mogą otrzymać wyróżnienie. Podgląd obejmuje rzut, ściany i 3D.
+
 ## Raport 01–39 • odbiór 14.12.2026
 
 Po pakietach #230–237 kontrola obejmuje rozchód odcinków LED, podgląd przypisania faktury, źródła i kompletność wyniku, rozbicie odchyleń od planu, faktyczną dostępność ekip oraz pomoc w ustawieniach. Granice i odniesienia do poprzednich pakietów opisano w CURRENT_STATE.md. Symulacja pozostaje osobna od harmonogramów i stawek.

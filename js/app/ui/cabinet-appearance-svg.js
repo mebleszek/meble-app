@@ -190,6 +190,7 @@
       }
       const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
+      if(cab.details?.layoutExtra?.kind==='glass')rect(x+w*.1,y+h*.06,w*.8,h*.88,'#aacbd8',stroke);
       if(showDirection)direction(mark,H?.movement(cab,part,room,part.displayMirrored??mirrored),x,y,w,h);
       const kind=A.opening(cab);
       if(H?.series(H.openingCabinet(cab).openingSystem))handle(mark,cab,part,{x,y,w,h,mirrored:part.displayMirrored??mirrored},settings);

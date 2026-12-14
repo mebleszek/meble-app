@@ -78,12 +78,23 @@
   }
 
   async function collectQuoteData(options){
-    const nav = FC.sessionNavigation;
+    return calculate(options,null);
+  }
+
+  async function estimateLayout(roomId,room,assertCurrent){
+    if(!FC.roomQuoteSources||!window.projectData?.[roomId]||roomId!==window.uiState.roomType)throw Error('Otwórz projekt pomieszczenia.');
+    const selection={selectedRooms:[roomId],materialScope:{kind:'all',includeCorpus:true,includeFronts:true}};
+    return calculate({selection,layoutRoomId:roomId,projectId:FC.projectStore.getCurrentProjectId(),pcvMode:'project',assertCurrent},structuredClone(room));
+  }
+
+  async function calculate(options,layoutRoom){
+    const nav = layoutRoom?null:FC.sessionNavigation;
     const context = nav && nav.calculationContext ? nav.calculationContext() : null;
-    if((nav && !context) || (FC.session && FC.session.active)){
+    if(!layoutRoom&&((nav && !context) || (FC.session && FC.session.active))){
       throw createQuoteValidationError('active_edit', 'Najpierw zakończ edycję', 'Zapisz lub anuluj edycję przed obliczeniem nowej wyceny.');
     }
     options=FC.projectPcvGuard.calculationOptions(options);
+    const read=fn=>layoutRoom?FC.roomQuoteSources.withLayout(options.layoutRoomId,layoutRoom,fn):fn();
     const totalStart = perfNow();
     const deps = requireDeps();
     const perf = {
@@ -94,6 +105,7 @@
       sizes:{ snapshot:0, calculationRegister:0, labor:0 }
     };
     const calculationOptions=options && options.pcvMode==='project' ? {pcvMode:'project',projectId:options.projectId} : {};
+    if(layoutRoom)Object.assign(calculationOptions,{layoutRoom,layoutRoomId:options.layoutRoomId});
     if(options?.engineMode==='sync')calculationOptions.engineMode='sync';
     let roomRevision=null,roomSelection=null;
     const initialDraft=calculationOptions.pcvMode==='project' ? FC.projectPcvResolver.draftSelection() : null;
@@ -121,7 +133,7 @@
     let sectionStart = perfNow();
     try{
       const factsApi = FC.cabinetDerivedFacts || null;
-      if(!FC.roomQuoteSources?.enabled() && factsApi && typeof factsApi.ensureForRooms === 'function') cabinetFactsSummary = factsApi.ensureForRooms(selectedRooms, { persist:false, recalculate:true });
+      if(!layoutRoom&&!FC.roomQuoteSources?.enabled() && factsApi && typeof factsApi.ensureForRooms === 'function') cabinetFactsSummary = factsApi.ensureForRooms(selectedRooms, { persist:false, recalculate:true });
     }catch(_){ }
     perf.timingsMs.cabinetFacts = roundMs(perfNow() - sectionStart);
     if(cabinetFactsSummary){
@@ -136,7 +148,7 @@
     }
 
     sectionStart = perfNow();
-    const aggregate = deps.source.getSelectedAggregate(normalizedSelection,calculationOptions);
+    const aggregate = read(()=>deps.source.getSelectedAggregate(normalizedSelection,calculationOptions));
     const materialLines = await deps.materialPlan.collectMaterialLines(aggregate, normalizedSelection,calculationOptions);
     assertCurrent();
     perf.timingsMs.materials = roundMs(perfNow() - sectionStart);
@@ -180,8 +192,8 @@
     const collectCatalogRemaining = ()=> FC.catalogSelectors?.withReadSnapshot
       ? FC.catalogSelectors.withReadSnapshot(collectRemaining) : collectRemaining();
     const collectSources=()=>FC.projectPcvOverrides.withCalculationRead(collectCatalogRemaining);
-    const {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan}=FC.roomQuoteSources?.enabled()
-      ? (FC.workQuantityPrepared?.withCalculationRead?FC.workQuantityPrepared.withCalculationRead(collectSources):collectSources()) : collectCatalogRemaining();
+    const {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan}=read(()=>FC.roomQuoteSources?.enabled()
+      ? (FC.workQuantityPrepared?.withCalculationRead?FC.workQuantityPrepared.withCalculationRead(collectSources):collectSources()) : collectCatalogRemaining());
     const incomplete=[laborLines,projectLines,carryingLines,agdLines,quoteRateLines].flat().flatMap(row=>Array.isArray(row.details)?row.details:[row]).filter(row=>row.sourceKind==='automatic-blocked');
     if(incomplete.length)throw createQuoteValidationError('labor_automation_incomplete','Niekompletna automatyka','Nie zapisano nowej wyceny. Uzupełnij dane lub rozstrzygnij konflikt: '+incomplete.map(row=>row.name).join(', '));
     const commercial = deps.offer.collectCommercialDraft(draft);
@@ -253,6 +265,11 @@
       throw createQuoteValidationError('calculation_context_changed', 'Dane projektu zmieniły się', 'Nie zapisano wyceny. Ponów kalkulację na aktualnych danych.');
     }
     assertCurrent();
+    if(layoutRoom){
+      if(selectedRooms.length!==1||selectedRooms[0]!==options.layoutRoomId)throw Error('Niezgodny zakres pomieszczenia.');
+      const missing=[...accessoryLines,...materialLines].filter(line=>line.qty>0&&!(line.unitPrice>0)&&!(line.total>0));
+      return {total:totals.grand,missing:missing.map(line=>line.name||line.material)};
+    }
     if(FC.roomQuoteSources?.enabled())result.sourceProjects=await FC.roomQuoteSources.references(selectedRooms,options.offlineQuote);
     assertCurrent();
     if(calculationOptions.pcvMode==='project')FC.projectPcvResolver.registerQuoteCalculation(result,aggregate,
@@ -310,7 +327,7 @@
     ensureServiceCatalog,
     ensureServiceCatalogInRuntime,
     normalizeQuoteSelection,
-    collectQuoteData,
+    collectQuoteData,estimateLayout,
     buildQuoteSnapshot,
     collectQuoteRateLines,
     collectCabinetLabor,

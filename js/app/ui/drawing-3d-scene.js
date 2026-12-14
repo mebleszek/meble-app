@@ -378,6 +378,8 @@
         }
         const thickness=handleFamily&&part.handleKey?frontThickness(c,part):18;
         finishSlab(from,to,bottom,top,0,thickness,/hob/.test(part.kind)?graphite:fill);
+        if(c.details?.layoutExtra?.kind==='glass'&&to-from>90&&top-bottom>90)
+          finishSlab(from+45,to-45,bottom+45,top-45,thickness,thickness+1,[.42,.65,.73]);
         if(details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:[(b.x-a.x)/length,0,(b.y-a.y)/length]});
         if(handleFamily&&part.handleKey)purchasedHandle(
           scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
