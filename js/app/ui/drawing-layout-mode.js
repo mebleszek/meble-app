@@ -57,5 +57,9 @@
     }
     return {reject,appliance,message};
   }
-  FC.layoutMode={modes,measured,diagnostics};
+  function afterReplacement(state,patch,room){
+    patch.saved=structuredClone(room);
+    Object.assign(state,{selected:null,surface:null,joint:null,panel:'cabinet-list'});
+  }
+  FC.layoutMode={modes,measured,diagnostics,afterReplacement};
 })(window);
