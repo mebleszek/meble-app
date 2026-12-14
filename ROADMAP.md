@@ -1,5 +1,9 @@
 # ROADMAP — plan rozwoju Meble-App
 
+## Raport 01–39 • odbiór 14.12.2026
+
+Po pakietach #230–237 kontrola obejmuje rozchód odcinków LED, podgląd przypisania faktury, źródła i kompletność wyniku, rozbicie odchyleń od planu, faktyczną dostępność ekip oraz pomoc w ustawieniach. Granice i odniesienia do poprzednich pakietów opisano w CURRENT_STATE.md. Symulacja pozostaje osobna od harmonogramów i stawek.
+
 ## Analiza finansowa stolarni — uzgodnienie 04.12.2026
 
 Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozliczenie planu oraz wykonania przyjętych ofert. W WYCENIE przewidywany wynik otwierany na życzenie. Zatwierdzanie cen odbywa się w Stawkach i przerwach. Stan przygotowania pakietu i przypadek liczbowy opisuje CURRENT_STATE.

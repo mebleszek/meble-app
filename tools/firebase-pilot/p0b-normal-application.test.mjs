@@ -168,7 +168,18 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    t.diagnostic('New contact is durable in IndexedDB, ACK verified, second profile received it, globals unchanged');
    if(!full)return;
    assert.equal(JSON.parse(rows(await image(phone)).fc_projects_v1).length,0,'Contact creation must not create an apartment or select the first room');
+   // Only the signed quote barrier needs an explicitly synchronized starting
+   // pair. The later room Saves in batchingCase must remain unflushed.
+   async function establishQuoteRoom(device,id){
+    if(p1!=='quote')return;
+    await until(async()=>(await image(device)).outbox.some(row=>row.scope===id),[device]);
+    await waitForApplicationIdle(device.page);
+    const sync=await device.page.evaluate(()=>window.FC.applicationStartup.synchronize());
+    assert.equal(sync.ok,true,'Initial room synchronization failed: '+JSON.stringify(sync));
+    await waitForApplicationIdle(device.page);
+   }
    const project=await addRoom(phone,'P0B kitchen'),pid=project.id,roomId=pid;
+   await establishQuoteRoom(phone,pid);
    await until(async()=>{const state=await image(phone);return state.outbox.some(row=>row.scope===pid&&row.phase==='verified');});
    const lease=(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomEditors',pid))).data();
    assert.equal(lease.active,true);
@@ -215,6 +226,7 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    if(!quoteVariants)await openPeerInvestor();
    const wardrobeAuthor=quoteVariants?phone:computer;
    const wardrobe=await addRoom(wardrobeAuthor,'P0B wardrobe'),wardrobeId=wardrobe.id;
+   await establishQuoteRoom(wardrobeAuthor,wardrobeId);
    await until(async()=>{const state=await image(wardrobeAuthor);return state.outbox.some(row=>row.scope===wardrobeId&&row.phase==='verified');});
    if(quoteVariants){
     const editor=async id=>(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomEditors',id))).data();

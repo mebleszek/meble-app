@@ -224,15 +224,15 @@
         :FC.companyFinance.previewBudget(quote,costs);
       if(plan.profit!==null){
         FC.financeView.renderStatement(container,plan,{assumptions,estimated:!basis?.frozen||plan.reservePurchases>0||plan.estimatedTax});
-        if(quote.meta?.selectedByClient===true&&!quote.meta?.preliminary&&FC.financeJobsView?.downloadInvoicePlan){
-          const button=h('button',{class:'btn btn-primary',type:'button',text:'Pobierz plan zakupów do rozliczenia'});
-          button.addEventListener('click',()=>FC.financeJobsView.downloadInvoicePlan(
-            [basis||FC.companyFinance.prepareJob(quote,costs)],costs.invoiceRegister));
-          container.appendChild(button);
-        }
-        return;
+      }else{
+        container.appendChild(h('p',{text:'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.'}));
       }
-      container.appendChild(h('p',{text:'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.'}));
+      if(quote.meta?.selectedByClient===true&&!quote.meta?.preliminary&&FC.financeJobsView?.downloadInvoicePlan){
+        const button=h('button',{class:'btn btn-primary',type:'button',text:'Pobierz plan zakupów do rozliczenia'});
+        button.addEventListener('click',()=>FC.financeJobsView.downloadInvoicePlan(
+          [{...(basis||FC.companyFinance.prepareJob(quote,costs)),frozen:true}],costs.invoiceRegister));
+        container.appendChild(button);
+      }
     });
     card.appendChild(view);
   }

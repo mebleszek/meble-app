@@ -1,5 +1,9 @@
 # CLOUD-1A — kanoniczny rejestr danych Meble-App
 
+### Koszty firmy • 14.12.2026
+
+W istniejącej domenie businessCosts pole jobs[].purchases[].stockSuggestion.cutsMm jest opcjonalną listą długości wymaganych odcinków LED w mm. Pochodzi z oferty i służy wyłącznie do przeliczenia pozostałych zakupów. Starsze wpisy bez tej listy są poprawne. Bez nowej domeny, ścieżek, uprawnień, automatycznego zapisu lub migracji.
+
 > **Jedyny kanoniczny rejestr własności domen danych.** Historyczne wdrożenia nie stanowią zgody na Firebase LIVE. Aktualne etapy i blokery: [CURRENT_STATE.md](CURRENT_STATE.md).
 
 ## LOCAL-FIRST SYNC — dopisek magazynowy, 28.10.2026

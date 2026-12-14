@@ -1,5 +1,9 @@
 # Kontrakt reguł WYCENY
 
+### Rozliczenie LED • 14.12.2026
+
+Przechowaj długości cięć razem z wymiarem jednostki handlowej, jeśli jest znany. Po rozchodzie pakuj ponownie tylko według utrwalonej listy cięć i potwierdzonych odcinków. Dla 3 × 1100 mm z profili 2000 mm po wykorzystaniu jednego odcinka 1100 mm pozostają do kupienia 2 profile (4 m). Zakup z faktury zastępuje odpowiednią część tych 4 m. Koszt pobranego odcinka zależy od pochodzenia. Odmów przydziału ponad pozostałe zapotrzebowanie. Bez zmiany ceny klienta, automatycznej rezerwacji i ponownego odczytu bieżącego magazynu dla historii.
+
 Szczegóły obowiązujących zasad z [AGENTS.md](../../AGENTS.md); dokument jest jego częścią, nie osobnym źródłem zgód. Numeracja § odsyła do AGENTS.md. Czytaj tylko przy pracy objętej poniższym zakresem. Przeniesione procedury zachowują daty decyzji.
 
 ## 4. Logika biznesowa ma pierwszeństwo przed „ładniejszym kodem”

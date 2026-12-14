@@ -242,11 +242,11 @@
     if(!stock?.planLengths||!Number.isSafeInteger(length)||!lightCuts.length||item.hardwareUnit!=='mb')return {};
     const rules={catalogId:item.id,kind:'led',required:lightCuts,purchaseLength:length};
     const full=stock.planLengths({...rules,rows:[]});
-    if(full.missing.length)return {};
+    if(full.missing.length)return {warnings:['Odcinek LED przekracza długość handlową '+length+' mm. Sprawdź podział i zakup przed zamówieniem.']};
     const available=stock.planLengths(rules);
     const purchaseQuantity=full.purchaseLength/1000,stockIds=[...new Set(available.used.map(row=>row.id).filter(Boolean))];
     return {purchaseQuantity,purchaseUnit:'mb',...(stockIds.length?{stockIds}:{}),
-      stockSuggestion:{order:available.purchaseLength/1000,packMm:length,packs:available.count}};
+      stockSuggestion:{order:available.purchaseLength/1000,packMm:length,packs:available.count,cutsMm:lightCuts.slice()}};
   }
 
   function accessoryRows(counts,sourceCatalog,lightCuts){

@@ -124,7 +124,14 @@ const cases = [
   }],
   ['settings tile navigation, icon and help', ()=>{
     const r = runtime(); const scroll = r.element('div'); r.document.body.appendChild(scroll);
+    r.sandbox.FC.projectTakeoverPin={};r.sandbox.FC.sessionDiagnostics={open(){}};
     r.sandbox.FC.dataSettingsMenuView.render(scroll, ()=> { throw new Error('Patterns must navigate directly'); });
+    const tiles=r.all(scroll).filter(node=>node.attributes['data-settings-section']);
+    assert.equal(tiles.length,17);
+    const names=tiles.map(t=>r.all(t).find(node=>node.tag==='svg').attributes['data-icon']);
+    assert.equal(new Set(names).size,17);
+    for(const name of names)assert.ok(read('js/app/ui/app-icons.js').includes(name+':'),name);
+    assert.ok(tiles.every(t=>r.all(t).some(node=>node.className.includes('info-trigger'))));
     const tile = r.all().find((node)=> node.attributes['data-settings-section'] === 'patterns');
     assert.ok(tile);
     assert.equal(tile.className, 'data-settings-menu-tile');

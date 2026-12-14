@@ -120,6 +120,7 @@ const APP_DEV_SMOKE_FILES = [
   'js/app/ui/data-settings-defaults-view.js',
   'js/app/ui/data-settings-company-view.js',
   'js/app/settings/company-finance.js',
+  'js/app/settings/company-capacity.js',
   'js/app/ui/company-finance-view.js',
   'js/app/ui/finance-jobs-view.js',
   'js/app/ui/data-settings-business-costs-view.js',

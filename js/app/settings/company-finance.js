@@ -258,7 +258,7 @@
       patch.helperExternalHourly=helper.externalHourly;
       patch.helperSize=helper.size;
       patch.helperInternal=helper.internal;
-    }else if(value(schedule?.helperHours)>0){
+    }else if(value(schedule?.helperHours)>0||value(schedule?.rates?.helper)!==null){
       const reserve=value(schedule.rates?.helper);
       patch.helperHourly=reserve??'';
       patch.helperExternalHourly=reserve??0;
@@ -283,7 +283,7 @@
     const work=workBasis(quote,quote.financeBasis||quote.id?frozen?.profiles:rates.profiles);
     if(work){
       job.workBasis=work;
-      if(work.helperSize&&!rates.profiles?.helper?.assigned)assumptions.push(
+      if(work.helperSize&&value(job.helper)>0&&!rates.profiles?.helper?.assigned)assumptions.push(
         'Koszt pomocy dorywczej oszacowano według kwoty brutto z wyceny. Dokładny koszt można ustawić w składzie stawki pomocnika.');
     }
     if(percent(job.vat)===null){
@@ -422,9 +422,11 @@
       addSegments('assembly',get(job.assembly,'czas montażu'),size,basis.assemblyInternal??size,basis.assemblyHourly??labor*size,
         basis.assemblyExternalHourly??0,'koszt ekipy montażowej');
     }
+    const beforeHelper=hours;
     const actualHelper=actual&&has(job.actualHelper);
     add(get(actualHelper?job.actualHelper:job.helper,'czas pomocnika'),basis.helperSize??1,basis.helperInternal??1,basis.helperHourly??labor,
       basis.helperExternalHourly??0,'koszt dodatkowego pomocnika');
+    const helperHours=hours-beforeHelper;
     let stagesMeasured=0;
     if(actual&&job.separateStages)for(const row of job.stages||[]){
       const shop=row.group==='workshop',groupMeasured=shop?actualWorkshop:actualAssembly;
@@ -445,7 +447,7 @@
       }
       if(shop)workshop+=(groupMeasured||measured?span*people:0)-(measured&&!groupMeasured?row.hours*size:0);
     }
-    return {hours,workshop,assembly:hours-workshop,direct,external,shared:get(job.shared,'koszty firmy')*sharedHours,
+    return {hours,workshop,assembly:hours-workshop,siteHours:hours-workshop-helperHours,helperHours,direct,external,shared:get(job.shared,'koszty firmy')*sharedHours,
       actualWorkshop,actualAssembly,actualHelper,skippedAssembly,stagesMeasured};
   }
   function result(job,actual=false) {
@@ -463,7 +465,9 @@
       const vat=percent(job.vat);if(vat===null)gaps.push('VAT sprzedaży');
       revenue=gross/(1+(vat||0)/100);
     }
+    const revenueComplete=gaps.length===0;
     if(!job.planConfirmed&&!job.basisVersion)gaps.push('potwierdzenie planu zakupów');
+    const priorGaps=gaps.length;
     const coverage=actual?invoiceCoverage(job):{covered:new Set(),invoices:[],gaps:[]};
     gaps.push(...coverage.gaps);
     let materials=0,other=0,purchaseVAT=0,actualPurchases=coverage.covered.size,plannedPurchases=0,reservePurchases=0,estimatedTax=false;
@@ -483,7 +487,14 @@
       const reserve=!useActual&&row.source==='reserve';
       const vat=(useActual?percent(row.actualVat):null)??percent(row.vat)??(job.basisVersion?23:null);
       const deduction=(useActual?percent(row.actualDeduction):null)??percent(row.deduction)??percent(job.purchaseDeduction);
-      const remaining=lots.length?1-lots.reduce((sum,lot)=>sum+lot.quantity,0)/(value(row.quantity)||0):1;
+      let remaining=lots.length?1-lots.reduce((sum,lot)=>sum+lot.quantity,0)/(value(row.quantity)||0):1;
+      if(actual&&row.stockSuggestion?.cutsMm?.length&&row.stockLots?.length){
+        try{
+          const required=FC.magazyn.remainingLengthOrder(row);
+          const invoiced=(row.importedLots||[]).reduce((sum,lot)=>sum+lot.quantity,0);
+          remaining=(required-invoiced)/row.quantity;
+        }catch(_){gaps.push('Sprawdź odcinki LED: '+row.name);}
+      }
       if(lots.length){
         if(!Number.isFinite(remaining)||remaining < -1e-8)gaps.push('Ilość po imporcie: '+row.name);
         for(const lot of lots){
@@ -518,13 +529,15 @@
       if(value(invoice.gross)>0&&vat>0&&deduction===null)estimatedTax=true;
       addPurchase(invoice.gross,vat,deduction??0,invoice.kind,invoice.name);
     }
+    const purchasesComplete=actualPurchases>0&&!plannedPurchases&&!estimatedTax&&gaps.length===priorGaps;
     const work=laborResult(job,actual,get,has);
     const {direct,shared,actualWorkshop,actualAssembly}=work;
     const profit=gaps.length?null:revenue-materials-other-direct-shared;
+    const revenueMeasured=actual&&revenueComplete&&Boolean(job.revenueConfirmed||actualRevenue);
     const confirmed=actual&&profit!==null&&job.frozen&&!!job.closed&&(!job.separateStages||work.stagesMeasured===(job.stages||[]).length)&&(
-      actualWorkshop&&actualAssembly&&(!value(job.helper)||work.actualHelper)&&plannedPurchases===0&&!estimatedTax&&(job.revenueConfirmed||actualRevenue));
+      actualWorkshop&&actualAssembly&&(!value(job.helper)||work.actualHelper)&&plannedPurchases===0&&!estimatedTax&&revenueMeasured);
     return {gaps,profit,confirmed,...work,revenue,gross,salesVAT:gross-revenue,materials,other,purchaseVAT,
-      actualPurchases,plannedPurchases,reservePurchases,actualRevenue,estimatedTax};
+      actualPurchases,plannedPurchases,reservePurchases,actualRevenue,revenueMeasured,purchasesComplete,estimatedTax};
   }
   function monthSummary(jobs,month){
     if(!isMonth(month.period))return null;
@@ -552,46 +565,5 @@
     };
   }
 
-  function simulateCapacity({workers,jobs,crewSize=2,days=20,stations=1,machineHours=8,assemblyTeams=1,assemblyHours=8}){
-    if(!Number.isInteger(crewSize)||crewSize<1||!Number.isInteger(days)||days<1)throw Error('FINANCE_CAPACITY_INVALID');
-    const orders=jobs.map(job=>({...job,availableDay:job.availableDay??0,workshopLeft:job.workshop,assemblyLeft:job.assembly,packed:job.workshop===0,done:false}));
-    let workshop=0,mounting=0,daysWithOverlap=0;
-    for(let day=0;day<days;day++){
-      const available=workers.map(worker=>({...worker,remaining:worker.hours/days}));
-      const ready=order=>!order.done&&order.availableDay<=day;
-      let site=0,shop=0;
-      for(const order of orders.filter(order=>ready(order)&&order.packed)){
-        while(order.assemblyLeft>1e-8&&site<assemblyTeams*assemblyHours-1e-8){
-          const crew=available.filter(worker=>worker.assembly&&worker.remaining>1e-8&&worker.productivity>0)
-            .sort((a,b)=>Number(a.workshop)-Number(b.workshop)||b.remaining-a.remaining).slice(0,crewSize);
-          if(crew.length<crewSize)break;
-          const speed=Math.min(...crew.map(worker=>worker.productivity));
-          const duration=Math.min(assemblyTeams*assemblyHours-site,order.assemblyLeft/speed,...crew.map(worker=>worker.remaining));
-          for(const worker of crew){worker.remaining-=duration;worker.workedOnSite=true;}
-          order.assemblyLeft-=duration*speed;site+=duration;
-        }
-        if(order.assemblyLeft<=1e-8)order.done=true;
-      }
-      let machine=stations*machineHours;
-      let parallel=false;
-      const producers=available.filter(worker=>worker.workshop&&worker.productivity>0)
-        .sort((a,b)=>Number(!!a.workedOnSite)-Number(!!b.workedOnSite));
-      for(const order of orders.filter(order=>ready(order)&&!order.packed)){
-        for(const worker of producers){
-          const spent=Math.min(machine,worker.remaining,order.workshopLeft/worker.productivity);
-          worker.remaining-=spent;machine-=spent;order.workshopLeft-=spent*worker.productivity;shop+=spent;
-          if(spent>0&&!worker.workedOnSite&&site>0)parallel=true;
-          if(order.workshopLeft<=1e-8){order.packed=true;break;}
-        }
-        if(order.packed&&order.assemblyLeft===0)order.done=true;
-      }
-      workshop+=shop;mounting+=site;if(parallel)daysWithOverlap++;
-    }
-    const finished=orders.filter(order=>order.done),remaining=orders.filter(order=>!order.done);
-    return {finished:finished.length,queued:remaining.length,workshop,mounting,daysWithOverlap,
-      revenue:finished.reduce((sum,order)=>sum+order.net,0),directPurchases:finished.reduce((sum,order)=>sum+order.purchases,0),
-      bottleneck:!remaining.length?'popyt':remaining.every(order=>order.availableDay>=days)?'termin materiałów':
-        remaining.some(order=>order.packed)?'montaż':'warsztat / stanowiska'};
-  }
-  FC.companyFinance={periods,isMonth,value,percent,options,annualHours,workerHours,wageBudget,wageParameters,workerCost,workersWithIds,crewFor,personRate,staffForMonth,calculate,rateBudget,profileBudget,purchase,fromQuote,planningRates,previewBudget,prepareJob,invoiceCoverage,result,monthSummary,monthResult,monthBudget,simulateCapacity};
+  FC.companyFinance={periods,isMonth,value,percent,options,annualHours,workerHours,wageBudget,wageParameters,workerCost,workersWithIds,crewFor,personRate,staffForMonth,calculate,rateBudget,profileBudget,purchase,fromQuote,planningRates,previewBudget,prepareJob,invoiceCoverage,result,monthSummary,monthResult,monthBudget};
 })();

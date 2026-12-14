@@ -226,7 +226,7 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  const suggested=item(quoteProfiles(),'profile');
  assert.equal(suggested.total,profile.total);assert.equal(suggested.purchaseGrossTotal,60);
  assert.equal(Array.from(suggested.stockIds).join(','),'stock-0');
- assert.deepEqual(clone(suggested.stockSuggestion),{order:4,packMm:2000,packs:2});
+ assert.deepEqual(clone(suggested.stockSuggestion),{order:4,packMm:2000,packs:2,cutsMm:[1100,1100,1100]});
  for(const [length,qty] of [[5.05,1],[25,1],[25.01,2]]){
   const project={a:{drawing2d:{finish:{silicone:2}}},b:{drawing2d:{finish:{silicone:length-2}}}};
   const quote=f.realizationQuote.collect({selectedRooms:['a','b'],project,stock:catalog});

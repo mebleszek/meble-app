@@ -7,6 +7,15 @@
   const h = dom.h;
 
   const INFO = {
+    cabinetAppearance:'Tutaj obejrzysz modele szafek w 2D i 3D oraz sprawdzisz ich wygląd.',
+    workers:'Wybierz osoby przypisane do stawek. Koszt stałego etatu obciąża miesiąc, pomoc dorywczą rozliczasz za godziny.',
+    vehicles:'Koszt kilometra obejmuje paliwo i utrzymanie auta. Ustaw też stawki za dostawy z hurtowni.',
+    equipment:'Różnicę między wymianą i odsprzedażą rozkładamy na miesiące użytkowania. Dodajemy średni koszt serwisu.',
+    consumables:'Do stawek bierzemy średnią z 12 miesięcy. W miesiącu zakupu rozliczamy faktyczny wydatek.',
+    profitability:'Przychód bez VAT pomniejszamy o zakupy, zatrudnienie i udział kosztów firmy. Wykonanie zastępuje odpowiednią część planu.',
+    growth:'Porównanie korzysta z otwartych przyjętych robót albo ręcznej kolejki. Zmiany w symulatorze nie zapisują się w kosztach firmy.',
+    security:'Ustawienie PIN do świadomego przejęcia projektu.',
+    sessionDiagnostics:'Podgląd stanu bieżącej sesji i zgodności katalogów.',
     patterns:'Wzorce UI są źródłem prawdy dla nowych elementów interfejsu. Przed tworzeniem nowego modala, przycisku, pola lub ikony należy użyć istniejącego wzorca zamiast tworzyć lokalny wariant.',
     backup:'Kopie danych służą do zabezpieczenia aktualnego stanu programu oraz przenoszenia danych między urządzeniami. Raport pamięci jest w narzędziach testów.',
     defaults:'Globalne domyślne materiały i marki okuć są fallbackiem programu. Preferencje konkretnego pomieszczenia mają pierwszeństwo.',
@@ -60,7 +69,7 @@
   function buildTile(opts){
     const tile = h('div', { class:'data-settings-menu-tile' + (opts.disabled ? ' data-settings-menu-tile--disabled' : ''), 'data-settings-section':opts.section || '' }, [
       buildIcon(opts.icon),
-      buildTitle(opts.title, opts.infoKey),
+      buildTitle(opts.title, opts.infoKey||opts.section),
       h('span', { class:'data-settings-menu-tile__sub', text:opts.sub }),
     ]);
     if(opts.disabled) tile.setAttribute('aria-disabled', 'true');
@@ -73,7 +82,7 @@
     scroll.innerHTML = '';
     const card = h('section', { class:'data-settings-card data-settings-menu-card' });
     const system = [buildTile({
-      icon:'backup',
+      icon:'databaseBackup',
       title:'Backup i dane',
       sub:'Kopie danych, eksport i import danych programu.',
       section:'backup',
@@ -135,7 +144,7 @@
       infoKey:'businessCosts',
       onClick:()=> setView('businessCosts'),
     }),buildTile({
-      icon:'building',title:'Pracownicy',sub:'Wynagrodzenia, dostępność i składy ekip.',section:'workers',
+      icon:'people',title:'Pracownicy',sub:'Wynagrodzenia, dostępność i składy ekip.',section:'workers',
       onClick:()=>setView('workers'),
     }),buildTile({
       icon:'clock',
@@ -154,7 +163,7 @@
       icon:'package',title:'Materiały eksploatacyjne',sub:'Taśmy, drobnica i zakupy według miesięcy.',section:'consumables',
       onClick:()=>setView('consumables'),
     }),buildTile({
-      icon:'trend',title:'Statystyki i rentowność',sub:'Wyniki robót i porównanie czasu.',section:'profitability',
+      icon:'chart',title:'Statystyki i rentowność',sub:'Wyniki robót i porównanie czasu.',section:'profitability',
       onClick:()=>setView('profitability'),
     }),buildTile({
       icon:'trend',title:'Symulator rozwoju firmy',sub:'Zespół, kolejka i przepustowość warsztatu.',section:'growth',

@@ -130,6 +130,18 @@
     return {used,missing,count,purchaseLength:count*purchaseLength,remnants:used.map(piece=>piece.left).filter(Boolean)};
   }
 
+  // Measure remaining demand from the original cuts, never from live inventory.
+  // A confirmed piece replaces a commercial pack only if the physical cuts fit.
+  function remainingLengthOrder(purchase,lots=purchase.stockLots||[]){
+    const suggestion=purchase.stockSuggestion;
+    if(!suggestion?.cutsMm?.length||!lots.length)return null;
+    const rows=lots.map((lot,i)=>({id:'lot-'+i,stockType:'led',material:purchase.catalogId,
+      qty:1,width:Math.round(lot.quantity*1000)}));
+    const plan=planLengths({catalogId:purchase.catalogId,kind:'led',required:suggestion.cutsMm,purchaseLength:suggestion.packMm,rows});
+    if(plan.missing.length||plan.used.filter(piece=>piece.id).length!==lots.length)
+      throw Error('Odcinek nie pasuje do pozostałych cięć LED. Sprawdź długość w metrach.');
+    return plan.purchaseLength/1000;
+  }
   function prepareUse(row,purchase,asked){
     const type=row.stockType||'sheet',count=Number(asked);
     if(!row.qty||!(count>0)||!Number.isFinite(count)||row.material!==purchase.catalogId)
@@ -146,6 +158,9 @@
       format?Math.min(1,row.width*row.height/(format.width*format.height)):1):1;
     const quantity=count*fraction;
     const already=[...(purchase.importedLots||[]),...(purchase.stockLots||[])].reduce((sum,lot)=>sum+lot.quantity,0);
+    const rest=remainingLengthOrder(purchase,[...(purchase.stockLots||[]),{quantity}]);
+    if(rest!==null&&(purchase.importedLots||[]).reduce((sum,lot)=>sum+lot.quantity,0)>rest+1e-8)
+      throw Error('Faktura pokrywa już ten zakup. Sprawdź przypisanie pozostałych odcinków.');
     if(already+quantity>purchase.quantity+1e-8)throw Error('Zużycie przekracza pozostałą ilość planowanego zakupu.');
     const estimated=row.origin!=='charged'&&(row.origin!=='warehouse'||!Number.isFinite(row.unitEconomic));
     const finance=FC.companyFinance;
@@ -405,7 +420,7 @@
   }
 
   FC.magazyn = {
-    categories,catalogRows,planLengths,lengthStock,dimensional,prepareUse,prepareReceipt,applyUsage,
+    categories,catalogRows,planLengths,remainingLengthOrder,lengthStock,dimensional,prepareUse,prepareReceipt,applyUsage,
     getAll,
     saveAll,
     upsertSheet,
