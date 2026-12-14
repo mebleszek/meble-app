@@ -21,8 +21,13 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.deepEqual(withSurvey.walls,initial.walls);assert.deepEqual(withSurvey.placements,initial.placements);
   assert.equal(withSurvey.survey.readings[0].value,2998);assert.deepEqual(withSurvey.survey.revisions,[1]);
   await tap(action('suggest-layout'));await until('!!document.querySelector(".panel-box [name=appliance]")');
+  await fill('.drawing-layout-form [name=budget]','32000');
   await tap('.panel-box [name=appliance][value=dishwasher]');await byText('.panel-box button','Pokaż propozycje');
   await until('document.querySelector(".panel-box")?.textContent.includes("Wariant 1")');
+  assert.equal(await evaluate('document.querySelectorAll(".layout-table tr").length>=5'),true);
+  await tap('.drawing-layout-variant .layout-views button:nth-child(2)');
+  await until('!!document.querySelector(".drawing-layout-variant .drawing2d-canvas")');
+  await tap('.drawing-layout-variant .layout-views button:first-child');
   assert.deepEqual(await evaluate(value),withSurvey);
   await reviewShot('design-wariant-kuchni');
   await byText('.panel-box button','Zastosuj wariant');await ready();

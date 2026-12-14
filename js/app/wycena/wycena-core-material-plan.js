@@ -114,9 +114,17 @@
     }
     const engine=FC.rozrysEngine;
     const optimizerParts=rows=>projectMode?rows.map(FC.projectPcvResolver.withQuantity):rows;
+    // Only the synchronous preparation (including PCV validation) sees the
+    // prospective cabinets. The worker receives ordinary optimizer parts.
+    const launch=fn=>{
+      if(!options?.layoutRoom)return fn();
+      let result;
+      FC.roomQuoteSources.withLayout(options.layoutRoomId,options.layoutRoom,()=>{result=fn();});
+      return result;
+    };
     const compute=(state,rows)=>engine.computePlanWithCurrentEngine(state,rows,{}, {
-      computePlan:(params,items)=>engine.computePlan(params,optimizerParts(items),engineOptions),
-      computePlanPanelProAsync:(params,items,progress,control,panel)=>engine.computePlanPanelProAsync(params,optimizerParts(items),progress,control,panel,engineOptions),
+      computePlan:(params,items)=>launch(()=>engine.computePlan(params,optimizerParts(items),engineOptions)),
+      computePlanPanelProAsync:(params,items,progress,control,panel)=>launch(()=>engine.computePlanPanelProAsync(params,optimizerParts(items),progress,control,panel,engineOptions)),
     });
     let plan=engine?.computePlanWithCurrentEngine?await compute(st,parts):null;
     const orderOnlyPlan=plan;

@@ -1,5 +1,9 @@
 # CLOUD-1A — kanoniczny rejestr danych Meble-App
 
+### RYSUNEK • warianty i wyposażenie • 14.12.2026
+
+Formularz, budżet klienta, kalkulacje i podglądy istnieją w pamięci otwartego okna. Dopiero zastosowanie przenosi wariant do edytowanego pomieszczenia. W istniejącym obiekcie cabinet.details pole cargoModel zawiera kod systemu z katalogu. Opcjonalne layoutExtra opisuje wyposażenie jednej szafki przez kind (nerka, magic_corner, sorter, rack lub glass) oraz item (id akcesorium) albo price (własna dopłata brutto w zł za komplet). Korzysta z dotychczasowego zapisu, cofania, eksportu i synchronizacji projektu. Brak pól w starszych danych niczego nie dodaje. Bez migracji, nowego magazynu danych lub zapisów do katalogów i ofert.
+
 ### RYSUNEK • 14.12.2026
 
 W istniejącym rysunku pomieszczenia pole drawing2d.obstacles dopuszcza dwa rodzaje punktów instalacji. drain oznacza odpływ, socket gniazdko. Współrzędne along i elevation określają środek w mm na ścianie wallId. Oba wymiary width i height wynoszą zero. Punkty nie zajmują objętości. Obowiązuje ten sam zapis projektu, eksport i kolejka synchronizacji. Brak nowych kluczy, migracji i odrębnych żądań. Do otwarcia projektu zawierającego nowe rodzaje punktów wymagana jest wersja obsługująca ich walidację na każdym urządzeniu.

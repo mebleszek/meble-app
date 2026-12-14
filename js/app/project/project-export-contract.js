@@ -88,7 +88,9 @@
     if(!Number.isSafeInteger(v)||v<1||v>3000)bad(p);
     return v;
   };
-  const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
+  const details=shape({cargoModel:text,layoutExtra:shape({
+    kind:oneOf(['nerka','magic_corner','sorter','rack','glass']),price:positive,item:ident},['kind']),
+    additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
     carryingBodyKg:amountUpTo(5000),carryingDetachedKg:amountUpTo(5000),
     cornerFlip:(v,p)=>typeof v==='boolean'?v:text(v,p),
     ...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),

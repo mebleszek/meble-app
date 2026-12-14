@@ -1,5 +1,11 @@
 # Kontrakt reguł WYCENY
 
+### Kalkulacja wariantu kuchni • 14.12.2026
+
+Porównuj pełną WYCENĘ jednego pomieszczenia z korpusami i frontami, włącznie z elementami istniejącymi i usługami wynikającymi z bieżących ustawień. estimateLayout przyjmuje kopię pomieszczenia. Podmiana źródła dotyczy tylko synchronicznych odczytów i kończy się w finally przed oczekiwaniem na wynik optymalizatora. Nie twórz ofert, potwierdzeń, rezerwacji ani zapisów przy przeglądaniu. Zmiana formularza lub zamknięcie unieważnia wyliczenia. Po zastosowaniu obowiązuje zwykła WYCENA.
+
+Cargo, szuflady, LED i podnośniki korzystają ze swoich reguł. Opcjonalna dopłata layoutExtra jest jedną pozycją wyposażenia na daną szafkę. Wybór z cennika odczytuje konkretny identyfikator. Alternatywą jest jawna cena brutto podana przez użytkownika, bez zakładania kosztu zakupu. Przeszklenie jest dopłatą do zwykłego frontu. Nie wybieraj niepełnych cen jako mieszczących się w budżecie. Historia pozostaje zamrożona.
+
 ### Rozliczenie LED • 14.12.2026
 
 Przechowaj długości cięć razem z wymiarem jednostki handlowej, jeśli jest znany. Po rozchodzie pakuj ponownie tylko według utrwalonej listy cięć i potwierdzonych odcinków. Dla 3 × 1100 mm z profili 2000 mm po wykorzystaniu jednego odcinka 1100 mm pozostają do kupienia 2 profile (4 m). Zakup z faktury zastępuje odpowiednią część tych 4 m. Koszt pobranego odcinka zależy od pochodzenia. Odmów przydziału ponad pozostałe zapotrzebowanie. Bez zmiany ceny klienta, automatycznej rezerwacji i ponownego odczytu bieżącego magazynu dla historii.

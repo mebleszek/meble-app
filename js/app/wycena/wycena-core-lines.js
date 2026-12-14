@@ -636,6 +636,15 @@
     const catalogRows = sourceCatalog.map(row=>normalizeCandidateItem(row,context));
     const cabs = source.selectedCabinets(selectedRooms).filter(row=>!cabinetId||row.cabinet.id===cabinetId);
     cabs.forEach(({ roomId, roomLabel:rl, cabinet })=>{
+      const extra=cabinet.details?.layoutExtra;
+      if(extra){
+        const names={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
+        const selected=extra.item&&catalogRows.find(row=>row.id===extra.item&&row.status!=='inactive'&&!row.sharedExpense);
+        const price=extra.item?0:Number(extra.price)||0;
+        addAccessoryMapRow(rows,{roomLabel:rl,keyPrefix:selected?'accessory':'layout_'+price,
+          item:selected||{name:names[extra.kind]+' · dopłata',price,hardwareUnit:'kpl.'},qty:1,
+          note:'Wyposażenie · '+names[extra.kind],calculation:selected?undefined:'Liczba kompletów × dopłata brutto z projektu.'});
+      }
       if(FC.studioFurniture?.isCabinet(cabinet)){
         addStudioEquipment(rows,cabinet.studioFurniture,catalogRows,rl);
         return;

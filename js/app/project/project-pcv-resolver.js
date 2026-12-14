@@ -140,7 +140,8 @@
     return row;
   }
   function validatePlanParts(parts,options){
-    return FC.projectPcvOverrides.withCalculationRead(()=>validateCurrentParts(parts,options));
+    const read=()=>FC.projectPcvOverrides.withCalculationRead(()=>validateCurrentParts(parts,options));
+    return options?.layoutRoom?FC.roomQuoteSources.withLayout(options.layoutRoomId,options.layoutRoom,read):read();
   }
   function validateCurrentParts(parts,options){
     if(!Array.isArray(parts)||!parts.length)fail('PART_SCOPE_REQUIRED');
@@ -192,6 +193,7 @@
     return true;
   }
   function validateAggregate(aggregate,options){
+    if(options?.layoutRoom)return FC.roomQuoteSources.withLayout(options.layoutRoomId,options.layoutRoom,()=>validateAggregate(aggregate,{...options,layoutRoom:null}));
     if(!aggregate || aggregate.pcvMode!=='project' || aggregate.projectId!==options.projectId)fail('AGGREGATE_CONTEXT_MISMATCH');
     const current=requireCollection(aggregate.selectedRooms,options);
     if(current.revision!==aggregate.projectPcvRevision)fail('STALE_AGGREGATE');
