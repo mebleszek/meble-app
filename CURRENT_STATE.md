@@ -6,6 +6,8 @@ Pierwszą próbę PR #238 zatrzymał test android-globals-recovery-smoke. Plik k
 
 W drugiej próbie test dwóch profili DEMO wyszukał jednocześnie kafelek Bezpieczeństwo i nowy przycisk pomocy. Scenariusz ładuje teraz również rejestr ikon, sprawdza obecność pomocy i ikony, a do edycji PIN przechodzi przez tytuł właściwego kafelka. Zachowano obie próby zmiany PIN i kontrolę drugiego profilu.
 
+Próba trzecia utknęła w przygotowaniu scenariusza project-batch-quote przed właściwą próbą wyceny. Po utworzeniu pierwszego pokoju brakowało potwierdzonego ACK, w diagnostyce wystąpił LF_PROJECT_READ_CONFLICT. Dla tego scenariusza DEMO po trwałym dodaniu każdego pokoju test oczekuje na bezczynność aplikacji i jednokrotnie synchronizuje stan wejściowy. Wymaga sukcesu i zachowuje kontrole operacji, blokad, odbiornika oraz późniejszych zapisów bez ręcznej synchronizacji. Nie zmieniano produkcyjnej obsługi konfliktów.
+
 Mapa wcześniejszych zmian pozostaje poniżej. Kontrola objęła kod i scenariusze na danych testowych. Poprawki dotyczą punktów 01, 09–12, 37, 38, 38A i 39.
 
 - Nowe wyceny uwzględniają skład z miesiąca wyceny. Eksport zakupów przyjętej oferty działa także przed uzupełnieniem finansów. Podgląd importu pokazuje przydziały, dostawcę i datę. Rozliczenie rozróżnia magazyn i faktury.
