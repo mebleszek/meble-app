@@ -1,5 +1,9 @@
 # CLOUD-1A — kanoniczny rejestr danych Meble-App
 
+### RYSUNEK • 14.12.2026
+
+W istniejącym rysunku pomieszczenia pole drawing2d.obstacles dopuszcza dwa rodzaje punktów instalacji. drain oznacza odpływ, socket gniazdko. Współrzędne along i elevation określają środek w mm na ścianie wallId. Oba wymiary width i height wynoszą zero. Punkty nie zajmują objętości. Obowiązuje ten sam zapis projektu, eksport i kolejka synchronizacji. Brak nowych kluczy, migracji i odrębnych żądań. Do otwarcia projektu zawierającego nowe rodzaje punktów wymagana jest wersja obsługująca ich walidację na każdym urządzeniu.
+
 ### Koszty firmy • 14.12.2026
 
 W istniejącej domenie businessCosts pole jobs[].purchases[].stockSuggestion.cutsMm jest opcjonalną listą długości wymaganych odcinków LED w mm. Pochodzi z oferty i służy wyłącznie do przeliczenia pozostałych zakupów. Starsze wpisy bez tej listy są poprawne. Bez nowej domeny, ścieżek, uprawnień, automatycznego zapisu lub migracji.

@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 14.12.2026 — RYSUNEK, narożniki i punkty instalacji
+
+Właściciel zlecił poprawę projektanta, odpływy i gniazdka, test kopii Martiki oraz wydanie. Gałąź feat/uklad-narozniki-instalacje, BASE d2dd8f6c080d7e671786f07ad826703e25289ac8 (po #238). Projektant łączy ściany po geometrii i identyfikatorach. Dawne wyszukiwanie przez indexOf na obiektach z dwóch oddzielnych przeliczeń ścian dawało błędne sąsiedztwo. Dla każdego wybranego styku sprawdza obie strony, rezerwuje 600 mm na powrót, ustawia część ślepą przy rogu i odrzuca brak miejsca. Uwzględnia odpływy na wybranych ścianach dla jednego zlewu i premiuje dostęp do gniazdek. Odległość do 600 mm to wskazówka wzdłuż ściany. Nie oznacza zweryfikowania podłączeń. Podgląd opisuje dolną zabudowę, punkty i zestawienie obu poziomów.
+
+Testy lokalne przeszły. tools/design-tools-smoke.js pokrywa dwa narożniki i kierunek frontów, pozycję zlewu, odmowę sprzecznego przypisania, wysokość, dwa rozbieżne odpływy, gniazdko po obu stronach oraz wyliczenia materiału. Pierwszą próbę uruchomienia Chrome przed odświeżeniem pakietu offline zatrzymał LF_CDP_TIMEOUT przy starcie. Po wygenerowaniu spójnego manifestu Chrome na Windows w profilu testowym offline przeszedł dodawanie czterech punktów przez formularz, trzy propozycje, zastosowanie pierwszej i cofnięcie do identycznego stanu. Użyto kopii pomiarów B 2950, A 2250, C 2350 mm z oknem i pustą zabudową. Próbne punkty w mm (od początku, wysokość) to odpływ C (1410, 500) oraz gniazdka B (650, 350), B (1900, 350), C (1660, 400). W każdym wariancie dwie szafki narożne, odpływ w osi szafki 600, zmywarka 450 obok, bez ostrzeżeń geometrii i blatów. Bez zmian oryginału i operacji na danych LIVE. Następny krok to CI, Pages i weryfikacja plików publicznych. Pomiary instalacji wymagają potwierdzenia na miejscu.
+
 ## 14.12.2026 — kontrola raportu 01–39 po #230–237
 
 Pierwszą próbę PR #238 zatrzymał test android-globals-recovery-smoke. Plik katalogów zawierał wcześniejsze sumy źródeł global-data-contract.js i business-costs-store.js. Ponowne wygenerowanie katalogów zmieniło wyłącznie dowody pochodzenia. Po aktualizacji manifestu test odzyskiwania przeszedł lokalnie (7/7).

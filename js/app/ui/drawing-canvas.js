@@ -69,11 +69,11 @@
 
   function obstacle(canvas,item,elevation,{selectedObstacle,warnings}){
     const {o,wall,label:name} = item, box = obstacleBox(item,elevation);
-    const {left,right,top,bottom} = box;
-    const alert = warnings.get(o.id)||[];
+    const {left,right,top,bottom} = box, alert = warnings.get(o.id)||[];
     const group = svg('g',{class:`drawing2d-obstacle drawing2d-obstacle-${o.kind}${alert.length?' has-warning':''}${selectedObstacle===o.id?' is-selected':''}`,
       'data-obstacle':o.id,role:'button',tabindex:0,'aria-pressed':selectedObstacle===o.id,
       'aria-label':`${name} · ${FC.drawingGeometry.wallName(wall)}`},canvas);
+    if(FC.drawingGeometry.isConnection(o))return FC.drawingEditorControls.connectionSymbol(svg,group,o,(left+right)/2,(top+bottom)/2,alert.length||selectedObstacle===o.id);
     svg('rect',{x:left,y:top,width:right-left,height:bottom-top,class:'drawing2d-obstacle-face'},group);
     if(o.kind==='window'){
       if(elevation || !wall.dx) line(group,(left+right)/2,top,(left+right)/2,bottom,'drawing2d-obstacle-detail');
@@ -564,7 +564,7 @@
           }
         }
         for(const {o,label} of obstacles.filter(entry=>entry.wall.id===wall.id))
-          sheets.push([label,o.along,o.elevation,o.width+' × '+o.height,o.depth||'','','']);
+          sheets.push([label,o.along,o.elevation,G.isConnection(o)?'środek':o.width+' × '+o.height,o.depth||'','','']);
         const table=element(page,'table',''),head=element(element(table,'thead',''),'tr',''),body=element(table,'tbody','');
         for(const caption of ['Element','Od początku [mm]','Od podłogi [mm]','Wymiary [mm]','Od ściany [mm]','Ustawienie','Otwieranie'])element(head,'th',caption);
         for(const row of sheets){

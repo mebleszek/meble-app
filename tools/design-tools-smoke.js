@@ -103,8 +103,33 @@ function main(){
     const items=context.window.FC.drawingCanvas.itemsForRoom({...across,cabinets:variant.cabinets,drawing2d:variant.drawing},walls);
     assert.equal(G.warnings(items,G.obstacles(across.drawing2d,walls)).size,0);
     assert.equal(variant.locations.sink.wallId,2);
+    const corners=items.filter(row=>row.cabinet.type==='stojąca'&&row.cabinet.subType==='rogowa_slepa');
+    assert.equal(corners.length,2);
+    for(const row of corners){
+      const ends=row.shape.fronts[0].map(pt=>G.fromPlan(row.wall,pt).along);
+      if(row.p.along===0)assert.equal(Math.min(...ends),600);
+      else assert.equal(Math.max(...ends),row.wall.length-600);
+    }
     assert.ok(variant.cabinets.filter(c=>c.subType==='standardowa').every(c=>c.width>=30&&c.width<=90));
   }
+  const point={id:'waste',kind:'drain',wallId:1,along:1350,elevation:500,width:0,height:0};
+  const socket={...point,id:'power',kind:'socket',along:100,elevation:350};
+  const plan=(points,opts)=>drawingLayoutSuggestions.propose('kuchnia',
+    {...room,cabinets:[],drawing2d:{...drawing,obstacles:points}},{walls:[1],...opts});
+  const connected=plan([point,socket],{sink:{},dishwasher:{width:450},fridge:{}});
+  assert.ok(connected.length);
+  for(const entry of connected){
+    const {sink,dishwasher}=entry.locations;
+    assert.ok(point.along>=sink.along+20&&point.along<=sink.along+580);
+    assert.ok(dishwasher.along+450===sink.along||sink.along+600===dishwasher.along);
+    assert.deepEqual(entry.drawing.obstacles,[point,socket]);
+  }
+  assert.equal(plan([point],{sink:{wallId:1,along:100}}).length,0);
+  assert.equal(plan([{...point,elevation:950}],{sink:{}}).length,0);
+  assert.equal(plan([point,{...point,id:'other',along:2400}],{sink:{}}).length,0);
+  assert.equal(plan([socket],{fridge:{}})[0].locations.fridge.along,20);
+  assert.equal(plan([{...socket,along:3150}],{fridge:{}})[0].locations.fridge.along,2580);
+  assert.throws(()=>projectExportContract.validateDrawing({...drawing,obstacles:[{...point,width:400}]},[]));
   const vehicle={w:1700,d:2900,h:1800,doorW:1600,doorH:1700,doorX:50,wheels:[{x:0,y:800,w:320,d:650,h:350},{x:1380,y:900,w:320,d:700,h:350}]};
   const pack=deliverySimulator.pack(vehicle,[{name:'Boki w folii',w:570,d:2300,h:170,qty:2},{name:'Za szeroka paczka',w:1100,d:2400,h:170,qty:1},{name:'Wysoki słupek',w:350,d:400,h:1740,qty:1}]);
   assert.equal(pack.trips.length,2);assert.equal(pack.trips.flat().length,2);

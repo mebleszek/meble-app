@@ -165,16 +165,20 @@
       const fields = node('div',{class:'drawing2d-form-fields'});
       fields.append(node('h3',{},G.obstacleNames[kind]));
       wallField(fields,obstacle.wallId ?? wall.id,walls);
-      field(fields,'Od początku ściany','along',obstacle.along,0);
-      field(fields,'Szerokość','width',obstacle.width,1);
-      field(fields,'Wysokość','height',obstacle.height,1);
-      if(kind!=='door') field(fields,'Od podłogi do dolnej krawędzi','elevation',obstacle.elevation,0);
+      const point=G.isConnection({kind});
+      if(point)FC.drawingEditorControls.connectionFields(fields,obstacle,walls);
+      else{
+        field(fields,'Od początku ściany','along',obstacle.along,0);
+        field(fields,'Szerokość','width',obstacle.width,1);
+        field(fields,'Wysokość','height',obstacle.height,1);
+        if(kind!=='door') field(fields,'Od podłogi do dolnej krawędzi','elevation',obstacle.elevation,0);
+      }
       if(kind==='radiator') field(fields,'Wystaje od ściany','depth',obstacle.depth,1);
       const extras = node('div',{class:'drawing2d-form-extras'});
-      if(id) extras.append(button('Usuń przeszkodę','remove-obstacle',id));
+      if(id) extras.append(button(point?'Usuń punkt':'Usuń przeszkodę','remove-obstacle',id));
       for(const warning of warnings.get(id)||[]) extras.append(node('p',{class:'drawing2d-warning'},warning));
       if(extras.childNodes.length) fields.append(extras);
-      form.append(fields,submitBar(id?'Zastosuj zmiany':'Dodaj przeszkodę'));
+      form.append(fields,submitBar(id?'Zastosuj zmiany':point?'Dodaj punkt':'Dodaj przeszkodę'));
       return form;
     }
 
