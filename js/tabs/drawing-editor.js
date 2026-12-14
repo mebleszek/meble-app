@@ -253,6 +253,10 @@
         if(!saved) message = 'Zmiana układu nie została potwierdzona.';
         else{
           if(complete!==finishUndo){
+            if(cabinetPatch?.replace){
+              cabinetPatch.saved=structuredClone(root.projectData[roomId]);
+              state.selected=null;state.surface=null;state.joint=null;state.panel='cabinet-list';
+            }
             state.history.push({before,after:JSON.stringify(root.projectData[roomId].drawing2d),cabinetPatch});
             if(state.history.length>30) state.history.shift();
           }

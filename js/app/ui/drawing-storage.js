@@ -19,6 +19,18 @@
 
   function applyCabinets(room,patch){
     if(!patch)return;
+    if(patch.replace){
+      const expected=patch.remove?patch.saved:patch.replace;
+      if(!expected||JSON.stringify(room)!==JSON.stringify(expected))fail('LF_DRAWING_CONTEXT_CHANGED');
+      if(patch.remove){
+        for(const key of Object.keys(room))delete room[key];
+        Object.assign(room,structuredClone(patch.replace));
+      }else{
+        delete room.production;delete room.layout;
+        room.sets=[];room.cabinets=structuredClone(patch.cabinets);room.fronts=structuredClone(patch.fronts);
+      }
+      return;
+    }
     if(patch.remove){
       for(const field of ['cabinets','fronts']){
         const ids=new Set(patch[field].map(row=>row.id));

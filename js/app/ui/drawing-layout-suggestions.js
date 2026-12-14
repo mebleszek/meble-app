@@ -97,7 +97,8 @@
       if(start)ranges.get(a.id).end-=depth;else ranges.get(b.id).start+=depth;
       return {wall,start};
     });
-    if([...ranges.values()].some(r=>r.end<r.start))return null;
+    const reject=(rank,msg)=>options.diagnostic?.reject(rank,msg)??null;
+    if([...ranges.values()].some(r=>r.end<r.start))return reject(0,'Ściana jest zbyt krótka na powrót zabudowy 600 mm.');
 
     function blocked(wall,inset,reach,low,high){
       const corners=box=>[G.fromPlan(wall,{x:box.left,y:box.top}),G.fromPlan(wall,{x:box.right,y:box.bottom})];
@@ -129,11 +130,23 @@
 
     function corner({wall,start},upper){
       const cover=upper?upperDepth:depth,range=ranges.get(wall.id);
-      const type=upper?'wisząca':'stojąca',atEdge=(x,w)=>start?x===0:x+w===wall.length;
+      const type=upper?'wisząca':'stojąca',atEdge=(x,w)=>start?x<=maxGap:wall.length-x-w<=maxGap;
       const present=items().find(row=>row.wall.id===wall.id&&row.cabinet.type===type&&
         row.cabinet.subType==='rogowa_slepa'&&atEdge(row.p.along,row.dimensions.span)&&
-        !row.p.rotation&&(G.isFlipped(row.cabinet)!==!!row.p.mirrored)===!start);
-      if(present)return mm(present.cabinet.details?.blindPart,0)>=cover?present.dimensions.span:0;
+        !row.p.rotation&&draw.placements.includes(row.p));
+      if(present){
+        const edge=start?present.p.along+present.dimensions.span:wall.length-present.p.along;
+        const correct=(G.isFlipped(present.cabinet)!==!!present.p.mirrored)===!start;
+        if(!correct||mm(present.cabinet.details?.blindPart,0)+edge-present.dimensions.span<cover){
+          // A fixed return may stay, but never extend a new run across the exposed front.
+          const pair=joints.find(([a,b])=>(start?b:a).id===wall.id);
+          const adjacent=start?pair[0]:pair[1];
+          if(!items().some(r=>r.wall.id===adjacent.id&&r.cabinet.type===type&&draw.placements.includes(r.p)&&
+              (start?adjacent.length-r.p.along-r.dimensions.span:r.p.along)<=cover+maxGap))return 0;
+          notes.push(G.wallName(wall)+' · zachowano istniejący narożnik. Sprawdź stronę otwierania i dostęp do frontu.');
+        }
+        return edge;
+      }
       const pair=corners.filter(row=>row.wall.id===wall.id).length===2;
       const half=Math.floor(wall.length/100)*50;
       const size=pair&&wall.length>=2*(cover+300)&&wall.length<=2*(cover+550)?(start?half:wall.length-half):0;
@@ -149,11 +162,13 @@
       if(!upper)tops.push(cab.id);
       return width;
     }
-    for(const joint of corners)if(!corner(joint,false))return null;
+    for(const [i,joint] of corners.entries())if(!corner(joint,false))
+      return reject(1,'Narożnik '+joints[i].map(w=>G.wallName(w)).join(' / ')+' · brak miejsca na szafkę narożną lub niezgodna strona istniejącej szafki.');
 
     function locate(role,cab,pin,clearance=0){
       const dim=G.size(cab,0,room),elevation=dim?.floorOffset||0;
-      if(!dim)return null;
+      if(!dim)return reject(2,'Nie można ustalić wymiarów wybranego sprzętu.');
+      let largest=0;
       const order=pin?.wallId?wallOrder.filter(w=>w.id===pin.wallId):wallOrder;
       for(const wall of order){
         const range=ranges.get(wall.id),margins=role==='fridge'?clearance:0;
@@ -162,6 +177,7 @@
         const slots=split([range.start,range.end],blocked(wall,0,Math.max(dim.depth,depth),0,height));
         const choices=[];
         for(const [start,end] of slots){
+          largest=Math.max(largest,end-start-2*margins);
           const near=start+margins,far=end-margins-dim.span;
           if(far<near)continue;
           const preferred=(role==='fridge'||role==='tower')===!reverse?far:near;
@@ -198,6 +214,7 @@
           return placements.at(-1);
         }
       }
+      options.diagnostic?.appliance(Object.keys(locations).length,role==='tower'?'Słupek piekarnika':roles[role][0],cab,pin,dim,largest,role==='sink'&&drains.length);
       return null;
     }
 
@@ -208,18 +225,22 @@
       const [,subType]=roles[role],saved=appliance[role].find(c=>draw.placements.some(p=>p.cabinetId===c.id))||appliance[role][0];
       const fixed=saved&&draw.placements.find(p=>p.cabinetId===saved.id);
       if(fixed){
-        if(role==='sink'&&!covers(fixed,G.size(saved,fixed.rotation,room),saved))return null;
+        if(role==='sink'&&!covers(fixed,G.size(saved,fixed.rotation,room),saved))return reject(7,'Odpływ wypada poza istniejącą szafką zlewową.');
         locations[role]=fixed;continue;
       }
       if(role==='hob'&&existingSurfaces.some(s=>s.sections.some(row=>row.fixtures?.hob||row.fixtures?.['gas-hob'])))continue;
       const equipment=options[role],width=equipment.width||600;
       const tower=role==='oven'&&equipment.model==='tower'&&!saved;
-      if(role==='hob'&&locations.oven?.cabinetId&&!towers.has(locations.oven.cabinetId)&&!equipment.wallId){
+      if(role==='hob'&&locations.oven?.cabinetId&&!towers.has(locations.oven.cabinetId)&&appliance.oven.every(c=>c.id!==locations.oven.cabinetId||c.type!=='moduł')&&!equipment.wallId){
         locations.hob=locations.oven;continue;
       }
-      const type=role==='fridge'?{height:equipment.height||2000,details:{fridgeOption:'wolnostojaca',fridgeWidth:String(width/10)}}:
+      const type=role==='fridge'?{height:equipment.height||2000,details:{fridgeOption:equipment.prior?.details.fridgeOption||'wolnostojaca',fridgeWidth:String(width/10)}}:
         role==='dishwasher'?{details:{dishWasherWidth:String(width/10)}}:{};
       const cab=saved||makeCabinet(roomId,'stojąca',tower?'standardowa':subType||'standardowa',width,type);
+      if(equipment.prior&&!tower){
+        for(const key of ['applianceMounting','applianceMountingMode','equipmentDepthsMm','equipmentDepthLocks'])
+          if(equipment.prior.details?.[key]!=null)cab.details[key]=structuredClone(equipment.prior.details[key]);
+      }
       let pin=equipment.wallId?equipment:undefined;
       if(!pin&&role==='dishwasher'&&locations.sink&&selected.has(locations.sink.wallId))pin={wallId:locations.sink.wallId};
       const p=locate(tower?'tower':role,cab,pin,role==='fridge'?20:0);
@@ -228,8 +249,8 @@
       if(tower){
         const wall=walls.find(w=>w.id===p.wallId),height=Math.min(1200,wall.height-p.elevation-mm(cab.height,820));
         const oven=makeCabinet(roomId,'moduł','piekarnikowa',width,{height,
-          details:{ovenModule:{appliances:[{kind:'tall',heightMm:600}],cover:'door'}}});
-        if(!add(oven,wall,p.along,p.elevation+mm(cab.height,820),p.inset))return null;
+          details:{ovenModule:structuredClone(equipment.prior?.details.ovenModule||{appliances:[{kind:'tall',heightMm:600}],cover:'door'})}});
+        if(!add(oven,wall,p.along,p.elevation+mm(cab.height,820),p.inset))return reject(7,'Brakuje miejsca nad dolną szafką na piekarnik w słupku.');
         towers.add(cab.id);
       }else if(role!=='fridge')tops.push(cab.id);
     }
@@ -238,11 +259,13 @@
       const saved=appliance.hood.find(c=>draw.placements.some(p=>p.cabinetId===c.id))||appliance.hood[0];
       const fixed=saved&&draw.placements.find(p=>p.cabinetId===saved.id);
       const hob=locations.hob;
+      if(fixed&&hob&&(fixed.wallId!==hob.wallId||fixed.along!==hob.along))
+        return reject(8,G.wallName(fixed.wallId,walls)+' · istniejący okap nie jest nad proponowaną płytą.');
       if(!fixed&&hob&&selected.has(hob.wallId)){
         const wall=walls.find(w=>w.id===hob.wallId),base=Math.max(upperBase,mm(room.settings?.bottomHeight,820)+mm(room.settings?.counterThickness,38)+(options.hob?.model==='gas-hob'?750:650));
         const height=Math.min(600,wall.height-base);
-        const hood=saved||makeCabinet(roomId,'wisząca','okap',600,{height});
-        if(height<300||!add(hood,wall,hob.along,base))return null;
+        const hood=saved||makeCabinet(roomId,'wisząca','okap',options.hood.width||600,{height});
+        if(height<300||!add(hood,wall,hob.along,base))return reject(8,G.wallName(wall)+' · brakuje miejsca na okap nad płytą.');
       }else if(!fixed)notes.push('Położenie okapu wymaga określenia miejsca płyty.');
     }
 
@@ -282,7 +305,7 @@
         }
       }
     }
-    if(!added.length)return null;
+    if(!added.length)return reject(9,'Wszystkie odcinki są zajęte lub za krótkie na dodatkową szafkę.');
     const equipmentItems=items();
     for(const [role,p] of Object.entries(locations)){
       const item=equipmentItems.find(row=>row.p===p);
@@ -290,12 +313,12 @@
       const {wall,dimensions:d}=item;
       const opening=G.planBox(wall,{along:p.along,inset:p.inset+d.depth},{span:d.span,depth:role==='dishwasher'?d.height:d.span});
       if(equipmentItems.some(row=>row!==item&&row.wall.id!==wall.id&&G.bottom(row.p,row.dimensions)<p.elevation+d.height&&
-        row.p.elevation+row.dimensions.height>p.elevation&&(row.shape?.boxes||[row.box]).some(box=>G.overlapBox(opening,box))))return null;
+        row.p.elevation+row.dimensions.height>p.elevation&&(row.shape?.boxes||[row.box]).some(box=>G.overlapBox(opening,box))))return reject(10,roles[role][0]+' · otwarcie frontu blokuje prostopadła zabudowa.');
     }
     const surfaces=buildSurfaces(arranged(),walls,tops,locations,options,obstacles,notes,ranges);
-    if(!surfaces)return null;
+    if(!surfaces)return reject(11,'Blat koliduje z przeszkodą lub zabudową. Sprawdź wysokość parapetu i szafek.');
     if(FC.drawingCountertopJoints&&surfaces.some(s=>s.kind==='countertop'&&
-      S.countertopWarnings(s,walls,equipmentItems,obstacles,[...existingSurfaces,...surfaces]).length))return null;
+      S.countertopWarnings(s,walls,equipmentItems,obstacles,[...existingSurfaces,...surfaces]).length))return reject(12,'Nie udało się połączyć i podeprzeć blatów bez kolizji.');
     const fronts=newCabinets.flatMap(cab=>FC.cabinetFronts.previewFrontsForCabinet(arranged(),cab).map(f=>({...f,id:FC.utils.uid()})));
     const drawing={...draw,placements,surfaces:[...existingSurfaces,...surfaces]};
     FC.projectExportContract.validateDrawing(drawing,cabinets);
@@ -474,6 +497,7 @@
     if(!walls.length)return;
     const body=node('div',{class:'panel-box-form drawing-layout'}),scroll=node('div',{class:'panel-box-form__scroll'});
     const panel=node('form',{class:'drawing-layout-form'}),results=node('div',{class:'drawing-layout-results',role:'status'});
+    const mode=FC.layoutMode.modes(panel,room);
     const wallPicks=node('fieldset',{class:'drawing-layout-walls'}),picks=node('fieldset',{class:'drawing-layout-equipment'});
     const rows=existing(room),placed=new Map(room.drawing2d.placements.map(p=>[p.cabinetId,p]));
     wallPicks.append(node('legend',{},'Ściany do zabudowy'));
@@ -490,21 +514,25 @@
       const group=node('div',{class:'drawing-layout-appliance'}),known=rows[role].find(c=>placed.has(c.id))||rows[role][0];
       const oldHob=role==='hob'&&room.drawing2d.surfaces?.some(s=>s.sections.some(row=>row.fixtures?.hob||row.fixtures?.['gas-hob']));
       const initial=known||oldHob;
-      const activate=check(group,'appliance',role,name+(initial?' · w projekcie':''),!!initial||role==='sink'&&points.some(o=>o.kind==='drain'));
-      if(!initial){
+      const label=role==='fridge'&&known?.details?.fridgeOption==='zabudowa'?'Lodówka do zabudowy':name;
+      const activate=check(group,'appliance',role,label+(initial?' · w projekcie':''),!!initial||role==='sink'&&points.some(o=>o.kind==='drain'));
+      {
         const fields=node('div',{class:'drawing-layout-fields'});
         if(role==='dishwasher'){
           const select=node('select',{name:'dishwasher-width','aria-label':'Szerokość zmywarki'});
-          for(const width of [450,600])select.append(node('option',{value:width},`${width} mm`));fields.append(select);
+          for(const width of [450,600])select.append(node('option',{value:width},`${width} mm`));if(known)select.value=String(mm(known.width,450));fields.append(select);
         }
         if(role==='fridge'){
-          field(fields,'Szerokość lodówki',role+'-width',600,450);
-          field(fields,'Wysokość lodówki',role+'-height',2000,1000);
+          field(fields,'Szerokość lodówki',role+'-width',mm(known?.width,600),450);
+          field(fields,'Wysokość lodówki',role+'-height',mm(known?.height,2000),1000);
         }
         if(role==='oven'||role==='hob'){
           const select=node('select',{name:role+'-model','aria-label':role==='oven'?'Położenie piekarnika':'Typ płyty'});
           const alternatives=role==='oven'?[['under','Pod blatem'],['tower','W słupku']]:[['hob','Indukcyjna / elektryczna'],['gas-hob','Gazowa']];
-          for(const [value,title] of alternatives)select.append(node('option',{value},title));fields.append(select);
+          for(const [value,title] of alternatives)select.append(node('option',{value},title));
+          if(role==='oven'&&known?.type==='moduł')select.value='tower';
+          if(oldHob&&room.drawing2d.surfaces.some(s=>s.sections.some(row=>row.fixtures?.['gas-hob'])))select.value='gas-hob';
+          fields.append(select);
         }
         if(role!=='hood'){
           const select=node('select',{name:role+'-wall','aria-label':`Ściana · ${name}`});
@@ -513,34 +541,49 @@
           fields.append(select);field(fields,'Od początku ściany (opcjonalnie)',role+'-along','',0).required=false;
         }
         if(fields.children.length){
-          fields.hidden=!activate.checked;
-          activate.addEventListener('change',()=>{fields.hidden=!activate.checked;});group.append(fields);
+          const update=()=>{
+            fields.hidden=!activate.checked||!!initial&&!mode.fresh();
+            for(const input of fields.querySelectorAll('input,select'))input.disabled=fields.hidden;
+          };
+          activate.addEventListener('change',update);mode.selector.addEventListener('change',update);
+          update();group.append(fields);
         }
       }
       picks.append(group);
     }
     panel.append(wallPicks,picks);
     FC.layoutOptions.fields(panel,walls,check);
-    const compare=FC.layoutComparison.create({results,scroll,roomId,room,walls,save,allowed,preview});
+    let compare;
+    const clear=()=>{compare?.clear();compare=null;results.replaceChildren();};
     panel.append(node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
-    panel.addEventListener('input',compare.clear);
+    panel.addEventListener('input',clear);
     panel.onsubmit=event=>{
-      event.preventDefault();compare.clear();if(!allowed())return;
+      event.preventDefault();clear();if(!allowed())return;
       try{
         const data=new FormData(panel),options={walls:data.getAll('wall').map(Number)};
+        const replace=mode.replace()?structuredClone(room):null;
+        const source=replace?FC.layoutMode.measured(room):room;
+        const diagnostic=FC.layoutMode.diagnostics(options,walls,source);
+        options.diagnostic=diagnostic;
         for(const role of data.getAll('appliance')){
           const wallId=Number(data.get(role+'-wall')),along=data.get(role+'-along');
           if(wallId&&!options.walls.includes(wallId))throw Error('Ściana sprzętu musi być wybrana do zabudowy.');
           if(along&&!wallId)throw Error('Wybierz ścianę dla położenia podanego w milimetrach.');
-          options[role]={width:Number(data.get(role+'-width')),height:Number(data.get(role+'-height')),model:data.get(role+'-model'),wallId,
+          const prior=replace&&(rows[role].find(c=>placed.has(c.id))||rows[role][0]);
+          options[role]={width:Number(data.get(role+'-width'))||mm(prior?.width,0),height:Number(data.get(role+'-height')),model:data.get(role+'-model'),wallId,
+            ...(prior?{prior}:{}),
             ...(along?{along:Number(along)}:{})};
         }
         const settings=FC.layoutOptions.settings(data,options);
         options.cargo=settings.chosen.includes('cargo');
-        const entries=propose(roomId,room,options);
-        if(!entries.length)results.textContent=options.sink&&points.some(o=>o.kind==='drain')?
-          'Brak miejsca na taki układ z narożnikami i odpływem wewnątrz szafki zlewowej. Sprawdź ścianę, wysokość odpływu i pozycje sprzętów.':'Brak wariantu mieszczącego zaznaczone sprzęty. Sprawdź ściany, otwory, położenie sprzętów i dostępne miejsce.';
-        if(entries.length)compare.show(entries,settings,()=>propose(roomId,room,{...options,cargo:true}));
+        const entries=propose(roomId,source,options);
+        if(!entries.length){
+          results.textContent=diagnostic.message();
+          scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+          return;
+        }
+        compare=FC.layoutComparison.create({results,scroll,roomId,room:source,walls,save,allowed,preview,replace});
+        compare.show(entries,settings,()=>propose(roomId,source,{...options,cargo:true}));
       }catch(error){results.textContent=error.message;}
     };
     scroll.append(panel,results);

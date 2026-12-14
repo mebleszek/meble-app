@@ -2,7 +2,7 @@
 
 ### Kalkulacja wariantu kuchni • 14.12.2026
 
-Porównuj pełną WYCENĘ jednego pomieszczenia z korpusami i frontami, włącznie z elementami istniejącymi i usługami wynikającymi z bieżących ustawień. estimateLayout przyjmuje kopię pomieszczenia. Podmiana źródła dotyczy tylko synchronicznych odczytów i kończy się w finally przed oczekiwaniem na wynik optymalizatora. Nie twórz ofert, potwierdzeń, rezerwacji ani zapisów przy przeglądaniu. Zmiana formularza lub zamknięcie unieważnia wyliczenia. Po zastosowaniu obowiązuje zwykła WYCENA.
+Porównuj pełną WYCENĘ jednego pomieszczenia z korpusami i frontami, włącznie z usługami wynikającymi z bieżących ustawień. W trybie uzupełniania wlicz istniejące elementy. Przy projektowaniu od nowa uwzględnij wyłącznie nową zabudowę na zachowanym pomiarze. estimateLayout przyjmuje kopię pomieszczenia. Podmiana źródła dotyczy tylko synchronicznych odczytów i kończy się w finally przed oczekiwaniem na wynik optymalizatora. Nie twórz ofert, potwierdzeń, rezerwacji ani zapisów przy przeglądaniu. Zmiana formularza lub zamknięcie unieważnia wyliczenia. Po zastosowaniu obowiązuje zwykła WYCENA.
 
 Cargo, szuflady, LED i podnośniki korzystają ze swoich reguł. Opcjonalna dopłata layoutExtra jest jedną pozycją wyposażenia na daną szafkę. Wybór z cennika odczytuje konkretny identyfikator. Alternatywą jest jawna cena brutto podana przez użytkownika, bez zakładania kosztu zakupu. Przeszklenie jest dopłatą do zwykłego frontu. Nie wybieraj niepełnych cen jako mieszczących się w budżecie. Historia pozostaje zamrożona.
 

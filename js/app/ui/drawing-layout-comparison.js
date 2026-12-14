@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   const FC=root.FC=root.FC||{};
-  function create({results,scroll,roomId,room,walls,save,allowed,preview}){
+  function create({results,scroll,roomId,room,walls,save,allowed,preview,replace}){
     const {configure,fullRoom,money}=FC.layoutOptions,{node}=FC.drawingEditorControls,G=FC.drawingGeometry;
     let generation=0,model,observer;
     const clear=()=>{
@@ -52,10 +52,20 @@
       const choose=node('button',{type:'button',class:'btn btn-success layout-apply'},'Zastosuj wariant');
       choose.disabled=!!missing.length;
       if(missing.length)warning.textContent='Uzupełnij dopłaty za wyposażenie · '+missing.join(', ');
-      choose.onclick=async()=>{if(!allowed())return;choose.disabled=true;try{
-        if(await save(entry.drawing,()=>{},undefined,{cabinets:entry.cabinets,fronts:entry.fronts})){clear();FC.panelBox.close();}
-      }finally{choose.disabled=false;}};
-      panel.append(warning,choose);
+      const confirmation=node('div',{class:'layout-confirm',hidden:''});
+      const confirm=node('button',{type:'button',class:'btn btn-success'},'Zastąp zabudowę');
+      const cancel=node('button',{type:'button',class:'btn'},'Anuluj');
+      if(replace){
+        confirmation.append(node('p',{},'Zastąpić całą zabudowę pomieszczenia? Obecne szafki ('+replace.cabinets.length+
+          '), zestawy, fronty, blaty, wykończenia oraz ich korekty i ilości ręczne zastąpi nowy wariant. Pomiary i przyłącza zostaną. Możesz użyć Cofnij.'),cancel,confirm);
+        choose.onclick=()=>{confirmation.hidden=false;choose.hidden=true;cancel.focus();};
+        cancel.onclick=()=>{confirmation.hidden=true;choose.hidden=false;choose.focus();};
+      }
+      const apply=replace?confirm:choose;
+      apply.onclick=async()=>{if(!allowed()||missing.length)return;apply.disabled=true;cancel.disabled=true;try{
+        if(await save(entry.drawing,()=>{},undefined,{cabinets:entry.cabinets,fronts:entry.fronts,replace})){clear();FC.panelBox.close();}
+      }finally{apply.disabled=false;cancel.disabled=false;}};
+      panel.append(warning,choose,confirmation);
       return {entry,panel,current,amount,warning,choose};
     }
     function show(entries,settings,cargo){
@@ -64,7 +74,7 @@
       const table=node('table',{class:'layout-table'}),header=node('tr');
       for(const label of ['Wariant','Dół','Góra','Szufl.','Brutto'])header.append(node('th',{scope:'col'},label));
       table.append(header);
-      const hint=node('p',{},'Szufl. = liczba szafek szufladowych. Cena obejmuje też istniejące elementy pomieszczenia. Podgląd nie zapisuje oferty.');
+      const hint=node('p',{},'Szufl. = liczba szafek szufladowych. '+(replace?'Cena dotyczy nowej zabudowy.':'Cena obejmuje też istniejące elementy pomieszczenia.')+' Podgląd nie zapisuje oferty.');
       const summary=node('div',{class:'layout-summary'});summary.append(status,table,hint);results.append(summary);
       const rows=[];
       function add(base,key,opts=settings,customTitle){
