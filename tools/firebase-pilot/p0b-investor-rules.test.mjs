@@ -291,7 +291,7 @@ test('P0-B two real Chromium profiles: local label, offline intent, lost ACK, re
     ...moduleAssets(protocolEntries),
     ...['local-first-values','local-device-label','local-first-idb','application-release','application-writer-fence'].map(name=>['/sync/'+name+'.mjs','sync/'+name+'.mjs']),
     ...['app','auth','firestore'].map(name=>['/__sdk/firebase-'+name+'.js','tools/firebase-pilot/node_modules/firebase/firebase-'+name+'.js']),
-    ...['ui/data-settings-dom','ui/data-settings-company-view','ui/data-settings-menu-view','ui/data-settings-modal','settings/company-profile-store','investor/investor-ui','investor/investor-ui-render','investor/investor-deletion'].map(name=>['/js/app/'+name+'.js','js/app/'+name+'.js'])
+    ...['ui/app-icons','ui/data-settings-dom','ui/data-settings-company-view','ui/data-settings-menu-view','ui/data-settings-modal','settings/company-profile-store','investor/investor-ui','investor/investor-ui-render','investor/investor-deletion'].map(name=>['/js/app/'+name+'.js','js/app/'+name+'.js'])
   ]);
   const server=http.createServer((req,res)=>{
     if(req.url==='/'){res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><meta charset="utf-8"><main id="company"></main><section id="list"></section>');return;}
@@ -337,7 +337,7 @@ test('P0-B two real Chromium profiles: local label, offline intent, lost ACK, re
   }
   let pc=await device('p0b-pc');
   const phone=await device('p0b-phone');
-  for(const name of ['data-settings-dom','data-settings-menu-view','data-settings-modal'])
+  for(const name of ['app-icons','data-settings-dom','data-settings-menu-view','data-settings-modal'])
     await pc.page.addScriptTag({url:'/js/app/ui/'+name+'.js'});
   await pc.page.evaluate(()=>{
     FC.projectTakeoverPin=proto.pin;
@@ -346,7 +346,10 @@ test('P0-B two real Chromium profiles: local label, offline intent, lost ACK, re
     FC.panelBox={open({contentNode}){document.body.append(contentNode);}};
     FC.dataSettingsModal.open();
   });
-  await pc.page.getByRole('button',{name:/Bezpieczeństwo/}).click();
+  const securityTile=pc.page.getByRole('button',{name:/Bezpieczeństwo/}).and(pc.page.locator('[data-settings-section="security"]'));
+  await securityTile.getByRole('button',{name:'Pokaż informację: Bezpieczeństwo',exact:true}).waitFor();
+  await securityTile.locator('svg path').first().waitFor({state:'attached'});
+  await securityTile.locator('.data-settings-menu-tile__title').click();
   const pinAtStart=await phone.page.evaluate(()=>proto.pin.status());
   if(pinAtStart.configured)await pc.page.getByLabel('Obecny PIN').fill(fixturePin);
   await pc.page.getByLabel('Nowy PIN',{exact:true}).fill(fixturePin);
@@ -355,7 +358,7 @@ test('P0-B two real Chromium profiles: local label, offline intent, lost ACK, re
   await pc.page.getByRole('status').getByText('Potwierdzono zapis PIN-u.').waitFor();
   assert.equal(await phone.page.evaluate(pin=>proto.pin.verify(pin),fixturePin),pinAtStart.revision+1);
   await pc.page.getByRole('button',{name:'Wróć'}).click();
-  await pc.page.getByRole('button',{name:/Bezpieczeństwo/}).click();
+  await securityTile.locator('.data-settings-menu-tile__title').click();
   await pc.page.getByLabel('Obecny PIN').fill(fixturePin);
   await pc.page.getByLabel('Nowy PIN',{exact:true}).fill(replacementPin);
   await pc.page.getByLabel('Powtórz nowy PIN').fill(replacementPin);

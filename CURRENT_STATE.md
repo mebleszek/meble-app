@@ -4,6 +4,8 @@
 
 Pierwszą próbę PR #238 zatrzymał test android-globals-recovery-smoke. Plik katalogów zawierał wcześniejsze sumy źródeł global-data-contract.js i business-costs-store.js. Ponowne wygenerowanie katalogów zmieniło wyłącznie dowody pochodzenia. Po aktualizacji manifestu test odzyskiwania przeszedł lokalnie (7/7).
 
+W drugiej próbie test dwóch profili DEMO wyszukał jednocześnie kafelek Bezpieczeństwo i nowy przycisk pomocy. Scenariusz ładuje teraz również rejestr ikon, sprawdza obecność pomocy i ikony, a do edycji PIN przechodzi przez tytuł właściwego kafelka. Zachowano obie próby zmiany PIN i kontrolę drugiego profilu.
+
 Mapa wcześniejszych zmian pozostaje poniżej. Kontrola objęła kod i scenariusze na danych testowych. Poprawki dotyczą punktów 01, 09–12, 37, 38, 38A i 39.
 
 - Nowe wyceny uwzględniają skład z miesiąca wyceny. Eksport zakupów przyjętej oferty działa także przed uzupełnieniem finansów. Podgląd importu pokazuje przydziały, dostawcę i datę. Rozliczenie rozróżnia magazyn i faktury.
