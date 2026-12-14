@@ -135,11 +135,12 @@
   const millimeters=(v,p)=>{if(!Number.isSafeInteger(v))bad(p);return v;};
   const wallMeasure=(v,p)=>{millimeters(v,p);if(v<=0)bad(p);return v;};
   const wallOffset=(v,p)=>{millimeters(v,p);if(v<0)bad(p);return v;};
-  const obstacleFields={id:ident,kind:oneOf(['window','door','radiator']),wallId:wallMeasure,
+  const obstacleFields={id:ident,kind:oneOf(['window','door','radiator','drain','socket']),wallId:wallMeasure,
     along:wallOffset,elevation:wallOffset,width:wallMeasure,height:wallMeasure};
   const obstacle=(v,p)=>{
     const radiator=v?.kind==='radiator';
-    const supported=radiator?{...obstacleFields,depth:wallMeasure}:obstacleFields;
+    const point=v?.kind==='drain'||v?.kind==='socket';
+    const supported=point?{...obstacleFields,width:oneOf([0]),height:oneOf([0])}:radiator?{...obstacleFields,depth:wallMeasure}:obstacleFields;
     const value=shape(supported,Object.keys(supported))(v,p);
     if(value.kind==='door'&&value.elevation!==0)bad(p+'.elevation');
     if(!Number.isSafeInteger(value.along+value.width)||!Number.isSafeInteger(value.elevation+value.height))bad(p);

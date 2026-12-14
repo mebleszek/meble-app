@@ -29,7 +29,20 @@
       const cost=previous.cost+100+Math.abs(width-600)/10+(width>=800?15:0);
       if(!best[i]||cost<best[i].cost)best[i]={cost,list:[...previous.list,width]};
     }
-    return best.findLast(Boolean).list;
+    const list=best.findLast(Boolean).list;
+    const remainder=length-list.reduce((n,w)=>n+w,0);
+    // Keep a continuous run of worktop even when a measured wall is not a multiple of 50 mm.
+    if(list.length&&remainder&&remainder<300){
+      const adjusted=Array.from(list);
+      let left=remainder;
+      for(let i=0;i<list.length&&left;i++){
+        const extra=Math.min(left,options.at(-1)-list[i]);
+        adjusted[i]+=extra;left-=extra;
+      }
+      if(!left)return adjusted;
+      if(remainder>maxGap&&length>=600&&length<=2*options.at(-1))return [Math.floor(length/2),Math.ceil(length/2)];
+    }
+    return list;
   }
 
   function existing(room){
@@ -46,7 +59,15 @@
     return draft;
   }
 
-  function proposal(roomId,room,options,wallOrder,reverse){
+  function junctions(walls,ids){
+    return walls.flatMap((a,i)=>{
+      const b=walls[(i+1)%walls.length];
+      return ids.has(a.id)&&ids.has(b.id)&&a.x+a.dx*a.length===b.x&&a.y+a.dy*a.length===b.y&&
+        a.dx*b.dy-a.dy*b.dx===1?[[a,b]]:[];
+    });
+  }
+
+  function proposal(roomId,room,options,wallOrder,reverse,joints,mask,preferredWidth,shiftCooking=false){
     const G=FC.drawingGeometry,S=FC.drawingSurfaces,draw=room.drawing2d;
     const walls=G.walls(draw),obstacles=G.obstacles(draw,walls),selected=new Set(wallOrder.map(w=>w.id));
     const cabinets=[...room.cabinets],placements=[...draw.placements],newCabinets=[],added=[],tops=[],notes=[],towers=new Set();
@@ -56,12 +77,27 @@
     const existingSurfaces=draw.surfaces||[];
     const upperBase=mm(room.settings?.bottomHeight,820)+mm(room.settings?.counterThickness,38)+mm(room.settings?.gapHeight,550);
     const surfaceBoxes=existingSurfaces.flatMap(surface=>surface.sections.map(row=>({row,box:G.planBox(walls.find(w=>w.id===row.wallId),row,{span:row.length,depth:row.depth})})));
-    const ranges=new Map(wallOrder.map(wall=>{
-      const i=walls.indexOf(wall),prev=walls[i-1]||(walls.length===4?walls.at(-1):null),next=walls[i+1]||(walls.length===4?walls[0]:null);
-      const connects=(a,b)=>a&&b&&a.x+a.dx*a.length===b.x&&a.y+a.dy*a.length===b.y;
-      return [wall.id,{start:prev&&selected.has(prev.id)&&connects(prev,wall)?depth:0,
-        right:next&&selected.has(next.id)&&connects(wall,next)}];
-    }));
+    const ranges=new Map(wallOrder.map(w=>[w.id,{start:0,end:w.length,upperStart:0,upperEnd:w.length}]));
+    const points=kind=>obstacles.map(({o})=>o).filter(o=>selected.has(o.wallId)&&o.kind===kind);
+    const drains=points('drain'),sockets=points('socket');
+    const distance=(wallId,x,width)=>Math.min(3000,...sockets.filter(o=>o.wallId===wallId)
+      .map(o=>Math.max(0,x-o.along,o.along-x-width)));
+    const counterLevel=mm(room.settings?.bottomHeight,820)+mm(room.settings?.counterThickness,38);
+    const socketConflict=(role,wallId,x,width)=>sockets.some(o=>o.wallId===wallId&&o.along>x&&o.along<x+width&&
+      (['hob','sink'].includes(role)?o.elevation>=counterLevel&&o.elevation<=upperBase:
+        o.elevation<(['fridge','tower'].includes(role)?upperBase+600:counterLevel)));
+    const covers=(p,d,cab)=>{
+      const legs=FC.cabinetAppearance?.legsMm?.(cab,room)??mm(room.settings?.legHeight,100);
+      return drains.every(o=>o.wallId===p.wallId&&!p.rotation&&o.along>=p.along+20&&o.along<=p.along+d.span-20&&
+        o.elevation>=G.bottom(p,d)+legs+20&&o.elevation<=p.elevation+d.height-20);
+    };
+    const corners=joints.map(([a,b],i)=>{
+      const start=!!(mask&(1<<i)),wall=start?b:a;
+      // The adjacent run starts at the finished worktop edge, not at the back of the door.
+      if(start)ranges.get(a.id).end-=depth;else ranges.get(b.id).start+=depth;
+      return {wall,start};
+    });
+    if([...ranges.values()].some(r=>r.end<r.start))return null;
 
     function blocked(wall,inset,reach,low,high){
       const corners=box=>[G.fromPlan(wall,{x:box.left,y:box.top}),G.fromPlan(wall,{x:box.right,y:box.bottom})];
@@ -73,7 +109,7 @@
         const [a,b]=corners(row.box);
         if(!spanOf([inset,reach],[a.inset,b.inset].sort((a,b)=>a-b)))return [];
         return [[Math.min(a.along,b.along),Math.max(a.along,b.along)]];
-      }),...obstacles.filter(({o})=>o.wallId===wall.id&&o.kind!=='radiator'&&spanOf([low,high],[o.elevation,o.elevation+o.height]))
+      }),...obstacles.filter(({o})=>o.wallId===wall.id&&!G.isConnection(o)&&o.kind!=='radiator'&&spanOf([low,high],[o.elevation,o.elevation+o.height]))
         .map(({o})=>[o.along,o.along+o.width])];
     }
 
@@ -91,16 +127,29 @@
       return true;
     }
 
-    // Reserve the inside corner for a real blind-corner cabinet and leave its neighbour a 600 mm return.
-    for(const wall of wallOrder){
-      const {start,right}=ranges.get(wall.id);
-      if(!right||wall.length-start<900)continue;
-      const cab=makeCabinet(roomId,'stojąca','rogowa_slepa',900,{details:{blindPart:30}});
-      const height=G.size(cab,0,room),base=height.floorOffset||0;
-      if(!blocked(wall,0,depth,0,base+height.height).some(b=>spanOf(b,[wall.length-900,wall.length]))&&add(cab,wall,wall.length-900,base,0,true)){
-        tops.push(cab.id);
-      }
+    function corner({wall,start},upper){
+      const cover=upper?upperDepth:depth,range=ranges.get(wall.id);
+      const type=upper?'wisząca':'stojąca',atEdge=(x,w)=>start?x===0:x+w===wall.length;
+      const present=items().find(row=>row.wall.id===wall.id&&row.cabinet.type===type&&
+        row.cabinet.subType==='rogowa_slepa'&&atEdge(row.p.along,row.dimensions.span)&&
+        !row.p.rotation&&(G.isFlipped(row.cabinet)!==!!row.p.mirrored)===!start);
+      if(present)return mm(present.cabinet.details?.blindPart,0)>=cover?present.dimensions.span:0;
+      const pair=corners.filter(row=>row.wall.id===wall.id).length===2;
+      const half=Math.floor(wall.length/100)*50;
+      const size=pair&&wall.length>=2*(cover+300)&&wall.length<=2*(cover+550)?(start?half:wall.length-half):0;
+      const width=size||(upper?810:preferredWidth);
+      const along=start?0:wall.length-width;
+      if(along<(upper?range.upperStart:range.start)||along+width>(upper?range.upperEnd:range.end))return 0;
+      const cab=makeCabinet(roomId,type,'rogowa_slepa',width,{details:{blindPart:cover/10}});
+      cab.frontCount=1;
+      const d=G.size(cab,0,room),base=upper?upperBase:d?.floorOffset||0;
+      if(!d||d.depth>cover||blocked(wall,0,cover,upper?base:0,base+d.height+(upper?0:38))
+        .some(b=>spanOf(b,[along,along+width])))return 0;
+      if(!add(cab,wall,along,base,upper?0:Math.max(0,depth-30-d.depth),G.isFlipped(cab)!==!start))return 0;
+      if(!upper)tops.push(cab.id);
+      return width;
     }
+    for(const joint of corners)if(!corner(joint,false))return null;
 
     function locate(role,cab,pin,clearance=0){
       const dim=G.size(cab,0,room),elevation=dim?.floorOffset||0;
@@ -110,15 +159,38 @@
         const range=ranges.get(wall.id),margins=role==='fridge'?clearance:0;
         const height=role==='tower'?upperBase+600:elevation+dim.height+38;
         if(height>wall.height)continue;
-        const slots=split([range.start,wall.length],blocked(wall,0,Math.max(dim.depth,depth),0,height));
-        const ordered=reverse?[...slots].reverse():slots;
-        for(const [start,end] of ordered){
+        const slots=split([range.start,range.end],blocked(wall,0,Math.max(dim.depth,depth),0,height));
+        const choices=[];
+        for(const [start,end] of slots){
           const near=start+margins,far=end-margins-dim.span;
           if(far<near)continue;
+          const preferred=(role==='fridge'||role==='tower')===!reverse?far:near;
+          const clamp=x=>Math.max(near,Math.min(far,Math.round(x)));
+          const sink=locations.sink,adjacent=role==='dishwasher'&&sink?.wallId===wall.id;
+          const edges=adjacent?[sink.along-dim.span,sink.along+G.size(cabinets.find(c=>c.id===sink.cabinetId),0,room).span]:[];
+          const targets=[preferred,near,far,...edges];
+          const constrained=role==='sink'&&drains.length;
+          const center=constrained?drains.reduce((sum,o)=>sum+o.along,0)/drains.length-dim.span/2:0;
+          if(constrained)targets.push(clamp(center),...drains.flatMap(o=>[clamp(o.along-20),clamp(o.along+20-dim.span)]));
+          if(role==='hob'||role==='oven')targets.push(clamp((near+far)/2),near+300,far-300,near+450,far-450,near+600,far-600);
+          for(const target of new Set(pin?.along!==undefined?[pin.along]:targets)){
+            if(target<near||target>far||constrained&&!covers({wallId:wall.id,along:target,elevation},dim,cab))continue;
+            const waste=[target-near,far-target].reduce((n,gap)=>n+(gap>maxGap&&gap<300?500:0),0);
+            const tall=role==='fridge'||role==='tower';
+            const internal=tall&&Math.min(target,wall.length-target-dim.span)>maxGap;
+            const cooking=role==='hob'||role==='oven'&&options.hob;
+            const margin=Math.min(target-near,far-target);
+            const balance=cooking?(shiftCooking?Math.abs(margin-450):Math.abs(near+far-2*target)):0;
+            const cost=waste+balance/4+(socketConflict(role,wall.id,target,dim.span)?350:0)+(internal?1200:0)+(adjacent&&!edges.includes(target)?4000:0)+(constrained?Math.abs(target-center):0)
+              +(role==='sink'?0:distance(wall.id,target,dim.span)/5)
+              +((role==='hob'||role==='oven')&&Math.min(target-near,far-target)<300?250:0)
+              +(role==='hob'&&Math.min(target-near,far-target)<100?300:0);
+            choices.push({target,cost});
+          }
+        }
+        for(const {target} of choices.sort((a,b)=>a.cost-b.cost)){
           const space=role==='fridge'?0:depth-30-dim.depth;
           if(space<0&&dim.depth>depth)continue;
-          const target=pin?.along!==undefined?pin.along:(role==='fridge'||role==='tower')===!reverse?far:near;
-          if(target<near||target>far)continue;
           const front=G.planBox(wall,{along:target,inset:Math.max(0,space)+dim.depth},{span:dim.span,depth:role==='dishwasher'?dim.height:dim.span});
           const cross=items().some(other=>other.wall.id!==wall.id&&G.bottom(other.p,other.dimensions)<elevation+dim.height&&
             other.p.elevation+other.dimensions.height>elevation&&(other.shape?.boxes||[other.box]).some(box=>G.overlapBox(front,box)));
@@ -129,11 +201,16 @@
       return null;
     }
 
-    for(const role of ['fridge','sink','dishwasher','oven','hob']){
+    const sequence=drains.length?['sink','dishwasher','fridge','oven','hob']:['fridge','sink','dishwasher','oven','hob'];
+    if(reverse&&drains.length&&options.oven?.model==='tower')sequence.splice(2,2,'oven','fridge');
+    for(const role of sequence){
       if(!options[role])continue;
       const [,subType]=roles[role],saved=appliance[role].find(c=>draw.placements.some(p=>p.cabinetId===c.id))||appliance[role][0];
       const fixed=saved&&draw.placements.find(p=>p.cabinetId===saved.id);
-      if(fixed){locations[role]=fixed;continue;}
+      if(fixed){
+        if(role==='sink'&&!covers(fixed,G.size(saved,fixed.rotation,room),saved))return null;
+        locations[role]=fixed;continue;
+      }
       if(role==='hob'&&existingSurfaces.some(s=>s.sections.some(row=>row.fixtures?.hob||row.fixtures?.['gas-hob'])))continue;
       const equipment=options[role],width=equipment.width||600;
       const tower=role==='oven'&&equipment.model==='tower'&&!saved;
@@ -169,6 +246,12 @@
       }else if(!fixed)notes.push('Położenie okapu wymaga określenia miejsca płyty.');
     }
 
+    for(const [i,[a,b]] of joints.entries()){
+      const {start}=corners[i];
+      const width=corner(corners[i],true);
+      if(start||!width)ranges.get(a.id).upperEnd-=upperDepth;
+      if(!start||!width)ranges.get(b.id).upperStart+=upperDepth;
+    }
     for(const upper of [false,true])for(const wall of wallOrder){
       const sample=makeCabinet(roomId,upper?'wisząca':'stojąca','standardowa',600);
       const measure=G.size(sample,0,room);
@@ -176,7 +259,7 @@
       const base=upper?upperBase:measure.floorOffset||0;
       if(upper&&wall.height-base<350)continue;
       const height=upper?Math.min(measure.height,wall.height-base):measure.height;
-      const {start,right}=ranges.get(wall.id),limit=wall.length-(upper&&right?upperDepth:0);
+      const r=ranges.get(wall.id),start=upper?r.upperStart:r.start,limit=upper?r.upperEnd:r.end;
       if(limit<=start)continue;
       const floorSpaces=upper?items().filter(item=>item.wall.id===wall.id&&item.cabinet.type==='stojąca'&&item.cabinet.subType!=='lodowkowa'&&!towers.has(item.cabinet.id))
         .map(item=>[item.p.along,item.p.along+item.dimensions.span]).sort((a,b)=>a[0]-b[0]).reduce((groups,[a,b])=>{
@@ -208,16 +291,58 @@
       if(equipmentItems.some(row=>row!==item&&row.wall.id!==wall.id&&G.bottom(row.p,row.dimensions)<p.elevation+d.height&&
         row.p.elevation+row.dimensions.height>p.elevation&&(row.shape?.boxes||[row.box]).some(box=>G.overlapBox(opening,box))))return null;
     }
-    const surfaces=buildSurfaces(arranged(),walls,tops,locations,options,obstacles,notes);
+    const surfaces=buildSurfaces(arranged(),walls,tops,locations,options,obstacles,notes,ranges);
     if(!surfaces)return null;
+    if(FC.drawingCountertopJoints&&surfaces.some(s=>s.kind==='countertop'&&
+      S.countertopWarnings(s,walls,equipmentItems,obstacles,[...existingSurfaces,...surfaces]).length))return null;
     const fronts=newCabinets.flatMap(cab=>FC.cabinetFronts.previewFrontsForCabinet(arranged(),cab).map(f=>({...f,id:FC.utils.uid()})));
     const drawing={...draw,placements,surfaces:[...existingSurfaces,...surfaces]};
     FC.projectExportContract.validateDrawing(drawing,cabinets);
-    return {added,cabinets:newCabinets,fronts,drawing,locations,notes,
-      score:added.reduce((total,p)=>total+mm(cabinets.find(c=>c.id===p.cabinetId).width,0),0)};
+    const floors=equipmentItems.filter(it=>it.cabinet.type==='stojąca');
+    const sink=locations.sink,dw=locations.dishwasher;
+    const span=p=>equipmentItems.find(it=>it.p===p)?.dimensions.span||0;
+    let score=equipmentItems.reduce((sum,it)=>sum+it.dimensions.span*(it.cabinet.type==='stojąca'?1:0.15),0);
+    if(sink&&dw&&sink.wallId===dw.wallId&&(sink.along+span(sink)===dw.along||dw.along+span(dw)===sink.along))score+=1200;
+    for(const p of [locations.fridge,locations.oven]){
+      if(!p||p===locations.oven&&!towers.has(p.cabinetId))continue;
+      const length=walls.find(w=>w.id===p.wallId).length;
+      if(Math.min(p.along,length-p.along-span(p))>maxGap)score-=850;
+    }
+    const hob=locations.hob;
+    if(hob){
+      const section=surfaces.flatMap(s=>s.sections).find(row=>row.cabinetIds.includes(hob.cabinetId));
+      if(section){
+        const left=hob.along-section.along,right=section.length-left-span(hob);
+        score+=Math.min(left,right,500)*2;
+        if(Math.min(left,right)<100)score-=800;
+      }
+    }
+    score-=surfaces.filter(s=>s.kind==='countertop').reduce((n,s)=>n+s.sections.length*250,0);
+    for(const row of floors)if(row.cabinet.subType==='rogowa_slepa'&&row.dimensions.span<1000)score-=160;
+    if(sink&&drains.length){
+      score-=3*Math.max(...drains.map(o=>Math.abs(o.along-sink.along-span(sink)/2)));
+      notes.push('Odpływ w szafce zlewowej · '+drains.map(o=>o.along-sink.along+' mm od początku szafki').join(', ')+'.');
+    }
+    if(sockets.length){
+      const powered=[...new Set([locations.fridge,locations.dishwasher,locations.oven,locations.hob].filter(Boolean))];
+      for(const [role,p] of Object.entries(locations)){
+        if(!socketConflict(towers.has(p.cabinetId)?'tower':role,p.wallId,p.along,span(p)))continue;
+        score-=400;
+        notes.push(roles[role][0]+' · sprawdź położenie gniazdka w tej strefie.');
+      }
+      const gaps=powered.map(p=>distance(p.wallId,p.along,span(p)));
+      score-=gaps.reduce((sum,gap)=>sum+gap/4,0);
+      if(gaps.length)notes.push('Gniazdka do 600 mm wzdłuż ściany · '+gaps.filter(g=>g<=600).length+' z '+gaps.length+' miejsc AGD. Sprawdź dostęp i wysokość.');
+    }
+    for(const wall of wallOrder){
+      const r=ranges.get(wall.id),base=floors.filter(it=>it.wall.id===wall.id);
+      for(const [a,b] of split([r.start,r.end],base.map(it=>[it.p.along,it.p.along+it.dimensions.span])))
+        if(b-a>maxGap&&b-a<300)score-=500;
+    }
+    return {added,cabinets:newCabinets,fronts,drawing,locations,notes,score};
   }
 
-  function buildSurfaces(room,walls,tops,locations,options,obstacles,notes){
+  function buildSurfaces(room,walls,tops,locations,options,obstacles,notes,ranges){
     const S=FC.drawingSurfaces,G=FC.drawingGeometry;
     const source=FC.drawingCanvas.itemsForRoom(room,walls),topsSet=new Set(tops),runs=[];
     for(const row of source.filter(item=>topsSet.has(item.p.cabinetId)).sort((a,b)=>a.wall.id-b.wall.id||a.p.along-b.p.along)){
@@ -228,7 +353,10 @@
     }
     const sections=runs.map(run=>{
       const {wall,p,dimensions}=run[0],last=run.at(-1);
-      return {...S.onWall('countertop',wall.id,room),along:p.along,length:last.p.along+last.dimensions.span-p.along,
+      const range=ranges.get(wall.id),end=last.p.along+last.dimensions.span;
+      const along=range.start&&p.along-range.start<=maxGap?range.start:p.along;
+      const limit=range.end<wall.length&&range.end-end<=maxGap?range.end:end;
+      return {...S.onWall('countertop',wall.id,room),along,length:limit-along,
         inset:0,elevation:p.elevation+dimensions.height,cabinetIds:run.map(row=>row.p.cabinetId),segmentId:FC.utils.uid()};
     });
     const fits=sections.every(section=>{
@@ -250,21 +378,24 @@
     }
     const surfaces=[];
     if(sections.length)surfaces.push({id:FC.utils.uid(),kind:'countertop',frontClearanceMm:30,sections:S.withOffsets('countertop',room,sections)});
-    for(const run of runs){
+    for(const [index,run] of runs.entries()){
       const eligible=run.filter(row=>row.cabinet.subType!=='zmywarkowa');
       if(!eligible.length)continue;
-      const wall=run[0].wall,last=run.at(-1),first=run[0],width=last.p.along+last.dimensions.span-first.p.along;
-      const normal=S.onWall('plinth',wall.id,room),plinth={...normal,along:first.p.along,length:width,inset:depth-30-70-normal.depth};
+      const wall=run[0].wall,last=run.at(-1),first=run[0],section=sections[index];
+      const normal=S.onWall('plinth',wall.id,room),plinth={...normal,along:section.along,length:section.length,inset:depth-30-70-normal.depth};
       const lamina=FC.catalogSelectors?.findSheetMaterial?.(eligible[0].cabinet.frontColor);
       const materialId=FC.drawingMaterials?.accepts('plinth',lamina)?lamina.id:undefined;
       surfaces.push({id:FC.utils.uid(),kind:'plinth',...(materialId?{materialId}:{}),sections:[plinth]});
-      const atStart=first.p.along,atEnd=wall.length-last.p.along-last.dimensions.span;
-      for(const [gap,along] of [[atStart,0],[atEnd,wall.length-atEnd]]){
+      const {start,end}=ranges.get(wall.id),atStart=first.p.along-start,atEnd=end-last.p.along-last.dimensions.span;
+      for(const [gap,along] of [[atStart,start],[atEnd,end-atEnd]]){
         if(gap<20||gap>maxGap)continue;
+        const kind=along>0&&along+gap<wall.length?'filler':'side-filler';
         const part={...S.onWall('side-filler',wall.id,room),along,length:gap,inset:depth-30-18};
+        if(kind==='filler'){part.elevation=normal.height;part.height=section.elevation-normal.height;}
+        if(part.height<=0)continue;
         const dimensions={span:gap,depth:part.depth,height:part.height},p={...part,cabinetId:'layout-filler'};
         if(G.warnings([{p,wall,dimensions,box:G.planBox(wall,p,dimensions)},...source],obstacles).has(p.cabinetId))continue;
-        surfaces.push({id:FC.utils.uid(),kind:'side-filler',...(materialId?{materialId}:{}),sections:[part]});
+        surfaces.push({id:FC.utils.uid(),kind,...(materialId?{materialId}:{}),sections:[part]});
       }
     }
     return surfaces;
@@ -274,17 +405,35 @@
     const walls=FC.drawingGeometry.walls(room.drawing2d),ids=new Set(options.walls),selected=walls.filter(w=>ids.has(w.id));
     if(!selected.length||selected.length>3)throw Error('Wybierz od jednej do trzech zmierzonych ścian.');
     if(selected.some(wall=>wall.length>12000))throw Error('Wybierz ściany o długości do 12 m.');
+    if(FC.drawingGeometry.obstacles(room.drawing2d,walls).some(({o,wall})=>ids.has(wall.id)&&FC.drawingGeometry.isConnection(o)
+      &&(o.along>wall.length||o.elevation>wall.height)))throw Error('Popraw punkt instalacji leżący poza ścianą.');
     const frontKeys=new Set(),variants=[];
     const orders=[selected,[...selected].reverse(),[...selected].sort((a,b)=>b.length-a.length)];
-    for(const order of orders)for(const reverse of [false,true]){
-      const entry=proposal(roomId,room,options,order,reverse);
-      if(!entry)continue;
-      const key=JSON.stringify(entry.added.map(p=>[p.wallId,p.along,p.elevation,entry.cabinets.find(c=>c.id===p.cabinetId)?.subType])
-        .sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]));
-      if(frontKeys.has(key))continue;
-      frontKeys.add(key);variants.push(entry);
+    const joints=junctions(walls,ids),plans=new Set(),recipes=new Map();
+    for(const order of orders)for(const reverse of [false,true])for(let mask=0;mask<2**joints.length;mask++){
+      const plan=[...order.map(w=>w.id),reverse,mask].join('/');
+      if(plans.has(plan))continue;
+      plans.add(plan);
+      for(const width of joints.length?[1050,900]:[1050]){
+        const entry=proposal(roomId,room,options,order,reverse,joints,mask,width);
+        if(!entry)continue;
+        const key=JSON.stringify(entry.added.map(p=>[p.wallId,p.along,p.elevation,entry.cabinets.find(c=>c.id===p.cabinetId)?.subType,
+          p===entry.locations.hob,p===entry.locations.oven]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]));
+        if(frontKeys.has(key))continue;
+        frontKeys.add(key);variants.push(entry);recipes.set(entry,[order,reverse,joints,mask,width]);
+      }
     }
-    return variants.sort((a,b)=>b.score-a.score).slice(0,3);
+    if(options.hob&&!options.hob.wallId&&variants.length){
+      const best=variants.reduce((a,b)=>a.score>b.score?a:b);
+      const alternate=proposal(roomId,room,options,...recipes.get(best),true);
+      if(alternate?.locations.hob&&alternate.locations.hob.along!==best.locations.hob?.along)variants.push(alternate);
+    }
+    const distinct=new Map();
+    for(const entry of variants.sort((a,b)=>b.score-a.score)){
+      const key=JSON.stringify(Object.entries(entry.locations).sort(([a],[b])=>a.localeCompare(b)).map(([role,p])=>[role,p.wallId,p.along]));
+      if(!distinct.has(key))distinct.set(key,entry);
+    }
+    return [...new Set([...distinct.values(),...variants])].slice(0,3);
   }
 
   function preview(room,walls,entry){
@@ -294,15 +443,27 @@
     for(const {box} of items)points.push({x:box.left,y:box.top},{x:box.right,y:box.bottom});
     const min=axis=>Math.min(...points.map(p=>p[axis]))-120,max=axis=>Math.max(...points.map(p=>p[axis]))+120;
     svg.setAttribute('viewBox',`${min('x')} ${min('y')} ${max('x')-min('x')} ${max('y')-min('y')}`);
-    svg.setAttribute('width','100%');svg.setAttribute('height','180');svg.setAttribute('role','img');svg.setAttribute('aria-label','Rzut wariantu z góry');
-    const put=(tag,props)=>{const el=root.document.createElementNS(NS,tag);for(const [k,v] of Object.entries(props))el.setAttribute(k,v);svg.append(el);};
+    svg.setAttribute('width','100%');svg.setAttribute('height','300');svg.setAttribute('role','img');svg.setAttribute('aria-label','Rzut wariantu z góry');
+    const put=(tag,props)=>{const el=root.document.createElementNS(NS,tag);for(const [k,v] of Object.entries(props))el.setAttribute(k,v);svg.append(el);return el;};
     const line=(a,b,color,width)=>put('line',{x1:a.x,x2:b.x,y1:a.y,y2:b.y,stroke:color,'stroke-width':width});
     for(const wall of walls)line(G.toPlan(wall,0,0),G.toPlan(wall,wall.length,0),'#31464b',18);
-    for(const {o,wall} of G.obstacles(entry.drawing,walls))line(G.toPlan(wall,o.along,0),G.toPlan(wall,o.along+o.width,0),'#b67b45',25);
-    for(const {box,p,cabinet} of [...items].sort((a,b)=>(a.cabinet.type==='wisząca')-(b.cabinet.type==='wisząca'))){
-      const added=entry.added.includes(p);
-      put('rect',{x:box.left,y:box.top,width:box.right-box.left,height:box.bottom-box.top,stroke:'#31464b','stroke-width':8,
-        fill:added?(cabinet.type==='wisząca'?'#d8efea':'#97cabe'):'#c8c9cb','fill-opacity':cabinet.type==='wisząca'?0.65:1});
+    const symbols={zlewowa:'ZL',zmywarkowa:'ZM',lodowkowa:'L',rogowa_slepa:'R',piekarnikowa:'P'};
+    for(const {box,p,cabinet,shape} of items.filter(it=>it.cabinet.type==='stojąca')){
+      const added=entry.added.includes(p),oven=p===entry.locations.oven,hob=p===entry.locations.hob;
+      const label=oven&&hob?'P+PG':oven?'P':hob?'PG':symbols[cabinet.subType]||mm(cabinet.width,0);
+      put('rect',{x:box.left,y:box.top,width:box.right-box.left,height:box.bottom-box.top,stroke:'#31464b','stroke-width':9,
+        fill:!added?'#c8c9cb':label==='R'?'#ffdaa0':label==='ZL'?'#9cdbfc':typeof label==='string'?'#95d4c7':'#e0eeec'});
+      if(label==='R')for(const [a,b] of shape?.fronts||[])line(a,b,'#9b4800',32);
+      put('text',{x:(box.left+box.right)/2,y:(box.top+box.bottom)/2+42,'font-size':130,'font-weight':700,
+        'text-anchor':'middle',fill:'#153846'}).textContent=label;
+    }
+    for(const {o,wall} of G.obstacles(entry.drawing,walls)){
+      const {x,y}=G.toPlan(wall,o.along,0);
+      if(G.isConnection(o)){
+        const props={fill:o.kind==='drain'?'#006fa6':'#b45309',stroke:'#fff','stroke-width':12};
+        if(o.kind==='drain')put('circle',{cx:x,cy:y,r:78,...props});
+        else put('rect',{x:x-63,y:y-63,width:126,height:126,...props});
+      }else line({x,y},G.toPlan(wall,o.along+o.width,0),'#b67b45',32);
     }
     return svg;
   }
@@ -321,11 +482,14 @@
       const line=node('label',{class:'drawing-layout-check'},label);line.prepend(control);parent.append(line);return control;
     };
     for(const [index,w] of walls.entries())check(wallPicks,'wall',w.id,FC.drawingGeometry.wallName(w),index<3);
+    const points=(room.drawing2d.obstacles||[]).filter(FC.drawingGeometry.isConnection);
+    if(points.length)wallPicks.append(node('p',{},points.map(o=>FC.drawingGeometry.obstacleNames[o.kind]+' · '+
+      FC.drawingGeometry.wallName(o.wallId,walls)+' · '+o.along+' mm, wys. '+o.elevation+' mm').join(' / ')));
     for(const [role,[name]] of Object.entries(roles)){
       const group=node('div',{class:'drawing-layout-appliance'}),known=rows[role].find(c=>placed.has(c.id))||rows[role][0];
       const oldHob=role==='hob'&&room.drawing2d.surfaces?.some(s=>s.sections.some(row=>row.fixtures?.hob||row.fixtures?.['gas-hob']));
       const initial=known||oldHob;
-      const activate=check(group,'appliance',role,name+(initial?' · w projekcie':''),!!initial);
+      const activate=check(group,'appliance',role,name+(initial?' · w projekcie':''),!!initial||role==='sink'&&points.some(o=>o.kind==='drain'));
       if(!initial){
         const fields=node('div',{class:'drawing-layout-fields'});
         if(role==='dishwasher'){
@@ -368,14 +532,24 @@
             ...(along?{along:Number(along)}:{})};
         }
         const entries=propose(roomId,room,options);
-        if(!entries.length)results.textContent='Brak wariantu mieszczącego zaznaczone sprzęty. Sprawdź ściany, otwory, położenie sprzętów i dostępne miejsce.';
+        if(!entries.length)results.textContent=options.sink&&points.some(o=>o.kind==='drain')?
+          'Brak miejsca na taki układ z narożnikami i odpływem wewnątrz szafki zlewowej. Sprawdź ścianę, wysokość odpływu i pozycje sprzętów.':'Brak wariantu mieszczącego zaznaczone sprzęty. Sprawdź ściany, otwory, położenie sprzętów i dostępne miejsce.';
         for(const [index,entry] of entries.entries()){
           const panel=node('fieldset',{class:'drawing-layout-variant'});
-          panel.append(node('legend',{},'Wariant '+(index+1)),preview(room,walls,entry));
+          panel.append(node('legend',{},'Wariant '+(index+1)),preview(room,walls,entry),
+            node('p',{},'Dół · R narożna, ZL zlew, ZM zmywarka, L lodówka, P piekarnik, PG płyta. Liczby w mm.'));
+          if(points.length)panel.append(node('p',{},'Niebieskie koło · odpływ. Brązowy kwadrat · gniazdko.'));
           const byId=new Map([...room.cabinets,...entry.cabinets].map(c=>[c.id,c]));
           for(const w of walls){
-            const parts=entry.added.filter(p=>p.wallId===w.id).sort((a,b)=>a.along-b.along).map(p=>byId.get(p.cabinetId));
-            if(parts.length)panel.append(node('p',{},`${FC.drawingGeometry.wallName(w)} · ${parts.map(c=>`${c.type==='wisząca'?'górna':c.subType.replaceAll('_',' ')} ${mm(c.width,0)} mm`).join(', ')}`));
+            const parts=entry.added.filter(p=>p.wallId===w.id).sort((a,b)=>a.along-b.along);
+            const describe=p=>{
+              const cab=byId.get(p.cabinetId),role=Object.keys(entry.locations).find(k=>entry.locations[k]===p);
+              const name=role?(role==='oven'&&entry.locations.hob===p?'P + PG':role==='oven'&&options.oven.model==='tower'?'słupek P':roles[role][0]):
+                cab.subType==='rogowa_slepa'?'narożna':cab.subType==='okap'?'okap':'';
+              return (name?name+' ':'')+mm(cab.width,0);
+            };
+            const list=upper=>parts.filter(p=>(byId.get(p.cabinetId).type==='wisząca')===upper&&byId.get(p.cabinetId).type!=='moduł').map(describe).join(' · ');
+            if(parts.length)panel.append(node('p',{},FC.drawingGeometry.wallName(w)+' — '+list(false)+(list(true)?' / góra '+list(true):'')));
           }
           for(const note of entry.notes)panel.append(node('p',{},note));
           const choose=node('button',{type:'button',class:'btn btn-success'},'Zastosuj wariant');

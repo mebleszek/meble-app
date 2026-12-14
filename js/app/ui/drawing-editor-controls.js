@@ -169,7 +169,7 @@
       ...Object.entries(layers).map(([value,label])=>button(label,'layer',value,!state.hiddenLayers.has(value)))]);
     viewMenu.classList.add('drawing2d-layer-menu');
     bar.append(viewMenu,menu('Ściany','▱',wallActions));
-    const addObstacles = Object.entries({window:'Dodaj okno',door:'Dodaj futrynę',radiator:'Dodaj kaloryfer'}).map(([kind,label])=>{
+    const addObstacles = Object.entries({window:'Dodaj okno',door:'Dodaj futrynę',radiator:'Dodaj kaloryfer',drain:'Dodaj odpływ',socket:'Dodaj gniazdko'}).map(([kind,label])=>{
       const el = button(label,'add-obstacle',kind);
       el.disabled = !wall;
       return el;
@@ -240,5 +240,21 @@
     void FC.designTools.open(survey?'survey':'layouts',api=>api.open({walls,wall,drawing,room,roomId,allowed,save}),allowed);
   }
 
-  FC.drawingEditorControls = {node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};
+  function connectionFields(fields,obstacle,walls){
+    const along=field(fields,'Środek od początku ściany','along',obstacle.along,0);
+    const elevation=field(fields,'Środek od podłogi','elevation',obstacle.elevation,0);
+    const pick=fields.querySelector('[name=wallId]');
+    const bounds=()=>{const w=walls.find(w=>w.id===Number(pick.value));along.max=w.length;elevation.max=w.height;};
+    pick.addEventListener('change',bounds);bounds();
+  }
+
+  function connectionSymbol(svg,group,o,x,y,active){
+    const drain=o.kind==='drain',color=drain?'#006fa6':'#b45309';
+    svg('title',{},group,FC.drawingGeometry.obstacleNames[o.kind]+' · '+o.along+' mm · wys. '+o.elevation+' mm');
+    svg('circle',{cx:x,cy:y,r:51,fill:color,stroke:active?'#e11d48':'white','stroke-width':active?12:6},group);
+    if(drain)svg('circle',{cx:x,cy:y,r:25,fill:'none',stroke:'#fff','stroke-width':10},group);
+    else for(const offset of [-17,17])svg('circle',{cx:x+offset,cy:y,r:10,fill:'white'},group);
+  }
+
+  FC.drawingEditorControls = {connectionFields,connectionSymbol,node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};
 })(window);

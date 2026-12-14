@@ -226,7 +226,7 @@
         warnings.push(prefix+'Blat stracił podparcie na szafkach.');
       for(const {o,box:obstacle} of obstacles){
         if(o.elevation>=section.elevation+section.height||section.elevation>=o.elevation+o.height)continue;
-        const opening=o.kind!=='radiator'&&o.wallId===section.wallId&&section.inset<=0&&section.inset+section.depth>0
+        const opening=['window','door'].includes(o.kind)&&o.wallId===section.wallId&&section.inset<=0&&section.inset+section.depth>0
           && section.along<o.along+o.width&&o.along<section.along+section.length;
         if(opening||o.kind==='radiator'&&obstacle&&intersectsCountertop(obstacle,section,wall))
           warnings.push(prefix+'Blat koliduje z przeszkodą: '+G.obstacleNames[o.kind]+'.');
