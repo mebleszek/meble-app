@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 14.12.2026 — RYSUNEK, ponowne projektowanie zabudowanej kuchni
+
+Zlecenie właściciela z wydaniem. Gałąź feat/uklad-od-nowa, BASE c0fb903a5bd9ffdd28d76e10241ca7bd05435e22 po #240. Domyślne „Zaprojektuj od nowa” zachowuje pomiary, przeszkody i przyłącza oraz podpowiada sprzęty. Wariant i jego cena powstają na kopii bez poprzednich szafek, zestawów, powierzchni i ręcznych korekt zabudowy. Wymiana dotyczy całego pomieszczenia, także niewybranych ścian. Wymaga dodatkowego potwierdzenia. Edytor sprawdza aktualność źródła również przy cofnięciu. „Uzupełnij istniejący układ” wykorzystuje wolne miejsca, zachowuje szafki i podaje przyczynę odrzucenia próby. Bez zmian formatu danych i ofert.
+
+Na izolowanej kopii Martiki w Chrome na Windows, 17 szafek, ściany B 2950, A 2250 i C 2350 mm, płyta gazowa na B, LED. Wcześniej wszystkie 48 prób odpadało przy narożnikach. Teraz cztery warianty, z czego Premium bez pełnych dopłat. Budżetowa 29 589,11 zł w porównaniu i po zastosowaniu w WYCENIE. Sprawdzono anulowanie oraz cofnięcie do identycznej zawartości pokoju. Przy uzupełnianiu program wskazuje brak wolnego miejsca na nową szafkę 600 mm na B. Dane testowe, oryginał bez zmian. Lokalna kontrola rozmiaru zatrzymała zmianę przy 600 liniach edytora. Obsługę stanu po zamianie przeniesiono do modułu trybów. Publikacja po CI i weryfikacji Pages.
+
 ## 14.12.2026 — RYSUNEK, budżet klienta i porównanie kuchni
 
 Zlecenie właściciela obejmuje realizację oraz wydanie. Gałąź feat/uklad-budzet-kuchni, BASE 65c29e3faee64afc578c113087acc506b4fb839f po #239. W „Zaproponuj układ” można porównać cztery standardy lub dobrać własny, określić liczbę szafek szufladowych, zabudowę górną i ściany, wybrać wyposażenie oraz wpisać maksymalną kwotę brutto. Projektant porównuje gotowe układy, może sprawdzić dodatkowy wariant z LED lub uproszczenie z półkami. Wyróżnia najbliższą kompletną cenę w limicie. Nie gwarantuje optimum wśród wszystkich konstrukcji. Wyposażenie bez ceny wymaga wskazania dopłaty lub pozycji z cennika. Nadstawki, klapy, cargo i dopłaty są przypisane do konkretnych nowych szafek. Podglądy rzutu, ścian i 3D korzystają z wariantu w pamięci. Zastosowanie i cofnięcie korzystają z operacji edytora.

@@ -66,7 +66,7 @@ function compareProductionSources(){
 
 function main(){
   const context={window:{FC:{}},structuredClone};
-  for(const name of ['ui/drawing-geometry.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-suggestions.js',
+  for(const name of ['ui/drawing-geometry.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-suggestions.js',
     'ui/drawing-3d-motion.js','ui/drawing-3d-ar.js','investor/delivery-simulator.js']){
     const file=path.join(__dirname,'..','js/app',name);vm.runInNewContext(fs.readFileSync(file,'utf8'),context,{filename:file});
   }
@@ -110,6 +110,19 @@ function main(){
     assert.equal(variant.locations.hob,variant.locations.oven);
     assert.ok(variant.drawing.surfaces.some(s=>s.kind==='countertop'&&s.sections.some(row=>row.fixtures?.hob?.confirmed===false)));
   }
+  const modes=context.window.FC.layoutMode;
+  const old={...room,sets:[{id:'set'}],production:{partOverrides:{sink:{}}},layout:{segments:[]},
+    drawing2d:{...room.drawing2d,handleLayouts:{sink:{}},finish:{silicone:5},surfaces:[{id:'old'}]}};
+  const untouched=JSON.stringify(old),fresh=modes.measured(old);
+  assert.deepEqual(fresh.drawing2d.survey,drawing.survey);
+  assert.equal(fresh.drawing2d.placements.length+fresh.cabinets.length+fresh.sets.length+fresh.drawing2d.surfaces.length,0);
+  for(const key of ['handleLayouts','finish'])assert.ok(!(key in fresh.drawing2d));
+  for(const key of ['layout','production'])assert.ok(!(key in fresh));
+  const impossible={walls:[1],fridge:{wallId:1,width:3400,height:2000}};
+  impossible.diagnostic=modes.diagnostics(impossible,G.walls(drawing),room);
+  assert.equal(drawingLayoutSuggestions.propose('kuchnia',room,impossible).length,0);
+  assert.match(impossible.diagnostic.message(),/Lodówka.*3400 mm.*Ściana A.*mm.*Zaprojektuj od nowa/);
+  assert.equal(JSON.stringify(old),untouched);
   assert.equal(JSON.stringify(room),before);
   assert.throws(()=>drawingLayoutSuggestions.propose('kuchnia',room,{walls:[]}),/zmierzonych ścian/);
   const across={...room,cabinets:[],drawing2d:{...drawing,walls:[{id:1,length:2350,height:2600},{id:2,length:2450,height:2600},

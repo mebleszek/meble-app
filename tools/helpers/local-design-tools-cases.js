@@ -21,6 +21,7 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.deepEqual(withSurvey.walls,initial.walls);assert.deepEqual(withSurvey.placements,initial.placements);
   assert.equal(withSurvey.survey.readings[0].value,2998);assert.deepEqual(withSurvey.survey.revisions,[1]);
   await tap(action('suggest-layout'));await until('!!document.querySelector(".panel-box [name=appliance]")');
+  assert.equal(await evaluate('document.querySelector(".drawing-layout-form [name=layout-mode]").value'),'new');
   await fill('.drawing-layout-form [name=budget]','32000');
   await tap('.panel-box [name=appliance][value=dishwasher]');await byText('.panel-box button','Pokaż propozycje');
   await until('document.querySelector(".panel-box")?.textContent.includes("Wariant 1")');
@@ -31,8 +32,12 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.deepEqual(await evaluate(value),withSurvey);
   await reviewShot('design-wariant-kuchni');
   await byText('.panel-box button','Zastosuj wariant');await ready();
+  assert.deepEqual(await evaluate(value),withSurvey);
+  await tap('.drawing-layout-variant .layout-confirm .btn-success');await ready();
   await until('!document.querySelector(".panel-box")');
   const planned=await evaluate(value);
+  assert.deepEqual(planned.survey,withSurvey.survey);
+  assert.ok((await evaluate('projectData[uiState.roomType].cabinets.map(c=>c.id)')).every(id=>!cabinetIds.includes(id)));
   assert.ok(planned.placements.length>2&&planned.surfaces.some(s=>s.kind==='countertop'));
   assert.equal(await evaluate('projectData[uiState.roomType].cabinets.some(c=>c.subType==="zmywarkowa"&&c.width===45)'),true);
   await tap(action('undo'));await ready();

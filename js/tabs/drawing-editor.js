@@ -253,6 +253,7 @@
         if(!saved) message = 'Zmiana układu nie została potwierdzona.';
         else{
           if(complete!==finishUndo){
+            if(cabinetPatch?.replace)FC.layoutMode.afterReplacement(state,cabinetPatch,root.projectData[roomId]);
             state.history.push({before,after:JSON.stringify(root.projectData[roomId].drawing2d),cabinetPatch});
             if(state.history.length>30) state.history.shift();
           }
