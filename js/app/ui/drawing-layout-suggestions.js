@@ -492,11 +492,12 @@
     return svg;
   }
 
-  function open({walls,room,roomId,allowed,save}){
+  function open({walls,room,roomId,allowed,save,saveLibrary,getRoom}){
     const {node,field}=FC.drawingEditorControls;
     if(!walls.length)return;
     const body=node('div',{class:'panel-box-form drawing-layout'}),scroll=node('div',{class:'panel-box-form__scroll'});
     const panel=node('form',{class:'drawing-layout-form'}),results=node('div',{class:'drawing-layout-results',role:'status'});
+    const library=FC.layoutLibrary.create({roomId,scroll,getRoom,saveLibrary,allowed,save,preview});
     const mode=FC.layoutMode.modes(panel,room);
     const wallPicks=node('fieldset',{class:'drawing-layout-walls'}),picks=node('fieldset',{class:'drawing-layout-equipment'});
     const rows=existing(room),placed=new Map(room.drawing2d.placements.map(p=>[p.cabinetId,p]));
@@ -554,7 +555,7 @@
     panel.append(wallPicks,picks);
     FC.layoutOptions.fields(panel,walls,check);
     let compare;
-    const clear=()=>{compare?.clear();compare=null;results.replaceChildren();};
+    const clear=()=>{compare?.clear();compare=null;results.replaceChildren();library.refresh();};
     panel.append(node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
     panel.addEventListener('input',clear);
     panel.onsubmit=event=>{
@@ -582,10 +583,11 @@
           scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
           return;
         }
-        compare=FC.layoutComparison.create({results,scroll,roomId,room:source,walls,save,allowed,preview,replace});
+        compare=FC.layoutComparison.create({results,scroll,roomId,room:source,walls,save,allowed,preview,replace,library});
         compare.show(entries,settings,()=>propose(roomId,source,{...options,cargo:true}));
       }catch(error){results.textContent=error.message;}
     };
+    library.mount(panel,results,clear);
     scroll.append(panel,results);
     body.append(scroll);FC.panelBox.open({title:'Zaproponuj układ',contentNode:body,boxClass:'panel-box--rozrys',dismissOnOverlay:false});
   }

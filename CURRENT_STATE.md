@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 15.12.2026 — RYSUNEK, zapisane warianty pomieszczenia
+
+Zgoda właściciela na realizację i wydanie. Gałąź feat/warianty-pomieszczenia, BASE 18be2a96f8eed9c01237526af96d5c4dfaf3a35d po #241. W „Zaproponuj układ” zapiszesz obecny projekt i propozycje pod własnymi nazwami. Warianty mają podglądy rzutu, ścian i 3D, cenę z dnia zapisu oraz możliwość bieżącego przeliczenia. Po potwierdzeniu można zastąpić zabudowę, cofnąć zmianę i zapisać sesję. Widok dawnego pomiaru jest dostępny do porównania. Zastosowanie wymaga zgodności ścian, przeszkód i przyłączy. W porównaniu standardów można utrzymać jeden rozstaw. Wybór pojedynczego standardu pokazuje dostępne alternatywy.
+
+Chrome na Windows, odizolowana kopia Martiki z 17 szafkami, szerokość 393 px. Trzy zapisane wersje, zmiana, cofnięcie i ponowne otwarcie offline. Cena budżetowa 29 589,11 zł przy zachowaniu tego samego rozstawu i po zastosowaniu w WYCENIE. W odizolowanym cenniku materiał oryginalnego projektu wymaga sprawdzenia, więc układ zachowano bez kwoty. Test syntetyczny obejmuje walidację, kopię z nowymi identyfikatorami, pakowanie i odebranie danych z historią ofert. Wydanie po pełnym CI i kontroli Pages. PDF porównawczy pozostaje kolejnym etapem.
+
 ## 14.12.2026 — RYSUNEK, ponowne projektowanie zabudowanej kuchni
 
 Zlecenie właściciela z wydaniem. Gałąź feat/uklad-od-nowa, BASE c0fb903a5bd9ffdd28d76e10241ca7bd05435e22 po #240. Domyślne „Zaprojektuj od nowa” zachowuje pomiary, przeszkody i przyłącza oraz podpowiada sprzęty. Wariant i jego cena powstają na kopii bez poprzednich szafek, zestawów, powierzchni i ręcznych korekt zabudowy. Wymiana dotyczy całego pomieszczenia, także niewybranych ścian. Wymaga dodatkowego potwierdzenia. Edytor sprawdza aktualność źródła również przy cofnięciu. „Uzupełnij istniejący układ” wykorzystuje wolne miejsca, zachowuje szafki i podaje przyczynę odrzucenia próby. Bez zmian formatu danych i ofert.

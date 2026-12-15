@@ -66,7 +66,7 @@ function compareProductionSources(){
 
 function main(){
   const context={window:{FC:{}},structuredClone};
-  for(const name of ['ui/drawing-geometry.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-suggestions.js',
+  for(const name of ['ui/drawing-geometry.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-library.js','ui/drawing-layout-suggestions.js',
     'ui/drawing-3d-motion.js','ui/drawing-3d-ar.js','investor/delivery-simulator.js']){
     const file=path.join(__dirname,'..','js/app',name);vm.runInNewContext(fs.readFileSync(file,'utf8'),context,{filename:file});
   }
@@ -110,6 +110,17 @@ function main(){
     assert.equal(variant.locations.hob,variant.locations.oven);
     assert.ok(variant.drawing.surfaces.some(s=>s.kind==='countertop'&&s.sections.some(row=>row.fixtures?.hob?.confirmed===false)));
   }
+  const library=context.window.FC.layoutLibrary;
+  const measuredRoom={...room,drawing2d:drawing,layoutVariants:[{id:'separate'}]};
+  const snapshot=library.snapshot(measuredRoom);
+  assert.ok(!snapshot.layoutVariants&&!snapshot.drawing2d.survey);
+  const updated=structuredClone(measuredRoom);
+  updated.drawing2d.survey.revisions.push(10);
+  assert.deepEqual(library.restore(updated,snapshot).drawing2d.survey.revisions,[2,9,10]);
+  updated.drawing2d.walls[0].length++;
+  assert.equal(library.matches(updated,snapshot),false);
+  assert.throws(()=>library.restore(updated,snapshot));
+  assert.equal(library.matches({...room,drawing2d:{...drawing,obstacles:[{kind:'drain'}]}},snapshot),false);
   const modes=context.window.FC.layoutMode;
   const old={...room,sets:[{id:'set'}],production:{partOverrides:{sink:{}}},layout:{segments:[]},
     drawing2d:{...room.drawing2d,handleLayouts:{sink:{}},finish:{silicone:5},surfaces:[{id:'old'}]}};

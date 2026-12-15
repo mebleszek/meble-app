@@ -1,5 +1,9 @@
 # CLOUD-1A — kanoniczny rejestr danych Meble-App
 
+### RYSUNEK • zapisane warianty • 15.12.2026
+
+Opcjonalne layoutVariants w pomieszczeniu należy do danych projektu. Wiersz ma id, name, createdAt, total (brutto lub null), missing (braki ceny) oraz plan. Plan zawiera cabinets, fronts, sets, drawing2d i opcjonalnie production i layout. Identyfikatory właścicieli są lokalne dla planu. Kopia geometrii pozwala wykryć zmianę pomiaru. Przy zastosowaniu obowiązuje bieżący pomiar i historia odczytów. Brak pola oznacza pustą listę. Zapis i anulowanie sesji, uprawnienia, kolejka i limit rozmiaru projektu obowiązują jak dotąd. Walidacja odrzuca zagnieżdżone biblioteki i błędne powiązania. Kopia odzyskiwanego pomieszczenia przenosi również odwołania w wariantach.
+
 ### RYSUNEK • warianty i wyposażenie • 14.12.2026
 
 Formularz, budżet klienta, kalkulacje i podglądy istnieją w pamięci otwartego okna. Dopiero zastosowanie przenosi wariant do edytowanego pomieszczenia. W istniejącym obiekcie cabinet.details pole cargoModel zawiera kod systemu z katalogu. Opcjonalne layoutExtra opisuje wyposażenie jednej szafki przez kind (nerka, magic_corner, sorter, rack lub glass) oraz item (id akcesorium) albo price (własna dopłata brutto w zł za komplet). Korzysta z dotychczasowego zapisu, cofania, eksportu i synchronizacji projektu. Brak pól w starszych danych niczego nie dodaje. Bez migracji, nowego magazynu danych lub zapisów do katalogów i ofert.

@@ -24,12 +24,27 @@ function ids(room){
     ...(room.drawing2d?.surfaces||[]).map(surface=>surface.id),
   ];
 }
+function allIds(room){
+  const values=ids(room);
+  if(values.length!==new Set(values).size)fail('LF_ROOM_COPY_ID_AMBIGUOUS');
+  for(const row of room.layoutVariants||[]){
+    const archived=ids(row.plan);
+    if(archived.length!==new Set(archived).size)fail('LF_ROOM_COPY_ID_AMBIGUOUS');
+    values.push(row.id,...archived);
+  }
+  // Archived plans intentionally share owners with the active design.
+  return [...new Set(values)];
+}
 function remapRoom(room,mapping){
   const next=copy(room);
   const mapped=value=>{
     if(!mapping[value])fail('LF_ROOM_COPY_REFERENCE_UNCONFIRMED');
     return mapping[value];
   };
+  for(const row of next.layoutVariants||[]){
+    row.id=mapped(row.id);
+    row.plan=remapRoom(row.plan,mapping);
+  }
   for(const cabinet of next.cabinets){
     cabinet.id=mapped(cabinet.id);
     if(cabinet.setId)cabinet.setId=mapped(cabinet.setId);
@@ -52,6 +67,7 @@ function remapRoom(room,mapping){
   for(const surface of next.drawing2d?.surfaces||[]){
     surface.id=mapped(surface.id);
     for(const section of surface.sections)section.cabinetIds=section.cabinetIds.map(mapped);
+    for(const joint of Object.values(surface.connections||{}))if(joint.target)joint.target.surface=mapped(joint.target.surface);
   }
   if(next.drawing2d?.handleLayouts){
     next.drawing2d.handleLayouts=Object.fromEntries(Object.entries(next.drawing2d.handleLayouts).map(([owner,layout])=>[mapped(owner),layout]));
@@ -81,7 +97,7 @@ export function prepareRoomCopy({rows,baseline,scope,roomId,name,validateRoom,ne
   if(session&&(session.projectId!==scope||session.roomId!==roomId))fail('LF_ROOM_COPY_SCOPE_UNCONFIRMED');
   if(!equal(withoutRoom(local,roomId),withoutRoom(approved,roomId)))fail('LF_ROOM_COPY_OTHER_CHANGES');
   validateRoom(room);
-  const originals=[roomId,...ids(room)];
+  const originals=[roomId,...allIds(room)];
   if(originals.length!==new Set(originals).size)fail('LF_ROOM_COPY_ID_AMBIGUOUS');
   const mapping={};
   const occupied=new Set(originals);
@@ -100,8 +116,8 @@ export function appendRoomCopy(remoteProject,plan,{validateRoom,summarize}){
   const next=copy(remoteProject),data=next.projectData;
   if(typeof summarize!=='function'||typeof validateRoom!=='function')fail('LF_ROOM_COPY_VALIDATOR_REQUIRED');
   const existing=new Set(Object.keys(data.meta.roomDefs));
-  for(const roomId of Object.keys(data.meta.roomDefs))for(const value of ids(data[roomId]))existing.add(value);
-  const added=[id(plan.id),...ids(plan.room)];
+  for(const roomId of Object.keys(data.meta.roomDefs))for(const value of allIds(data[roomId]))existing.add(value);
+  const added=[id(plan.id),...allIds(plan.room)];
   if(new Set(added).size!==added.length||added.some(value=>existing.has(value)))fail('LF_ROOM_COPY_ID_COLLISION');
   validateRoom(plan.room);
   data[plan.id]=copy(plan.room);

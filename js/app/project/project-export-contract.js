@@ -181,7 +181,14 @@
       sku:ident,topology:text,edge:oneOf(['top','bottom','left','right','center'])
     },['center','series','orientation','edge']))})),
     finish:shape({fillerFit:numeric,fillerLength:count,plinth:numeric,plinthCut:count,silicone:numeric})},['version','walls','placements']);
-  const room=shape({cabinets:array(cabinet),fronts:array(front),sets:array(set),settings:shape(fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric)),preferences,production,layout,drawing2d},['cabinets','fronts','sets','settings','preferences']);
+  const planFields={cabinets:array(cabinet),fronts:array(front),sets:array(set),production,layout,drawing2d};
+  const planKeys=['cabinets','fronts','sets','drawing2d'];
+  const variantShape=plan=>shape({
+    id:ident,name:text,createdAt:stamp,total:nullable(amountUpTo(Number.MAX_SAFE_INTEGER)),
+    missing:array(text),plan
+  },['id','name','createdAt','total','missing','plan']);
+  const layoutVariants=array(variantShape(shape(planFields,planKeys)));
+  const room=shape({...planFields,layoutVariants,settings:shape(fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric)),preferences},['cabinets','fronts','sets','settings','preferences']);
   const roomDef=shape({id:ident,...fields('baseType name label projectStatus lastManualProjectStatus',text),legacy:boolean},['id','baseType','name','label']);
   const meta=shape({assignedInvestorId:ident,productionPcvMode:oneOf(['project']),roomOrder:array(ident),roomDefs:dict(roomDef),projectStatus:text},['assignedInvestorId','productionPcvMode','roomOrder','roomDefs']);
   const projectData=(v,p)=>{
@@ -267,7 +274,22 @@
     }
     return false;
   }
-  function validateRoom(value,p,local=false){
+  // Owned records may contain native cabinets outside the selective export subset.
+  // Validate each plan independently, without admitting another nested library.
+  const nativePlan=shape(Object.fromEntries(Object.keys(planFields).map(k=>[k,v=>v])),planKeys);
+  function validateVariants(value,p,local){
+    const rows=array(variantShape(nativePlan))(value.layoutVariants,p);
+    unique(rows.map(row=>row.id),p);
+    for(const row of rows){
+      if(!row.name.trim()||row.name.length>80)bad(p);
+      const plan={...row.plan,settings:value.settings,preferences:value.preferences};
+      if(local)validateOwnedRoom(plan,p+'.plan',true);
+      else validateRoom(plan,p+'.plan',false);
+      validateDrawing(plan.drawing2d,plan.cabinets);
+    }
+  }
+  function validateRoom(value,p,local=false,nativeLibrary=local){
+    if(own(value,'layoutVariants'))validateVariants(value,p+'.layoutVariants',nativeLibrary);
     unique(value.cabinets.map(c=>c.id),p+'.cabinets');unique(value.sets.map(s=>s.id),p+'.sets');unique(value.fronts.map(f=>f.id),p+'.fronts');
     const cabinets=new Map(value.cabinets.map(c=>[c.id,c])),sets=new Map(value.sets.map(s=>[s.id,s]));
     for(const cab of value.cabinets){
@@ -347,7 +369,7 @@
         // The native schema persists four empty base templates even when only
         // named functional rooms are registered. Preserve them without inventing
         // room definitions or silently losing their stored settings/preferences.
-        if(!def&&(!['kuchnia','szafa','pokoj','lazienka'].includes(k)||r.cabinets.length||r.fronts.length||r.sets.length||r.production||r.layout||r.drawing2d))fail('EXPORT_ROOM_SCOPE_MISMATCH','project.projectData.meta.roomDefs');
+        if(!def&&(!['kuchnia','szafa','pokoj','lazienka'].includes(k)||r.cabinets.length||r.fronts.length||r.sets.length||r.production||r.layout||r.drawing2d||r.layoutVariants))fail('EXPORT_ROOM_SCOPE_MISMATCH','project.projectData.meta.roomDefs');
         if(def&&def.id!==k)fail('EXPORT_INVALID_REFERENCE','project.projectData.meta.roomDefs');
         validateRoom(r,'project.projectData.rooms[]');
       }
@@ -374,14 +396,17 @@
       if(Object.keys(selector).length)add('drawer-hardware',JSON.stringify(selector));
     };
     const materials=value=>{for(const k of ['bodyColor','frontMaterial','frontColor','backMaterial','material','color'])if(value&&value[k])add('material',k==='backMaterial'&&/^(18\s*mm|płyta\s*18\s*mm)\s*pod\s*kolor(?:\s*korpusu)?$/i.test(value[k])?value.bodyColor:value[k]);};
-    for(const [roomId,r] of Object.entries(payload.project.projectData)){
-      if(roomId==='meta'||roomId==='schemaVersion')continue;
+    function collectPlan(r){
       for(const c of r.cabinets){materials(c);drawers(c.details);for(const prefix of ['inner','sinkInner'])drawers({drawerBrand:c.details[prefix+'DrawerBrand'],drawerModel:c.details[prefix+'DrawerModel']});for(const labor of c.laborItems||[])add('rate',labor.rateId);}
       for(const f of r.fronts)materials(f);
       for(const set of r.sets)materials(set);
+      for(const surface of r.drawing2d?.surfaces||[])add('material',surface.materialId);
+    }
+    for(const [roomId,r] of Object.entries(payload.project.projectData)){
+      if(roomId==='meta'||roomId==='schemaVersion')continue;
+      for(const plan of [r,...(r.layoutVariants||[]).map(row=>row.plan)])collectPlan(plan);
       const prefs=r.preferences;
       for(const value of Object.values(prefs.surfaceMaterials||{}))add('material',value);
-      for(const surface of r.drawing2d?.surfaces||[])add('material',surface.materialId);
       for(const zone of Object.values(prefs.zones||{}))materials(zone);
       for(const value of Object.values(prefs.hardwareProducers||{}))add('hardware',value);
       add('hardware',prefs.hardwareManufacturer);
@@ -398,7 +423,7 @@
     for(const c of value.cabinets){ident(c.id,p+'.cabinets[].id');for(const k of ['width','height','depth'])positive(c[k],p+'.cabinets[].'+k);if(!obj(c.details))bad(p+'.cabinets[].details');}
     for(const f of value.fronts){ident(f.id,p+'.fronts[].id');for(const k of ['width','height'])positive(f[k],p+'.fronts[].'+k);}
     for(const set of value.sets)ident(set.id,p+'.sets[].id');
-    validateRoom(value,p,local);return true;
+    validateRoom(value,p,local,true);return true;
   }
   function validateBusinessOwnedRoom(value,p){
     const nativeVariants=Array.isArray(value?.cabinets)&&value.cabinets.some(cab=>!['standardowa','szuflady'].includes(cab?.subType));

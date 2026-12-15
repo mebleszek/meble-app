@@ -440,6 +440,23 @@ body.drawing2d-compact-header .drawing2d-room-context { display: grid; }
   body.drawing2d-keyboard [data-inner-drawer-heights] .confirm-message { overflow: auto; overscroll-behavior: contain; }
   body.drawing2d-keyboard [data-inner-drawer-heights] .confirm-actions { flex: 0 0 auto; }
 }
+.drawing-layout [hidden] { display:none !important; }
+.layout-library { margin-bottom:12px; min-width:0; }
+.layout-library .layout-views { flex-wrap:wrap; }
+.layout-library .layout-views > button { flex:1 1 auto; }
+.layout-library-status:not(:empty), .layout-save-note:not(:empty) { font-size:.88rem; padding:8px; background:#e4f4ef; border-radius:6px; color:#155f51; }
+.layout-saved-detail { padding-right:6px; }
+.layout-saved-detail .layout-table button { box-shadow:none; border-radius:0; }
+.layout-saved-detail .layout-table { table-layout:fixed; margin:4px 0 14px; }
+.layout-saved-detail .layout-table th:first-child { width:42%; }
+.layout-saved-detail .layout-table th:last-child { width:38%; }
+.layout-saved-detail :is(td,button,legend) { overflow-wrap:anywhere; max-width:100%; white-space:normal; }
+.layout-saved-detail tr:has([aria-pressed=true]) { background:#e0f3ef; }
+.drawing-layout .layout-name { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; align-items:center; }
+.layout-name input { width:100%; min-width:0; }
+.layout-name button { margin:0; }
+.layout-confirm button, .layout-save-as, .layout-delete { margin-inline-end:6px; }
+.layout-saved-preview .layout-delete { color:#9a3426; }
 .drawing-layout-form, .drawing-layout-results { display: grid; gap: 12px; }
 .drawing-layout-results:not(:empty) { margin-top: 16px; }
 .drawing-layout fieldset { min-width: 0; margin: 0; padding: 8px 12px 12px; border: 1px solid #9cadb5; border-radius: 8px; }
