@@ -1,5 +1,9 @@
 # Kontrakt reguł WYCENY
 
+### Zapisane układy • 15.12.2026
+
+Cena brutto zapisana przy nazwanym wariancie ma charakter orientacyjny. Braki cen oznaczają wynik częściowy, błąd kalkulacji pozwala zachować geometrię z pustą kwotą. „Przelicz dziś” liczy na kopii za pomocą estimateLayout. Historyczna cena pozostaje dostępna. Do produkcji i zwykłej wyceny trafia wyłącznie aktywna zabudowa. Zmiana aktywnego układu wymaga potwierdzenia.
+
 ### Kalkulacja wariantu kuchni • 14.12.2026
 
 Porównuj pełną WYCENĘ jednego pomieszczenia z korpusami i frontami, włącznie z usługami wynikającymi z bieżących ustawień. W trybie uzupełniania wlicz istniejące elementy. Przy projektowaniu od nowa uwzględnij wyłącznie nową zabudowę na zachowanym pomiarze. estimateLayout przyjmuje kopię pomieszczenia. Podmiana źródła dotyczy tylko synchronicznych odczytów i kończy się w finally przed oczekiwaniem na wynik optymalizatora. Nie twórz ofert, potwierdzeń, rezerwacji ani zapisów przy przeglądaniu. Zmiana formularza lub zamknięcie unieważnia wyliczenia. Po zastosowaniu obowiązuje zwykła WYCENA.

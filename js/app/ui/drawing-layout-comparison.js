@@ -1,21 +1,13 @@
 (function(root){
   'use strict';
   const FC=root.FC=root.FC||{};
-  function create({results,scroll,roomId,room,walls,save,allowed,preview,replace}){
-    const {configure,fullRoom,money}=FC.layoutOptions,{node}=FC.drawingEditorControls,G=FC.drawingGeometry;
-    let generation=0,model,observer;
-    const clear=()=>{
-      generation++;model?.dispose();observer?.disconnect();model=null;
-      results.replaceChildren();delete results.dataset.ready;
-    };
-    function card(entry,index){
-      const {title,alerts,extras,missing}=entry.summary;
-      const panel=node('fieldset',{class:'drawing-layout-variant'});
+  function mountPreview({panel,current,entry,room,walls,roomId,preview,group={}}){
+      const {node}=FC.drawingEditorControls,G=FC.drawingGeometry;
+      let model;
       const actions=node('div',{class:'layout-views'}),host=node('div',{class:'layout-scene'});
-      const amount=node('strong',{class:'layout-amount'},'Obliczam…');
-      panel.append(node('legend',{},'Wariant '+(index+1)+' · '+title),amount,actions,host);
+      panel.append(actions,host);
       const caption=node('p',{},'Dół · R narożna, SZ szuflady, C cargo, ZL zlew, ZM zmywarka, L lodówka, P piekarnik, PG płyta. Wymiary w mm.');
-      const current=fullRoom(room,entry),items=FC.drawingCanvas.itemsForRoom(current,walls),obstacles=G.obstacles(entry.drawing,walls);
+      const items=FC.drawingCanvas.itemsForRoom(current,walls),obstacles=G.obstacles(entry.drawing,walls);
       const options={room:current,roomId,walls,items,obstacles,surfaces:entry.drawing.surfaces,kitchen:true};
       const plan=()=>{
         host.replaceChildren(preview(room,walls,entry));caption.hidden=false;
@@ -25,17 +17,36 @@
         const btn=node('button',{type:'button',class:'btn'},!view?'Rzut':view==='3D'?view:G.wallName(view));
         actions.append(btn);
         btn.onclick=()=>{
-          if(model?.host===host||view==='3D'){model?.dispose();model=null;}
+          if(model){model.dispose();model=null;}
           if(!view)return plan();
           for(const b of actions.children)b.setAttribute('aria-pressed',String(b===btn));
           host.replaceChildren();caption.hidden=true;
           if(view==='3D'){
-            const instance=FC.designTools.mount3d(host,options,{});
-            model={host,dispose(){instance.dispose();plan();}};
+            group.close?.();
+            model=FC.designTools.mount3d(host,options,{});
+            group.close=()=>{if(model){model.dispose();model=null;plan();}};
           }else FC.drawingCanvas.paint(host,{...options,wall:view,appearance:FC.cabinetAppearance?.read(),warnings:G.warnings(items,obstacles),mode:'outline',zoom:100});
         };
       }
       plan();panel.append(caption);
+      return ()=>model?.dispose();
+  }
+  function create({results,scroll,roomId,room,walls,save,allowed,preview,replace,library}){
+    const {configure,fullRoom,money}=FC.layoutOptions,{node}=FC.drawingEditorControls,G=FC.drawingGeometry;
+    let generation=0,observer;
+    const cleanups=[],group={};
+    const clear=()=>{
+      generation++;observer?.disconnect();
+      for(const dispose of cleanups.splice(0))dispose();
+      results.replaceChildren();delete results.dataset.ready;
+    };
+    function card(entry,index){
+      const {title,alerts,extras,missing}=entry.summary;
+      const panel=node('fieldset',{class:'drawing-layout-variant'});
+      const amount=node('strong',{class:'layout-amount'},'Obliczam…');
+      panel.append(node('legend',{},'Wariant '+(index+1)+' · '+title),amount);
+      const current=fullRoom(room,entry),items=FC.drawingCanvas.itemsForRoom(current,walls);
+      cleanups.push(mountPreview({panel,current,entry,room,walls,roomId,preview,group}));
       for(const w of walls){
         const parts=items.filter(i=>i.wall.id===w.id).sort((a,b)=>a.p.along-b.p.along||a.p.elevation-b.p.elevation);
         const list=upper=>parts.filter(i=>i.cabinet.type!=='moduł'&&(i.cabinet.type==='wisząca')===upper).map(({cabinet:c,p})=>{
@@ -66,7 +77,8 @@
         if(await save(entry.drawing,()=>{},undefined,{cabinets:entry.cabinets,fronts:entry.fronts,replace})){clear();FC.panelBox.close();}
       }finally{apply.disabled=false;cancel.disabled=false;}};
       panel.append(warning,choose,confirmation);
-      return {entry,panel,current,amount,warning,choose};
+      const acceptPrice=library.attach(panel,current,title);
+      return {entry,panel,current,amount,warning,choose,acceptPrice};
     }
     function show(entries,settings,cargo){
       const token=generation,budget=settings.budget,multi=settings.standard==='compare';
@@ -75,6 +87,7 @@
       for(const label of ['Wariant','Dół','Góra','Szufl.','Brutto'])header.append(node('th',{scope:'col'},label));
       table.append(header);
       const hint=node('p',{},'Szufl. = liczba szafek szufladowych. '+(replace?'Cena dotyczy nowej zabudowy.':'Cena obejmuje też istniejące elementy pomieszczenia.')+' Podgląd nie zapisuje oferty.');
+      if(multi&&settings.sameLayout)hint.textContent='Wspólny rozstaw szafek i sprzętów. '+hint.textContent;
       const summary=node('div',{class:'layout-summary'});summary.append(status,table,hint);results.append(summary);
       const rows=[];
       function add(base,key,opts=settings,customTitle){
@@ -89,6 +102,10 @@
       }
       if(multi){
         for(const [index,key] of ['economy','standard','comfort','premium'].entries()){
+          if(settings.sameLayout){
+            add(entries[0],key);
+            continue;
+          }
           const variants=key==='premium'&&!settings.chosen.includes('cargo')?cargo():entries;
           const suited=key==='premium'?variants.find(v=>v.cabinets.some(c=>c.type==='stojąca'&&c.subType==='standardowa'&&c.width===30)):null;
           add(suited||variants[index%variants.length]||entries[0],key);
@@ -107,6 +124,7 @@
           if(!current())return;
           if(!Number.isFinite(total)||total<=0)throw Error('Sprawdź zakres wyceny.');
           const gaps=[...new Set([...row.entry.summary.missing,...missing.map(t=>t?.replace(/ · dopłata$/,''))])];
+          row.acceptPrice(total,gaps);
           if(gaps.length){
             row.price.textContent='Niepełna';row.amount.textContent='Częściowo · '+money(total);
             row.warning.textContent='Brak cen · '+gaps.join(', ')+'. Uzupełnij cennik lub dopłaty do wyposażenia.';return;
@@ -117,6 +135,7 @@
           if(budget&&total>budget)row.tr.className='layout-over';
         }catch(e){
           if(!current())return;
+          row.acceptPrice(null,[e.message||'Sprawdź dane wyceny.']);
           row.price.textContent='Do kontroli';row.amount.textContent='Nie udało się obliczyć ceny';
           row.warning.textContent=[row.warning.textContent,e.message].filter(Boolean).join(' ');
         }
@@ -152,10 +171,14 @@
           }
         }
         results.dataset.ready='yes';
+        library.ready(results);
       }
-      priceAll().catch(e=>{if(current())status.textContent=e.message;});
+      library.refresh();
+      priceAll().catch(e=>{
+        if(current()){status.textContent=e.message;results.dataset.ready='error';library.refresh();}
+      });
     }
     return {clear,show};
   }
-  FC.layoutComparison={create};
+  FC.layoutComparison={create,mountPreview};
 })(window);

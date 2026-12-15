@@ -231,13 +231,20 @@
   }
 
   function openDesignTool(id,{room,roomId,wall,walls,drawing,current,dirty,getRoom,save}){
-    const snapshot=JSON.stringify(room),survey=id==='survey';
+    let snapshot=JSON.stringify(room);
+    const survey=id==='survey';
     if(!current()||dirty()){
       FC.infoBox.open({title:survey?'Pomiar pomieszczenia':'Propozycje układu',message:'Zakończ edycję formularza na rysunku i spróbuj ponownie.',okOnly:true});
       return;
     }
     const allowed=()=>current()&&JSON.stringify(getRoom())===snapshot;
-    void FC.designTools.open(survey?'survey':'layouts',api=>api.open({walls,wall,drawing,room,roomId,allowed,save}),allowed);
+    async function saveLibrary(library){
+      if(!allowed())return false;
+      const ok=await save(getRoom().drawing2d,undefined,undefined,{library,expected:snapshot});
+      if(ok)snapshot=JSON.stringify(getRoom());
+      return ok;
+    }
+    void FC.designTools.open(survey?'survey':'layouts',api=>api.open({walls,wall,drawing,room,roomId,allowed,save,saveLibrary,getRoom}),allowed);
   }
 
   function connectionFields(fields,obstacle,walls){

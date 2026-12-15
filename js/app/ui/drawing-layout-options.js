@@ -24,6 +24,10 @@
       wrapper.append(el);parent.append(wrapper);return el;
     }
     const mode=select(main,'Standard kuchni','standard',{compare:'Porównaj standardy',...Object.fromEntries(Object.entries(profiles).map(([k,v])=>[k,v[0]]))});
+    const comparison=select(main,'Porównanie standardów','comparison',{
+      auto:'Różne układy',same:'Ten sam układ we wszystkich standardach'
+    });
+    const showComparison=()=>{comparison.parentElement.hidden=mode.value!=='compare';};
     const price=node('label',{},'Maksymalny budżet brutto (zł)');
     price.append(node('input',{type:'number',inputmode:'decimal',name:'budget',min:'0.01',step:'0.01',placeholder:'Bez limitu'}));
     main.append(price);
@@ -42,10 +46,11 @@
       box.onchange=()=>{
         if(box.checked&&['nerka','magic_corner'].includes(key))controls[key==='nerka'?'magic_corner':'nerka'].checked=false;
         if(mode.value!=='compare')mode.value='custom';
-        hint.hidden=mode.value!=='compare';
+        showComparison();hint.hidden=mode.value!=='compare';
       };
     }
     mode.onchange=()=>{
+      showComparison();
       hint.hidden=mode.value!=='compare';
       if(mode.value!=='custom')for(const [key,input] of Object.entries(controls))input.checked=profiles[mode.value]?.[2].includes(key)||false;
     };
@@ -77,7 +82,7 @@
       const item=data.get('catalog-'+key),price=Number(data.get('extra-'+key));
       prices[key]=item?{item}:price>0?{price}:{};
     }
-    return {standard,upper,upperWalls,budget,chosen,prices,drawers:data.get('drawers')};
+    return {standard,sameLayout:data.get('comparison')==='same',upper,upperWalls,budget,chosen,prices,drawers:data.get('drawers')};
   }
 
   function fullRoom(room,entry){

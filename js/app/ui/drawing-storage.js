@@ -19,12 +19,28 @@
 
   function applyCabinets(room,patch){
     if(!patch)return;
+    if(patch.library){
+      if(JSON.stringify(room)!==patch.expected)fail('LF_DRAWING_CONTEXT_CHANGED');
+      if(patch.library.length)room.layoutVariants=structuredClone(patch.library);
+      else delete room.layoutVariants;
+      return;
+    }
     if(patch.replace){
       const expected=patch.remove?patch.saved:patch.replace;
-      if(!expected||JSON.stringify(room)!==JSON.stringify(expected))fail('LF_DRAWING_CONTEXT_CHANGED');
+      const active=({layoutVariants,...data})=>JSON.stringify(data);
+      if(!expected||active(room)!==active(expected))fail('LF_DRAWING_CONTEXT_CHANGED');
+      const variants=room.layoutVariants;
       if(patch.remove){
         for(const key of Object.keys(room))delete room[key];
         Object.assign(room,structuredClone(patch.replace));
+        if(variants)room.layoutVariants=variants;
+        else delete room.layoutVariants;
+      }else if(patch.variantId){
+        const selected=variants?.find(row=>row.id===patch.variantId);
+        if(!selected||!FC.layoutLibrary.matches(room,selected.plan))fail('LF_DRAWING_CONTEXT_CHANGED');
+        delete room.production;
+        delete room.layout;
+        Object.assign(room,structuredClone(selected.plan));
       }else{
         delete room.production;delete room.layout;
         room.sets=[];room.cabinets=structuredClone(patch.cabinets);room.fronts=structuredClone(patch.fronts);
@@ -54,7 +70,9 @@
       if(!session || (session.active && (session.projectId !== expected.project || session.roomId && session.roomId !== room))) fail('LF_DRAWING_CONTEXT_CHANGED');
       const next = structuredClone(root.projectData);
       applyCabinets(next[room],patch);
-      if(drawing===undefined) delete next[room].drawing2d;
+      if(patch?.library){
+        FC.projectExportContract.validateLocalOwnedRoom(next[room]);
+      }else if(drawing===undefined) delete next[room].drawing2d;
       else{
         drawing=FC.drawingSurfaces.pruneConnections(drawing);
         FC.projectExportContract.validateDrawing(drawing,next[room].cabinets);

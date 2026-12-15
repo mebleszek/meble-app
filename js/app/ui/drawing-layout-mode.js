@@ -3,6 +3,7 @@
   const FC=root.FC=root.FC||{};
   function measured(room){
     const copy=structuredClone(room);
+    delete copy.layoutVariants;
     delete copy.layout;
     delete copy.production;
     copy.cabinets=[];copy.fronts=[];copy.sets=[];

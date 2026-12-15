@@ -235,12 +235,12 @@
     async function commit(next,complete,alignedSurface,cabinetPatch){
       if(next)next=surfaces.pruneConnections(next);
       const after = JSON.stringify(next);
-      if(busy || JSON.stringify(room.drawing2d)===after) return false;
+      if(busy || (!cabinetPatch?.library&&!cabinetPatch?.variantId&&JSON.stringify(room.drawing2d)===after)) return false;
       const before = structuredClone(room.drawing2d);
       busy = true;
       shell.setAttribute('aria-busy','true');
       try{
-        const proposals = complete===finishUndo ? [] : surfaces.moved(room,next).filter(({before})=>before.id!==alignedSurface);
+        const proposals = complete===finishUndo || cabinetPatch?.library || cabinetPatch?.variantId ? [] : surfaces.moved(room,next).filter(({before})=>before.id!==alignedSurface);
         if(proposals.length){
           const beforeRoom = JSON.stringify(room);
           const adapt = await surfaces.ask(proposals,walls);
@@ -252,7 +252,7 @@
         const saved = await storage.save(owner,next,cabinetPatch);
         if(!saved) message = 'Zmiana układu nie została potwierdzona.';
         else{
-          if(complete!==finishUndo){
+          if(complete!==finishUndo&&!cabinetPatch?.library){
             if(cabinetPatch?.replace)FC.layoutMode.afterReplacement(state,cabinetPatch,root.projectData[roomId]);
             state.history.push({before,after:JSON.stringify(root.projectData[roomId].drawing2d),cabinetPatch});
             if(state.history.length>30) state.history.shift();
