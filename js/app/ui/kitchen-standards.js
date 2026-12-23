@@ -2,7 +2,7 @@
   'use strict';
   const uid=()=>FC.utils.uid();
   const mm=cm=>Math.round(cm*10);
-  function plan(settings,options,auto,generate){
+  function plan(settings,options,auto,generate,alternative){
     const out={},cache=new Map();
     for(const key of settings.standard==='compare'?FC.kitchenSettings.types:[settings.standard]){
       const rule=settings.rules[settings.sameLayout?'standard':key];
@@ -14,6 +14,11 @@
         let proposals=generate(opts);
         if(!proposals.length&&pantry)proposals=generate({...opts,pantry:false});
         if(!proposals.length&&cargo)proposals=generate({...opts,pantry:false,cargo:false});
+        if(!proposals.length&&alternative&&options.walls.length===3){
+          proposals=alternative(opts);
+          if(!proposals.length&&pantry)proposals=alternative({...opts,pantry:false});
+          if(!proposals.length&&cargo)proposals=alternative({...opts,pantry:false,cargo:false});
+        }
         cache.set(signature,proposals);
       }
       out[key]=cache.get(signature);

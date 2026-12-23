@@ -486,6 +486,27 @@
     return [...new Set([...distinct.values(),...variants])].slice(0,3);
   }
 
+  // A shorter run is a separate proposal, never a change to the survey or to a pinned appliance.
+  function tryL(roomId,room,options){
+    if(options.walls.length!==3||room.drawing2d.placements.length)return [];
+    const G=FC.drawingGeometry,walls=G.walls(room.drawing2d),ids=new Set(options.walls);
+    const required=new Set(Object.keys(roles).map(key=>options[key]?.wallId).filter(Boolean));
+    for(const point of room.drawing2d.obstacles||[]){
+      if(point.kind==='drain'&&options.sink)required.add(point.wallId);
+    }
+    const pairs=junctions(walls,ids).sort(([a,b],[c,d])=>c.length+d.length-a.length-b.length);
+    for(const pair of pairs){
+      const use=pair.map(w=>w.id);
+      if([...required].some(id=>!use.includes(id)))continue;
+      if(options.requiredUpper?.length&&!use.some(id=>options.requiredUpper.includes(id)))continue;
+      const candidates=propose(roomId,room,{...options,walls:use,diagnostic:undefined});
+      if(!candidates.length)continue;
+      const free=G.wallName(options.walls.find(id=>!use.includes(id)),walls);
+      for(const row of candidates)row.alternative='Układ L · '+free+' pozostaje wolna. Na trzech ścianach nie znaleziono układu spełniającego wymagania.';
+      return candidates;
+    }
+    return [];
+  }
   function open(options){return FC.layoutOptions.open(options,{mm,existing,roles,propose});}
-  FC.drawingLayoutSuggestions={propose,open};
+  FC.drawingLayoutSuggestions={propose,open,tryL};
 })(window);

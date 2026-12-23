@@ -188,7 +188,7 @@
     FC.projectExportContract.validateDrawing(entry.drawing,cabinets().cabinets);
     const added=cabinets().cabinets;
     const required=unavailable||chosen.some(key=>!done.has(key))||alerts.some(t=>/górne|sufitu|poziom/.test(t));
-    entry.summary={title,standard,incomplete:required,alerts:[...new Set(alerts)],extras:[...done].map(key=>names[key]),
+    entry.summary={title,standard,incomplete:required,alerts:[...new Set(entry.alternative?[entry.alternative,...alerts]:alerts)],extras:[...done].map(key=>names[key]),
       drawerCount:added.filter(c=>c.subType==='szuflady'&&c.type==='stojąca').length,
       missing:[...(ctx.missing||[]),...new Set(extras.filter(e=>!e.item&&!e.price).map(e=>supplements[e.kind]))],
       lower:added.filter(c=>c.type==='stojąca').length,upper:added.filter(c=>c.type==='wisząca').length};
@@ -211,6 +211,7 @@
       const line=node('label',{class:'drawing-layout-check'},label);line.prepend(control);parent.append(line);return control;
     };
     for(const [index,w] of walls.entries())check(wallPicks,'wall',w.id,FC.drawingGeometry.wallName(w),index<3);
+    if(walls.length>=3)check(wallPicks,'allow-l','yes','Przy projektowaniu od nowa spróbuj układu L, jeśli trzy ściany nie wystarczą',true);
     const points=(room.drawing2d.obstacles||[]).filter(FC.drawingGeometry.isConnection);
     if(points.length)wallPicks.append(node('p',{},points.map(o=>FC.drawingGeometry.obstacleNames[o.kind]+' · '+
       FC.drawingGeometry.wallName(o.wallId,walls)+' · '+o.along+' mm, wys. '+o.elevation+' mm').join(' / ')));
@@ -286,7 +287,9 @@
         const settings=FC.layoutOptions.settings(data,options);
         options.cargo=settings.chosen.includes('cargo');
         options.rules=settings.rules;
-        settings.byStandard=FC.kitchenStandards.plan(settings,options,data.has('auto-dishwasher'),opts=>propose(roomId,source,opts));
+        options.requiredUpper=data.has('limit-upper')?settings.upperWalls:[];
+        const alternative=mode.fresh()&&data.has('allow-l')?opts=>FC.drawingLayoutSuggestions.tryL(roomId,source,opts):null;
+        settings.byStandard=FC.kitchenStandards.plan(settings,options,data.has('auto-dishwasher'),opts=>propose(roomId,source,opts),alternative);
         const entries=Object.values(settings.byStandard).find(rows=>rows.length)||[];
         if(!entries.length){
           results.textContent=diagnostic.message();

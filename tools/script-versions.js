@@ -35,7 +35,7 @@ const versions = Object.freeze({
   "js/app/ui/drawing-canvas.js":"uklady_przylacza_v1",
   "js/app/ui/drawing-3d-equipment.js":"20261211_wnetrza_ar_v1",
   "js/app/ui/drawing-3d-scene.js":"budzet_uklad_v1",
-  "js/app/ui/design-tools-loader.js":"kuchnie_3",
+  "js/app/ui/design-tools-loader.js":"kuchnie_4",
   "js/app/ui/drawing-3d-preview.js":"kuchnie_1",
   "js/app/ui/drawing-mobile.js":"20261207_countertop_workflow_v1",
   "js/app/ui/drawing-editor-controls.js":"warianty_v1",
