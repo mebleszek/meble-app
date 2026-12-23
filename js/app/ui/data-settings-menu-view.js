@@ -103,6 +103,12 @@
     }
     const design = [buildTile({
       icon:'box',
+      title:'Projektant kuchni',
+      sub:'Standardy, dekory, ergonomia i kolejność oszczędności.',
+      section:'kitchenDesigner',
+      onClick:()=>root.FC.designTools.open('layouts',()=>root.FC.kitchenSettings.open(scroll,setView),()=>scroll.isConnected),
+    }),buildTile({
+      icon:'box',
       title:'Wzorzec szafek',
       sub:'Grafika szafek używana we wszystkich projektach.',
       section:'cabinetAppearance',

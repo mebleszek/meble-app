@@ -352,7 +352,12 @@
     const observer=new ResizeObserver(frame);
     observer.observe(canvas);
     frame();
-    return {dispose(){
+    return {snapshot(){
+      if(disposed||!painter)return '';
+      canvas.width=1000;canvas.height=620;
+      painter.draw(camera(1000/620),style);
+      return canvas.toDataURL('image/jpeg',.91);
+    },dispose(){
       disposed=true;ar?.dispose();
       observer.disconnect();root.cancelAnimationFrame(raf);
       painter?.dispose();section.remove();

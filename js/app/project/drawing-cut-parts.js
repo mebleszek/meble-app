@@ -12,6 +12,7 @@
     const installed=[section.length,horizontal?section.depth:section.height];
     const fastening=blend(surface.kind)?60:0, spare=blend(surface.kind)?50:0;
     const allowance=section.cutAllowance, nominal=installed.slice();
+    if(surface.work?.kitchenFit==='corner')nominal[0]=200;
     nominal[surface.kind==='side-filler'?0:1]+=fastening+spare;
     nominal[0]+=section.joinAllowance||0;
     const blank=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
@@ -40,7 +41,7 @@
         const material=FC.catalogSelectors.findSheetMaterial(item.name)?.id===id?item.name:id;
         for(const [index,section] of resolved.pieces.entries()){
           const flat=countertop||surface.kind==='led'&&surface.plane!=='vertical';
-          const strip=blend(surface.kind);
+          const strip=blend(surface.kind)||surface.work?.kitchenFit==='corner';
           const allowance=section.cutAllowance;
           const {blank}=dimensions(surface,section);
           if(!blank.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');

@@ -1,5 +1,14 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 23.12.2026 — Projektant i cenniki kuchni
+
+Gałąź feat/simal-cennik-odbior, BASE a0f1e4dd9ef1292e72082bcc1eb5a6fffdcaa051. Zgoda właściciela na wykonanie i wydanie. Cztery profile, wyposażenie, zabudowa górna, budżet z blokadami, wydruk porównania, istniejące warianty pomieszczenia. Wspólny odbiór i Simal z etapu 22.12 wchodzą w tę samą paczkę. Przeszły lokalne testy kontraktu pomieszczeń, kalkulatora, katalogów, planu pracy i symulacji układu U. Przed zamówieniem wymagają sprawdzenia ceny orientacyjne, okucia i dopasowanie na miejscu. Następny krok to kontrola pełnego wydania w CI i weryfikacja publicznych plików.
+
+
+## 22.12.2026 — Simal i wspólny odbiór materiałów
+
+Lokalnie na `feat/simal-cennik-odbior`, baza `a0f1e4dd9ef1292e72082bcc1eb5a6fffdcaa051`. Pięć cen startowych Simalu w cenniku akcesoriów i jeden automatyczny kurs na dostawcę według wyższej obowiązującej stawki. Bez zmian w Projektancie i historycznych ofertach. Testy katalogu 14/14, planu pracy 42/42, ustawień transportu i zgodności wygenerowanego katalogu przeszły. Próba aktualizacji z katalogu bazowego dodała tylko Simal i pięć pozycji, powtórzenie nie zmienia danych. Ceny czekają na potwierdzenie u dostawcy. Bez publikacji.
+
 ## 15.12.2026 — RYSUNEK, zapisane warianty pomieszczenia
 
 Zgoda właściciela na realizację i wydanie. Gałąź feat/warianty-pomieszczenia, BASE 18be2a96f8eed9c01237526af96d5c4dfaf3a35d po #241. W „Zaproponuj układ” zapiszesz obecny projekt i propozycje pod własnymi nazwami. Warianty mają podglądy rzutu, ścian i 3D, cenę z dnia zapisu oraz możliwość bieżącego przeliczenia. Po potwierdzeniu można zastąpić zabudowę, cofnąć zmianę i zapisać sesję. Widok dawnego pomiaru jest dostępny do porównania. Zastosowanie wymaga zgodności ścian, przeszkód i przyłączy. W porównaniu standardów można utrzymać jeden rozstaw. Wybór pojedynczego standardu pokazuje dostępne alternatywy.

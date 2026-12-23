@@ -98,10 +98,16 @@
         const name=node('td');name.append(link);tr.append(name);
         for(const value of [s.lower,s.upper,s.drawerCount])tr.append(node('td',{},String(value)));
         const price=node('td',{},'…');tr.append(price);table.append(tr);
-        results.append(row.panel);rows.push({...row,tr,price,base});
+        results.append(row.panel);rows.push({...row,tr,price,base});return rows.at(-1);
       }
       if(multi){
         for(const [index,key] of ['economy','standard','comfort','premium'].entries()){
+          if(settings.byStandard){
+            const candidates=settings.byStandard[key];
+            if(candidates.length)add(candidates[settings.sameLayout?0:index%candidates.length],key);
+            else summary.append(node('p',{},FC.layoutOptions.profiles[key][0]+' · brak miejsca na wymagane sprzęty. Sprawdź wymiary i przyłącza.'));
+            continue;
+          }
           if(settings.sameLayout){
             add(entries[0],key);
             continue;
@@ -145,22 +151,6 @@
       async function priceAll(){
         for(const row of rows){await quote(row);if(!current())return;}
         if(budget){
-          // Try one intermediate fit before dropping automatic drawer banks.
-          // Keep the user's explicit appliances, drawer count, upper rows and equipment.
-          const cheapest=eligible().sort((a,b)=>a.total-b.total)[0];
-          if(cheapest&&settings.drawers==='auto'){
-            if(!affordable().length){
-              for(const drawers of cheapest.entry.summary.drawerCount>1?['one','none']:['none']){
-                add(cheapest.base,'economy',{...settings,drawers},drawers==='one'?'Oszczędna · 1 szufladowa':'Oszczędna · półki');
-                await quote(rows.at(-1));if(!current())return;
-                if(affordable().length)break;
-              }
-            }else if(multi&&!settings.chosen.includes('led')&&rows[2].total>budget){
-              const best=affordable().sort((a,b)=>b.total-a.total)[0];
-              add(best.base,'comfort',{...settings,drawers:best.entry.summary.drawerCount===1?'one':'two'},'Z LED');
-              await quote(rows.at(-1));if(!current())return;
-            }
-          }
           const best=affordable().sort((a,b)=>b.total-a.total)[0];
           if(best){
             best.tr.className='layout-fit';
@@ -169,6 +159,56 @@
             const lowest=Math.min(...eligible().map(r=>r.total));
             status.textContent=Number.isFinite(lowest)?'Najtańszy wyceniony wariant przekracza budżet o '+money(lowest-budget):'Żaden w pełni wyceniony wariant nie spełnia wszystkich wymagań.';
           }
+        }
+        const print=node('button',{type:'button',class:'btn'},'PDF dla klienta');
+        print.onclick=async()=>{
+          print.disabled=true;
+          try{await FC.kitchenComparisonPrint.open({rows,walls,roomId,room,preview,check});}
+          catch(error){if(current())status.textContent=error.message;}finally{print.disabled=false;}
+        };
+        summary.append(print);
+        const sources=eligible().filter(row=>settings.rules?.[row.entry.summary.standard]&&row.total>budget);
+        if(budget&&sources.length){
+          const fit=node('button',{type:'button',class:'btn btn-primary'},'Dopasuj do budżetu');
+          const start=node('select',{'aria-label':'Wariant do dopasowania'});
+          for(const [i,row] of sources.entries())start.append(node('option',{value:i},row.entry.summary.title+' · '+money(row.total)));
+          const report=node('p',{role:'status'});
+          summary.append(start,fit,report);
+          fit.onclick=async()=>{
+            const source=sources[start.selectedIndex],key=source.entry.summary.standard;
+            const cheap=settings.rules.economy;
+            const changes={lighting:{led:false,pantryLed:false},glass:{glass:false},servo:{servo:false},
+              corner:{nerka:false,magic_corner:false},cargo:{cargo:false},system:{drawers:cheap.drawers},
+              quantity:{banks:1},top:{top:cheap.top},front:{front:cheap.front,opening:cheap.opening},body:{body:cheap.body}};
+            let profile={...settings.rules[key]},price=source.total;
+            const savings=[];
+            fit.disabled=start.disabled=print.disabled=true;
+            try{
+              for(const stage of settings.rules.order){
+                check();if(price<=budget)break;
+                if(settings.locks.includes(stage)||stage==='quantity'&&(settings.drawers!=='auto'||!profile.banks))continue;
+                const change=changes[stage];
+                if(!change||Object.keys(change).some(k=>settings.chosen.includes(k))||Object.keys(change).every(k=>change[k]===profile[k]))continue;
+                const candidate={...profile,...change};
+                const entry=configure(roomId,room,source.base,{...settings,profile:candidate},key);
+                if(entry.summary.incomplete||entry.summary.missing.length)continue;
+                const label=FC.kitchenSettings.stages[stage];report.textContent='Sprawdzam · '+label;
+                let result;
+                try{result=await FC.wycenaCore.estimateLayout(roomId,fullRoom(room,entry),check);}
+                catch(error){check();continue;}
+                if(result.missing.length||!(result.total>0&&result.total<price))continue;
+                savings.push(label+' −'+money(price-result.total));price=result.total;profile=candidate;
+              }
+              check();
+              if(!savings.length){report.textContent='Brak potwierdzonych oszczędności przy wybranych blokadach.';return;}
+              const row=add(source.base,key,{...settings,profile},source.entry.summary.title+' · dopasowana');
+              await quote(row);check();
+              report.textContent=row.total?'Oszczędność '+money(source.total-row.total)+(row.total>budget?' · nadal ponad budżetem':' · w budżecie'):'Wymaga uzupełnienia cen.';
+              row.panel.append(node('p',{},savings.join(' · ')));
+              library.refresh();
+            }catch(error){if(current())report.textContent=error.message;}
+            finally{fit.disabled=start.disabled=print.disabled=false;}
+          };
         }
         results.dataset.ready='yes';
         library.ready(results);

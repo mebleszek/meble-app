@@ -457,7 +457,7 @@
   function resolveHardwareRequirement(req, roomId, rawMaterial, catalogRows){
     const r = req && typeof req === 'object' ? req : null;
     const group = r && text(r.hardwareGroup) ? text(r.hardwareGroup) : hardwareGroupFromMaterial(rawMaterial);
-    const preferredProducer = resolvePreferredHardwareProducer(roomId, group, group === 'hinges' ? 'BLUM' : '');
+    const preferredProducer = r?.kitchenProducer||resolvePreferredHardwareProducer(roomId, group, group === 'hinges' ? 'BLUM' : '');
     if(r?.drawerFit){
       const fit=r.drawerFit,book=FC.hardwareDrawerCatalog,all=catalogRows||getAccessoryCatalogRows().map(normalizeCandidateItem);
       const candidates=book?.candidates(all).filter(row=>row.productKind===fit.productKind&&row.family===fit.family&&row.motion===fit.motion)||[];
@@ -641,8 +641,15 @@
         const names={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
         const selected=extra.item&&catalogRows.find(row=>row.id===extra.item&&row.status!=='inactive'&&!row.sharedExpense);
         const price=extra.item?0:Number(extra.price)||0;
+        const simal=extra.item==='hw_simal_f1_optiwhite';
+        const k=cabinet.details.kitchen;
+        if(simal&&k?.glassShelves){
+          const shelf=catalogRows.find(row=>row.id==='hw_simal_shelf_6'&&row.status!=='inactive');
+          const area=(cabinet.width-3.6)*(cabinet.depth-2.3)*Number(cabinet.details.shelves)/10000;
+          if(area>0)addAccessoryMapRow(rows,{roomLabel:rl,keyPrefix:'accessory',item:shelf||{name:'Półka szklana 6 mm',price:0,hardwareUnit:'m²'},qty:area,note:'Półki witryny'});
+        }
         addAccessoryMapRow(rows,{roomLabel:rl,keyPrefix:selected?'accessory':'layout_'+price,
-          item:selected||{name:names[extra.kind]+' · dopłata',price,hardwareUnit:'kpl.'},qty:1,
+          item:selected||{name:names[extra.kind]+' · dopłata',price,hardwareUnit:'kpl.'},qty:simal?cabinet.width*(cabinet.height+((k?.topExtension||0)+(k?.bottomExtension||0))/10)/10000:1,
           note:'Wyposażenie · '+names[extra.kind],calculation:selected?undefined:'Liczba kompletów × dopłata brutto z projektu.'});
       }
       if(FC.studioFurniture?.isCabinet(cabinet)){

@@ -91,10 +91,11 @@
       return drains.every(o=>o.wallId===p.wallId&&!p.rotation&&o.along>=p.along+20&&o.along<=p.along+d.span-20&&
         o.elevation>=G.bottom(p,d)+legs+20&&o.elevation<=p.elevation+d.height-20);
     };
+    const cornerGap=options.rules?(options.oven?options.rules.returnCorner:options.rules.corner):0;
     const corners=joints.map(([a,b],i)=>{
       const start=!!(mask&(1<<i)),wall=start?b:a;
       // The adjacent run starts at the finished worktop edge, not at the back of the door.
-      if(start)ranges.get(a.id).end-=depth;else ranges.get(b.id).start+=depth;
+      if(start)ranges.get(a.id).end-=depth+cornerGap;else ranges.get(b.id).start+=depth+cornerGap;
       return {wall,start};
     });
     const reject=(rank,msg)=>options.diagnostic?.reject(rank,msg)??null;
@@ -291,11 +292,23 @@
         },[]):[[start,limit]];
       for(const [a,b] of floorSpaces){
         const scope=[Math.max(start,a),Math.min(limit,b)];if(scope[1]<=scope[0])continue;
-        for(const [left,right] of split(scope,blocked(wall,0,upper?upperDepth:depth,upper?base:0,base+height+(upper?0:mm(room.settings?.counterThickness,38))))){
+        for(let [left,right] of split(scope,blocked(wall,0,upper?upperDepth:depth,upper?base:0,base+height+(upper?0:mm(room.settings?.counterThickness,38))))){
           const offset=reverse?right:left;
           let along=offset;
-          const reserveCargo=options.cargo&&!upper&&right-left>=600&&!newCabinets.some(c=>c.type==='stojąca'&&c.subType==='standardowa'&&c.width===30);
-          for(const width of reserveCargo?[300,...modules(right-left-300,false)]:modules(right-left,upper)){
+          if(options.pantry&&!upper&&right-left>=1800&&!newCabinets.some(c=>c.details.kitchen?.pantry)&&
+            (left===0||right===wall.length)){
+            const x=left===0?0:right-600;
+            const tall=makeCabinet(roomId,'stojąca','standardowa',600,{height:Math.min(wall.height-100,2150)});
+            tall.details.kitchen={pantry:true};
+            if(add(tall,wall,x,base,Math.max(0,depth-30-mm(tall.depth,510)))){
+              towers.add(tall.id);
+              if(left===0)left+=600;else right-=600;
+              along=reverse?right:left;
+            }
+          }
+          const reserveCargo=options.cargo&&!upper&&right-left>=600&&!newCabinets.some(c=>c.type==='stojąca'&&c.subType==='standardowa'&&c.width===30&&!c.details.kitchen?.pantry);
+          const reserveAxis=options.axis&&!upper&&right-left>=800&&!newCabinets.some(c=>c.type==='stojąca'&&c.subType==='standardowa'&&c.width>=40&&c.width<=50);
+          for(const width of reserveCargo?[300,...modules(right-left-300,false)]:reserveAxis?[500,...modules(right-left-500,false)]:modules(right-left,upper)){
             if(reverse)along-=width;
             const cab=makeCabinet(roomId,sample.type,'standardowa',width,{height});
             const inset=upper?0:Math.max(0,depth-30-mm(cab.depth,510));
@@ -324,6 +337,15 @@
     FC.projectExportContract.validateDrawing(drawing,cabinets);
     const floors=equipmentItems.filter(it=>it.cabinet.type==='stojąca');
     const sink=locations.sink,dw=locations.dishwasher;
+    if(options.rules&&walls.length>=3){
+      for(const row of floors)for(const other of floors){
+        if(row.wall.id>=other.wall.id||row.wall.dx*other.wall.dx+row.wall.dy*other.wall.dy!==-1)continue;
+        const x=Math.max(row.box.left,other.box.left)-Math.min(row.box.right,other.box.right);
+        const y=Math.max(row.box.top,other.box.top)-Math.min(row.box.bottom,other.box.bottom);
+        if(Math.min(x,y)<0&&Math.max(x,y)<options.rules.clearance)
+          return reject(13,'Przejście ma '+Math.round(Math.max(x,y))+' mm. Wymagane '+options.rules.clearance+' mm.');
+      }
+    }
     const span=p=>equipmentItems.find(it=>it.p===p)?.dimensions.span||0;
     let score=equipmentItems.reduce((sum,it)=>sum+it.dimensions.span*(it.cabinet.type==='stojąca'?1:0.15),0);
     if(sink&&dw&&sink.wallId===dw.wallId&&(sink.along+span(sink)===dw.along||dw.along+span(dw)===sink.along))score+=1200;
@@ -338,7 +360,11 @@
       if(section){
         const left=hob.along-section.along,right=section.length-left-span(hob);
         score+=Math.min(left,right,500)*2;
-        if(Math.min(left,right)<100)score-=800;
+        if(Math.min(left,right)<(options.rules?.gap||100))score-=800;
+        if(sink?.wallId===hob.wallId){
+          const gap=Math.max(hob.along-sink.along-span(sink),sink.along-hob.along-span(hob));
+          score-=2*Math.max(0,(options.rules?.worktop||600)-gap);
+        }
       }
     }
     score-=surfaces.filter(s=>s.kind==='countertop').reduce((n,s)=>n+s.sections.length*250,0);
@@ -378,8 +404,8 @@
     const sections=runs.map(run=>{
       const {wall,p,dimensions}=run[0],last=run.at(-1);
       const range=ranges.get(wall.id),end=last.p.along+last.dimensions.span;
-      const along=range.start&&p.along-range.start<=maxGap?range.start:p.along;
-      const limit=range.end<wall.length&&range.end-end<=maxGap?range.end:end;
+      const along=range.start&&p.along-range.start<=maxGap?depth:p.along;
+      const limit=range.end<wall.length&&range.end-end<=maxGap?wall.length-depth:end;
       return {...S.onWall('countertop',wall.id,room),along,length:limit-along,
         inset:0,elevation:p.elevation+dimensions.height,cabinetIds:run.map(row=>row.p.cabinetId),segmentId:FC.utils.uid()};
     });
@@ -410,8 +436,8 @@
       const lamina=FC.catalogSelectors?.findSheetMaterial?.(eligible[0].cabinet.frontColor);
       const materialId=FC.drawingMaterials?.accepts('plinth',lamina)?lamina.id:undefined;
       surfaces.push({id:FC.utils.uid(),kind:'plinth',...(materialId?{materialId}:{}),sections:[plinth]});
-      const {start,end}=ranges.get(wall.id),atStart=first.p.along-start,atEnd=end-last.p.along-last.dimensions.span;
-      for(const [gap,along] of [[atStart,start],[atEnd,end-atEnd]]){
+      const {start,end}=ranges.get(wall.id),atStart=first.p.along-(start?depth:0),atEnd=(end<wall.length?wall.length-depth:end)-last.p.along-last.dimensions.span;
+      for(const [gap,along] of [[atStart,first.p.along-atStart],[atEnd,last.p.along+last.dimensions.span]]){
         if(gap<20||gap>maxGap)continue;
         const kind=along>0&&along+gap<wall.length?'filler':'side-filler';
         const part={...S.onWall('side-filler',wall.id,room),along,length:gap,inset:depth-30-18};
@@ -520,6 +546,11 @@
       {
         const fields=node('div',{class:'drawing-layout-fields'});
         if(role==='dishwasher'){
+          if(!known){
+            const auto=check(group,'auto-dishwasher','yes','Zmywarka według standardu',true);
+            activate.addEventListener('change',()=>{auto.checked=false;});
+            auto.onchange=()=>{if(auto.checked){activate.checked=false;fields.hidden=true;for(const el of fields.querySelectorAll('input,select'))el.disabled=true;}};
+          }
           const select=node('select',{name:'dishwasher-width','aria-label':'Szerokość zmywarki'});
           for(const width of [450,600])select.append(node('option',{value:width},`${width} mm`));if(known)select.value=String(mm(known.width,450));fields.append(select);
         }
@@ -577,7 +608,9 @@
         }
         const settings=FC.layoutOptions.settings(data,options);
         options.cargo=settings.chosen.includes('cargo');
-        const entries=propose(roomId,source,options);
+        options.rules=settings.rules;
+        settings.byStandard=FC.kitchenStandards.plan(settings,options,data.has('auto-dishwasher'),opts=>propose(roomId,source,opts));
+        const entries=Object.values(settings.byStandard).find(rows=>rows.length)||[];
         if(!entries.length){
           results.textContent=diagnostic.message();
           scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;

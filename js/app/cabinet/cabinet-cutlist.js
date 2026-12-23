@@ -404,7 +404,7 @@
     }
 
     const shelves = shelfCount(cab,effType);
-    if(shelves > 0){
+    if(shelves > 0&&!cab.details?.kitchen?.glassShelves){
       let shelfDepth = d;
       shelfDepth = Math.max(0,Math.round(back.usableDepthMm-5)/10);
       parts.push({ name:'Półka', sourceGroupRoles:[{ownerType:'cabinet',groupRoleId:'body.shelves',qty:shelves}], qty:shelves, a:wIn, b:shelfDepth, dims:`${fmt(wIn)} × ${fmt(shelfDepth)}`, material: bodyMat });
@@ -418,13 +418,13 @@
     }
 
     const frontParts=getFrontParts(room,cab,sourceContext);
-    frontParts.forEach(p=>parts.push(p));
+    if(cab.details?.layoutExtra?.item!=='hw_simal_f1_optiwhite')frontParts.forEach(p=>parts.push(p));
     const openingApi=getHardwareRequirements();
     if(openingApi.getOpeningRequirements)openingApi.getOpeningRequirements(room,cab,frontParts).forEach(req=>parts.push({name:req.label,qty:req.qty,a:0,b:0,dims:'—',material:'Okucia: '+req.label,hardwareRequirement:req}));
 
     addDrawerHardwareAndBoxParts(parts, room, cab, { wIn, depth:back.usableDepthMm/10 },sourceContext?.studioAssembly);
 
-    let hingeQty = cab?.subType==='cargo'?0:getHingeCount(room, cab);
+    let hingeQty = cab?.subType==='cargo'||(cab?.subType==='standardowa'&&cab.details?.kitchen?.channel)?0:getHingeCount(room, cab);
     try{
       const det = cab && cab.details || {};
       const isHKXS = (String(cab && cab.subType || '') === 'uchylne'

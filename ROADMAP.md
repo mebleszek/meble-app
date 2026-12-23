@@ -1,5 +1,10 @@
 # ROADMAP — plan rozwoju Meble-App
 
+## Projektant kuchni — zasady właściciela z grudnia 2026
+
+Porównanie po pomiarze korzysta z czterech konfigurowalnych profili. Domyślne pary zmywarka / ociekarka to brak / dwa poziomy, 45 cm / jeden, 60 cm / brak, 60 cm / brak. Wymagania użytkownika mają pierwszeństwo. Podział zabudowy Premium zależy od miejsca i kolizji. Początek nadstawek od 2000 mm, wysokość 300–550 mm, preferowany podział równy, próba klapy przy proporcji co najmniej 1,5. Zachować niezależną edycję poprzez zapis wariantu, ręczny dobór i porównanie cen z kalkulatora. Dalsza weryfikacja warsztatowa obejmuje kompletację okuć, wybór dekoru i rzeczywiste oferty dostawców.
+
+
 ## Automatyczny układ kuchni • 14.12.2026
 
 Przy połączeniu wybranych ścian projektant ma uwzględniać rzeczywistą szafkę narożną i dostęp do frontu. Punkty instalacji podajemy do środka od początku ściany i podłogi. Przy wybranym zlewie odpływy na projektowanych ścianach muszą zmieścić się w szafce zlewowej. Gniazdka wpływają na dobór miejsca urządzeń. Układ wymaga zatwierdzenia przez użytkownika.

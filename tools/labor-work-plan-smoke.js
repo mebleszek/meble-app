@@ -139,7 +139,7 @@ test('confirmed furniture trips share installation travel and still apply to del
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,213);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,229);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -305,17 +305,47 @@ test('supplier delivery uses paid catalog sources across rooms and an explicit m
  const accessoryCatalog=[['hinge','sas'],['drawer','bivert']].map(([id,supplierId])=>({id,supplierPrices:[{supplierId,useForQuote:true}]}));
  const cost={materialLines,accessoryLines,accessoryCatalog};
  const lines=f.realizationQuote.procurementLines(cost);
- assert.equal(lines.reduce((sum,row)=>sum+row.total,0),500);
- assert.deepEqual(Array.from(lines,row=>row.qty),[2,2]);
+ assert.equal(lines.reduce((sum,row)=>sum+row.total,0),450);
+ assert.deepEqual(Array.from(lines,row=>row.qty),[2,1]);
+ assert.match(lines[0].note,/sas/);assert.doesNotMatch(lines[1].note,/sas/);
  const manual=f.realizationQuote.procurementLines({...cost,settings:{supply:{sheets:{count:1,gross:123,vat:23,km:''}}}});
- assert.equal(manual.reduce((sum,row)=>sum+row.total,0),300);
+ assert.equal(manual.reduce((sum,row)=>sum+row.total,0),250);
  assert.equal(manual[0].purchaseGrossTotal,123);
  const zero=f.realizationQuote.procurementLines({...cost,settings:{supply:{sheets:{count:0,gross:'',vat:'',km:''}}}});
- assert.equal(zero.reduce((sum,row)=>sum+row.total,0),100);
+ assert.equal(zero.reduce((sum,row)=>sum+row.total,0),50);
  const unsure=f.realizationQuote.procurementLines({...cost,materialLines:[{qty:1,materialId:'unknown'}]});
  assert.equal(unsure[0].qty,0);assert.match(unsure[0].warnings[0],/potwierdzonego dostawcy/);
  assert.equal(f.realizationSettings.supply({count:0,gross:'',vat:'',km:0}),true);
  assert.equal(f.realizationSettings.supply({count:1,gross:123,vat:23,km:50}),false);
+});
+test('all Simal products share one pickup, with the higher applicable rate and stable ties',()=>{
+ const r=setup(),f=r.FC,{model}=require('./helpers/code-global-catalogs').buildCodeCatalogs();
+ r.load('js/app/settings/company-profile-store.js');r.load('js/app/pricing/realization-quote.js');
+ f.catalogStore={getHardwareSuppliers:()=>model.suppliers,getAccessories:()=>model.hardware};
+ const profile=f.companyProfile.normalizeProfile({transport:{procurement:{sources:[{materialId:'board',supplierId:'simal'}]}}});
+ f.companyProfile.read=()=>profile;
+ const glass=model.hardware.filter(row=>row.supplierId==='simal');
+ f.cabinetHardwareRequirements.getHingeRequirementsWithQty=()=>[];
+ f.cabinetCutlist.getCabinetCutList=()=>glass.map(row=>({material:row.name,qty:0.72}));
+ f.wycenaCoreCatalog.accessoryPriceLookup=name=>glass.find(row=>row.name===name);
+ let accessoryCatalog;
+ const accessoryLines=f.wycenaCoreLines.collectAccessories(['kuchnia'],rows=>{accessoryCatalog=rows;});
+ assert.equal(accessoryLines.length,5);
+ assert.ok(accessoryLines.every(line=>line.unit==='m²'&&line.starterPrice));
+ near(accessoryLines.reduce((sum,line)=>sum+line.total,0),0.72*(375+375+600+1050+1140));
+ const quote=materialLines=>f.realizationQuote.procurementLines({materialLines,accessoryLines,accessoryCatalog});
+ const check=(materialLines,kind,total)=>{
+   const lines=quote(materialLines);
+   assert.equal(lines.length,1);assert.equal(lines[0].key,'supplier-delivery-'+kind);
+   assert.equal(lines[0].qty,1);assert.equal(lines[0].total,total);assert.match(lines[0].note,/Simal/);
+ };
+ check([],'accessories',50);
+ const board=[{qty:1,materialId:'board'}];
+ check(board,'sheets',200);
+ profile.transport.procurement.rates={sheets:80,accessories:135};
+ check(board,'accessories',135);
+ profile.transport.procurement.rates={sheets:75,accessories:75};
+ check(board,'sheets',75);
 });
 test('cleaner uses production sheets, including stock and half formats, with HDF excluded',()=>{
  const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');

@@ -46,7 +46,7 @@
       const where=ids.map(id=>G.wallName(id,walls)).join(', ');
       const at=pin?.along!=null?' od '+pin.along+' mm':'';
       const span=dim?.span||Math.round(cab.width*10);
-      let cause=slots<span?'Największy wolny odcinek na wymaganej wysokości ma '+slots+' mm.':
+      let cause=slots<span?'Największy wolny odcinek na wymaganej wysokości ma '+slots+' mm. Brakuje '+(span-slots)+' mm.':
         'Sprawdź położenie, przeszkody oraz przestrzeń na otwarcie frontu.';
       if(drain)cause='Odpływ musi się znaleźć wewnątrz korpusu zlewu. Sprawdź jego ścianę i wysokość.';
       return reject(2+rank,

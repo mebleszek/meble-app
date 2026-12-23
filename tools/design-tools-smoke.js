@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
   for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
-    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','material/material-part-options','cabinet/studio-cabinet-import']){
+    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
   const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
@@ -14,6 +14,22 @@ function compareProductionSources(){
   s.structuredClone=structuredClone;
   const before=JSON.stringify(layout),config={upperWalls:[1],upper:'standard',standard:'compare',chosen:[],prices:{},drawers:'auto'};
   const customize=override=>f.layoutOptions.configure(roomId,room,layout,{...config,...override},'economy');
+  const rules=f.kitchenSettings.factory();
+  const flags={...config,upper:'auto',rules,excluded:[]};
+  const widths=[];
+  const samples=f.kitchenStandards.plan(flags,{walls:[1]},true,opt=>{widths.push(opt.dishwasher?.width||0);return [layout];});
+  assert.deepEqual(widths,[0,450,600]);
+  const division=f.kitchenStandards.division;
+  assert.equal(division(1480,2450,600,false).split,2000);
+  assert.equal(division(1480,3000,600,false).height,550);
+  assert.equal(division(1480,2300,600,false),null);
+  for(const key of f.kitchenSettings.types){
+    const row=f.layoutOptions.configure(roomId,room,samples[key][0],flags,key);
+    assert.ok(row.cabinets.length);
+    f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(room,row));
+    assert.ok(row.cabinets.every(c=>!!c.details.kitchen));
+    assert.equal(JSON.stringify(layout),before);
+  }
   const simple=customize({});
   assert.equal(simple.summary.drawerCount,1);
   assert.equal(simple.cabinets.find(c=>c.subType==='szuflady').frontCount,3);

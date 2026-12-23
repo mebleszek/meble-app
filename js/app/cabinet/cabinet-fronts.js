@@ -713,7 +713,9 @@ function generateFrontsForCabinet(room, cab, preview, options){
     if(cab.type === 'stojąca'){
       h=legacyHeight||!ns.cabinetCutlist?.bodyHeightCm?Math.max(0,h-legacyLeg):ns.cabinetCutlist.bodyHeightCm(cab,roomData);
     }
-    return hoodFrontHeight(cab,h);
+    const k=cab.details?.kitchen;
+    const extra=cab.type==='wisząca'?((k?.topExtension||0)+(cab.openingSystem==='podchwyt'?k?.bottomExtension||0:0))/10:0;
+    return hoodFrontHeight(cab,h)+extra;
   }
   if(drawerGeometry){
     const mat = cab.frontMaterial || 'laminat';

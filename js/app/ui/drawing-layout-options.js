@@ -9,7 +9,7 @@
     custom:['Własna',2,[]]
   };
   const names={cargo:'Cargo',nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',
-    rack:'Ociekarka',led:'Oświetlenie LED',glass:'Witryna',lift:'Podnośniki frontów'};
+    cutlery:'Wkład Rejs na sztućce',servo:'SERVO-DRIVE uno',pantry:'Słupek spiżarniany',pantryLed:'LED w słupku',rack:'Ociekarka',led:'Oświetlenie LED',glass:'Witryna',lift:'Podnośniki frontów'};
   const supplements={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
   const money=n=>n.toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
   function fields(panel,walls,check){
@@ -32,28 +32,20 @@
     price.append(node('input',{type:'number',inputmode:'decimal',name:'budget',min:'0.01',step:'0.01',placeholder:'Bez limitu'}));
     main.append(price);
     const drawers=select(main,'Szafki szufladowe','drawers',{auto:'Dobierz automatycznie',none:'Bez szuflad',one:'Jedna',two:'Dwie',max:'Maksymalnie dużo'});
-    const upper=select(main,'Szafki górne','upper',{standard:'Standardowa wysokość',none:'Bez górnych',ceiling:'Do sufitu',double:'Dwa poziomy'});
+    select(main,'Dopasowanie blend do ścian','fit',{auto:'Według standardu',straight:'Proste cięcie',comfort:'Trasowanie i szlif',precise:'Dokładne z fazą 15°',uneven:'Nierówności od 5 mm',wave:'Duża fala i ponowne pasowanie'});
+    const upper=select(main,'Szafki górne','upper',{auto:'Według standardu',standard:'Standardowa wysokość',none:'Bez górnych',ceiling:'Do sufitu',double:'Dwa poziomy'});
     const limit=check(main,'limit-upper','yes','Górne tylko na wybranych ścianach',false);
     const subset=node('div',{class:'drawing-layout-walls'});main.append(subset);
     for(const w of walls)check(subset,'upper-wall',w.id,FC.drawingGeometry.wallName(w),true);
     function showWalls(){limit.disabled=upper.value==='none';subset.hidden=!limit.checked||limit.disabled;}
     limit.onchange=upper.onchange=showWalls;showWalls();
-    const items=fieldset('Wyposażenie'),controls={};
-    const hint=node('p',{},'W porównaniu zaznaczone pozycje są wymagane w każdym standardzie. Pozostałe dobiera program.');
-    items.append(hint);
-    for(const [key,title] of Object.entries(names)){
-      const box=check(items,'feature',key,title,false);controls[key]=box;
-      box.onchange=()=>{
-        if(box.checked&&['nerka','magic_corner'].includes(key))controls[key==='nerka'?'magic_corner':'nerka'].checked=false;
-        if(mode.value!=='compare')mode.value='custom';
-        showComparison();hint.hidden=mode.value!=='compare';
-      };
-    }
-    mode.onchange=()=>{
-      showComparison();
-      hint.hidden=mode.value!=='compare';
-      if(mode.value!=='custom')for(const [key,input] of Object.entries(controls))input.checked=profiles[mode.value]?.[2].includes(key)||false;
-    };
+    const items=fieldset('Wyposażenie');
+    items.append(node('p',{},'Automat dobiera wyposażenie do standardu i miejsca. Wymagane pozycje zostają również przy dopasowaniu ceny.'));
+    for(const [key,title] of Object.entries(names))select(items,title,'feature-'+key,{auto:'Automatycznie',yes:'Wymagane',no:'Pomiń'});
+    mode.onchange=showComparison;
+    const locks=node('details');locks.append(node('summary',{},'Co zachować przy dopasowaniu do budżetu?'));
+    for(const [key,title] of Object.entries(FC.kitchenSettings.stages))check(locks,'lock',key,title,false);
+    main.append(locks);
     const details=node('details',{class:'layout-prices'});details.append(node('summary',{},'Dopłaty za wyposażenie'));
     const group=fieldset('Brutto za komplet do jednej szafki',details);
     group.append(node('p',{},'Wybierz pozycję z cennika lub wpisz własną dopłatę. Bez ceny wynik będzie częściowy. Witryna oznacza dopłatę za przeszklenie standardowego frontu.'));
@@ -67,7 +59,7 @@
       if(matches.length){
         const choice=select(group,'Cennik · '+title,'catalog-'+key,{'':'Własna dopłata',...Object.fromEntries(matches.map(r=>[r.id,r.name+' · '+money(Number(r.price))]))});
         choice.onchange=()=>{price.disabled=!!choice.value;};
-        if(matches.length===1){choice.selectedIndex=1;choice.onchange();}
+
       }
     }
     panel.append(details);
@@ -75,14 +67,16 @@
 
   function settings(data,options){
     const standard=data.get('standard'),budget=Number(data.get('budget'))||null,upper=data.get('upper');
-    const chosen=data.getAll('feature'),prices={};
+    const keys=Object.keys(names),chosen=keys.filter(k=>data.get('feature-'+k)==='yes'),prices={};
+    if(chosen.includes('magic_corner')&&chosen.includes('nerka'))throw Error('Wybierz jeden system narożny.');
+    const excluded=keys.filter(k=>data.get('feature-'+k)==='no');
     const upperWalls=upper==='none'?[]:data.has('limit-upper')?data.getAll('upper-wall').map(Number).filter(id=>options.walls.includes(id)):options.walls;
     if(upper!=='none'&&!upperWalls.length)throw Error('Zaznacz ścianę na szafki górne spośród ścian do zabudowy.');
     for(const key of Object.keys(supplements)){
       const item=data.get('catalog-'+key),price=Number(data.get('extra-'+key));
       prices[key]=item?{item}:price>0?{price}:{};
     }
-    return {standard,sameLayout:data.get('comparison')==='same',upper,upperWalls,budget,chosen,prices,drawers:data.get('drawers')};
+    return {standard,fit:data.get('fit'),excluded,locks:data.getAll('lock'),rules:FC.kitchenSettings.read(),sameLayout:data.get('comparison')==='same',upper,upperWalls,budget,chosen,prices,drawers:data.get('drawers')};
   }
 
   function fullRoom(room,entry){
@@ -90,23 +84,28 @@
   }
   function configure(roomId,room,base,settings,standard){
     const G=FC.drawingGeometry,F=FC.cabinetFronts,entry=structuredClone(base);
-    const {upperWalls,upper,drawers,chosen,prices}=settings;
+    const {upperWalls,drawers,chosen,prices,rules}=settings,rule=settings.profile||rules?.[standard];
+    const upper=settings.upper==='auto'?(rule?.upper||'standard'):settings.upper;
     const [title,count,defaults]=profiles[standard];
-    const features=new Set([...(settings.standard==='compare'?defaults:[]),...chosen]);
+    const automatic=rule?Object.keys(names).filter(k=>rule[k]&&!settings.excluded?.includes(k)):settings.standard==='compare'?defaults:[];
+    const features=new Set([...automatic,...chosen]);
+    if(chosen.includes('nerka'))features.delete('magic_corner');
     if(chosen.includes('magic_corner'))features.delete('nerka');
     const done=new Set(),alerts=[],walls=G.walls(entry.drawing),obstacles=G.obstacles(entry.drawing,walls);
     const place=c=>entry.drawing.placements.find(p=>p.cabinetId===c.id);
     const cabinets=()=>fullRoom(room,entry);
     const wall=c=>walls.find(w=>w.id===place(c).wallId);
     const fits=c=>!G.warnings(FC.drawingCanvas.itemsForRoom(cabinets(),walls),obstacles).has(c.id);
-    const omit=new Set(entry.cabinets.filter(c=>c.type==='wisząca'&&c.subType!=='okap'&&!upperWalls.includes(place(c).wallId)).map(c=>c.id));
+    const omit=new Set(entry.cabinets.filter(c=>c.type==='wisząca'&&c.subType!=='okap'&&(upper==='none'||!upperWalls.includes(place(c).wallId))).map(c=>c.id));
     entry.cabinets=entry.cabinets.filter(c=>!omit.has(c.id));
     entry.drawing.placements=entry.drawing.placements.filter(p=>!omit.has(p.cabinetId));
     entry.added=entry.added.filter(p=>!omit.has(p.cabinetId));
     const uppers=entry.cabinets.filter(c=>c.type==='wisząca'&&c.subType!=='okap');
     const high=[];
     if(upper!=='none'&&!uppers.length&&!room.cabinets.some(c=>c.type==='wisząca'&&upperWalls.includes(place(c)?.wallId)))alerts.push('Brak miejsca na górne szafki na wskazanych ścianach.');
-    if(upper==='double'||upper==='ceiling')for(const cab of uppers){
+    const ctx={fit:settings.fit,entry,roomId,room,place,wall,walls,obstacles,rule,rules,standard,upper,uppers,high,features,done,alerts,fits};
+    if(rule)FC.kitchenStandards.sizeUppers(ctx);
+    else if(upper==='double'||upper==='ceiling')for(const cab of uppers){
       const p=place(cab),space=wall(cab).height-p.elevation;
       if(space<300)continue;
       const old=cab.height;
@@ -129,7 +128,8 @@
     }
     const floor=entry.cabinets.filter(c=>c.type==='stojąca');
     const free=floor.filter(c=>c.subType==='standardowa'&&c.id!==entry.locations.oven?.cabinetId&&c.id!==entry.locations.hob?.cabinetId);
-    if(features.has('cargo')){
+    if(rule)FC.kitchenStandards.storage(ctx,free);
+    if(features.has('cargo')&&!done.has('cargo')){
       for(const cab of [...free].sort((a,b)=>a.width-b.width)){
         const spec=FC.hardwareCargoCatalog.specs.find(s=>!s.tall&&s.width===Math.round(cab.width*10)&&
           FC.hardwareCargoCatalog.select(room,{...cab,subType:'cargo',details:{...cab.details,cargoModel:s.model,shelves:0,innerDrawerCount:0}}).ok);
@@ -138,35 +138,43 @@
         done.add('cargo');break;
       }
     }
-    const eligible=free.filter(c=>c.subType==='standardowa'&&c.width>=30&&c.width<=90)
+    const eligible=free.filter(c=>c.subType==='standardowa'&&c.width*10>=(rules?.minimumDrawer||300)&&c.width*10<=(rules?.drawerWidth||900)&&
+      (rule?.drawers!=='axis_pro'||c.width*10-36<=500))
       .sort((a,b)=>Math.abs(a.width-60)-Math.abs(b.width-60));
-    const wanted=({none:0,one:1,two:2,max:Infinity,auto:count})[drawers];
+    const wanted=({none:0,one:1,two:2,max:Infinity,auto:rule?.banks===99?Infinity:rule?.banks??count})[drawers];
     for(const cab of eligible.slice(0,wanted)){
       F.applySubTypeRules(roomId,cab,'szuflady');cab.frontCount=3;
       Object.assign(cab.details,{drawerLayout:'3_1_2_2',drawerBottomColor:'white',shelves:0,innerDrawerType:'brak',innerDrawerCount:0});
       FC.roomPreferences?.applyDrawerSystemPreferenceToDetails?.(roomId,cab.details,{force:true});
     }
     const drawerCount=eligible.filter(c=>c.subType==='szuflady').length;
+    if(rule?.drawers==='axis_pro'&&wanted&&!drawerCount)alerts.push('Brak szafki o szerokości pasującej do prowadnic Axis Pro.');
     const unavailable=drawers!=='auto'&&wanted>drawerCount&&(wanted!==Infinity||!drawerCount);
     if(unavailable)alerts.push('Brak miejsca na wybraną liczbę szafek szufladowych.');
     function supplement(cab,key){
       if(!features.has(key)||!cab)return;
-      cab.details.layoutExtra={kind:key,...prices[key]};done.add(key);
+      const code=key==='rack'&&standard==='economy'?'rack2':key;
+      const item=key==='glass'?'hw_simal_f1_optiwhite':'hw_realization_kitchen_'+code;
+      cab.details.layoutExtra={kind:key,...(rule&&!prices[key]?.price&&!prices[key]?.item?{item}:prices[key])};done.add(key);
     }
     const system=features.has('magic_corner')?'magic_corner':'nerka';
     if(features.has(system))for(const cab of floor.filter(c=>c.subType==='rogowa_slepa'&&c.width-c.details.blindPart>=45)){
       cab.frontCount=1;cab.details.cornerOption=system;cab.details.shelves=0;supplement(cab,system);
+      if(rule&&system==='nerka')break;
     }
     const sink=entry.locations.sink;
     supplement(floor.find(c=>c.id===sink?.cabinetId),'sorter');
     const normal=uppers.filter(c=>c.subType==='standardowa');
     const rack=normal.find(c=>sink&&place(c).wallId===sink.wallId&&place(c).along<=sink.along+300&&place(c).along+c.width*10>sink.along+300);
     if(rack&&features.has('rack')){supplement(rack,'rack');rack.details.shelves=0;}
-    supplement(normal.find(c=>!c.details.layoutExtra),'glass');
-    if(features.has('led'))for(const [i,c] of normal.entries()){
+    const glass=normal.find(c=>!c.details.layoutExtra&&(!rule||c.width>=40&&c.width<=90&&c.height>=45&&
+      ![sink,entry.locations.hob].some(p=>p&&p.wallId===place(c).wallId&&p.along+300>=place(c).along&&p.along+300<place(c).along+c.width*10)));
+    supplement(glass,'glass');
+    if(rule)FC.kitchenStandards.equip(ctx);
+    if(!rule&&features.has('led'))for(const [i,c] of normal.entries()){
       c.details.cabinetLed={bottom:true,supply:i===0,switch:i?'none':'front',partitions:[],traverse:0};done.add('led');
     }
-    if(features.has('lift'))for(const cab of [...high,...normal].filter(c=>c.subType==='standardowa'&&!c.details.layoutExtra)){
+    if(features.has('lift')&&!rule)for(const cab of [...high,...normal].filter(c=>c.subType==='standardowa'&&!c.details.layoutExtra)){
       const candidate=structuredClone(cab);
       F.applySubTypeRules(roomId,candidate,'uchylne');
       candidate.height=cab.height;candidate.depth=cab.depth;
@@ -174,7 +182,7 @@
       Object.assign(candidate.details,{flapVendor:'blum',flapKind:folding?'HF_top':'HK_top'});candidate.frontCount=folding?2:1;
       if(F.validateAventosForDraft(room,candidate)?.ok){Object.assign(cab,candidate);done.add('lift');}
     }
-    for(const key of features)if(!done.has(key))alerts.push(names[key]+' · brak pasującej szafki.');
+    for(const key of features)if(!done.has(key)&&(!rule||chosen.includes(key)))alerts.push(names[key]+' · brak pasującej szafki.');
     const extras=entry.cabinets.map(c=>c.details.layoutExtra).filter(Boolean);
     entry.fronts=entry.cabinets.flatMap(c=>F.previewFrontsForCabinet(cabinets(),c).map(f=>({...f,id:FC.utils.uid()})));
     FC.projectExportContract.validateDrawing(entry.drawing,cabinets().cabinets);
@@ -182,7 +190,7 @@
     const required=unavailable||chosen.some(key=>!done.has(key))||alerts.some(t=>/górne|sufitu|poziom/.test(t));
     entry.summary={title,standard,incomplete:required,alerts:[...new Set(alerts)],extras:[...done].map(key=>names[key]),
       drawerCount:added.filter(c=>c.subType==='szuflady'&&c.type==='stojąca').length,
-      missing:[...new Set(extras.filter(e=>!e.item&&!e.price).map(e=>supplements[e.kind]))],
+      missing:[...(ctx.missing||[]),...new Set(extras.filter(e=>!e.item&&!e.price).map(e=>supplements[e.kind]))],
       lower:added.filter(c=>c.type==='stojąca').length,upper:added.filter(c=>c.type==='wisząca').length};
     return entry;
   }

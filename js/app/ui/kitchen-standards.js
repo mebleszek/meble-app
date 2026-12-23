@@ -1,0 +1,225 @@
+(function(FC){
+  'use strict';
+  const uid=()=>FC.utils.uid();
+  const mm=cm=>Math.round(cm*10);
+  function plan(settings,options,auto,generate){
+    const out={},cache=new Map();
+    for(const key of settings.standard==='compare'?FC.kitchenSettings.types:[settings.standard]){
+      const rule=settings.rules[settings.sameLayout?'standard':key];
+      const width=auto&&!options.dishwasher?rule?.dishwasher:0;
+      const use=k=>settings.chosen.includes(k)||rule?.[k]&&!settings.excluded.includes(k);
+      const cargo=!!use('cargo'),pantry=!!use('pantry'),signature=[width,cargo,pantry,rule?.drawers==='axis_pro'].join('/');
+      if(!cache.has(signature)){
+        const opts={...options,cargo,pantry,axis:rule?.drawers==='axis_pro',...(width?{dishwasher:{width}}:{})};
+        let proposals=generate(opts);
+        if(!proposals.length&&pantry)proposals=generate({...opts,pantry:false});
+        if(!proposals.length&&cargo)proposals=generate({...opts,pantry:false,cargo:false});
+        cache.set(signature,proposals);
+      }
+      out[key]=cache.get(signature);
+    }
+    return out;
+  }
+
+  function division(floor,ceiling,width,lift){
+    const available=ceiling-30-floor;
+    const start=Math.max(2000,floor+Math.ceil(available/2),ceiling-30-550);
+    const flap=lift||width>=1.5*(ceiling-10-start);
+    const split=Math.max(start,ceiling-(flap?10:30)-550);
+    const height=ceiling-(flap?10:30)-split;
+    return height>=300&&split-floor>=300?{split,height,flap}:null;
+  }
+  function sizeUppers({entry,room,roomId,upper,uppers,high,place,wall,features,done,fits,alerts}){
+    for(const c of uppers){
+      const p=place(c),ceiling=wall(c).height,free=ceiling-p.elevation;
+      const old=structuredClone(c);
+      c.depth=36;
+      const split=upper==='double'&&division(p.elevation,ceiling,mm(c.width),features.has('lift'));
+      if(upper==='standard')c.height=Math.min(720,free)/10;
+      else c.height=(free-(upper==='fascia'?100:30))/10;
+      if(c.height<30||!fits(c)){Object.assign(c,old);alerts.push('Zabudowę do sufitu ogranicza przeszkoda.');continue;}
+      c.details.kitchen={tier:1,topExtension:['double','ceiling'].includes(upper)?20:0};
+      if(!split){
+        if(upper==='double')alerts.push('Przy tej wysokości pozostaje jeden rząd szafek.');
+        continue;
+      }
+      const top={...structuredClone(c),id:uid(),height:split.height/10};
+      const tower=entry.cabinets.find(x=>place(x)?.wallId===p.wallId&&x.type==='stojąca'&&x.height>150);
+      top.depth=tower?(mm(tower.depth)+place(tower).inset)/10:51;
+      if(split.flap&&c.subType==='standardowa'){
+        const candidate=structuredClone(top);
+        FC.cabinetFronts.applySubTypeRules(roomId,candidate,'uchylne');
+        Object.assign(candidate,{frontCount:1,height:top.height,depth:top.depth});
+        Object.assign(candidate.details,{flapVendor:'blum',flapKind:'HK_top'});
+        if(FC.cabinetFronts.validateAventosForDraft(room,candidate)?.ok)Object.assign(top,candidate);
+      }
+      const flap=top.subType==='uchylne';
+      top.height=(ceiling-(flap?10:30)-split.split)/10;
+      if(top.height<30)continue;
+      top.details.kitchen={tier:2,topExtension:flap?0:20};
+      const pos={...p,cabinetId:top.id,elevation:split.split};
+      const h=c.height;c.height=(split.split-p.elevation)/10;
+      entry.cabinets.push(top);entry.drawing.placements.push(pos);
+      if(!fits(top))top.depth=36;
+      if(!fits(top)||!fits(c)){
+        c.height=h;entry.cabinets.pop();entry.drawing.placements.pop();
+        alerts.push('Kolizja nadstawki · pozostawiono jeden rząd.');continue;
+      }
+      if(flap)done.add('lift');
+      c.details.kitchen.topExtension=0;
+      entry.added.push(pos);high.push(top);
+    }
+  }
+
+  function storage({rule,standard,features,done,entry},free){
+    const inner={drawerBottomColor:'white',insideMode:'szuflady_wew',innerDrawerType:'systemowe',innerDrawerBrand:rule.drawers==='axis_pro'?'gtv':'blum',innerDrawerModel:rule.drawers,shelves:0};
+    const pantry=entry.cabinets.find(c=>c.details.kitchen?.pantry);
+    if(pantry){
+      if(free.includes(pantry))free.splice(free.indexOf(pantry),1);done.add('pantry');
+      Object.assign(pantry.details,inner,{innerDrawerCount:4});
+      if(features.has('pantryLed')){
+        pantry.details.cabinetLed={left:true,supply:true,switch:'front',partitions:[],traverse:0};
+        done.add('pantryLed');
+      }
+    }
+    if(!features.has('cargo')||standard!=='comfort')return;
+    const c=free.find(c=>c.width>=30&&c.width<=45);
+    if(!c)return;
+    free.splice(free.indexOf(c),1);
+    c.frontCount=1;Object.assign(c.details,inner,{innerDrawerCount:2,kitchen:{channel:true}});
+    done.add('cargo');
+  }
+
+  function equip(ctx){
+    const {entry,room,rule,rules,features,standard,done,place,alerts}=ctx;
+    const premium=standard==='premium',higher=premium||standard==='comfort';
+    const list=FC.kitchenSettings.materials();
+    const material=k=>list.find(r=>r.id===rule[k]);
+    const front=material('front'),body=material('body'),top=material('top'),back=material('back');
+    ctx.missing=['body','front','top','back','panel'].filter(k=>rule[k]!=='none'&&!material(k)).map(k=>'Materiał '+rule[k]);
+    const model={drawerBottomColor:'white',drawerSystem:'systemowe',drawerBrand:rule.drawers==='axis_pro'?'gtv':'blum',drawerModel:rule.drawers};
+    const open={uz:'nakładany UZ-819 GTV',hexa:'krawędziowy HEXA GTV',mill:'korytkowy',push:'TIP-ON'};
+    for(const c of entry.cabinets){
+      const d=c.details,k=d.kitchen??={},upper=c.type==='wisząca';
+      if(body)c.bodyColor=body.name;
+      if(front){c.frontColor=front.name;c.frontMaterial=front.materialType;}
+      if(back&&c.backMaterial!=='Brak')c.backMaterial=back.name;
+      c.bodyPcvMode=higher?'front':'body';
+      k.hinges=standard==='economy'?'gtv':standard==='standard'?'mixed':'soft';
+      if(c.subType==='standardowa'&&!k.channel)c.frontCount=mm(c.width)>rules.doorWidth?2:1;
+      if(c.subType!=='lodowkowa'||d.fridgeOption==='zabudowa')
+        c.openingSystem=k.tier===2&&c.subType!=='rogowa_slepa'?'TIP-ON':upper&&standard!=='economy'?'podchwyt':open[rule.opening];
+      if(c.height>150&&rule.opening==='hexa'&&!upper)(entry.drawing.handleLayouts??={})[c.id]={orientation:'vertical'};
+      if(c.subType==='zlewowa'&&higher&&features.has('sorter')){
+        d.sinkFront='szuflada';d.sinkExtra='brak';c.frontCount=1;d.shelves=0;
+        if(features.has('servo')){k.servo=true;done.add('servo');}
+      }
+      if(['szuflady','piekarnikowa'].includes(c.subType)||d.sinkFront==='szuflada')Object.assign(d,model);
+      if(c.subType==='szuflady'||c.subType==='piekarnikowa'){
+        const height=FC.cabinetCutlist.bodyHeightCm(c,room)*10;
+        const minimum=(rule.drawers==='axis_pro'?115:rule.drawers==='tandembox_antaro'?82:rule.drawers==='merivobox'?84:80)+40;
+        if(c.subType==='szuflady'&&height-581<minimum){
+          d.drawerLayout='3_equal';entry.notes.push('Niski korpus · trzy równe fronty dla wybranych prowadnic.');
+        }
+        if(c.subType==='piekarnikowa'&&height-mm(d.ovenHeight||60)<minimum)d.ovenOption='klapka_dol';
+      }
+      if(c.subType==='szuflady'&&features.has('cutlery')&&!done.has('cutlery')){k.cutlery=true;done.add('cutlery');}
+      if(d.layoutExtra?.item==='hw_simal_f1_optiwhite'){
+        c.backMaterial='18 mm pod kolor korpusu';d.backPosition='internal';d.shelves=Math.max(1,Math.floor(c.height/32));k.glassShelves=premium;
+        c.openingSystem='TIP-ON';
+        if(premium&&features.has('led'))d.cabinetLed={left:true,supply:true,switch:'toggle',partitions:[],traverse:0};
+      }
+      k.mill=rule.opening==='mill'&&c.openingSystem==='korytkowy';
+      k.straight=premium&&['standardowa','rogowa_slepa'].includes(c.subType)&&!k.channel;
+    }
+    const finish=front?.materialType==='laminat'?front:list.find(m=>m.id==='m_kitchen_cash')||body;
+    const details=[body?.name,front?.name,top?.name,FC.kitchenSettings.systems[rule.drawers]].filter(Boolean);
+    entry.notes.push('Korpus / front / blat / szuflady · '+details.join(' / '));
+    if(entry.locations.dishwasher){
+      const dw=[...room.cabinets,...entry.cabinets].find(c=>c.id===entry.locations.dishwasher.cabinetId);
+      if(dw)entry.notes.push('Zmywarka '+dw.width+' cm');
+    }
+    if(finish&&top)surfaces(ctx,finish,top,material('panel'));
+    if(ctx.missing.length)alerts.push('Sprawdź pozycje w cenniku materiałów.');
+  }
+  function surfaces(ctx,finish,top,panel){
+    const {entry,place,wall,room,features,done,standard,uppers,high}=ctx;
+    const existing=new Set(room.drawing2d?.surfaces?.map(s=>s.id)),draw=entry.drawing;
+    const base=draw.surfaces.filter(s=>!existing.has(s.id));
+    const economy=standard==='economy',premium=standard==='premium';
+    const fit=ctx.fit&&ctx.fit!=='auto'?ctx.fit:standard==='standard'?'straight':premium?'precise':'comfort';
+    // Split only at a support where possible. Do not send a 3.2 m lamina to a 2.8 m sheet.
+    function segments(section,material){
+      const limit=Math.max(100,Number(material?.sheetWidthMm||2800)-60);
+      let {along,length}=section;const parts=[];
+      while(length>limit){
+        const half=along+Math.floor(length/2);
+        const x=entry.drawing.placements.filter(p=>p.wallId===section.wallId&&p.along>along+100&&p.along<=along+limit&&p.along<along+length-100)
+          .sort((a,b)=>Math.abs(a.along-half)-Math.abs(b.along-half))[0]?.along||Math.min(along+limit,half);
+        parts.push({...section,along,length:x-along});
+        length-=x-along;along=x;
+      }
+      parts.push({...section,along,length});return parts;
+    }
+    const add=(kind,section,materialId,work={},more={})=>{
+      if(section.height<=0||section.length<=0)return;
+      const parts=segments({cabinetIds:[],...section},kind==='wall'?panel:finish);
+      if(kind==='wall'&&work.sockets&&parts.length>1){
+        for(const row of parts){
+          const sockets=draw.obstacles.filter(o=>o.kind==='socket'&&o.wallId===row.wallId&&o.along>=row.along&&o.along<row.along+row.length&&o.elevation>=row.elevation&&o.elevation<=row.elevation+row.height).length;
+          draw.surfaces.push({id:uid(),kind,materialId,sections:[row],work:{...work,sockets}});
+        }
+      }else draw.surfaces.push({id:uid(),kind,materialId,sections:parts,work,...more});
+    };
+    for(const s of base){
+      if(s.kind==='countertop'){
+        s.materialId=top.id;
+        for(const row of s.sections)row.height=top.thicknessMm;
+        if(top.thicknessMm===12)s.work={...s.work,kitchenHpl:true};
+      }else if(s.kind==='plinth'){s.materialId=finish.id;s.work={kitchenSeal:true};s.sections=s.sections.flatMap(r=>segments(r,finish));}
+      else if(s.kind==='side-filler'&&economy)draw.surfaces.splice(draw.surfaces.indexOf(s),1);
+      else if(['side-filler','filler'].includes(s.kind)){
+        s.materialId=finish.id;s.work={kitchenFit:s.kind==='filler'?'corner':fit};
+        if(s.kind==='side-filler'&&fit!=='straight')s.sections[0].cutAllowance={start:18};
+      }
+    }
+    const byPosition=(a,b)=>place(a).wallId-place(b).wallId||place(a).along-place(b).along;
+    const runs=[];
+    for(const c of [...uppers,...high].sort(byPosition)){
+      const p=place(c),height=mm(c.height),depth=mm(c.depth),k=c.details.kitchen;
+      const gap=wall(c).height-p.elevation-height;
+      if(!economy&&[30,100].includes(gap)&&k.tier){
+        add('top-filler',{wallId:p.wallId,along:p.along,length:mm(c.width),height:gap-3,
+          elevation:p.elevation+height,inset:Math.max(0,depth-18),depth:18},finish.id);
+      }
+      if(k.tier===2||economy&&!features.has('led'))continue;
+      const side=draw.surfaces.some(s=>['side-filler','side','closing-side'].includes(s.kind)&&s.sections.some(r=>r.wallId===p.wallId&&
+        (Math.abs(r.along+r.length-p.along)<4||Math.abs(r.along-p.along-mm(c.width))<4)));
+      if(!economy&&c.openingSystem==='podchwyt')k.bottomExtension=side?15:18;
+      const prior=runs.at(-1),elevation=p.elevation-18;
+      if(prior&&prior.wallId===p.wallId&&prior.along+prior.length===p.along&&prior.elevation===elevation&&prior.depth===depth-18)prior.length+=mm(c.width);
+      else runs.push({wallId:p.wallId,along:p.along,length:mm(c.width),elevation,height:18,depth:depth-18,inset:0,cutAllowance:{near:18}});
+    }
+    for(const [i,row] of runs.entries()){
+      const enabled=features.has('led');
+      add('led',row,finish.id,{kitchenFit:fit,lighting:{enabled,supply:enabled&&!i,switch:enabled&&!i?(premium?'integrated':'toggle'):'none'}},{plane:'horizontal'});
+      if(enabled)done.add('led');
+    }
+    if(panel)for(const r of base.filter(s=>s.kind==='countertop').flatMap(s=>s.sections)){
+      const elevation=r.elevation+r.height;
+      const above=runs.filter(t=>r.wallId===t.wallId&&t.along<r.along+r.length&&t.along+t.length>r.along);
+      if(!above.length)continue;
+      const height=Math.min(...above.map(t=>t.elevation))-elevation;
+      const obstacles=(draw.obstacles||[]).filter(o=>o.wallId===r.wallId&&o.elevation<elevation+height&&o.elevation+o.height>elevation);
+      let start=r.along;
+      for(const o of [...obstacles.filter(o=>!FC.drawingGeometry.isConnection(o)),{along:r.along+r.length,width:0}].sort((a,b)=>a.along-b.along)){
+        if(o.along>r.along+r.length)break;
+        const length=o.along-start;
+        const sockets=obstacles.filter(t=>t.kind==='socket'&&t.along>=start&&t.along<o.along).length;
+        if(length>=100)add('wall',{wallId:r.wallId,along:start,length,elevation,height,inset:0,depth:panel.thicknessMm},panel.id,{glued:true,sockets,kitchenFit:fit});
+        start=Math.max(start,o.along+o.width);
+      }
+    }
+  }
+  FC.kitchenStandards={plan,division,sizeUppers,storage,equip};
+})(window.FC);

@@ -1,5 +1,10 @@
 # CLOUD-1A — kanoniczny rejestr danych Meble-App
 
+## 23.12.2026 — reguły kuchni
+
+Opcjonalne kitchenDesigner w ustawieniach programu obejmuje cztery profile, liczby graniczne i kolejność oszczędności. Projekt przechowuje zastosowane pola details.kitchen oraz parametry obróbki w work powierzchni. Starszy projekt bez tych pól pozostaje czytelny. Katalog startowy dopisuje brakujące identyfikatory przez mechanizm pricing-factory-additions. Bez nowej kolekcji, zmiany reguł dostępu i ręcznego zapisu na produkcji.
+
+
 ### RYSUNEK • zapisane warianty • 15.12.2026
 
 Opcjonalne layoutVariants w pomieszczeniu należy do danych projektu. Wiersz ma id, name, createdAt, total (brutto lub null), missing (braki ceny) oraz plan. Plan zawiera cabinets, fronts, sets, drawing2d i opcjonalnie production i layout. Identyfikatory właścicieli są lokalne dla planu. Kopia geometrii pozwala wykryć zmianę pomiaru. Przy zastosowaniu obowiązuje bieżący pomiar i historia odczytów. Brak pola oznacza pustą listę. Zapis i anulowanie sesji, uprawnienia, kolejka i limit rozmiaru projektu obowiązują jak dotąd. Walidacja odrzuca zagnieżdżone biblioteki i błędne powiązania. Kopia odzyskiwanego pomieszczenia przenosi również odwołania w wariantach.
