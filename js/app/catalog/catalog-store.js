@@ -314,7 +314,7 @@
   function ensureStarterMaterialSeeds(rows){
     const list = (Array.isArray(rows) ? rows : []).map((row)=> normalizeMaterialRow(row));
     const keys = new Set(list.map(materialSeedKey));
-    for(const seed of DEFAULT_SHEET_MATERIALS.filter(row=>row.id.startsWith('m_drawer_bottom_')||row.id.startsWith('m_worktop_'))){
+    for(const seed of DEFAULT_SHEET_MATERIALS.filter(row=>row.id.startsWith('m_drawer_bottom_')||row.id.startsWith('m_worktop_')||row.id.startsWith('m_kitchen_'))){
       if(!list.some(row=>row.id===seed.id||materialSeedKey(row)===materialSeedKey(seed)))list.push(normalizeMaterialRow(seed));
     }
 

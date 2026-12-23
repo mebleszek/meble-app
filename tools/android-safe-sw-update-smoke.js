@@ -38,7 +38,7 @@ function expectedMaterialUpgrade(before,candidate){
    }
    return next;
   });
-  if(candidate)for(const row of candidate.materials.filter(row=>/^m_(?:drawer_bottom_(?:10|16)_(?:white|grey)|worktop_(?:d4225_ov|f800_st9))$/.test(row.id))){
+  if(candidate)for(const row of candidate.materials.filter(row=>/^m_(?:drawer_bottom_(?:10|16)_(?:white|grey)|worktop_(?:d4225_ov|f800_st9)|kitchen_(?:alaska|cash|anth|acrylic|lacquer|wide|wide_egger|hpl|panel|panel_hpl))$/.test(row.id))){
    if(!old.some(previous=>previous.id===row.id))upgraded.push(key==='fc_materials_v1'
     ?Object.fromEntries(['id','materialType','manufacturer','symbol','name','price','hasGrain'].map(field=>[field,row[field]]))
     :{...structuredClone(row),priceUserEditedAt:''});
@@ -51,13 +51,13 @@ function expectedPricingUpgrade(before,candidate){
  const expected=expectedMaterialUpgrade(before,candidate),image=Object.fromEntries(JSON.parse(before));
  if(Object.hasOwn(image,'fc_hardware_manufacturers_v1')){
   const old=JSON.parse(image.fc_hardware_manufacturers_v1);
-  expected.fc_hardware_manufacturers_v1=JSON.stringify(old.concat(['LcM','Bez marki','Folmag','Mapei','Camar','Design Light'].filter(name=>!old.includes(name))));
+  expected.fc_hardware_manufacturers_v1=JSON.stringify(old.concat(['LcM','Bez marki','Folmag','Mapei','Kazi-Meb','MDF','HPL Centrum','Simal','Camar','Design Light'].filter(name=>!old.includes(name))));
  }
  if(Object.hasOwn(image,'fc_accessories_v1')){
   const old=JSON.parse(image.fc_accessories_v1),seen=new Set(old.map(row=>row.id));
   const missing=candidate.hardware.filter(row=>!seen.has(row.id));
-  assert.equal(missing.length,504,'The historical hardware records receive exactly 504 approved additions');
-  for(const [pattern,count]of [[/^hw_bivert_axilo_/,7],[/^hw_bivert_camar806_/,4],[/^hw_schach_camar816_/,3],[/^hw_bivert_blum_/,7],[/^hw_bivert_lift_/,56],[/^hw_(?:gral|stolmet)_lift_duo_/,2],[/^hw_bivert_cargo_/,2],[/^hw_realization_/,14],[/^hw_gtv_/,17]])assert.equal(missing.filter(row=>pattern.test(row.id)).length,count,'Exact approved hardware family '+pattern);
+  assert.equal(missing.length,522,'The historical hardware records receive exactly 522 approved additions');
+  for(const [pattern,count]of [[/^hw_bivert_axilo_/,7],[/^hw_bivert_camar806_/,4],[/^hw_schach_camar816_/,3],[/^hw_bivert_blum_/,7],[/^hw_bivert_lift_/,56],[/^hw_(?:gral|stolmet)_lift_duo_/,2],[/^hw_bivert_cargo_/,2],[/^hw_realization_(?!kitchen_)/,14],[/^hw_realization_kitchen_/,13],[/^hw_simal_/,5],[/^hw_gtv_/,17]])assert.equal(missing.filter(row=>pattern.test(row.id)).length,count,'Exact approved hardware family '+pattern);
   expected.fc_accessories_v1=JSON.stringify(old.concat(missing));
  }
  const required=new Set(candidate.hardware.flatMap(row=>Object.keys(row.technicalParams||{}).map(key=>row.hardwareCategory+'\0'+key)));
@@ -312,8 +312,9 @@ async function main(){
  one=await browser(profile,base+'/index.html',{offline:true});try{await one.until('document.body.dataset.businessState==="ready"');}catch(error){console.log('DIAG cold trust '+JSON.stringify(await one.evaluate('('+require('./helpers/trusted-cold-start').inspectTrustStorage.toString()+')()')));throw error;}
  await one.evaluate('window.FC.views.openInvestorsList();true');assert.equal(await one.evaluate('!!document.querySelector("[data-action=remove-investor-from-list]")'),true);
  const missing=codeCandidate.model.labor.filter(row=>!JSON.parse(Object.fromEntries(JSON.parse(before)).fc_quote_rates_v1).some(old=>old.id===row.id));
- assert.equal(missing.length,156,'Legacy update adds 88 previous norms, 67 realization norms and the workshop cutting rate');
- assert.equal(missing.filter(row=>row.id.startsWith('realization_')).length,67);
+ assert.equal(missing.length,172,'Legacy update adds 88 previous norms, 83 realization norms and the workshop cutting rate');
+ assert.equal(missing.filter(row=>row.id.startsWith('realization_')).length,83);
+ for(const id of ["tight_ceiling","straight_adjust","straight_trial","edge_straight","edge_mark","edge_bevel","edge_sand","edge_sand_more","edge_check","edge_check_more","side_handling","corner_prepare","corner_rip","corner_edge","corner_join","corner_fix"])assert.ok(missing.some(row=>row.id==='realization_'+id),'Missing kitchen norm '+id);
  const demolition=missing.find(row=>row.id==='realization_manual_remove_kitchen');
  assert.equal(demolition.automationMode,'manual');
  assert.equal(demolition.timeBlockHours,1);

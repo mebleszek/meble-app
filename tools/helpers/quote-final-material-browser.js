@@ -6,7 +6,7 @@ module.exports=async({browser,tap,fill,until})=>{
  if(await evaluate('!!document.querySelector(".info-box button")'))await tap('.info-box button');
  await idle();
  const before=await evaluate('JSON.stringify(window.FC.catalogStore.getSheetMaterials())');
- await evaluate('window.FC.actions.dispatch("open-sheet-materials",{})');await until('document.getElementById("priceModal").style.display==="flex"');await tap('#clearPriceFiltersBtn');await fill('#priceSearch','HDF');await until('document.querySelectorAll("#priceModal .price-modal-list-row").length===1');await tap('#priceModal .price-modal-list-actions button');await until('document.getElementById("priceItemModal").style.display==="flex"');
+ await evaluate('window.FC.actions.dispatch("open-sheet-materials",{})');await until('document.getElementById("priceModal").style.display==="flex"');await tap('#clearPriceFiltersBtn');const whiteHdf=await evaluate('window.FC.catalogStore.getSheetMaterials().find(row=>row.id==="m4").name');assert.ok(whiteHdf);await fill('#priceSearch',whiteHdf);await until('document.querySelectorAll("#priceModal .price-modal-list-row").length===1');await tap('#priceModal .price-modal-list-actions button');await until('document.getElementById("priceItemModal").style.display==="flex"');
  const priceVisible=()=>evaluate('getComputedStyle(document.getElementById("formPrice").parentElement).display!=="none"');
  assert.equal(await priceVisible(),true,'Manual price field is visible in manual mode');
  const markupVisible=()=>evaluate('getComputedStyle(document.getElementById("formMaterialMarkup").parentElement).display!=="none"');
