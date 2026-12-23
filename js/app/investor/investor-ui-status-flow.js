@@ -94,7 +94,11 @@
         for(const id of targetRoomIds){
           const record=FC.projectStore.getById(id);FC.roomProjectModel.validate(record);
           if(record.investorId!==investorId||record.meta.roomProject.removed)throw Object.assign(Error('LF_APPLICATION_SCOPE_REFUSED'),{code:'LF_APPLICATION_SCOPE_REFUSED'});
-          const applied=FC.projectStatusSync.applyProjectStatusChange({projectId:id,investorId,roomIds:[id],status:value,syncSelection:true,refreshUi:false,preserveCurrentWhenNoQuoteRows:true});
+          const validation=FC.projectStatusManualGuard.validateManualStatusChange(investorId,id,value);
+          if(validation.blocked)throw Object.assign(Error('LF_QUOTE_STATUS_PLAN_INVALID'),{code:'LF_QUOTE_STATUS_PLAN_INVALID'});
+          // A manual room status records the stage of work. Selecting or
+          // replacing a commercial offer uses the separate acceptance transaction.
+          const applied=FC.projectStatusSync.applyProjectStatusChange({projectId:id,investorId,roomIds:[id],status:value,syncSelection:false,refreshUi:false,preserveCurrentWhenNoQuoteRows:true});
           if(!applied?.ok)throw Object.assign(Error('LF_ROOM_PROJECT_STATUS_UNCONFIRMED'),{code:applied?.partial?'LF_PROJECT_OPERATION_PENDING':'LF_ROOM_PROJECT_STATUS_UNCONFIRMED'});
         }
         if(JSON.stringify(FC.projectDomainOperations.readHistory())!==history)throw Object.assign(Error('LF_QUOTE_ROOM_LEDGER_REQUIRED'),{code:'LF_QUOTE_ROOM_LEDGER_REQUIRED'});

@@ -116,12 +116,15 @@
     const targetStatus = d.isPreliminarySnapshot(snap) ? 'pomiar' : 'zaakceptowany';
     if(opts.rememberScroll && typeof d.rememberQuoteScroll === 'function') d.rememberQuoteScroll(String(opts.anchorId || ''), String(opts.fallbackAnchorId || ''));
     const impact = FC.projectStatusSnapshotFlow && FC.projectStatusSnapshotFlow.getAcceptanceImpact(snap);
+    const review=FC.priceReview?.pending(snap);
+    const count=review?review.rows.length+review.unmatched.length:0;
+    const priceNote=count?'\n\nCeny do sprawdzenia: '+count+'. Możesz pobrać listę z podglądu wyceny. Akceptacja zachowa zapisaną kwotę.':'';
     const scopeNote = impact ? '\n\nZakres: '+impact.roomIds.join(', ')+(impact.releasedRoomIds.length ? '\nRozpięcie poprzedniej wspólnej oferty przywróci statusy: '+impact.releasedRoomIds.join(', ') : '') : '';
     const confirmed = await askConfirm({
       title:'OZNACZYĆ OFERTĘ?',
       message:(d.isPreliminarySnapshot(snap)
         ? 'Ta wersja zostanie zaakceptowana, a status projektu zmieni się na „Pomiar”.'
-        : 'Ta wersja zostanie zaakceptowana, a status projektu zmieni się na „Zaakceptowany”.')+scopeNote,
+        : 'Ta wersja zostanie zaakceptowana, a status projektu zmieni się na „Zaakceptowany”.')+scopeNote+priceNote,
       confirmText:'Zaakceptuj ofertę',
       cancelText:'Wróć',
       confirmTone:'success',

@@ -9,7 +9,6 @@
   function text(value){ return String(value == null ? '' : value).trim(); }
   function number(value){ const n = Number(String(value == null ? '' : value).replace(',', '.').replace(/\s+/g, '')); return Number.isFinite(n) ? n : 0; }
   function clone(value){ try{ return (FC.utils && FC.utils.clone) ? FC.utils.clone(value) : JSON.parse(JSON.stringify(value)); }catch(_){ return JSON.parse(JSON.stringify(value || null)); } }
-  function todayLocal(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   function safePart(value){ return text(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'item'; }
   function signature(row){ return [safePart(row && row.manufacturer), safePart(row && row.symbol), safePart(row && row.name)].join('|'); }
   function makeGeneratedId(row){ return `hw_user_${safePart(row && row.manufacturer)}_${safePart(row && (row.symbol || row.name))}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
@@ -35,7 +34,6 @@
     const current = s && s.getHardwareManufacturers ? s.getHardwareManufacturers() : [];
     return normalizeManufacturers((current || []).concat((existing || []).map((row)=> row && row.manufacturer)));
   }
-  function accessoryHasPrice(row){ return number(row && row.catalogPriceNet) > 0 || number(row && row.catalogPriceGross) > 0 || number(row && row.price) > 0 || number(row && row.quotePriceNet) > 0; }
   function resolveSupplierId(value, suppliers){
     const raw = text(value);
     if(!raw) return '';
@@ -61,7 +59,6 @@
     if(out.purchasePriceNet == null && out.purchasePriceGross != null) out.purchasePriceNet = grossToNet(out.purchasePriceGross, out.vatRate);
     if(out.price == null && out.quotePriceNet != null) out.price = netToGross(out.quotePriceNet, out.vatRate);
     if(out.quotePriceNet == null && out.price != null) out.quotePriceNet = grossToNet(out.price, out.vatRate);
-    if(!text(out.priceUpdatedAt) && accessoryHasPrice(out)) out.priceUpdatedAt = todayLocal();
     return out;
   }
   function indexExisting(existing){ const byId = new Map(); const bySig = new Map(); (existing || []).forEach((row)=>{ if(text(row && row.id)) byId.set(text(row.id), row); bySig.set(signature(row), row); }); return { byId, bySig }; }
@@ -205,6 +202,17 @@
       supplierPriceSummary = supplierXlsx.applySupplierPriceRows(nextAccessories, data && data.supplierPriceRows, suppliers, warnings, importedSettings) || supplierPriceSummary;
       const settingsForNormalize = Object.assign({}, importedSettings, { hardwareSuppliers:suppliers });
       nextAccessories = nextAccessories.map((row)=> normalizeAccessory(row, settingsForNormalize));
+    }
+    // Historical records remain readable. An import may not introduce a
+    // priced item whose actual purchase basis is missing.
+    const hasPurchase=row=>number(row?.purchasePriceGross)>0||
+      number(row?.catalogPriceGross)>0&&number(row?.supplierDiscountPercent)===100||
+      row?.bundleCostMode==='components'&&number(row.bundleComponentsPurchaseGross)>0;
+    for(const row of nextAccessories){
+      const previous=existingById.get(text(row.id));
+      if((!previous||hasPurchase(previous))&&!hasPurchase(row)){
+        errors.push('Brak ceny zakupu: '+row.name+' ('+row.symbol+').');
+      }
     }
     const manufacturers = normalizeManufacturers((Array.isArray(data && data.manufacturers) ? data.manufacturers : []).concat(nextAccessories.map((row)=> row.manufacturer)));
     const priceChanged = number(supplierPriceSummary.added) + number(supplierPriceSummary.updated);

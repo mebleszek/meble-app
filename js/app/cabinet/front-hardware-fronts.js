@@ -356,7 +356,8 @@ function getCabinetFrontPartsForLocalDraft(room, cab, sourceContext){
   // Piekarnikowa: front nad piekarnikiem (reszta to piekarnik)
   if(cab.type === 'stojąca' && cab.subType === 'piekarnikowa'){
     const ovenH = Number(cab.details?.ovenHeight) || 60;
-    const hRest = Math.max(0, getFrontHeightForCab() - ovenH);
+    const filler=Number(cab.details?.hplOvenFillerMm)===35?3.5:0;
+    const hRest = Math.max(0, getFrontHeightForCab() - ovenH - filler);
     if(hRest > 0) addFront(Number(cab.width)||0, hRest,'front.oven.cover');
     cab.frontCount = hRest > 0 ? 1 : 0;
     return finalize();

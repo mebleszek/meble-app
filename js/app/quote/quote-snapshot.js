@@ -55,6 +55,7 @@
       unit: String(row.unit || ''),
       ...(row.sku?{sku:String(row.sku)}:{}),
       ...(row.catalogId||row.materialId||row.resolvedHardwareItemId?{catalogId:String(row.catalogId||row.materialId||row.resolvedHardwareItemId)}:{}),
+      ...(row.priceUpdatedAt?{priceUpdatedAt:String(row.priceUpdatedAt)}:{}),
       ...(row.stockIds?.length?{stockIds:row.stockIds.map(String)}:{}),
       ...(row.stockSuggestion?{stockSuggestion:clone(row.stockSuggestion)}:{}),
       ...(Number.isFinite(row.purchaseQuantity)&&row.purchaseUnit?{purchaseQuantity:row.purchaseQuantity,purchaseUnit:String(row.purchaseUnit)}:{}),

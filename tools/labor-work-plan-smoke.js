@@ -139,7 +139,7 @@ test('confirmed furniture trips share installation travel and still apply to del
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,229);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,234);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -639,6 +639,27 @@ test('an appliance sketch is not a cut; a confirmed cut is added once even if al
  surface.work={sinkCuts:1};assert.equal(quantity(),1);
  surface.sections[0].fixtures.hob={...fixture,along:900};
  assert.equal(quantity(),2);
+});
+test('HPL mounting and outsourced processing use distinct quantities, and only undermount sinks take extra time',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','investor/realization-settings','pricing/realization-quote','catalog/hardware-catalog','catalog/hardware-catalog-seed-data'])r.load('js/app/'+file+'.js');
+ const section={wallId:1,length:1600,depth:600,height:12,inset:0,elevation:820,along:0,cabinetIds:[]};
+ const surface={id:'hpl',kind:'countertop',sections:[section],work:{kitchenHpl:true,templates:['pomiar'],sinks:1,sinkUndermounts:1,hobMounts:1,gasHobMounts:1,silicone:1}};
+ const drawing2d={walls:[{id:1,length:1600,height:2500}],surfaces:[surface]};
+ const job=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:{kuchnia:{drawing2d}},stock:r.rates(),
+   accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+ const work=id=>job.work.find(row=>row.id===id);
+ near(work('realization_hpl_countertop').hours,0.8);
+ near(work('realization_hpl_template').hours,1);
+ near(work('realization_sink').hours,1);
+ near(work('realization_sink_under').hours,2);
+ near(work('realization_gas_hob_mount').hours,1);
+ near(work('hob_mount').hours,0.5);
+ near(work('realization_silicone').hours,0.25);
+ assert.equal(work('realization_countertop'),undefined);
+ assert.equal(work('realization_appliance_cut'),undefined);
+ const machining=job.bought.find(row=>row.key==='hw_realization_kitchen_hpl');
+ assert.equal(machining.qty,1);near(machining.purchaseGrossTotal,1000);near(machining.total,1200);
 });
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

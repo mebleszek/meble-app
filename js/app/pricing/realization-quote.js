@@ -62,14 +62,19 @@
     const length=metre(sections.reduce((sum,row)=>sum+n(row.length),0));
     if(!(length>0))return;
     const templates=work.templates?.length||0;
-    addFacts(total,'template',templates);
+    const top=surface.kind==='countertop'&&FC.catalogStore?.getSheetMaterials?.()?.find(row=>row.id===surface.materialId);
+    const hpl=surface.kind==='countertop'&&(top?top.thicknessMm===12&&/hpl|kompakt/i.test(top.name):work.kitchenHpl);
+    addFacts(total,hpl?'hpl_template':'template',templates);
     addFacts(total,'silicone',n(work.silicone));
     if(surface.kind==='countertop'){
-      addFacts(total,'countertop',metre(sections.reduce((sum,row)=>sum+n(row.mountingLength??row.length),0)));
-      if(work.kitchenHpl){
+      addFacts(total,hpl?'hpl_countertop':'countertop',metre(sections.reduce((sum,row)=>sum+n(row.mountingLength??row.length),0)));
+      if(hpl){
         addFacts(accessories,'kitchen_hpl',surface.sections.length);
         addFacts(total,'sink',n(work.sinks));
+        addFacts(total,'sink_under',n(work.sinkUndermounts));
         addFacts(total,'gas_hob_mount',n(work.gasHobMounts));
+        const joints=countertop?.joints?.filter(joint=>joint.configured&&joint.work!=='none')||[];
+        addFacts(total,'hpl_join',joints.length);
         return;
       }
       const J=FC.drawingCountertopJoints;
@@ -111,6 +116,7 @@
       addFacts(total,'unmeasuredCutouts',cuts-measured.length);
       for(const [,row] of measured)addFacts(total,'cutout_seal',2*metre(row.cutout.width+row.cutout.depth));
       addFacts(total,'sink',n(work.sinks));
+      addFacts(total,'sink_under',n(work.sinkUndermounts));
       addFacts(total,'gas_hob_mount',n(work.gasHobMounts));
       return;
     }
@@ -290,6 +296,7 @@
       return {key:item.id,name:item.name,type:'accessory',qty,unit:item.hardwareUnit,resolvedHardwareItemId:item.id,
         ...(item.symbol?{sku:item.symbol}:{}),...order,unitPrice,total:round(qty*unitPrice),
         starterPrice:item.starterPrice===true&&!item.priceUserEditedAt,priceUserEditedAt:item.priceUserEditedAt||'',
+        priceUpdatedAt:item.priceUpdatedAt||'',
         ...(item.purchasePriceGross!=null && item.purchasePriceGross!=='' && Number.isFinite(Number(item.purchasePriceGross))
           ? {purchaseGrossTotal:round((order.purchaseQuantity??qty)*Number(item.purchasePriceGross))} : {}),
         ...(Number.isFinite(item.vatRate)?{purchaseVat:item.vatRate}:{}),
@@ -399,6 +406,8 @@
           cabinetLedFacts(local,accessories,roomId,cabinet,room,partsFor,lightCuts);
           const p=placements.get(cabinet.id),wall=walls.get(p?.wallId);
           const gap=wall?.height-p?.elevation-Math.round(cabinet.height*10);
+          if(cabinet.type==='stojąca'&&cabinet.subType==='piekarnikowa'&&Number(cabinet.details?.hplOvenFillerMm)===35)
+            addFacts(local,'hpl_oven_filler');
           if(cabinet.type==='wisząca'&&gap>=0&&gap<30)addFacts(local,'tight_ceiling');
           const k=cabinet.details?.kitchen;
           if(!k)continue;
@@ -410,7 +419,7 @@
       }
       if(film&&packaging==null&&materialScope?.kind!=='material')for(const cabinet of cabinets)packs.push(...estimatedPackages(cabinet,partsFor(cabinet),materialScope));
       for(const [key,qty] of Object.entries(local))addFacts(totals,key,qty);
-      roomFacts.push({roomId,values:{'worktop.length_m':local.countertop,'plinth.length_m':local.drawnPlinth??local.plinth,
+      roomFacts.push({roomId,values:{'worktop.length_m':n(local.countertop)+n(local.hpl_countertop),'plinth.length_m':local.drawnPlinth??local.plinth,
         'cutout.count':local.appliance_cut,'routing.count':local.routingOperations}});
     }
     if(hasSiteWork && services?.assembly!==false){

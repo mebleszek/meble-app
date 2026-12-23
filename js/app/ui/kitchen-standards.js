@@ -127,6 +127,10 @@
           d.drawerLayout='3_equal';entry.notes.push('Niski korpus · trzy równe fronty dla wybranych prowadnic.');
         }
         if(c.subType==='piekarnikowa'&&height-mm(d.ovenHeight||60)<minimum)d.ovenOption='klapka_dol';
+        if(c.type==='stojąca'&&c.subType==='piekarnikowa'&&top?.thicknessMm===12&&entry.locations.hob?.cabinetId===c.id){
+          d.hplOvenFillerMm=35;
+          d.ovenOption='klapka_dol';
+        }
       }
       if(c.subType==='szuflady'&&features.has('cutlery')&&!done.has('cutlery')){k.cutlery=true;done.add('cutlery');}
       if(d.layoutExtra?.item==='hw_simal_f1_optiwhite'){
@@ -180,7 +184,13 @@
       if(s.kind==='countertop'){
         s.materialId=top.id;
         for(const row of s.sections)row.height=top.thicknessMm;
-        if(top.thicknessMm===12)s.work={...s.work,kitchenHpl:true};
+        const fixtures=s.sections.flatMap(row=>Object.keys(row.fixtures||{}));
+        const sinks=fixtures.filter(kind=>kind==='sink').length;
+        const hobs=fixtures.filter(kind=>kind==='hob').length;
+        const gas=fixtures.filter(kind=>kind==='gas-hob').length;
+        const hpl=top.thicknessMm===12;
+        s.work={...s.work,sinks,hobMounts:hobs,gasHobMounts:gas,
+          sinkCuts:hpl?0:sinks,hobCuts:hpl?0:hobs+gas,...(hpl?{kitchenHpl:true}:{})};
       }else if(s.kind==='plinth'){s.materialId=finish.id;s.work={kitchenSeal:true};s.sections=s.sections.flatMap(r=>segments(r,finish));}
       else if(s.kind==='side-filler'&&economy)draw.surfaces.splice(draw.surfaces.indexOf(s),1);
       else if(['side-filler','filler'].includes(s.kind)){

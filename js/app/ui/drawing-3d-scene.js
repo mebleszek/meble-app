@@ -384,7 +384,7 @@
         if(handleFamily&&part.handleKey)purchasedHandle(
           scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
           part,H.resolve(c,part,handleLayout),corner?inside:p.mirrored,thickness,thickness);
-        else if(!handleFamily)hardware(panel,c,part.kind,p.mirrored,thickness,cabinetStyle);
+        else if(!handleFamily&&part.kind!=='fixed')hardware(panel,c,part.kind,p.mirrored,thickness,cabinetStyle);
         const travel=isDrawer?E.drawerBox(finishSlab,boxParts,drawerView):depth;
         register(travel);
       }

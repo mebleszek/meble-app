@@ -177,7 +177,15 @@
     const api = FC.hardwareCatalogImportExport;
     if(!(api && typeof api.parseFile === 'function')){ info('Brak modułu importu', 'Moduł importu katalogu okuć nie jest załadowany.'); return; }
     let data;
-    try{ data = await api.parseFile(file); }
+    try{
+      if(file.name.toLowerCase().endsWith('.xlsx')&&FC.priceReview){
+        const workbook=await FC.xlsxLite.readWorkbook(file);
+        if(Object.hasOwn(workbook,FC.priceReview.SHEET)){
+          return renderReviewImport(workbook[FC.priceReview.SHEET],mount);
+        }
+        data=api.parseWorkbook(workbook);
+      }else data=await api.parseFile(file);
+    }
     catch(error){ info('Nie udało się odczytać pliku', String(error && error.message || error || 'Plik nie został odczytany. Zapisz lokalną kopię .xlsx na urządzeniu i spróbuj ponownie.')); return; }
     if(FC.priceModalHardwareImportResolver && typeof FC.priceModalHardwareImportResolver.resolveMissingRequired === 'function'){
       data = await FC.priceModalHardwareImportResolver.resolveMissingRequired(data, mount);
@@ -209,7 +217,9 @@
           plan = confirmedPlan;
         }
         try{
-          const summary = api.applyImportPlan(plan);
+          const save=()=>api.applyImportPlan(plan);
+          const summary = FC.applicationWrite?.globals?await FC.applicationWrite.globals(save):save();
+          if(!summary||summary.ok===false)throw Error('Nie potwierdzono zapisu importu.');
           info('Import zakończony', `Nowe okucia: ${summary.added || 0}, z arkusza cen: ${summary.supplierPriceCreatedAccessories || 0}, okucia zmienione: ${summary.updated || 0}, nowe ceny: ${summary.supplierPricesAdded || 0}, ceny zmienione: ${summary.supplierPricesUpdated || 0}, ceny bez zmian: ${summary.supplierPricesUnchanged || 0}, usunięto: ${summary.removed || 0}.`);
           refreshPriceModal();
           try{ FC.panelBox.close(); }catch(_){ }
@@ -219,6 +229,30 @@
       mount.appendChild(actions);
     };
     renderPlan();
+  }
+  function renderReviewImport(grid,mount){
+    const api=FC.priceReview;
+    const rows=FC.hardwareCatalogImportParser.rowsToObjects(grid);
+    const plan=api.buildReviewPlan(rows);
+    mount.innerHTML='';
+    const box=makeSection('Aktualizacja cen',plan.changes.length+' zmienionych pozycji. Narzuty i ceny ręczne pozostają zachowane.');
+    if(plan.errors.length)box.appendChild(h('p',{text:plan.errors.length+' błędów. '+plan.errors.slice(0,4).join('\n')}));
+    for(const row of plan.changes.slice(0,8))box.appendChild(h('div',{text:row.name+' · '+row.from+' → '+row.to+' zł brutto · '+row.date}));
+    const apply=h('button',{class:'btn-success',type:'button',text:'Zatwierdź aktualizację cen'});
+    apply.disabled=plan.errors.length>0||!plan.changes.length;
+    apply.addEventListener('click',async()=>{
+      if(!await ask({title:'Zapisać ceny?',message:'Zaktualizujesz '+plan.changes.length+' pozycji. Zapisane wyceny zachowają dotychczasowe wartości.',confirmText:'Zapisz',cancelText:'Wróć'}))return;
+      apply.disabled=true;
+      try{
+        const run=()=>api.applyReview(rows,plan.changes);
+        const count=FC.applicationWrite?.globals?await FC.applicationWrite.globals(run):run();
+        if(count!==plan.changes.length)throw Error('Nie potwierdzono aktualizacji.');
+        info('Zapisano ceny','Liczba pozycji: '+count);
+        refreshPriceModal();
+        FC.panelBox.close();
+      }catch(error){info('Aktualizacja wstrzymana',String(error.message||error));apply.disabled=false;}
+    });
+    box.appendChild(apply);mount.appendChild(box);
   }
   function openHardwareImportExportModal(){
     const api = FC.hardwareCatalogImportExport;
@@ -230,6 +264,8 @@
     const importJsonBtn = h('button', { type:'button', class:'btn', text:'Import JSON' });
     const exportXlsxBtn = h('button', { type:'button', class:'btn', text:'Eksport Excel / XLSX' });
     const importXlsxBtn = h('button', { type:'button', class:'btn', text:'Import Excel / XLSX' });
+    const reviewBtn=h('button',{type:'button',class:'btn-primary',text:'Ceny do sprawdzenia – cały cennik'});
+    reviewBtn.addEventListener('click',()=>FC.priceReview.exportReview());
     const preview = h('div', {});
     const jsonInput = fileInput('application/json,.json', (file)=> handleImportFile(file, preview));
     const xlsxInput = fileInput('.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', (file)=> handleImportFile(file, preview));
@@ -237,8 +273,9 @@
     exportXlsxBtn.addEventListener('click', ()=>{ try{ api.exportXlsx(); }catch(error){ info('Eksport XLSX nieudany', String(error && error.message || error)); } });
     importJsonBtn.addEventListener('click', ()=> jsonInput.click());
     importXlsxBtn.addEventListener('click', ()=> xlsxInput.click());
-    [exportJsonBtn, importJsonBtn, exportXlsxBtn, importXlsxBtn].forEach((node)=> actions.appendChild(node));
+    [exportJsonBtn, importJsonBtn, exportXlsxBtn, importXlsxBtn, reviewBtn].forEach((node)=> actions.appendChild(node));
     body.appendChild(actions);
+    body.appendChild(h('p',{class:'muted-tag xs',text:'W pliku aktualizacji wpisz cenę dostawcy brutto przed rabatem oraz datę sprawdzenia (RRRR-MM-DD).'}));
     body.appendChild(jsonInput); body.appendChild(xlsxInput); body.appendChild(preview);
     const footer = h('div', { style:'display:flex;justify-content:flex-end;margin-top:12px' });
     footer.appendChild(h('button', { type:'button', class:'btn', text:'Wyjdź', onclick:()=>{ try{ FC.panelBox.close(); }catch(_){ } } }));

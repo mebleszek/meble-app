@@ -273,6 +273,17 @@
     }else if(isUnsavedStorageQuote(currentQuote)){
       card.appendChild(h('div', { class:'quote-storage-warning', text:getUnsavedStorageWarning(currentQuote) }));
     }
+    if(FC.priceReview){
+      const review=FC.priceReview.pending(currentQuote);
+      const count=review.rows.length+review.unmatched.length;
+      if(count){
+        const notice=h('div',{class:'card',style:'padding:10px;margin:8px 0'});
+        notice.appendChild(h('p',{text:'Ceny do sprawdzenia: '+count+' pozycji. Możesz zachować i zaakceptować wycenę.'}));
+        const download=h('button',{class:'btn',type:'button',text:'Pobierz listę z tej wyceny'});
+        download.addEventListener('click',()=>FC.priceReview.exportReview(currentQuote));
+        notice.appendChild(download);card.appendChild(notice);
+      }
+    }
     if(Array.isArray(roomLabels) && roomLabels.length){
       card.appendChild(h('p', { class:'muted quote-scope', text:`Pomieszczenia: ${roomLabels.join(', ')}`, style:'margin-top:6px' }));
     }

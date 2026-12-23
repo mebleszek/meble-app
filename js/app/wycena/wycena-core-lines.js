@@ -417,6 +417,7 @@
     prev.unitPrice = Number(item.price) || prev.unitPrice || 0;
     prev.starterPrice = !!(item.starterPrice === true && !String(item.priceUserEditedAt || '').trim());
     prev.priceUserEditedAt = String(item.priceUserEditedAt || '');
+    prev.priceUpdatedAt = String(item.priceUpdatedAt || '');
     const src = moneySource(item);
     if(src) prev.noteParts.add(src);
     if(req) prev.noteParts.add('Wymaganie: ' + requirementText(req));
@@ -705,6 +706,7 @@
           prev.unitPrice = Number(priceItem.price) || prev.unitPrice || 0;
           prev.starterPrice = !!(priceItem.starterPrice === true && !String(priceItem.priceUserEditedAt || '').trim());
           prev.priceUserEditedAt = String(priceItem.priceUserEditedAt || '');
+          prev.priceUpdatedAt = String(priceItem.priceUpdatedAt || '');
           const src = moneySource(priceItem);
           if(src) prev.noteParts.add(src);
         }else{

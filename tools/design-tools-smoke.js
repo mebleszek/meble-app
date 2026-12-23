@@ -101,6 +101,17 @@ function compareProductionSources(){
   assert.ok(Math.abs(operations.reduce((sum,row)=>sum+row.calc.pricedHours,0)-second.labor.details.reduce((sum,row)=>sum+row.hours,0))<1e-8);
   const supplies=f.studioFurniture.hardwareRows(model).map(({row,item})=>({total:row.qty*item.price}));
   assert.ok(Math.abs(hardwareCost(supplies)-hardwareCost(second.hardware))<0.001);
+  const oven=layout.cabinets.find(cab=>cab.type==='stojąca'&&cab.subType==='piekarnikowa');
+  if(oven){
+    const ordinary={...oven,details:{...oven.details,ovenOption:'klapka_dol'}};
+    const thin={...ordinary,details:{...ordinary.details,hplOvenFillerMm:35}};
+    const height=c=>f.cabinetFronts.previewFrontsForCabinet(room,c)[0].height;
+    assert.ok(Math.abs(height(ordinary)-height(thin)-3.5)<0.001);
+    const thinRoom={...room,cabinets:[thin],fronts:f.cabinetFronts.previewFrontsForCabinet(room,thin)};
+    s.projectData[roomId]=thinRoom;
+    const part=f.cabinetCutlist.getCabinetCutList(thin,roomId).find(row=>row.partRoleIds?.includes('body.hpl-oven-filler'));
+    assert.ok(part);assert.equal(part.a,thin.width);assert.equal(part.b,3.5);
+  }
   console.log('PASS production parity: manual + suggested + Studio cabinet share their physical BOM and labor calculation');
 }
 
