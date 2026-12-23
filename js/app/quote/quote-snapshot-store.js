@@ -261,6 +261,8 @@
     addText(out, 'category', src.category);
     addText(out, 'subsection', src.subsection);
     addText(out, 'name', src.name || cfg.defaultName);
+    addText(out, 'catalogId', src.catalogId || src.materialId || src.resolvedHardwareItemId);
+    addText(out, 'priceUpdatedAt', src.priceUpdatedAt);
     // m² billed as a fraction of a sheet is not a four-decimal quantity.
     // Preserve the calculated material values; fingerprint rounding remains
     // separate and cannot change an immutable line or its PCV proof.

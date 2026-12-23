@@ -65,6 +65,7 @@
       numberField(group,'Otwory pod płytę wycinane u klienta','workHobCuts',work.hobCuts);
       group.append(node('output',{'data-counter-cut-counts':'',role:'status'}));
       numberField(group,'Osadzenie i uszczelnienie zlewu (szt.)','workSinks',work.sinks);
+      numberField(group,'Osadzenie zlewu podwieszanego (szt.)','workSinkUndermounts',work.sinkUndermounts);
       numberField(group,'Osadzenie płyty elektrycznej (szt.)','workHobMounts',work.hobMounts);
       numberField(group,'Osadzenie płyty gazowej (szt.)','workGasHobMounts',work.gasHobMounts);
       const joints=work.joints||[];
@@ -111,7 +112,7 @@
           joints.push({depth,work:value});
         }
       }
-      return {templates,joints,sinkCuts:number(data,'workSinkCuts'),hobCuts:number(data,'workHobCuts'),sinks:number(data,'workSinks'),
+      return {...draft.work,templates,joints,sinkCuts:number(data,'workSinkCuts'),hobCuts:number(data,'workHobCuts'),sinks:number(data,'workSinks'),sinkUndermounts:number(data,'workSinkUndermounts'),
         hobMounts:number(data,'workHobMounts'),gasHobMounts:number(data,'workGasHobMounts')};
     }
     return {templates,glued:data.get('workMount')==='glue',shorten:checked(data,'workShorten'),narrow:checked(data,'workNarrow'),

@@ -54,7 +54,7 @@
     if(settingsBtn) settingsBtn.style.display = kind === 'accessories' ? '' : 'none';
     if(hardwareFilterBtn) hardwareFilterBtn.style.display = kind === 'accessories' ? '' : 'none';
     if(hardwareSortBtn) hardwareSortBtn.style.display = kind === 'accessories' ? '' : 'none';
-    if(hardwareImportExportBtn) hardwareImportExportBtn.style.display = kind === 'accessories' ? '' : 'none';
+    if(hardwareImportExportBtn) hardwareImportExportBtn.style.display = ['accessories','materials'].includes(kind) ? '' : 'none';
     if(materialFilters) materialFilters.style.display = kind === 'materials' ? 'grid' : 'none';
     if(serviceFilters) serviceFilters.style.display = (kind === 'quoteRates' || kind === 'workshopServices') ? 'grid' : 'none';
     const materialTypeWrap = ctx.byId('priceFilterMaterialTypeLaunch') && ctx.byId('priceFilterMaterialTypeLaunch').parentElement;

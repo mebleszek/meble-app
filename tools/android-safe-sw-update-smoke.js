@@ -312,8 +312,10 @@ async function main(){
  one=await browser(profile,base+'/index.html',{offline:true});try{await one.until('document.body.dataset.businessState==="ready"');}catch(error){console.log('DIAG cold trust '+JSON.stringify(await one.evaluate('('+require('./helpers/trusted-cold-start').inspectTrustStorage.toString()+')()')));throw error;}
  await one.evaluate('window.FC.views.openInvestorsList();true');assert.equal(await one.evaluate('!!document.querySelector("[data-action=remove-investor-from-list]")'),true);
  const missing=codeCandidate.model.labor.filter(row=>!JSON.parse(Object.fromEntries(JSON.parse(before)).fc_quote_rates_v1).some(old=>old.id===row.id));
- assert.equal(missing.length,172,'Legacy update adds 88 previous norms, 83 realization norms and the workshop cutting rate');
- assert.equal(missing.filter(row=>row.id.startsWith('realization_')).length,83);
+ assert.equal(missing.length,177,'Legacy update adds 88 previous norms, 88 realization norms and the workshop cutting rate');
+ assert.equal(missing.filter(row=>row.id.startsWith('realization_')).length,88);
+ for(const id of ['hpl_countertop','hpl_join','hpl_template','hpl_oven_filler','sink_under'])
+   assert.ok(missing.some(row=>row.id==='realization_'+id),'Missing HPL norm '+id);
  for(const id of ["tight_ceiling","straight_adjust","straight_trial","edge_straight","edge_mark","edge_bevel","edge_sand","edge_sand_more","edge_check","edge_check_more","side_handling","corner_prepare","corner_rip","corner_edge","corner_join","corner_fix"])assert.ok(missing.some(row=>row.id==='realization_'+id),'Missing kitchen norm '+id);
  const demolition=missing.find(row=>row.id==='realization_manual_remove_kitchen');
  assert.equal(demolition.automationMode,'manual');

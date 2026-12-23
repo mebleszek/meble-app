@@ -53,6 +53,12 @@
       const row = document.createElement('div'); row.className = 'list-item price-modal-list-row';
       const left = document.createElement('div'); left.className = 'price-modal-list-main'; left.style.minWidth = '0';
       left.innerHTML = `<div style="font-weight:900">${item && item.name ? item.name : '—'} ${starterBadge(item || {})}</div><div class="muted-tag xs">${itemMeta(kind, item || {})}</div>`;
+      if(kind==='materials'&&window.FC.priceReview){
+        const status=window.FC.priceReview.priceStatus(item,'material');
+        const label=document.createElement('div');label.className='muted-tag xs';
+        label.textContent=status.label+(window.FC.priceReview.priceDate(item,'material')?' · '+window.FC.priceReview.priceDate(item,'material'):'');
+        left.appendChild(label);
+      }
       const right = document.createElement('div'); right.className = 'price-modal-list-actions';
       const price = document.createElement('div'); price.className = 'price-modal-list-price';
       if(kind === 'quoteRates' && window.FC && window.FC.laborCatalog && window.FC.laborCatalog.isHourlyRateDefinition && window.FC.laborCatalog.isHourlyRateDefinition(item || {})) price.textContent = (Number(item && item.price) || 0).toFixed(2) + ' PLN/h';

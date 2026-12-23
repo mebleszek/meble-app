@@ -71,6 +71,8 @@ Katalog przechowuje opcjonalne `automationMode:'manual'|'automatic'` dla zapisan
 
 ## Katalog pozycji startowych
 
+**Decyzja właściciela 23.12.2026:** nie dodawaj niekompletnych pozycji kupowanych. Cena zakupu brutto, jednostka, źródło i data są wymagane. Jeśli cena nie jest dostępna u znanych dostawców, przedstaw pozycję właścicielowi do decyzji. Jedna reguła aktualności: do 90 dni włącznie, bez klasyfikowania ceny jako szacunkowej w celu dodatkowego ostrzegania przed upływem terminu. Starsza cena lub brak wiarygodnej daty wymaga sprawdzenia. Użytkownik może zaakceptować wycenę mimo ostrzeżenia i pobrać zestawienie z bieżącej oferty albo całego cennika. Zachowuj historię, narzut, ręczną cenę sprzedaży i rabat dostawcy przy aktualizacji.
+
 Przy dodawaniu materiału, okucia lub usługi ręcznie albo z pomocą AI sprawdź najpierw istniejący rekord. Szukaj po stabilnym ID oraz parze producent i SKU. Zachowaj istniejący identyfikator, także gdy zapis użytkownika ma inną nazwę. Przy nowej pozycji zapisz jednostkę i format, grubość, wariant, rozstaw, kierunek dekoru lub inne parametry wymagane do zastosowania. Jeżeli element techniczny podlega sprzedaży, połącz go z dokładną pozycją handlową.
 
 Zapisuj oddzielnie dostawcę, cenę zakupu brutto, VAT, metodę sprzedaży i narzut oraz link i datę sprawdzenia. Porównaj ofertę z konkretnym SKU, wariantem i jednostką. Oszacowanie oznacz jako referencyjne i zapisz jego podstawę. Brak ceny zakupu pozostaw jawny. Przy aktualizacji dopisuj brakujące pozycje i wymieniaj wyłącznie identyczne dawne rekordy fabryczne. Zachowaj prywatne pozycje, świadome zera, ceny i istniejące oferty oraz sprawdź ponowne utworzenie katalogu i aktualizację funkcjonującego profilu.

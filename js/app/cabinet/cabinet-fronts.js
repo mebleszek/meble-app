@@ -838,7 +838,8 @@ if((cab.type === 'wisząca' || cab.type === 'moduł') && cab.subType === 'uchyln
   // piekarnikowa: front = wysokość szafki (bez nóżek) minus wysokość piekarnika
   if(cab.type === 'stojąca' && cab.subType === 'piekarnikowa'){
     const ovenH = Number(cab.details?.ovenHeight) || 60;
-    const h = Math.max(0, getFrontHeightForCab() - ovenH);
+    const filler=Number(cab.details?.hplOvenFillerMm)===35?3.5:0;
+    const h = Math.max(0, getFrontHeightForCab() - ovenH - filler);
     emit({ cabId: cab.id, material: mat, color: col, width: Number(cab.width)||0, height: h, note: `piekarnikowa (front bez piekarnika)` });
     return;
   }

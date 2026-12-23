@@ -106,7 +106,7 @@
     innerDrawerHeightType:oneOf(['front','inside']),innerDrawerHeightsCm:array(positive),
     channelOrientation:oneOf(['horizontal','vertical']),
     ...fields('shelves sinkExtraCount fridgeFrontCount techDividerCount techShelfCount innerDrawerCount podInnerDrawerCount',count),
-    ...fields('legHeightCm blindPart gl gp st sp ovenHeight fridgeWidth fridgeNicheHeight',numeric),
+    ...fields('legHeightCm blindPart gl gp st sp ovenHeight hplOvenFillerMm fridgeWidth fridgeNicheHeight',numeric),
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
   const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
@@ -162,7 +162,7 @@
   const surfaceWork=shape({
     kitchenFit:oneOf(['straight','comfort','precise','uneven','wave','corner']),kitchenSide:boolean,kitchenSeal:boolean,kitchenHpl:boolean,
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
-    sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,hobMounts:count,gasHobMounts:count,silicone:numeric,lighting:led,
+    sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,sinkUndermounts:count,hobMounts:count,gasHobMounts:count,silicone:numeric,lighting:led,
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
   });
   const surface=shape({id:ident,kind:oneOf(['countertop','led','wall','filler','side','panel','side-filler','top-filler','plinth','closing-side']),plane:oneOf(['horizontal','vertical']),

@@ -419,6 +419,11 @@
 
     const frontParts=getFrontParts(room,cab,sourceContext);
     if(cab.details?.layoutExtra?.item!=='hw_simal_f1_optiwhite')frontParts.forEach(p=>parts.push(p));
+    if(cab.type==='stojąca'&&subType==='piekarnikowa'&&Number(cab.details?.hplOvenFillerMm)===35){
+      const material='Front: '+(cab.frontMaterial||'laminat')+(cab.frontColor?' • '+cab.frontColor:'');
+      parts.push({name:'Blenda HPL nad piekarnikiem',partRoleIds:['body.hpl-oven-filler'],
+        qty:1,a:w,b:3.5,dims:fmt(w)+' × '+fmt(3.5),material});
+    }
     const openingApi=getHardwareRequirements();
     if(openingApi.getOpeningRequirements)openingApi.getOpeningRequirements(room,cab,frontParts).forEach(req=>parts.push({name:req.label,qty:req.qty,a:0,b:0,dims:'—',material:'Okucia: '+req.label,hardwareRequirement:req}));
 

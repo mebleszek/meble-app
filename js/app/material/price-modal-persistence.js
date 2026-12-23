@@ -10,7 +10,7 @@
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę materiału, zanim go zapiszesz.'); return false; }
     if(!String(data && data.materialType || '').trim()){ ctx.info('Brak typu', 'Wybierz typ materiału.'); return false; }
     if(!String(data && data.manufacturer || '').trim()){ ctx.info('Brak producenta', 'Wybierz producenta dla materiału.'); return false; }
-    if(data.pricingMode==='markup'&&data.purchasePrice==null){ctx.info('Brak ceny zakupu','Wpisz cenę zakupu dla trybu zakup + narzut. Świadome 0 jest dozwolone.');return false;}
+    if(data.purchasePrice==null||!Number.isFinite(data.purchasePrice)||data.purchasePrice<0){ctx.info('Brak ceny zakupu','Wpisz cenę zakupu brutto. Świadome 0 jest dozwolone.');return false;}
     if(data.purchaseVat!==undefined&&(!Number.isFinite(data.purchaseVat)||data.purchaseVat<0||data.purchaseVat>100)){ctx.info('Sprawdź VAT','Wpisz stawkę od 0 do 100%.');return false;}
     if(['laminat','hdf','blat','splashback'].includes(data.materialType)&&!['sheetWidthMm','sheetHeightMm','thicknessMm'].every(key=>Number.isFinite(data[key])&&data[key]>0)){ctx.info('Brak formatu','Wpisz szerokość, długość i grubość materiału.');return false;}
     return true;
@@ -19,6 +19,10 @@
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę akcesorium, zanim je zapiszesz.'); return false; }
     if(!String(data && data.manufacturer || '').trim()){ ctx.info('Brak producenta', 'Wybierz producenta akcesorium.'); return false; }
     if(data.vatRate!==''&&(!Number.isFinite(data.vatRate)||data.vatRate<0||data.vatRate>100)){ctx.info('Sprawdź VAT','Wpisz stawkę od 0 do 100%.');return false;}
+    if(!(Number(data.purchasePriceGross)>0||Number(data.catalogPriceGross)>0||Number(data.catalogPriceNet)>0||
+      Number(data.bundleComponentsPurchaseGross)>0)){
+      ctx.info('Brak ceny zakupu','Uzupełnij cenę dostawcy lub koszt składników zestawu.');return false;
+    }
     if(FC.hardwareCatalog && typeof FC.hardwareCatalog.uniqueTypeConflict === 'function'){
       const conflict = FC.hardwareCatalog.uniqueTypeConflict(ctx.currentList(), data, ctx.appUiState() && ctx.appUiState().editingId);
       if(conflict){
@@ -119,6 +123,7 @@
   function saveMaterialFromForm(){
     const data = ctx.getCurrentMaterialDraft(); if(!validateMaterialForm(data)) return false;
     const old=ctx.currentEditedItem?.();
+    if(!old||old.purchasePrice!==data.purchasePrice)data.priceUpdatedAt=new Date().toISOString().slice(0,10);
     if(old?.purchaseEstimated&&old.purchasePrice!==data.purchasePrice)data.purchaseEstimated=false;
     data.aliases=Array.from(new Set([...(old?.aliases||[]),...(old&&old.name!==data.name?[old.name]:[])])).filter(Boolean);
     if(!upsertCurrentList(markPriceAsUserEdited(Object.assign({}, data, { price:Number(data.price) || 0, hasGrain:!!data.hasGrain })))) return false;
@@ -129,6 +134,11 @@
   }
   function saveAccessoryFromForm(){
     const data = ctx.getCurrentAccessoryDraft(); if(!validateAccessoryForm(data)) return false;
+    const old=ctx.currentEditedItem?.();
+    if(old&&old.priceUpdatedAt===data.priceUpdatedAt&&Number(old.catalogPriceGross)!==Number(data.catalogPriceGross)){
+      data.priceUpdatedAt=new Date().toISOString().slice(0,10);
+      data.supplierPrices=(data.supplierPrices||[]).map(row=>row.supplierId===data.supplierId?{...row,priceDate:data.priceUpdatedAt}:row);
+    }
     let payload = Object.assign({}, data, { price:Number(data.price) || 0 });
     try{
       if(FC.hardwareCatalog && typeof FC.hardwareCatalog.normalizeAccessory === 'function') payload = FC.hardwareCatalog.normalizeAccessory(payload, FC.utils && FC.utils.uid);

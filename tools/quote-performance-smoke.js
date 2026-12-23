@@ -222,5 +222,21 @@ test('Independent room labor shares verified sources and preserves complete ordi
   await assert.rejects(fc.wycenaCore.collectQuoteData({pcvMode:'project',projectId:records[0].id,selection:{selectedRooms:rooms,materialScope:{kind:'all',includeFronts:true,includeCorpus:true}}}),error=>error.code==='PROJECT_PCV_READ_CONFLICT');
  }finally{fc.wycenaCoreLines.collectAccessories=collectAccessories;fc.materialCommon.FC_BOARD_THICKNESS_CM=thickness;}
  assert.equal(s.localStorage.getItem('fc_projects_v1'),before,'Rejected source mutation cannot publish or partially save a room');
+ const snapshots=records.slice(0,2).map(row=>fc.quoteSnapshotStore.normalizeSnapshot({
+  id:'scope-status-'+row.id,investor:{id:row.investorId},project:{id:row.id,investorId:row.investorId,status:'zaakceptowany'},
+  scope:{selectedRooms:[row.id]},commercial:{preliminary:false},totals:{grand:8750},
+  meta:{selectedByClient:true,acceptedAt:1712810300000,acceptedStage:'zaakceptowany'}
+ }));
+ s.localStorage.setItem(fc.quoteSnapshotStore.SNAPSHOT_KEY,JSON.stringify(snapshots));
+ const originalHistory=fc.projectDomainOperations.readHistory();
+ for(const row of records.slice(0,2)){
+  const validation=fc.projectStatusManualGuard.validateManualStatusChange(row.investorId,row.id,'umowa');
+  assert.equal(validation.projectId,row.id,'Use the room being changed, even when another room is open');
+  assert.equal(validation.blocked,false);
+  const transition=fc.projectStatusSync.applyProjectStatusChange({projectId:row.id,investorId:row.investorId,
+    roomIds:[row.id],status:'umowa',syncSelection:false,preview:true});
+  assert.equal(transition.ok,true);assert.equal(transition.roomStatusMap[row.id],'umowa');
+  assert.deepEqual(fc.projectDomainOperations.readHistory(),originalHistory);
+ }
 });
 (async()=>{const split=require('./ci-test-parts').select(4);let fail=0,executed=0;for(const[index,[name,fn]]of tests.entries()){if(!split.includes(index))continue;executed++;try{await fn();console.log('PASS '+name);}catch(e){fail++;console.error('FAIL '+name+'\n'+e.stack);}}split.verify(executed,tests.length);console.log(`Quote performance: ${executed-fail}/${executed} PASS, ${fail} FAIL`);process.exitCode=fail?1:0;})().catch(e=>{console.error(e);process.exitCode=1;});

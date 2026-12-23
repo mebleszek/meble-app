@@ -263,7 +263,10 @@
       const cover = String(d.ovenOption||'szuflada_dol').startsWith('klapka') ? 'flap' : 'drawer';
       const fronts = fittedFronts(cab,room,cover);
       const frontHeight = fronts[0]?.h || 0;
-      return [panel(selected,0,ovenFirst?0:frontHeight,1,h),...fronts.map(front=>({...front,y:ovenFirst?h:0}))];
+      const filler=Number(d.hplOvenFillerMm)===35?3.5/Math.max(1,usable):0;
+      return [...(filler?[panel('fixed',0,0,1,filler)]:[]),
+        panel(selected,0,filler+(ovenFirst?0:frontHeight),1,h),
+        ...fronts.map(front=>({...front,y:filler+(ovenFirst?h:0)}))];
     }
     if(type==='lodowkowa'){
       if(selected==='wolnostojaca')return horizontal('free-fridge',Number(d.fridgeFrontCount)===1?[1]:[2,1]);

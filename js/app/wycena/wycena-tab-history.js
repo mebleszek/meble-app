@@ -282,6 +282,11 @@
           deps.rememberQuoteScroll(deps.getQuoteHistoryItemDomId(snapId));
           convertBtn.disabled=true;
           try{
+          const review=FC.priceReview?.pending(snap);
+          const count=review?review.rows.length+review.unmatched.length:0;
+          if(count&&!await deps.askConfirm({title:'Ceny wymagają sprawdzenia',
+            message:count+' pozycji wymaga sprawdzenia. Przekształcenie zachowa zapisaną cenę oferty.',
+            confirmText:'Końcowa mimo to',cancelText:'Wróć',confirmTone:'success'}))return;
           const promoteResult = await deps.promotePreliminarySnapshotToFinal(snap);
           const converted = promoteResult && promoteResult.ok === true && (promoteResult.convertedSnapshot || promoteResult.snapshot) || null;
           if(converted){

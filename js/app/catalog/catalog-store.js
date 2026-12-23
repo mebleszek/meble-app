@@ -286,6 +286,7 @@
       hasGrain: !!src.hasGrain,
       ...(src.edgeWastePercent==null?{}:{edgeWastePercent:Math.max(0,Number(src.edgeWastePercent)||0)}),
       starterPrice: src.starterPrice === true,
+      ...(src.priceUpdatedAt==null?{}:{priceUpdatedAt:normalizeText(src.priceUpdatedAt)}),
       priceUserEditedAt: normalizeText(src.priceUserEditedAt || src.userEditedAt),
       note: normalizeText(src.note),
     };

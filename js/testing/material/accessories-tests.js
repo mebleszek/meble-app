@@ -419,8 +419,8 @@
         s.saveHardwareSuppliers(suppliers());
         const data = api.parseWorkbook({
           Okucia:[
-            ['nazwa','jednostka','producent','kategoria','system_okucia','nazwa_techniczna','symbol','profil_szuflady','dlugosc_mm','nosnosc_kg','wzmocniona','kolor_okucia','zastosowanie'],
-            ['Tandembox M 500 50kg','kpl.','Blum','Szuflady / prowadnice','Blum TANDEMBOX','M 500 50kg','TB-M500-50','M','500','50','TAK','biały','frontowa']
+            ['nazwa','jednostka','producent','kategoria','system_okucia','nazwa_techniczna','symbol','profil_szuflady','dlugosc_mm','nosnosc_kg','wzmocniona','kolor_okucia','zastosowanie','cena_brutto'],
+            ['Tandembox M 500 50kg','kpl.','Blum','Szuflady / prowadnice','Blum TANDEMBOX','M 500 50kg','TB-M500-50','M','500','50','TAK','biały','frontowa',120]
           ],
           Dostawcy:[['id','nazwa','rabat_domyslny_proc','aktywny'], ['mago','MAGO',0,'TAK']],
           Producenci:[['nazwa'], ['Blum']]
@@ -554,9 +554,10 @@
         const ctx = FC.priceModalContext || {};
         H.assert(typeof ctx.hardwarePriceStatus === 'function', 'Brak hardwarePriceStatus');
         H.assert(ctx.hardwarePriceStatus({}).code === 'noPrice', 'Brak ceny nie jest noPrice');
-        H.assert(ctx.hardwarePriceStatus({ price:10, priceStatus:'review' }).code === 'check', 'review nie jest Do sprawdzenia');
-        H.assert(ctx.hardwarePriceStatus({ price:10, priceStatus:'old' }).code === 'stale', 'old nie jest starą ceną');
-        H.assert(ctx.hardwarePriceStatus({ price:10, priceStatus:'current' }).code === 'current', 'current nie jest aktualny');
+        H.assert(ctx.hardwarePriceStatus({ price:10 }).code === 'noPrice', 'Sama cena sprzedaży nie wystarcza');
+        H.assert(ctx.hardwarePriceStatus({ price:10, purchasePriceGross:8, priceStatus:'review' }).code === 'check', 'Cena bez daty nie jest Do sprawdzenia');
+        H.assert(ctx.hardwarePriceStatus({ price:10, purchasePriceGross:8, priceUpdatedAt:'2020-01-01', priceStatus:'current' }).code === 'stale', 'Cena sprzed ponad 90 dni nie jest starą ceną');
+        H.assert(ctx.hardwarePriceStatus({ price:10, purchasePriceGross:8, priceUpdatedAt:new Date().toISOString().slice(0,10), priceStatus:'review' }).code === 'current', 'Cena z dzisiaj nie jest aktualna');
       }),
       H.makeTest('Akcesoria — UI kontrakty', 'Szybkie filtry rozpoznają brak ceny, starą cenę i zestawy', 'Chroni filtr Do sprawdzenia cen / Brak ceny / Zestawy.', ()=>{
         const ctx = FC.priceModalContext || {};
@@ -569,7 +570,7 @@
           ctx.runtimeState.filters = { hardwareQuickFilter:'bundles' };
           H.assert(ctx.matchesHardwareQuickFilter({ hardwareUnit:'zestaw', price:10 }) === true, 'Filtr zestawów nie łapie jednostki zestaw');
           ctx.runtimeState.filters = { hardwareQuickFilter:'stale' };
-          H.assert(ctx.matchesHardwareQuickFilter({ price:10, priceStatus:'old' }) === true, 'Filtr starej ceny nie łapie old');
+          H.assert(ctx.matchesHardwareQuickFilter({ price:10, purchasePriceGross:8, priceUpdatedAt:'2020-01-01', priceStatus:'current' }) === true, 'Filtr starej ceny nie łapie ceny sprzed ponad 90 dni');
         }finally{
           ctx.runtimeState.filters = prev;
         }

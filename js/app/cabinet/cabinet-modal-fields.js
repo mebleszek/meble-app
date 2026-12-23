@@ -216,7 +216,16 @@
     container.append(label);
   }
 
+  function appendHplOvenFiller(ctx){
+    ctx.addSelect('Blenda nad piekarnikiem przy HPL','hplOvenFillerMm',[
+      {v:'0',t:'Brak'},{v:'35',t:'35 mm pod płytą grzewczą'}
+    ],()=>{
+      if(Number(ctx.draft.details.hplOvenFillerMm)===35)ctx.draft.details.ovenOption='klapka_dol';
+      ctx.renderCabinetModal();
+    });
+  }
   ns.cabinetModalFields = {
+    appendHplOvenFiller,
     populateSelect,
     populateFrontColorsTo,
     populateBodyColorsTo,

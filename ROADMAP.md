@@ -2,6 +2,8 @@
 
 ## Projektant kuchni — zasady właściciela z grudnia 2026
 
+Uzupełnienie 23.12.2026: cennik ma jedną regułę aktualności ceny zakupu (90 dni włącznie, bez ustawienia progu). Każda nowa pozycja kupowana ma konkretną cenę zakupu, jednostkę, źródło i datę. Brak lub stara cena trafia do listy do pobrania z aktualnej wyceny lub całego cennika. Aktualizacja cen jest świadoma i zachowuje narzuty, ręczne ceny sprzedaży oraz historię. Ostrzeżenie pozwala zaakceptować ofertę z zapisaną ceną. Przy zmianie statusu realizacji sprawdzamy ofertę właściwego pomieszczenia. HPL: materiał według cennika blatów, obróbka 1000 zł brutto za odcinek + 20%, montaż gotowego blatu 30 min/mb; zlew podwieszany 2 × 60 min, zwykły 60 min, gaz 60 min, indukcja 30 min, silikonowanie bez zwiększenia normy. Przy piekarniku bezpośrednio pod płytą grzewczą z cienkim blatem stosujemy blendę 35 mm z materiału frontów, obniżony piekarnik, klapkę na dole i dodatkowe 30 min na blendę.
+
 Porównanie po pomiarze korzysta z czterech konfigurowalnych profili. Domyślne pary zmywarka / ociekarka to brak / dwa poziomy, 45 cm / jeden, 60 cm / brak, 60 cm / brak. Wymagania użytkownika mają pierwszeństwo. Podział zabudowy Premium zależy od miejsca i kolizji. Początek nadstawek od 2000 mm, wysokość 300–550 mm, preferowany podział równy, próba klapy przy proporcji co najmniej 1,5. Zachować niezależną edycję poprzez zapis wariantu, ręczny dobór i porównanie cen z kalkulatora. Dalsza weryfikacja warsztatowa obejmuje kompletację okuć, wybór dekoru i rzeczywiste oferty dostawców.
 
 

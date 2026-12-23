@@ -34,6 +34,7 @@
     return num(item && item.price) > 0 || num(item && item.catalogPriceGross) > 0 || num(item && item.catalogPriceNet) > 0 || num(item && item.purchasePriceGross) > 0;
   }
   function hardwarePriceStatus(item){
+    if(FC.priceReview)return FC.priceReview.priceStatus(item);
     if(!hasAnyPrice(item)) return { code:'noPrice', label:'Brak ceny', tone:'danger' };
     const priceStatus = text(item && item.priceStatus);
     if(priceStatus === 'review') return { code:'check', label:'Do sprawdzenia', tone:'warning' };
