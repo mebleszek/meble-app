@@ -269,6 +269,7 @@
 
     if(cab.setId) return overlay110('set_fronts_110_overlay', { note:'Zestaw: zawiasy liczone od frontu zestawu.' });
 
+    if(cab.details?.kitchen?.channel&&sub==='standardowa')return noHinge('kitchen_cargo','Cargo z jednym wysuwanym frontem.');
     if(sub === 'szuflady') return noHinge('drawer_cabinet_no_hinges', 'Szafka szufladowa — bez zawiasów, później prowadnice/szuflady.');
     if(sub === 'zmywarkowa') return noHinge('dishwasher_no_furniture_hinges', 'Zmywarka — bez zawiasów meblowych, osobno montaż AGD.');
 
@@ -462,6 +463,16 @@
     return Object.assign({}, req, extra || {});
   }
 
+  function kitchenHinges(cab,row){
+    if(isTipOnOpening(cab))return splitRequirementForTipOn(row);
+    const setting=cab.details?.kitchen?.hinges;
+    if(!setting||row.typeId!==HINGE_TYPES.OVERLAY_110)return [row];
+    const main={...row,kitchenProducer:setting==='gtv'?'GTV':'BLUM'};
+    if(setting!=='mixed'||row.qty<2)return [main];
+    return [{...main,qty:Math.ceil(row.qty/2)},{...main,qty:Math.floor(row.qty/2),
+      typeId:row.typeId+'_plain',label:'Zawias CLIP top 110° bez hamulca',
+      technicalParams:paramCloneSet(row.technicalParams,'hamulec',false)}];
+  }
   function getHingeRequirementsWithQty(room, cab){
     if(FC.ovenModule?.isModule(cab)){
       const cover=FC.ovenModule.coverCabinet(cab);
@@ -483,7 +494,7 @@
         qty = hw && typeof hw.getHingeCountForCabinet === 'function' ? Number(hw.getHingeCountForCabinet(room, cab)) || 0 : 0;
       }catch(_){ qty = 0; }
       const row = Object.assign({}, baseReq, { qty:Math.max(0, Math.round(qty)) });
-      return isTipOnOpening(cab) ? splitRequirementForTipOn(row) : [row];
+      return kitchenHinges(cab,row);
     }
 
     const overrides = getHingeOverrides(cab);
@@ -507,11 +518,8 @@
         frontMaterial:text(panel && panel.material) || text(cab && cab.frontMaterial),
         hasHandle:!!(panel && panel.hasHandle)
       });
-      if(isTipOnOpening(cab)){
-        splitRequirementForTipOn(doorReq).forEach((row)=> rows.push(row));
-      }else{
-        rows.push(doorReq);
-      }
+      if(Object.keys(override).length)rows.push(...(isTipOnOpening(cab)?splitRequirementForTipOn(doorReq):[doorReq]));
+      else rows.push(...kitchenHinges(cab,doorReq));
     });
     try{ clearInvalidDoorOverrides(cab, validKeys); }catch(_){ }
     return rows;
@@ -596,7 +604,7 @@
       const cover=FC.ovenModule.coverCabinet(cab);
       return cover ? getChannelInfo(cover) : {ok:true,count:0,edgeMeters:0};
     }
-    if(text(cab && cab.openingSystem).toLowerCase()!=='korytkowy')return {ok:true,count:0,edgeMeters:0};
+    if(cab?.details?.kitchen?.mill||text(cab && cab.openingSystem).toLowerCase()!=='korytkowy')return {ok:true,count:0,edgeMeters:0};
     const orientation=text(details(cab).channelOrientation)||'horizontal';
     if(!['horizontal','vertical'].includes(orientation))return {ok:false,code:'CHANNEL_ORIENTATION_INVALID'};
     const lengthCm=number(cab[orientation==='vertical'?'height':'width']);

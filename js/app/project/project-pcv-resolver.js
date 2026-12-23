@@ -226,15 +226,17 @@
       // Repacking after stock starts item numbering again; identifiers must be unique in the combined plan.
       placement.id=placement.key+'#'+(index+1);
       const piece=withQuantity(Object.assign({},row,{qty:1}),{skip:index});
-      if(FC.drawingCutParts?.isDrawing(row)){
-        if(['w1','w2','h1','h2'].some(key=>!!placement['edge'+key.toUpperCase()]!==!!row.drawingEdges?.[key]))fail('PLACEMENT_EDGES_MISMATCH');
-        placement.drawingSource=clone(row.drawingSource);
-        continue;
-      }
-      const original=row.effectivePcv.edges;
+      // Match the optimizer's axis changes without changing the source edge labels.
+      const drawing=FC.drawingCutParts?.isDrawing(row);
+      const original=drawing?(row.drawingEdges||{}):row.effectivePcv.edges;
       const swap=edges=>({w1:edges.h1,w2:edges.h2,h1:edges.w1,h2:edges.w2});
       const displayed=row.grainMode==='vertical' ? swap(original) : original;
       const edges=placement.rotated ? swap(displayed) : displayed;
+      if(drawing){
+        if(['w1','w2','h1','h2'].some(key=>!!placement['edge'+key.toUpperCase()]!==!!edges[key]))fail('PLACEMENT_EDGES_MISMATCH');
+        placement.drawingSource=clone(row.drawingSource);
+        continue;
+      }
       if(['w1','w2','h1','h2'].some(key=>placement['edge'+key.toUpperCase()]!==edges[key]))fail('PLACEMENT_EDGES_MISMATCH');
       Object.assign(placement,{sourceRefs:clone(piece.sourceRefs),sourceGroups:clone(piece.sourceGroups),sourceIssues:[],effectivePcv:clone(piece.effectivePcv)});
     }

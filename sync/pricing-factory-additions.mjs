@@ -8,12 +8,14 @@ const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_han
  'pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
 const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrated_switch|strip|profile)$/.test(id)||/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
  ||/^hw_gtv_(?:ua_hexa_\d+(?:_\d+)?_20m|uz_819\d{3}_20)$/.test(id)
+ ||/^hw_realization_kitchen_(?:nerka|magic_corner|rack|rack2|cutlery|sorter|seal|servo|switch|dimmer|mill|junior|hpl)$/.test(id)
+ ||/^hw_simal_(?:mirror_4|shelf_6|f1_optiwhite|f11_mirror|f11_lacobel)$/.test(id)
  ||/^hw_rik_pb_axispro_(?:p2o_)?kpl\d+[abcd][12]?$/.test(id)
  ||/^hw_rik_pb_0fpo18_\d+$/.test(id)
  ||/^hw_(?:bimeb|mf)_rejs_th03_\d{4}_(?:01|05)_\d{3}$/.test(id)
  ||/^hw_(?:wip_drawer_320[mkhn]\d+(?:c15)?_(?:white|grey)|bimeb_pk_p_h45_\d+_gx)$/.test(id)
  ||['hw_realization_silicone','hw_realization_cutout_silicone','hw_realization_cleaner','hw_realization_film','hw_realization_counter_pcv','hw_realization_counter_profile_angle','hw_realization_counter_profile_straight','hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'].includes(id);
-const material=id=>/^m_drawer_bottom_(?:10|16)_(?:white|grey)$/.test(id);
+const material=id=>/^m_kitchen_(?:alaska|cash|anth|acrylic|lacquer|wide|wide_egger|hpl|panel|panel_hpl)$/.test(id)||/^m_drawer_bottom_(?:10|16)_(?:white|grey)$/.test(id);
 const legacyBasicMaterials={
  m1:[280,'Cena startowa — sprawdzić przed realną ofertą.'],
  m2:[380,'Cena startowa za m² gotowego frontu.'],

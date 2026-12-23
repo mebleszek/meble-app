@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
   for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
-    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','material/material-part-options','cabinet/studio-cabinet-import']){
+    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
   const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
@@ -14,6 +14,46 @@ function compareProductionSources(){
   s.structuredClone=structuredClone;
   const before=JSON.stringify(layout),config={upperWalls:[1],upper:'standard',standard:'compare',chosen:[],prices:{},drawers:'auto'};
   const customize=override=>f.layoutOptions.configure(roomId,room,layout,{...config,...override},'economy');
+  const rules=f.kitchenSettings.factory();
+  const flags={...config,upper:'auto',rules,excluded:[]};
+  const widths=[];
+  const samples=f.kitchenStandards.plan(flags,{walls:[1]},true,opt=>{widths.push(opt.dishwasher?.width||0);return [layout];});
+  assert.deepEqual(widths,[0,450,600]);
+  const division=f.kitchenStandards.division;
+  assert.equal(division(1480,2450,600,false).split,2000);
+  assert.equal(division(1480,3000,600,false).height,550);
+  assert.equal(division(1480,2300,600,false),null);
+  for(const key of f.kitchenSettings.types){
+    const row=f.layoutOptions.configure(roomId,room,samples[key][0],flags,key);
+    assert.ok(row.cabinets.length);
+    f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(room,row));
+    assert.ok(row.cabinets.every(c=>!!c.details.kitchen));
+    assert.equal(JSON.stringify(layout),before);
+  }
+  {
+    // Three measured walls, only 800 mm between two 600 mm runs. Preserve the 900 mm minimum.
+    const narrow={...room,drawing2d:{...room.drawing2d,walls:[3000,2000,2500].map((length,i)=>({id:i+1,length,height:2500}))}};
+    const options={walls:[1,2,3],rules,sink:{},fridge:{width:600,height:2000},oven:{},hob:{},hood:{}};
+    const automatic={...flags,upperWalls:options.walls};
+    const choices=f.kitchenStandards.plan(automatic,options,true,
+      opts=>f.drawingLayoutSuggestions.propose(roomId,narrow,opts),
+      opts=>f.drawingLayoutSuggestions.tryL(roomId,narrow,opts));
+    for(const [index,key] of f.kitchenSettings.types.entries()){
+      const candidates=choices[key];
+      assert.ok(candidates.length,key);
+      const row=f.layoutOptions.configure(roomId,narrow,candidates[index%candidates.length],automatic,key);
+      assert.ok(row.summary.alerts.some(note=>note.includes('Układ L')));
+      assert.equal(new Set(row.added.map(p=>p.wallId)).size,2);
+      assert.equal(row.cabinets.filter(c=>c.type==='stojąca'&&c.subType==='rogowa_slepa').length,1);
+      assert.equal(row.cabinets.find(c=>c.subType==='zmywarkowa')?.width,[undefined,45,60,60][index]);
+      const current=f.layoutOptions.fullRoom(narrow,row);
+      f.projectExportContract.validateLocalOwnedRoom(current);
+      assert.equal(f.drawingGeometry.warnings(f.drawingCanvas.itemsForRoom(current,f.drawingGeometry.walls(row.drawing)),[]).size,0);
+    }
+    const constrained={...narrow,drawing2d:{...narrow.drawing2d,obstacles:[{kind:'drain',wallId:3,along:1200,elevation:450}]}};
+    assert.equal(f.drawingLayoutSuggestions.tryL(roomId,constrained,{...options,fridge:{...options.fridge,wallId:1}}).length,0);
+    assert.equal(narrow.drawing2d.placements.length,0);
+  }
   const simple=customize({});
   assert.equal(simple.summary.drawerCount,1);
   assert.equal(simple.cabinets.find(c=>c.subType==='szuflady').frontCount,3);

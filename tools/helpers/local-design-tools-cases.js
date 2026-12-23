@@ -30,6 +30,11 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await until('!!document.querySelector(".drawing-layout-variant .drawing2d-canvas")');
   await tap('.drawing-layout-variant .layout-views button:first-child');
   assert.deepEqual(await evaluate(value),withSurvey);
+  await until('document.querySelector(".layout-table")?.parentElement.parentElement.dataset.ready==="yes"');
+  const prices=await evaluate('Array.from(document.querySelectorAll(".drawing-layout-variant .layout-amount"),el=>el.textContent)');
+  assert.equal(prices.length,4);
+  assert.equal(new Set(prices).size,4);
+  assert.ok(prices.every(price=>price.includes('zł brutto')));
   await reviewShot('design-wariant-kuchni');
   await byText('.panel-box button','Zastosuj wariant');await ready();
   assert.deepEqual(await evaluate(value),withSurvey);

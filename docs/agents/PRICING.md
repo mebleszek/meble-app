@@ -1,5 +1,16 @@
 # Kontrakt reguł WYCENY
 
+## Projektant kuchni · 23.12.2026
+
+Wycena przez estimateLayout i istniejące kalkulatory. Zmiana profilu zmienia konkretne elementy. Dopasowanie budżetu przyjmuje wyłącznie przeliczone obniżki, zachowuje blokady i wejściowy wariant. Pozycje startowe ze statusem review są szacunkami. Simal ma 50% narzutu, gotowa ramka z wypełnieniem zastępuje formatkę frontu, półki szklane zastępują półki płytowe. HPL ma osobny koszt materiału i obróbkę 1000 zł brutto z narzutem 20% za odcinek. Każdy zawieszany korpus z luzem 0–29 mm otrzymuje 15 minut utrudnionego montażu. Pomiar od korpusu niezależnie od wydłużenia frontu. Decyduje geometria obecnej wyceny. Bez przeliczania zapisanych ofert.
+
+
+### Szkło i odbiory od dostawców • 22.12.2026
+
+W całej wycenie licz jeden automatyczny kurs na identyfikator aktywnego dostawcy. Przy wspólnym odbiorze płyt i akcesoriów stosuj wyższą z dwóch ustawionych stawek. Przy remisie pokaż kurs przy płytach. Zachowaj ręczną liczbę kursów, także zero, oraz ostrzeżenia o brakach dostawców.
+
+Simal dostarcza gotowe fronty z wypełnieniem, lustra 4 mm i półki 6 mm. Każda pozycja ma cenę zakupu brutto za m² i narzut 50%. Nie doliczaj ponownie szkła do gotowego frontu. Stawki startowe wymagają potwierdzenia. Dla F11 przyjęto front porównawczy 600 × 1200 mm, czyli 5 mb profilu na m². W [cenniku porównawczym z 2022 r.](https://www.stolmar-astin.pl/download/pdf/cenniki/Cennik%20ramki.pdf#page=3) czarny A-3/A18 kosztował 85 zł netto/mb, lustro 145 zł netto/m², podstawowy Lacobel 195 zł netto/m². Po doliczeniu 23% VAT i zaokrągleniu do dziesiątek daje to 700 i 760 zł brutto/m². Simal nie potwierdził tych cen ani zgodności profili. F1 przyjęto według szacunku właściciela, a półkę na poziomie ceny lustra.
+
 ### Zapisane układy • 15.12.2026
 
 Cena brutto zapisana przy nazwanym wariancie ma charakter orientacyjny. Braki cen oznaczają wynik częściowy, błąd kalkulacji pozwala zachować geometrię z pustą kwotą. „Przelicz dziś” liczy na kopii za pomocą estimateLayout. Historyczna cena pozostaje dostępna. Do produkcji i zwykłej wyceny trafia wyłącznie aktywna zabudowa. Zmiana aktywnego układu wymaga potwierdzenia.

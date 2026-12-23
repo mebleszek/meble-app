@@ -27,6 +27,7 @@
     building:['M3 21h18M5 21V5h9v16M14 9h5v12M8 8h3m-3 4h3m-3 4h3'],
     wallet:['M19 8V5H6a3 3 0 0 0 0 6h14v9H6a3 3 0 0 1-3-3V8M20 14h-5a1 1 0 0 0 0 3h5'],
     clock:['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2'],
+    kitchen:['M2 3h20v7H2zM9 3v7m6-7v7M2 14h20v7H2zM9 14v7m6-7v7M4 7h2m12 10h2M4 17h2'],
     box:['M3 7l9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10'],
     layers:['m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5m-18 4 9 5 9-5'],
     calculator:['M5 3h14v18H5zM8 6h8v4H8zM8 14h1m6 0h1m-8 3h1m6 0h1'],

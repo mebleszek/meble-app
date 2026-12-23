@@ -502,3 +502,11 @@ body.drawing2d-compact-header .drawing2d-room-context { display: grid; }
  .layout-table :is(td,th):last-child { width:24%; white-space:normal; overflow-wrap:anywhere; }
  .drawing-layout .drawing-layout-variant { padding:8px; }
 }
+
+.kitchen-editor details{margin:.5rem 0;border:1px solid #bac8d0;border-radius:12px;padding:8px}
+.kitchen-editor details[open]{border:2px solid #09776e;padding:7px}
+.kitchen-editor summary{padding:10px;font-weight:700;cursor:pointer}
+.kitchen-editor label:not(.drawing-layout-check){display:grid;gap:4px;margin:10px 0}
+.kitchen-editor :is(select,input:not([type=checkbox])),.layout-summary select{width:100%;min-width:0;min-height:42px}
+.kitchen-editor .drawing-layout-check{display:flex;align-items:center;gap:10px;min-height:42px}
+.kitchen-editor button,.layout-summary>.btn{margin:5px 3px}

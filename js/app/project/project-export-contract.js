@@ -88,7 +88,7 @@
     if(!Number.isSafeInteger(v)||v<1||v>3000)bad(p);
     return v;
   };
-  const details=shape({cargoModel:text,layoutExtra:shape({
+  const details=shape({kitchen:shape({cutlery:boolean,servo:boolean,glassShelves:boolean,straight:boolean,tier:oneOf([1,2]),hinges:oneOf(['gtv','mixed','soft']),bottomExtension:count,topExtension:count,pantry:boolean,channel:boolean,mill:boolean}),cargoModel:text,layoutExtra:shape({
     kind:oneOf(['nerka','magic_corner','sorter','rack','glass']),price:positive,item:ident},['kind']),
     additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
     carryingBodyKg:amountUpTo(5000),carryingDetachedKg:amountUpTo(5000),
@@ -160,6 +160,7 @@
     windowCut:shape({obstacleId:ident,along:wallOffset,width:wallMeasure,depth:wallMeasure},['obstacleId','along','width','depth'])},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
+    kitchenFit:oneOf(['straight','comfort','precise','uneven','wave','corner']),kitchenSide:boolean,kitchenSeal:boolean,kitchenHpl:boolean,
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
     sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,hobMounts:count,gasHobMounts:count,silicone:numeric,lighting:led,
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),

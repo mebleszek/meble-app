@@ -127,9 +127,11 @@ const cases = [
     r.sandbox.FC.projectTakeoverPin={};r.sandbox.FC.sessionDiagnostics={open(){}};
     r.sandbox.FC.dataSettingsMenuView.render(scroll, ()=> { throw new Error('Patterns must navigate directly'); });
     const tiles=r.all(scroll).filter(node=>node.attributes['data-settings-section']);
-    assert.equal(tiles.length,17);
+    assert.equal(tiles.length,18);
+    const designer=tiles.find(node=>node.attributes['data-settings-section']==='kitchenDesigner');
+    assert.ok(designer&&r.all(designer).some(node=>node.textContent==='Projektant kuchni'));
     const names=tiles.map(t=>r.all(t).find(node=>node.tag==='svg').attributes['data-icon']);
-    assert.equal(new Set(names).size,17);
+    assert.equal(new Set(names).size,18);
     for(const name of names)assert.ok(read('js/app/ui/app-icons.js').includes(name+':'),name);
     assert.ok(tiles.every(t=>r.all(t).some(node=>node.className.includes('info-trigger'))));
     const tile = r.all().find((node)=> node.attributes['data-settings-section'] === 'patterns');

@@ -5,9 +5,11 @@
   const sources={
     survey:()=>import(moduleUrl('ui/drawing-survey.js?v=20261211_projektant_kuchni_v1')).then(()=>FC.drawingSurvey),
     load:()=>import(moduleUrl('investor/delivery-simulator.js?v=transport_wyposazenie')).then(()=>FC.deliverySimulator),
-    layouts:()=>Promise.all([import(moduleUrl('ui/drawing-layout-library.js?v=warianty_v1')),
-      import(moduleUrl('ui/drawing-layout-mode.js?v=warianty_v1')),import(moduleUrl('ui/drawing-layout-suggestions.js?v=warianty_v1')),
-      import(moduleUrl('ui/drawing-layout-options.js?v=warianty_v1')),import(moduleUrl('ui/drawing-layout-comparison.js?v=warianty_v1'))]).then(()=>FC.drawingLayoutSuggestions),
+    layouts:()=>Promise.all([import(moduleUrl('ui/kitchen-settings.js?v=kuchnie_1')),
+      import(moduleUrl('ui/kitchen-standards.js?v=kuchnie_4')),import(moduleUrl('ui/kitchen-comparison-print.js?v=kuchnie_1')),
+      import(moduleUrl('ui/drawing-layout-library.js?v=kuchnie_1')),
+      import(moduleUrl('ui/drawing-layout-mode.js?v=kuchnie_1')),import(moduleUrl('ui/drawing-layout-suggestions.js?v=kuchnie_4')),
+      import(moduleUrl('ui/drawing-layout-options.js?v=kuchnie_4')),import(moduleUrl('ui/drawing-layout-comparison.js?v=kuchnie_2'))]).then(()=>FC.drawingLayoutSuggestions),
     motion:()=>import(moduleUrl('ui/drawing-3d-motion.js?v=20261211_projektant_kuchni_v1')).then(()=>FC.drawing3dMotion),
     ar:()=>import(moduleUrl('ui/drawing-3d-ar.js?v=20261211_wnetrza_ar_v1')).then(()=>FC.drawingRoomAr),
   };

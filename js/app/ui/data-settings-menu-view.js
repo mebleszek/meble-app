@@ -7,6 +7,7 @@
   const h = dom.h;
 
   const INFO = {
+    kitchenDesigner:'Ustaw domyślne materiały, sprzęty i wyposażenie czterech standardów oraz kolejność szukania oszczędności. Zmiany dotyczą kolejnych propozycji w RYSUNKU. Zapisane oferty zachowują swoje ceny.',
     cabinetAppearance:'Tutaj obejrzysz modele szafek w 2D i 3D oraz sprawdzisz ich wygląd.',
     workers:'Wybierz osoby przypisane do stawek. Koszt stałego etatu obciąża miesiąc, pomoc dorywczą rozliczasz za godziny.',
     vehicles:'Koszt kilometra obejmuje paliwo i utrzymanie auta. Ustaw też stawki za dostawy z hurtowni.',
@@ -102,6 +103,12 @@
       }));
     }
     const design = [buildTile({
+      icon:'kitchen',
+      title:'Projektant kuchni',
+      sub:'Standardy, dekory, ergonomia i kolejność oszczędności.',
+      section:'kitchenDesigner',
+      onClick:()=>root.FC.designTools.open('layouts',()=>root.FC.kitchenSettings.open(scroll,setView),()=>scroll.isConnected),
+    }),buildTile({
       icon:'box',
       title:'Wzorzec szafek',
       sub:'Grafika szafek używana we wszystkich projektach.',

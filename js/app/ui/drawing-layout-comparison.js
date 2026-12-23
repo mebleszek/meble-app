@@ -1,6 +1,38 @@
 (function(root){
   'use strict';
   const FC=root.FC=root.FC||{};
+  function preview(room,walls,entry){
+    const G=FC.drawingGeometry,NS='http://www.w3.org/2000/svg',svg=root.document.createElementNS(NS,'svg');
+    const items=FC.drawingCanvas.itemsForRoom({...room,cabinets:[...room.cabinets,...entry.cabinets],drawing2d:entry.drawing},walls);
+    const points=walls.flatMap(wall=>[G.toPlan(wall,0,0),G.toPlan(wall,wall.length,0)]);
+    for(const {box} of items)points.push({x:box.left,y:box.top},{x:box.right,y:box.bottom});
+    const min=axis=>Math.min(...points.map(p=>p[axis]))-120,max=axis=>Math.max(...points.map(p=>p[axis]))+120;
+    svg.setAttribute('viewBox',`${min('x')} ${min('y')} ${max('x')-min('x')} ${max('y')-min('y')}`);
+    svg.setAttribute('width','100%');svg.setAttribute('height','300');svg.setAttribute('role','img');svg.setAttribute('aria-label','Rzut wariantu z góry');
+    const put=(tag,props)=>{const el=root.document.createElementNS(NS,tag);for(const [k,v] of Object.entries(props))el.setAttribute(k,v);svg.append(el);return el;};
+    const line=(a,b,color,width)=>put('line',{x1:a.x,x2:b.x,y1:a.y,y2:b.y,stroke:color,'stroke-width':width});
+    for(const wall of walls)line(G.toPlan(wall,0,0),G.toPlan(wall,wall.length,0),'#31464b',18);
+    const symbols={szuflady:'SZ',cargo:'C',zlewowa:'ZL',zmywarkowa:'ZM',lodowkowa:'L',rogowa_slepa:'R',piekarnikowa:'P'};
+    for(const {box,p,cabinet,shape} of items.filter(it=>it.cabinet.type==='stojąca')){
+      const added=entry.added.includes(p),oven=p===entry.locations.oven,hob=p===entry.locations.hob;
+      const label=oven&&hob?'P+PG':oven?'P':hob?'PG':symbols[cabinet.subType]||Math.round(cabinet.width*10);
+      put('rect',{x:box.left,y:box.top,width:box.right-box.left,height:box.bottom-box.top,stroke:'#31464b','stroke-width':9,
+        fill:!added?'#c8c9cb':label==='R'?'#ffdaa0':label==='ZL'?'#9cdbfc':typeof label==='string'?'#95d4c7':'#e0eeec'});
+      if(label==='R')for(const [a,b] of shape?.fronts||[])line(a,b,'#9b4800',32);
+      put('text',{x:(box.left+box.right)/2,y:(box.top+box.bottom)/2+42,'font-size':130,'font-weight':700,
+        'text-anchor':'middle',fill:'#153846'}).textContent=label;
+    }
+    for(const {o,wall} of G.obstacles(entry.drawing,walls)){
+      const {x,y}=G.toPlan(wall,o.along,0);
+      if(G.isConnection(o)){
+        const props={fill:o.kind==='drain'?'#006fa6':'#b45309',stroke:'#fff','stroke-width':12};
+        if(o.kind==='drain')put('circle',{cx:x,cy:y,r:78,...props});
+        else put('rect',{x:x-63,y:y-63,width:126,height:126,...props});
+      }else line({x,y},G.toPlan(wall,o.along+o.width,0),'#b67b45',32);
+    }
+    return svg;
+  }
+
   function mountPreview({panel,current,entry,room,walls,roomId,preview,group={}}){
       const {node}=FC.drawingEditorControls,G=FC.drawingGeometry;
       let model;
@@ -98,10 +130,16 @@
         const name=node('td');name.append(link);tr.append(name);
         for(const value of [s.lower,s.upper,s.drawerCount])tr.append(node('td',{},String(value)));
         const price=node('td',{},'…');tr.append(price);table.append(tr);
-        results.append(row.panel);rows.push({...row,tr,price,base});
+        results.append(row.panel);rows.push({...row,tr,price,base});return rows.at(-1);
       }
       if(multi){
         for(const [index,key] of ['economy','standard','comfort','premium'].entries()){
+          if(settings.byStandard){
+            const candidates=settings.byStandard[key];
+            if(candidates.length)add(candidates[settings.sameLayout?0:index%candidates.length],key);
+            else summary.append(node('p',{},FC.layoutOptions.profiles[key][0]+' · brak miejsca na wymagane sprzęty. Sprawdź wymiary i przyłącza.'));
+            continue;
+          }
           if(settings.sameLayout){
             add(entries[0],key);
             continue;
@@ -145,22 +183,6 @@
       async function priceAll(){
         for(const row of rows){await quote(row);if(!current())return;}
         if(budget){
-          // Try one intermediate fit before dropping automatic drawer banks.
-          // Keep the user's explicit appliances, drawer count, upper rows and equipment.
-          const cheapest=eligible().sort((a,b)=>a.total-b.total)[0];
-          if(cheapest&&settings.drawers==='auto'){
-            if(!affordable().length){
-              for(const drawers of cheapest.entry.summary.drawerCount>1?['one','none']:['none']){
-                add(cheapest.base,'economy',{...settings,drawers},drawers==='one'?'Oszczędna · 1 szufladowa':'Oszczędna · półki');
-                await quote(rows.at(-1));if(!current())return;
-                if(affordable().length)break;
-              }
-            }else if(multi&&!settings.chosen.includes('led')&&rows[2].total>budget){
-              const best=affordable().sort((a,b)=>b.total-a.total)[0];
-              add(best.base,'comfort',{...settings,drawers:best.entry.summary.drawerCount===1?'one':'two'},'Z LED');
-              await quote(rows.at(-1));if(!current())return;
-            }
-          }
           const best=affordable().sort((a,b)=>b.total-a.total)[0];
           if(best){
             best.tr.className='layout-fit';
@@ -169,6 +191,56 @@
             const lowest=Math.min(...eligible().map(r=>r.total));
             status.textContent=Number.isFinite(lowest)?'Najtańszy wyceniony wariant przekracza budżet o '+money(lowest-budget):'Żaden w pełni wyceniony wariant nie spełnia wszystkich wymagań.';
           }
+        }
+        const print=node('button',{type:'button',class:'btn'},'PDF dla klienta');
+        print.onclick=async()=>{
+          print.disabled=true;
+          try{await FC.kitchenComparisonPrint.open({rows,walls,roomId,room,preview,check});}
+          catch(error){if(current())status.textContent=error.message;}finally{print.disabled=false;}
+        };
+        summary.append(print);
+        const sources=eligible().filter(row=>settings.rules?.[row.entry.summary.standard]&&row.total>budget);
+        if(budget&&sources.length){
+          const fit=node('button',{type:'button',class:'btn btn-primary'},'Dopasuj do budżetu');
+          const start=node('select',{'aria-label':'Wariant do dopasowania'});
+          for(const [i,row] of sources.entries())start.append(node('option',{value:i},row.entry.summary.title+' · '+money(row.total)));
+          const report=node('p',{role:'status'});
+          summary.append(start,fit,report);
+          fit.onclick=async()=>{
+            const source=sources[start.selectedIndex],key=source.entry.summary.standard;
+            const cheap=settings.rules.economy;
+            const changes={lighting:{led:false,pantryLed:false},glass:{glass:false},servo:{servo:false},
+              corner:{nerka:false,magic_corner:false},cargo:{cargo:false},system:{drawers:cheap.drawers},
+              quantity:{banks:1},top:{top:cheap.top},front:{front:cheap.front,opening:cheap.opening},body:{body:cheap.body}};
+            let profile={...settings.rules[key]},price=source.total;
+            const savings=[];
+            fit.disabled=start.disabled=print.disabled=true;
+            try{
+              for(const stage of settings.rules.order){
+                check();if(price<=budget)break;
+                if(settings.locks.includes(stage)||stage==='quantity'&&(settings.drawers!=='auto'||!profile.banks))continue;
+                const change=changes[stage];
+                if(!change||Object.keys(change).some(k=>settings.chosen.includes(k))||Object.keys(change).every(k=>change[k]===profile[k]))continue;
+                const candidate={...profile,...change};
+                const entry=configure(roomId,room,source.base,{...settings,profile:candidate},key);
+                if(entry.summary.incomplete||entry.summary.missing.length)continue;
+                const label=FC.kitchenSettings.stages[stage];report.textContent='Sprawdzam · '+label;
+                let result;
+                try{result=await FC.wycenaCore.estimateLayout(roomId,fullRoom(room,entry),check);}
+                catch(error){check();continue;}
+                if(result.missing.length||!(result.total>0&&result.total<price))continue;
+                savings.push(label+' −'+money(price-result.total));price=result.total;profile=candidate;
+              }
+              check();
+              if(!savings.length){report.textContent='Brak potwierdzonych oszczędności przy wybranych blokadach.';return;}
+              const row=add(source.base,key,{...settings,profile},source.entry.summary.title+' · dopasowana');
+              await quote(row);check();
+              report.textContent=row.total?'Oszczędność '+money(source.total-row.total)+(row.total>budget?' · nadal ponad budżetem':' · w budżecie'):'Wymaga uzupełnienia cen.';
+              row.panel.append(node('p',{},savings.join(' · ')));
+              library.refresh();
+            }catch(error){if(current())report.textContent=error.message;}
+            finally{fit.disabled=start.disabled=print.disabled=false;}
+          };
         }
         results.dataset.ready='yes';
         library.ready(results);
@@ -180,5 +252,5 @@
     }
     return {clear,show};
   }
-  FC.layoutComparison={create,mountPreview};
+  FC.layoutComparison={preview,create,mountPreview};
 })(window);

@@ -390,6 +390,45 @@
   ];
 
 
+  const kitchenDate='2026-12-23';
+  for(const [key,manufacturer,name,supplierId,gross,source] of [
+    ["nerka","GTV","Nerka 450/900","krakow",693.99,"https://www.okuciakrakow.pl/pl/p/POLKA-NAROZNA-GTV-900-NERKA-Antracyt-LEWA-Magic/1277"],
+    ["magic_corner","Peka","Magic Corner Arena Classic 450/900","gral",1991.44,"https://phu-gral.eu/kosze-do-szafek-naroznych/peka/magic-corner-standard-arena-classic-silver-450-900-lewy?msg=79061ca755"],
+    ["rack","Rejs","Ociekarka jednopoziomowa 600","belmeb",98.73,"https://www.belmeb.pl/18210-ociekarkaosaczarka-jednopoziomowa-600-profil-pod-plecowke-metal-chrom.html"],
+    ["rack2","Rejs","Ociekarka dwupoziomowa 600","ntm",41.5,"https://ntmakcesoriameblowe.pl/pl/p/Ociekarka-REJS-Variant-1-60-biala-dwupoziomowa/3974"],
+    ["cutlery","Rejs","Wkład na sztućce PRO 600","belmeb",24.08,"https://www.belmeb.pl/16327-wklad-na-sztucce-pro-do-szuflady-600-530x490-bialy.html"],
+    ["sorter","Rejs","Segregator PRAKTIKO 600","stolmet",180.96,"https://stolmet.pl/pl/producer/REJS/41"],
+    ["seal","Kazi-Meb","Uszczelka cokołu 18 mm, 3 m","kazi",10.24,"https://kazi-meb.pl/produkt/uszczelka-cokolowa-18mm-transparentna-3m/"],
+    ["servo","Blum","SERVO-DRIVE uno do szuflady zlewowej","mf_akcesoria",604.19,"https://mf-akcesoria.pl/blum-akcesoria-i-elementy-szuflad/1644-blum-servo-drive-uno-do-szuflady-zlewozmywakowej.html"],
+    ["switch","Häfele","Włącznik kołyskowy Loox5","mexle",16.99,"https://mexle.pl/pl/p/Przelacznik-kolyskowy-Loox5-Czarny/1541"],
+    ["dimmer","GTV","Ściemniacz bezdotykowy do profilu COB","bimeb",19.88,"https://bimeb.pl/pl/products/wlacznik-bezdotykowy-gtv-sciemnialny-do-profili-led-z-konektorem-cob-i-przewodem-2m-2x0-20-12v-24v-max-3a-7725.html"],
+    ["mill","MDF","Frezowanie uchwytu J w lakierze","torun",36.9,"https://frontlakierowany.pl/"],
+    ["junior","Peka","Cargo Junior 300","tiboni",1106,"https://tiboni.pl/pl/c/Wyposazenie-szuflad-i-szafek-kuchennych/159/3/full"],
+    ["hpl","HPL Centrum","Obróbka HPL 12 mm za odcinek","hpl_centrum",1000,"Szacunek właściciela, zastąp wyceną dostawcy."],
+  ])ACCESSORY_SEEDS.push(seed({
+    id:'hw_realization_kitchen_'+key,manufacturer,name,supplierId,
+    quoteBase:'purchaseGross',catalogPriceGross:gross,purchasePriceGross:gross,
+    priceUpdatedAt:kitchenDate,priceStatus:'review',
+    supplierPrices:[{supplierId,catalogPriceGross:gross,enteredPriceType:'gross',priceDate:kitchenDate,priceStatus:'review',useForQuote:true}],
+    note:'Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. '+source,
+  }));
+
+  const glassDate='2026-12-22';
+  const frameEstimate='Porównanie dla 600 × 1200 mm, profil A-3/A18 zamiast F11, cennik z 2022 r. Cena zależy od obwodu i wypełnienia. https://www.stolmar-astin.pl/download/pdf/cenniki/Cennik%20ramki.pdf#page=3';
+  for(const [key,name,gross,basis] of [
+    ['mirror_4','Lustro srebrne 4 mm do naklejania',250,'Porównanie cen lustra na wymiar bez montażu. https://szybka.pl/cennik'],
+    ['shelf_6','Półka szklana bezbarwna 6 mm',250,'Stawka startowa jak za lustro 4 mm według ustalenia właściciela. Potwierdź koszt szlifu. Porównanie obróbki https://blog.glasstechnika.pl/cena-szkla-hartowanego-na-wymiar-koszty-i-wycena'],
+    ['f1_optiwhite','Gotowy front F1 czarny z szybą Optiwhite',400,'Szacunek właściciela za kompletny front. Przykład profilu https://topal.com.pl/pl/products/front-szklany-w-ramie-aluminiowej-f1-czarny-mat-konfigurator-na-wymiar-2079.html'],
+    ['f11_mirror','Gotowy front F11 z lustrem srebrnym',700,frameEstimate],
+    ['f11_lacobel','Gotowy front F11 z Lacobelem',760,frameEstimate],
+  ])ACCESSORY_SEEDS.push(seed({
+    id:'hw_simal_'+key,manufacturer:'Simal',name,hardwareUnit:'m²',supplierId:'simal',
+    quoteBase:'purchaseGross',catalogPriceGross:gross,purchasePriceGross:gross,markupPercent:50,
+    priceUpdatedAt:glassDate,priceStatus:'review',priceSource:'Simal',
+    supplierPrices:[{supplierId:'simal',catalogPriceGross:gross,enteredPriceType:'gross',priceDate:glassDate,priceStatus:'review',useForQuote:true}],
+    note:'Orientacyjny zakup brutto za m². Do potwierdzenia w Simalu. '+basis,
+  }));
+
   ACCESSORY_SEEDS.push(
     seed({id:'hw_seed_gtv_hexa_96_black',manufacturer:'GTV',symbol:'UA-HEXA-96-20M',name:'Uchwyt HEXA 150 mm czarny mat',series:'HEXA',catalogPriceGross:5.71,purchasePriceGross:5.71,priceSource:'Bivert',priceUpdatedAt:'2026-11-23',note:'Domyślny HEXA: C=96 mm, L=150 mm, czarny mat. Źródło: https://bivert.pl/gtv-ua-hexa-96-20m-uchwyt-meblowy-hexa-c-96mm-l,3,2528,148506'}),
     seed({id:'hw_seed_blum_tipon_long_956a1004',manufacturer:'Blum',symbol:'956A1004 TIP-ON V1R736',name:'TIP-ON długi Blum 956A1004 szary',series:'TIP-ON',catalogPriceGross:17.9,purchasePriceGross:17.9,priceSource:'Bivert',priceUpdatedAt:'2026-11-23',note:'Do drzwi, wpuszczany, z magnesem. Nie zastępuje TIP-ON BLUMOTION do szuflad. Źródło: https://bivert.pl/blum-tip-on-odpychacz-dlugi-szary-956a1004,3,2503,13043'})

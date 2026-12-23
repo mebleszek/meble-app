@@ -324,7 +324,11 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
  // application transaction becomes idle. Wait for that boundary, invoke the
  // real navigation exactly once and require its actual list to contain the ID.
  async function openConfirmedInvestorList(d,id){
-  await until(async()=>await d.page.evaluate(()=>!window.FC.applicationStartup.inspect().transactionPending));
+  // A received revision remains busy until its incoming queue has drained as well.
+  await until(async()=>await d.page.evaluate(()=>{
+   const {transactionPending,incomingPending}=window.FC.applicationStartup.inspect();
+   return !transactionPending&&!incomingPending;
+  }));
   const observed=await d.page.evaluate(async id=>{
    const navigation=await window.FC.actions.dispatch('open-investors-list');
    const root=document.getElementById('investorsListRoot');
