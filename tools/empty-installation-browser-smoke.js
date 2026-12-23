@@ -19,7 +19,7 @@ async function main(){
     const endpoint=browser.endpoint;
     const targets=await(await fetch('http://127.0.0.1:'+new URL(endpoint).port+'/json/list')).json();
     async function client(url){
-      const pending=new Map(),fulfilling=new Set(),requests=new Set();let nextId=0,lastActivity=Date.now();
+      const pending=new Map(),fulfilling=new Set(),requests=new Map();let nextId=0,lastActivity=Date.now();
       const ws=new WebSocket(url);await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
       const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++nextId,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout: '+method));},120000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});
       const respond=(method,params)=>{
@@ -28,7 +28,7 @@ async function main(){
       };
       ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.id){const p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}}
       else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
-      else if(m.method==='Network.requestWillBeSent'){requests.add(m.params.requestId);lastActivity=Date.now();}
+      else if(m.method==='Network.requestWillBeSent'){requests.set(m.params.requestId,[m.params.type,new URL(m.params.request.url).pathname.split('/').pop().slice(0,100)]);lastActivity=Date.now();}
       else if(m.method==='Network.loadingFinished'||m.method==='Network.loadingFailed'){requests.delete(m.params.requestId);lastActivity=Date.now();}
       else if(m.method==='Fetch.requestPaused'){
         lastActivity=Date.now();
@@ -53,7 +53,7 @@ async function main(){
       // request completion; never discard Invalid InterceptionId or app errors.
       const settle=async()=>{const deadline=Date.now()+10000;
         while(fulfilling.size||requests.size||Date.now()-lastActivity<250){
-          if(Date.now()>=deadline)throw Error('Requests did not settle before navigation/assertions');
+          if(Date.now()>=deadline)throw Error('Requests did not settle before navigation/assertions '+JSON.stringify({fulfilling:fulfilling.size,pending:requests.size,requests:Array.from(requests.values()).slice(-8),idleMs:Date.now()-lastActivity}));
           await new Promise(resolve=>setTimeout(resolve,25));
         }
       };

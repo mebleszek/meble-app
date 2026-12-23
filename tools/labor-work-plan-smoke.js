@@ -555,6 +555,17 @@ test('the LED panel decor reaches physical stock, PCV and purchasing',()=>{
  assert.deepEqual([part.materialId,part.w,part.h],[sheet.id,1100,300]);
  assert.equal(part.drawingEdges.w2,true);
  assert.equal(f.drawingCutParts.edgeMeters([part]),1.1);
+ r.project.kuchnia=room;
+ f.projectPcvOverrides={withCalculationRead:read=>read()};
+ r.load('js/app/project/project-pcv-resolver.js');
+ for(const rotated of [false,true]){
+  const placement={key:f.drawingCutParts.signature(part),rotated,edgeW1:false,edgeW2:!rotated,edgeH1:false,edgeH2:rotated};
+  const attach=()=>f.projectPcvResolver.attachPlanProvenance({sheets:[{placements:[placement]}]},[part],{complete:true});
+  assert.deepEqual(clone(attach().sheets[0].placements[0].drawingSource),clone(part.drawingSource));
+  placement.edgeW2=rotated;placement.edgeH2=!rotated;
+  assert.throws(attach,{code:'PROJECT_PCV_PLACEMENT_EDGES_MISMATCH'});
+ }
+ assert.equal(f.drawingCutParts.edgeMeters([part]),1.1);
  delete room.preferences.surfaceMaterials.led;
  assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
 });
