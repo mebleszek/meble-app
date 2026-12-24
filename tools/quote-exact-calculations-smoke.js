@@ -215,7 +215,7 @@ if(selected(82)){
   const zero=r.FC.quoteCalculationRegister.buildRegister({accessories:[{qty:1,unitPrice:100,total:100}]},{discountPercent:100});
   r.FC.wycenaSummaryDetailsModal.open({calculationRegister:zero,commercial:{discountPercent:100}},'total');
   const displayed=walk(ids.get('quoteSummaryDetailsBody'));
-  assert.ok(displayed.some(node=>has(node,'rozrys-material-accordion__title-line2')&&node.textContent==='9 poz. • 0.00 PLN'),'A zero grand total must not fall back to subtotal');
+  assert.ok(displayed.some(node=>has(node,'rozrys-material-accordion__title-line2')&&node.textContent==='8 poz. • 0.00 PLN'),'Seven cost groups plus discount must show the saved zero grand total');
   assert.equal(JSON.stringify(snapshot),before,'Rendering never rewrites frozen data');console.log('PASS actual DOM equations, zero grand total and immutable snapshot');checks++;
 }
 assert.equal(caseIndex,60,'Exact minute matrix inventory changed');

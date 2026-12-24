@@ -113,7 +113,7 @@ Przy zmianie schematu danych lub sposobu zapisu:
 
 ## 9. Raport po zadaniu
 
-Raport: zmiany/pliki, obszary nietknięte, kontrole/wykonawca/SHA/linki, aktualne HEAD/BASE i stan PR, braki, ryzyka, następny ruch; osobno implementacja/CI/wydanie/LIVE, bez obcego PASS (§10). [Szczegóły raportu](docs/agents/TESTING.md) i [szablon przekazania](docs/agents/RELEASE.md).
+Właścicielowi podaj krótko, co zmieniono, czy wersja działa publicznie i co wymaga sprawdzenia lub decyzji. Przy blokadzie podaj przyczynę i następny krok. Dowody i czasy zachowaj w dokumentacji lub pod linkiem do CI. [Szczegóły raportu](docs/agents/TESTING.md) i [szablon przekazania](docs/agents/RELEASE.md) służą do przekazania technicznego (§20).
 
 ## 10. Definition of Done i statusy
 
@@ -194,14 +194,14 @@ Cel: potwierdzona zmiana telefonu dostępna na komputerze i powrót bez ręczneg
 
 Minima: wyłącznie właściciel, zachowane cenniki/zamienniki, bez nadpisywania offline, bezstratna zmiana autorytetu, brak ujawnienia. Priorytet nie zezwala na produkcyjne READ/WRITE, Rules/IAM/billing/migrację/PR/CI/wydanie. Jeden spójny testowalny pakiet, krótki raport; bez wymagania wiedzy admina/ręcznych komend właściciela.
 
-## 18. Oszczędna praca i ciągłość — 02 i 09.11.2026
+## 18. Oszczędny tryb pracy i ciągłość — 24.12.2026
 
 1. Wznów faktyczny stan: AGENTS, aktywne CURRENT_STATE 1–5, main/HEAD/BASE i właściwe PR/CI/Pages. GitHub rozstrzyga starą migawkę MD. Bez ponownego czytania archiwum i rekonstruowania znanych ustaleń.
-2. Czytaj tylko potrzebne fragmenty kodu/dokumentów, po wyszukaniu zakresu. Nie powtarzaj audytu ChatGPT ani zakończonej analizy bez konkretnej sprzeczności/ryzyka. Ponowny odczyt tylko po zmianie lub konkretnej potrzebie, np. świeże SHA przekazania.
-3. Logi filtruj od pierwszego błędu, etapu/SHA i istotnych dowodów; pełne tylko dla niewyjaśnionej przyczyny. Bez drukowania całych dokumentów/raportów.
+2. Czytaj tylko fragmenty potrzebne do zadania. Wracaj do nich po zmianie pliku, zakresu lub wykryciu sprzeczności. Weryfikuj aktualny stan Git bez powtarzania audytu.
+3. Postęp wydania monitoruj automatycznie, grupując odczyty i ograniczając je do statusu oraz wymaganych dowodów. Szczegółowe logi pobieraj po błędzie, zaczynając od pierwszej przyczyny.
 4. Jeden wykonawca jednego spójnego pakietu. Drugi uzgodniony Codex dostaje krótki zakres/decyzje, diff i konkretną lukę, bez pełnej historii i ponawiania zadania; bez rozszerzenia roli/zgody.
 5. Nowy wątek: zadanie, decyzje/zgody, gałąź, pełne HEAD/BASE, statusy, rzeczywiste wyniki/linki, blokery i jeden następny ruch. Szczegóły przez odnośniki, szablon w §20.
-6. Codex: kontrole celowane; pełne CI: Actions. Raport oceniaj niezależnie i zlecaj następną konkretną dozwoloną czynność, nie kolejny plan/audyt. Brak dostępu ≠ FAIL ani wykonany Preflight.
+6. Lokalnie sprawdzaj tylko zachowania zagrożone zmianą (§3). Dla samej dokumentacji wystarcza kontrola diffu. Korzystaj z obowiązkowego CI dla właściwego SHA. Chrome na Windows uruchamiaj na prośbę właściciela lub gdy wymagane jest potwierdzenie na urządzeniu. Wykorzystuj już otwartą kartę, jeśli to bezpieczne.
 7. Nie ponawiaj zgody na ten sam zakres/odczyt. Rozróżniaj plan, odczyt, implementację, wydanie HEAD/BASE i LIVE WRITE. Brak dostępu = `BLOCKED` i jedno praktyczne odblokowanie, bez obchodzenia zabezpieczeń.
 
 **Jakość i oszczędność:** Codex weryfikuje model danych, wcześniejsze decyzje i zależności. Nie ponawia analiz ani zaliczonych testów bez nowej przyczyny. Poprawność i bezpieczeństwo mają pierwszeństwo; dodatkowe zmiany wymagają zgody (§1–2).
@@ -216,6 +216,6 @@ Nowy zakres: dowód, wpływ, propozycja Codexa i zatwierdzenie właściciela. Pr
 
 Po implementacji/kontrolach celowanych/dzienniku i raporcie: commit/push gałęzi, potwierdzenie CLEAN i świeżych zdalnych 40-znakowych HEAD/BASE main. Dla dokumentacji wystarcza kontrola diffu, bez testów aplikacji bez nowej przyczyny.
 
-Obowiązkowy [szablon](docs/agents/RELEASE.md): repo/gałąź, HEAD/BASE, statusy, zmiany, faktyczne testy, ograniczenia, CLEAN/push. `CODE_READY / CI_PENDING / RELEASE_BLOCKED` opisują stan przed wydaniem. Przy zmianie SHA aktualizuj dowody i stosuj §12.
+[Szablon techniczny](docs/agents/RELEASE.md) stosuj przy przekazaniu pracy innemu wykonawcy. W odpowiedzi właścicielowi stosuj §9. Przy zmianie SHA aktualizuj dowody i stosuj §12.
 
 Codex przygotowuje kompletny, sprawdzony pakiet. GPT obsługuje wyłącznie wydanie po osobnej zgodzie na dokładne SHA. Bez wymaganej konsultacji lub audytu GPT i bez samodzielnego uruchamiania Actions/merge/Firebase LIVE.

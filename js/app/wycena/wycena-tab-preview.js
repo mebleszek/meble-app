@@ -160,14 +160,7 @@
     const totalsCard = h('div', { class:'card quote-totals', style:'margin-top:12px;padding:14px;' });
     totalsCard.appendChild(h('h4', { text:'Podsumowanie', style:'margin:0 0 8px' }));
     [
-      ['Materiały', totals.materials, 'materials'],
-      ['Akcesoria', totals.accessories, 'accessories'],
-      ['Projekt i przygotowanie', totals.project, 'project'],
-      ['Robocizna szafek', totals.labor, 'labor'],
-      ['Wnoszenie mebli', totals.carrying, 'carrying'],
-      ['Usługi dodatkowe', totals.quoteRates, 'quoteRates'],
-      ['Transport', totals.transport, 'transport'],
-      ['Montaż AGD', totals.services, 'services'],
+      ...FC.quoteCalculationRegister.costSections(FC.quoteCalculationRegister.getRegister(snapshot),totals),
       ['Suma przed rabatem', totals.subtotal, 'total'],
       ['Rabat', totals.discount, 'discount'],
       ['Razem', totals.grand, 'total'],

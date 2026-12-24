@@ -236,7 +236,8 @@ function runRegisterSnapshotTruth(){
   assert(coreSrc.includes('FC.quoteCalculationRegister.buildRegister'), 'collectQuoteData musi budować calculationRegister');
   assert(coreSrc.includes('(calculationRegister && calculationRegister.totals)'), 'collectQuoteData musi przekazywać sumy z rejestru do totals');
   const detailsSrc = fs.readFileSync(path.join(root, 'js/app/wycena/wycena-summary-details-modal.js'), 'utf8');
-  assert(detailsSrc.includes('snap.calculationRegister && snap.calculationRegister.lines'), 'audyt ma preferować calculationRegister ze snapshotu');
+  assert(detailsSrc.includes('FC.quoteCalculationRegister.getRegister(snap)') && FC.quoteCalculationRegister.getRegister(snapshot)===snapshot.calculationRegister,
+    'audyt ma preferować calculationRegister ze snapshotu');
 }
 
 function runSupplierPriceQuoteFlag(){

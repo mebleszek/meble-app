@@ -127,7 +127,7 @@
           const html = FC.quotePdf.buildPrintHtml(selected);
           H.assert(selected && selected.commercial && selected.commercial.preliminary === false, 'Konwersja nie zostawiła finalnej zapisanej oferty do PDF', selected);
           H.assert(/Wycena końcowa/.test(String(html || '')) && /Kuchnia góra/.test(String(html || '')), 'PDF po konwersji nie pokazuje końcowego typu oferty albo pomieszczeń', html);
-          H.assert(/Biały mat/.test(String(html || '')) && /Zawias Blum/.test(String(html || '')) && /Montaż zabudowy/.test(String(html || '')) && /Piekarnik do zabudowy/.test(String(html || '')), 'PDF po konwersji zgubił handlowe sekcje materiałów / akcesoriów / usług / AGD', html);
+          H.assert(/Biały mat/.test(html) && /Montaż AGD wskazanego w ofercie/.test(html) && !/Zawias Blum|Piekarnik do zabudowy/.test(html), 'PDF po konwersji nie zachował handlowego zakresu materiałów i montażu AGD', html);
           H.assert(!/Elementy w ofercie/.test(String(html || '')) && !/720 × 560 mm/.test(String(html || '')), 'PDF po konwersji wrócił do technicznej listy formatek', html);
         } finally {
           FC.quoteSnapshotStore.writeAll(prev);

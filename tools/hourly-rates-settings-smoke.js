@@ -14,7 +14,7 @@ assert(domainSrc.includes('Cennik robocizny i usług'), 'Brak nowej nazwy cennik
 assert(index.includes('js/app/settings/hourly-rates-store.js'), 'Brak ładowania store stawek godzinowych.');
 assert(index.includes('js/app/ui/data-settings-hourly-rates-view.js'), 'Brak ładowania widoku stawek godzinowych w trybiku.');
 assert(!read('js/app/catalog/catalog-domain.js').includes("'Stawki godzinowe','Korpusy'"), 'Kategoria Stawki godzinowe nie powinna być kategorią cennika usług.');
-assert(read('js/app/wycena/wycena-tab-preview.js').includes("['Usługi dodatkowe', totals.quoteRates, 'quoteRates']"), 'Podsumowanie WYCENY powinno mówić Usługi dodatkowe.');
+assert(read('js/app/wycena/wycena-tab-preview.js').includes('FC.quoteCalculationRegister.costSections('), 'Podsumowanie WYCENY korzysta ze wspólnego podziału kosztów.');
 assert(read('js/app/material/price-modal-item-form.js').includes('function isHourlyRateMode(){ return false; }'), 'Dodawanie stawki godzinowej nie powinno być już trybem formularza cennika.');
 
 const saved = [];
@@ -23,6 +23,9 @@ ctx.window.FC = {
   utils:{ clone:(v)=> JSON.parse(JSON.stringify(v)), uid:()=> 'uid_test' },
   storage:{ getJSON:()=> [], setJSON:()=>{} },
 };
+load('js/app/quote/quote-calculation-register.js',ctx);
+assert(ctx.window.FC.quoteCalculationRegister.costSections().some(([label,,key])=>key==='quoteRates' && label==='Usługi dodatkowe'),
+  'Podsumowanie WYCENY powinno mówić Usługi dodatkowe.');
 load('js/app/pricing/labor-catalog-definitions.js', ctx);
 load('js/app/pricing/labor-catalog.js', ctx);
 const quoteRows = ctx.window.FC.laborCatalog.DEFAULT_HOURLY_RATES.concat([

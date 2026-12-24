@@ -1,5 +1,16 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 24.12.2026 — logistyka i dokumenty WYCENY, PR #194
+
+- **USTALONE** — jeden dział „Logistyka” pokazuje przebieg, czas dojazdu, załadunek z rozładunkiem i wnoszenie. Projekt i przygotowanie są osobno. PDF dla klienta zawiera zakres, materiały, usługi i cenę. Szczegóły operacyjne są dostępne w „Kosztorysie roboczym”.
+- **WDROŻONE** — podsumowanie i plik roboczy korzystają z jednego podziału zapisanych kosztów. Pokazują liczbę kursów i przeliczenie z zapisanej oferty. Przerwy warsztatowe i montażowe są podpisane osobno. Kalkulator, cenniki i zapisane ceny zachowują dotychczasowe reguły. PDF przypisuje dekory blatu i wykończeń z formatek tego samego rozkroju, który posłużył do wyceny. Jeżeli starsza oferta zawiera montaż blatu bez potwierdzonego dekoru, wydruk sygnalizuje brak danych.
+
+Połączenie z main 9944fd6d i zasadami oszczędnej pracy ff8c850b. W opisie trasy uwzględniono wybrany pojazd i zapisane koszty zakupu. Przed zmianą w Chrome na Windowsie wycena wstępna kuchni Martiki wyniosła 33 296,83 zł. Odbiór po publikacji wymaga sprawdzenia tej samej wersji oferty.
+
+## 24.12.2026 — oszczędny tryb pracy
+
+Po wydaniu [#246](https://github.com/mebleszek/meble-app/pull/246) właściciel zatwierdził zmianę zasad w AGENTS.md (§9, §18, §20) i powiązanych instrukcjach. Krótkie odpowiedzi, celowane kontrole, oszczędne monitorowanie CI i Chrome według potrzeb. Szczegółowe pomiary wydania pozostają w dokumentacji. Zakres wyłącznie dokumentacyjny.
+
 ## 24.12.2026 — gotowa aktualizacja przy błędzie katalogu
 
 [#245](https://github.com/mebleszek/meble-app/pull/245) wydano na main `3a5c69fe4d0030bc6216b7c332942a6ef7605fb3`. [CI i Pages](https://github.com/mebleszek/meble-app/actions/runs/51547578699) zakończone sukcesem. Od startu CI do weryfikacji plików 08:39:52–08:50:23 UTC, w tym 12 s safety, kolejka części testów do ok. 5 min, ostatni signed-quote 08:45:03–08:48:26, podsumowania do 08:48:53, scalenie 4 s, Pages 62 s i kontrola 12 s.

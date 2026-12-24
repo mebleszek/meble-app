@@ -248,32 +248,45 @@
         }
       }),
 
-    H.makeTest('Wycena', 'PDF wyceny buduje handlową ofertę bez technicznej listy formatek', 'Pilnuje, czy PDF dla klienta pokazuje tylko handlowe sekcje: materiały, akcesoria, usługi, AGD i cenę końcową, bez technicznej listy elementów / formatek.', ()=>{
+    H.makeTest('Wycena', 'PDF klienta i kosztorys roboczy używają tej samej wersji', 'Sprawdza zakres, dekory wykończeń i kwotę oraz dostępność szczegółów technicznych w kosztorysie roboczym.', ()=>{
         H.assert(FC.quotePdf && typeof FC.quotePdf.buildPrintHtml === 'function', 'Brak FC.quotePdf.buildPrintHtml');
-        const html = FC.quotePdf.buildPrintHtml({
+        const snapshot = {
           investor:{ id:'inv_pdf', name:'Jan Test' },
           project:{ id:'proj_pdf', investorId:'inv_pdf', title:'Kuchnia testowa', status:'wycena ostateczna' },
           scope:{ roomLabels:['Kuchnia dół'], materialScopeMode:'corpus', materialScope:{ includeFronts:false, includeCorpus:true } },
           lines:{
-            elements:[{ name:'Bok', qty:2, width:720, height:560, materialLabel:'Egger W1100 ST9 Biały Alpejski' }],
-            materials:[{ name:'Egger W1100 ST9 Biały Alpejski', qty:2, unit:'ark.', unitPrice:35, total:70 }],
-            accessories:[{ name:'Zawias Blum', qty:4, unitPrice:18, total:72 }],
+            elements:[{ name:'Bok', qty:2, width:720, height:560, materialLabel:'Egger W1100 ST9 Biały Alpejski' },
+              { name:'Blat • Ściana A', qty:1, materialLabel:'Dąb Artisan' },
+              { name:'Blenda boczna • Ściana A', qty:1, materialLabel:'Egger W1100 ST9 Biały Alpejski' },
+              { name:'Cokół • Ściana A', qty:1, materialLabel:'Egger W1100 ST9 Biały Alpejski' },
+              { name:'Bok zakańczający • Ściana A', qty:1, materialLabel:'Egger W1100 ST9 Biały Alpejski' }],
+            materials:[{ name:'Egger W1100 ST9 Biały Alpejski', qty:2, unit:'ark.', unitPrice:35, total:70 },
+              { name:'Dąb Artisan', qty:1, unit:'szt.', unitPrice:533, total:533 }],
+            accessories:[{ name:'Zawias Blum 71B3550', qty:4, unitPrice:18, total:72 }],
             agdServices:[{ name:'Piekarnik do zabudowy', qty:1, unitPrice:120, total:120 }],
-            quoteRates:[{ name:'Montaż zabudowy', qty:1, unit:'x', unitPrice:400, total:400, category:'Montaż' }],
+            quoteRates:[{ name:'Montaż zabudowy', qty:1, unit:'x', unitPrice:400, total:400, category:'Montaż' },
+              { name:'Przerwa', qty:1, total:0, hours:0.5, sourceId:'labor_daily_break', billingScope:'day', workStage:'workshop' },
+              { name:'Montaż gotowego blatu', qty:1, total:0, sourceId:'realization_countertop' }],
           },
           commercial:{ versionName:'Wersja PDF A', discountPercent:10, offerValidity:'14 dni', leadTime:'4 tygodnie', deliveryTerms:'Montaż w cenie', customerNote:'Oferta testowa' },
-          totals:{ materials:70, accessories:72, services:120, quoteRates:400, subtotal:662, discount:66.2, grand:595.8 },
+          totals:{ materials:603, accessories:72, services:120, quoteRates:400, subtotal:1195, discount:119.5, grand:1075.5 },
           generatedAt:1712700000000,
-        });
+        };
+        const before=JSON.stringify(snapshot);
+        const html = FC.quotePdf.buildPrintHtml(snapshot);
+        const internal=FC.quotePdf.buildInternalPrintHtml(snapshot);
         H.assert(/Oferta dla klienta/.test(String(html || '')), 'PDF wyceny nie zawiera nagłówka dokumentu handlowego', html);
         H.assert(/Montaż zabudowy/.test(String(html || '')), 'PDF wyceny nie zawiera pozycji robocizny', html);
         H.assert(/Warunki oferty/.test(String(html || '')) && /14 dni/.test(String(html || '')) && /4 tygodnie/.test(String(html || '')), 'PDF wyceny nie zawiera pól handlowych', html);
         H.assert(/Wersja PDF A/.test(String(html || '')) && /Same korpusy/.test(String(html || '')), 'PDF wyceny nie zawiera nazwy wersji albo zakresu elementów', html);
-        H.assert(/595\.80 PLN/.test(String(html || '')), 'PDF wyceny nie zawiera końcowej sumy po rabacie', html);
+        H.assert(/1.?075,50\s*zł/.test(html) && /1.?075,50\s*zł/.test(internal), 'Dokumenty nie zachowały końcowej sumy po rabacie');
         H.assert(/Materiały \/ kolory/.test(String(html || '')) && /Egger W1100 ST9 Biały Alpejski/.test(String(html || '')), 'PDF wyceny nie zawiera listy materiałów / kolorów', html);
-        H.assert(/Zawias Blum/.test(String(html || '')) && /4 szt\./.test(String(html || '')), 'PDF wyceny nie zawiera akcesoriów z ilościami', html);
-        H.assert(/Piekarnik do zabudowy/.test(String(html || '')), 'PDF wyceny nie zawiera listy montowanych sprzętów AGD', html);
-        H.assert(!/Elementy w ofercie/.test(String(html || '')) && !/720 × 560 mm/.test(String(html || '')) && !/Bok/.test(String(html || '')), 'PDF wyceny nadal pokazuje techniczną listę formatek / elementów', html);
+        H.assert(/Blat — Dąb Artisan/.test(html) && /Blenda boczna — Egger/.test(html) && /Cokół — Egger/.test(html) && /Bok zakańczający — Egger/.test(html), 'Brak zastosowania materiałów wykończeń', html);
+        H.assert(/Montaż AGD wskazanego w ofercie/.test(html) && !/71B3550|Przerwa|720 × 560 mm|Ściana A/.test(html), 'Dokument klienta ujawnia szczegóły robocze lub pomija AGD', html);
+        H.assert(/71B3550/.test(internal) && /Przerwa — warsztat/.test(internal) && /30 min/.test(internal), 'Brak pozycji roboczych, etapu lub czasu', internal);
+        const historical={...snapshot,lines:{...snapshot.lines,elements:[],materials:snapshot.lines.materials.slice(0,1)}};
+        H.assert(/Blat — Dekor do potwierdzenia/.test(FC.quotePdf.buildPrintHtml(historical)), 'Starsza oferta wymaga jawnego potwierdzenia dekoru');
+        H.assert(JSON.stringify(snapshot)===before,'Wydruki zmieniły zapisaną ofertę');
       })
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

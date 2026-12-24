@@ -171,7 +171,7 @@
       unitPrice,
       total,
       hours:0,
-      note:'Automatycznie z Inwestora: ' + (ctx.displayValue || (qty + ' km'))+(vehicle?' · '+vehicle.name:''),
+      note:'Trasa na jeden kurs: ' + (ctx.billableBreakdown?.label || ctx.displayValue || (qty + ' km'))+(vehicle?' · '+vehicle.name:''),
       ...(vehicle?{purchaseGrossTotal:vehicle.gross*ctx.oneWayKm*2,purchaseEconomicTotal:vehicle.expense*ctx.oneWayKm*2}:{}),
       calculation:calcText,
       pricingMode:String(def.pricingMode || ''),
