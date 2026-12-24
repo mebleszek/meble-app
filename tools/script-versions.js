@@ -218,7 +218,7 @@ const authVersions=Object.freeze({
   "js/app/cloud/application-sync-actions.js":"20261118_room_quote_v1",
   "js/app/cloud/auth-access-gate.js": "20261113_incremental_access_v3",
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
-  "js/app/cloud/offline-shell.js": "20261205_startup_workspace_v1",
+  "js/app/cloud/offline-shell.js": "20261224_catalog_start_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
   "js/app/cloud/application-bootstrap.js":"20261209_studio_m01_v1",
   "js/main-login.js":"20261210_design_tools_v1"

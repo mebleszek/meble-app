@@ -662,12 +662,18 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    assert.ok(copied.protected.some(row=>row.key.startsWith('recovery-')&&JSON.parse(row.json).operations.some(op=>op.key===unsent.key)));
    assert.equal(copied.outbox.filter(row=>row.key.startsWith('room-copy-')).length,1);
    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',pid))).data(),confirmedHead,'Recovery must not publish the copy into the original scope');
-   assert.equal((await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',recoveredId))).data().generation,1);
+   const recoveredHead=(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',recoveredId))).data();
+   assert.equal(recoveredHead.generation,1);
+   assert.ok(recoveredHead.currentRevisionId);
    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',wardrobeId))).data(),wardrobeHead,'Kitchen recovery must not overwrite the concurrently saved wardrobe');
    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'globalData','current'))).data(),globalBefore);
    t.diagnostic('Real PIN refusal/takeover, offline durable save, SIGKILL, room copy with new IDs and one verified publication');
    await showList(phone.page);
    await until(async()=>(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomEditors',pid))).data().active===false);
+   // The phone's publication and editor release can precede the peer's
+   // incoming refresh, which rebuilds the investor view and closes its picker.
+   await until(async()=>(await image(computer)).replicas.find(row=>row.key===recoveredId)?.base?.currentRevisionId===recoveredHead.currentRevisionId);
+   await waitForApplicationIdle(computer.page);
    await openRoom(computer,roomId);
    await computer.page.locator('.panel-box').filter({hasText:'Odzyskaj projekt'}).waitFor();
    assert.equal(await computer.page.getByLabel('PIN przejęcia').count(),0);
