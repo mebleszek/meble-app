@@ -18,6 +18,12 @@
     { value:'numberRange', label:'Liczba / zakres od-do' },
   ];
   const DEFAULT_DEFINITIONS = [
+    {category:'Drobnica',key:'cleaner_ml_per_sheet',label:'Zużycie czyścika na płytę 2800 × 2070',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:10,active:true},
+    {category:'Drobnica',key:'cleaner_capacity_ml',label:'Pojemność butelki czyścika',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:20,active:true},
+    ...[['film_width_cm','Szerokość folii','cm'],['film_microns','Grubość folii','µm'],['film_gross_kg','Masa rolki z gilzą','kg'],
+      ['film_core_kg','Masa gilzy','kg'],['film_overlap_cm','Zakładka folii','cm'],['film_extra_turns','Dodatkowe owinięcia','szt.']]
+      .map(([key,label,unit],index)=>({category:'Drobnica',key,label,unit,fieldType:'numberRange',typePart:false,compareMode:'ignore',order:30+index,active:true})),
+    {category:'Drobnica',key:'uwagi_techniczne',label:'Uwagi techniczne',fieldType:'text',typePart:false,compareMode:'ignore',order:999,active:true},
     { category:'Zawiasy', key:'rola_kompletu', label:'Rola w komplecie zawiasowym', fieldType:'text', unit:'', options:['komplet zawiasowy','zawias'], keyFeature:true, typePart:false, compareMode:'equal', order:5, active:true },
     { category:'Zawiasy', key:'system_kompatybilnosci', label:'System kompatybilności', fieldType:'text', unit:'', options:['CLIP top','MODUL','GTV clip-on','GTV euro','uniwersalny euro'], keyFeature:true, typePart:false, compareMode:'equal', order:8, active:true },
     { category:'Zawiasy', key:'nalozenie', label:'Nałożenie', fieldType:'text', unit:'', options:['nakładany','półnakładany / bliźniaczy','wpuszczany','równoległy wpuszczany','lodówkowy nakładany'], keyFeature:true, typePart:true, compareMode:'equal', order:10, active:true },
@@ -333,21 +339,19 @@
   function normalizeDefinitions(list, categories){
     const rows = (Array.isArray(list) && list.length ? list : []).concat(DEFAULT_DEFINITIONS);
     const seen = new Set();
-    const out = [];
-    rows.forEach((row, index)=>{
-      const item = normalizeDefinition(row, index);
-      if(!item.category || !item.key) return;
+    const out = rows.map(normalizeDefinition).filter(item=>{
       const key = uniqueKey(item.category, item.key);
-      if(seen.has(key)) return;
+      if(!item.category||!item.key||seen.has(key))return false;
       seen.add(key);
-      out.push(item);
+      return true;
     });
     (Array.isArray(categories) ? categories : []).map(text).filter(Boolean).forEach((cat)=>{
       if(!out.some((row)=> text(row.category) === cat)){
         out.push(normalizeDefinition({ category:cat, key:'uwagi_techniczne', label:'Uwagi techniczne', fieldType:'text', keyFeature:false, typePart:false, compareMode:'ignore', order:999, active:true }, out.length));
       }
     });
-    return out.sort((a, b)=> text(a.category).localeCompare(text(b.category), 'pl') || (Number(a.order) || 0) - (Number(b.order) || 0) || text(a.label).localeCompare(text(b.label), 'pl'));
+    const added=row=>row.category==='Drobnica'&&/^(cleaner_(ml_per_sheet|capacity_ml)|film_(width_cm|microns|gross_kg|core_kg|overlap_cm|extra_turns))$/.test(row.key)?1:0;
+    return out.sort((a, b)=> added(a)-added(b)||text(a.category).localeCompare(text(b.category), 'pl') || (Number(a.order) || 0) - (Number(b.order) || 0) || text(a.label).localeCompare(text(b.label), 'pl'));
   }
   function fieldsForCategory(definitions, category){
     const cat = text(category);

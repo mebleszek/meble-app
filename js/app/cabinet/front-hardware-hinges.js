@@ -159,7 +159,8 @@ function getDoorFrontPanelsForHinges(room, cab){
   // piekarnikowa: tylko front nad piekarnikiem
   if(type === 'stojąca' && sub === 'piekarnikowa'){
     const ovenH = Number(cab.details?.ovenHeight) || 60;
-    const doorH = Math.max(0, frontHeight() - ovenH);
+    const filler=Number(cab.details?.hplOvenFillerMm)===35?3.5:0;
+    const doorH = Math.max(0, frontHeight() - ovenH - filler);
     if(doorH <= 0) return out;
     const fc = Math.max(1, Number(cab.details?.doorCount || cab.frontCount || 1));
     const wEach = fc ? (effectiveW / fc) : 0;

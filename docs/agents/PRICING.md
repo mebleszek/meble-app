@@ -1,5 +1,30 @@
 # Kontrakt reguł WYCENY
 
+## Projektant kuchni · 23.12.2026
+
+Wycena przez estimateLayout i istniejące kalkulatory. Zmiana profilu zmienia konkretne elementy. Dopasowanie budżetu przyjmuje wyłącznie przeliczone obniżki, zachowuje blokady i wejściowy wariant. Pozycje startowe ze statusem review są szacunkami. Simal ma 50% narzutu, gotowa ramka z wypełnieniem zastępuje formatkę frontu, półki szklane zastępują półki płytowe. HPL ma osobny koszt materiału i obróbkę 1000 zł brutto z narzutem 20% za odcinek. Każdy zawieszany korpus z luzem 0–29 mm otrzymuje 15 minut utrudnionego montażu. Pomiar od korpusu niezależnie od wydłużenia frontu. Decyduje geometria obecnej wyceny. Bez przeliczania zapisanych ofert.
+
+
+### Szkło i odbiory od dostawców • 22.12.2026
+
+W całej wycenie licz jeden automatyczny kurs na identyfikator aktywnego dostawcy. Przy wspólnym odbiorze płyt i akcesoriów stosuj wyższą z dwóch ustawionych stawek. Przy remisie pokaż kurs przy płytach. Zachowaj ręczną liczbę kursów, także zero, oraz ostrzeżenia o brakach dostawców.
+
+Simal dostarcza gotowe fronty z wypełnieniem, lustra 4 mm i półki 6 mm. Każda pozycja ma cenę zakupu brutto za m² i narzut 50%. Nie doliczaj ponownie szkła do gotowego frontu. Stawki startowe wymagają potwierdzenia. Dla F11 przyjęto front porównawczy 600 × 1200 mm, czyli 5 mb profilu na m². W [cenniku porównawczym z 2022 r.](https://www.stolmar-astin.pl/download/pdf/cenniki/Cennik%20ramki.pdf#page=3) czarny A-3/A18 kosztował 85 zł netto/mb, lustro 145 zł netto/m², podstawowy Lacobel 195 zł netto/m². Po doliczeniu 23% VAT i zaokrągleniu do dziesiątek daje to 700 i 760 zł brutto/m². Simal nie potwierdził tych cen ani zgodności profili. F1 przyjęto według szacunku właściciela, a półkę na poziomie ceny lustra.
+
+### Zapisane układy • 15.12.2026
+
+Cena brutto zapisana przy nazwanym wariancie ma charakter orientacyjny. Braki cen oznaczają wynik częściowy, błąd kalkulacji pozwala zachować geometrię z pustą kwotą. „Przelicz dziś” liczy na kopii za pomocą estimateLayout. Historyczna cena pozostaje dostępna. Do produkcji i zwykłej wyceny trafia wyłącznie aktywna zabudowa. Zmiana aktywnego układu wymaga potwierdzenia.
+
+### Kalkulacja wariantu kuchni • 14.12.2026
+
+Porównuj pełną WYCENĘ jednego pomieszczenia z korpusami i frontami, włącznie z usługami wynikającymi z bieżących ustawień. W trybie uzupełniania wlicz istniejące elementy. Przy projektowaniu od nowa uwzględnij wyłącznie nową zabudowę na zachowanym pomiarze. estimateLayout przyjmuje kopię pomieszczenia. Podmiana źródła dotyczy tylko synchronicznych odczytów i kończy się w finally przed oczekiwaniem na wynik optymalizatora. Nie twórz ofert, potwierdzeń, rezerwacji ani zapisów przy przeglądaniu. Zmiana formularza lub zamknięcie unieważnia wyliczenia. Po zastosowaniu obowiązuje zwykła WYCENA.
+
+Cargo, szuflady, LED i podnośniki korzystają ze swoich reguł. Opcjonalna dopłata layoutExtra jest jedną pozycją wyposażenia na daną szafkę. Wybór z cennika odczytuje konkretny identyfikator. Alternatywą jest jawna cena brutto podana przez użytkownika, bez zakładania kosztu zakupu. Przeszklenie jest dopłatą do zwykłego frontu. Nie wybieraj niepełnych cen jako mieszczących się w budżecie. Historia pozostaje zamrożona.
+
+### Rozliczenie LED • 14.12.2026
+
+Przechowaj długości cięć razem z wymiarem jednostki handlowej, jeśli jest znany. Po rozchodzie pakuj ponownie tylko według utrwalonej listy cięć i potwierdzonych odcinków. Dla 3 × 1100 mm z profili 2000 mm po wykorzystaniu jednego odcinka 1100 mm pozostają do kupienia 2 profile (4 m). Zakup z faktury zastępuje odpowiednią część tych 4 m. Koszt pobranego odcinka zależy od pochodzenia. Odmów przydziału ponad pozostałe zapotrzebowanie. Bez zmiany ceny klienta, automatycznej rezerwacji i ponownego odczytu bieżącego magazynu dla historii.
+
 Szczegóły obowiązujących zasad z [AGENTS.md](../../AGENTS.md); dokument jest jego częścią, nie osobnym źródłem zgód. Numeracja § odsyła do AGENTS.md. Czytaj tylko przy pracy objętej poniższym zakresem. Przeniesione procedury zachowują daty decyzji.
 
 ## 4. Logika biznesowa ma pierwszeństwo przed „ładniejszym kodem”
@@ -43,3 +68,19 @@ W formularzu CZYNNOŚCI tryb jest jawny i niezależny od `billingScope`. Nowe w�
 Zatwierdzone automaty fabryczne rozpoznaje się wyłącznie przez kanoniczny identyfikator i zatwierdzoną fabryczną definicję, a nie przez nazwę, etykietę ani zmienialne parametry. Formularz pokazuje `AUTOMAT FABRYCZNY` w nieedytowalnym wyborze; użytkownik może modyfikować cenę, formułę, czas i pozostałe parametry, ale nie przełączyć trybu na ręczny. Fabryczne ręczne dodatki pozostają ręczne. Automat fabryczny nie może utracić wymaganego źródła ilości przy zmianie sposobu naliczania.
 
 Katalog przechowuje opcjonalne `automationMode:'manual'|'automatic'` dla zapisanych definicji. Brak pola we wcześniejszej definicji własnej zachowuje dotychczasowe rozpoznawanie przez źródło ilości wyłącznie dla zgodności; przy otwarciu i zapisie formularza tryb staje się jawny. Fabryczne dane źródłowe pozostają bez dopisywania pola do rekordów domyślnych. Kontrakt 14 domen akceptuje nowe pole, bez uruchamiania synchronizacji i bez migracji istniejących danych.
+
+## Katalog pozycji startowych
+
+**Decyzja właściciela 23.12.2026:** nie dodawaj niekompletnych pozycji kupowanych. Cena zakupu brutto, jednostka, źródło i data są wymagane. Jeśli cena nie jest dostępna u znanych dostawców, przedstaw pozycję właścicielowi do decyzji. Jedna reguła aktualności: do 90 dni włącznie, bez klasyfikowania ceny jako szacunkowej w celu dodatkowego ostrzegania przed upływem terminu. Starsza cena lub brak wiarygodnej daty wymaga sprawdzenia. Użytkownik może zaakceptować wycenę mimo ostrzeżenia i pobrać zestawienie z bieżącej oferty albo całego cennika. Zachowuj historię, narzut, ręczną cenę sprzedaży i rabat dostawcy przy aktualizacji.
+
+Przy dodawaniu materiału, okucia lub usługi ręcznie albo z pomocą AI sprawdź najpierw istniejący rekord. Szukaj po stabilnym ID oraz parze producent i SKU. Zachowaj istniejący identyfikator, także gdy zapis użytkownika ma inną nazwę. Przy nowej pozycji zapisz jednostkę i format, grubość, wariant, rozstaw, kierunek dekoru lub inne parametry wymagane do zastosowania. Jeżeli element techniczny podlega sprzedaży, połącz go z dokładną pozycją handlową.
+
+Zapisuj oddzielnie dostawcę, cenę zakupu brutto, VAT, metodę sprzedaży i narzut oraz link i datę sprawdzenia. Porównaj ofertę z konkretnym SKU, wariantem i jednostką. Oszacowanie oznacz jako referencyjne i zapisz jego podstawę. Brak ceny zakupu pozostaw jawny. Przy aktualizacji dopisuj brakujące pozycje i wymieniaj wyłącznie identyczne dawne rekordy fabryczne. Zachowaj prywatne pozycje, świadome zera, ceny i istniejące oferty oraz sprawdź ponowne utworzenie katalogu i aktualizację funkcjonującego profilu.
+
+## Wymiana kosztów faktur z AI
+
+Pozostałą ilość można przyjąć w całości jako osobną partię magazynową o potwierdzonym wymiarze i pozycji z cennika. Jej koszt powstaje z pozostałej kwoty brutto dokumentu po uwzględnieniu odliczenia VAT. Przyjęta ilość zostaje zarezerwowana w dokumencie, a ewentualna korekta tej pozycji wymaga osobnego rozliczenia. Porównanie ceny zakupu jest dostępne dla już zapisanych faktur z jednoznacznym SKU i jednostką. Dla okucia obowiązuje także zgodność dostawcy cennikowego i stawki VAT. Zmiana zachowuje narzut, ręczną cenę sprzedaży i zapisane oferty.
+
+W trybiku otwórz **Koszty firmy → Realizacje i historia wyników → Wymiana rozliczeń faktur z AI**. Pobierz plan zakupów do analizy zewnętrznej. Przekaż go wraz z dokumentami tylko wtedy, gdy chcesz użyć usługi zewnętrznej. Identyfikatory ofert i zakupów wybieraj z eksportu, a ilości i wartości wprowadzaj jako liczby JSON.
+
+Oczekiwany plik to obiekt z polem `schema:"meble-invoices-1"` i tablicą `invoices`. Każdy dokument zawiera `supplier`, `number`, `date` w formacie RRRR-MM-DD oraz `lines`. Pozycja ma stabilne `id`, opcjonalne `sku`, `name`, `unit`, `quantity`, `gross`, `vat` i tablicę `assignments` z polami `jobId`, `purchaseId` oraz `quantity`. Dla nieprzypisanej pozycji użyj pustej tablicy. Jeśli dopasowanie lub jednostka budzi wątpliwość, pozostaw ilość do decyzji właściciela. Aplikacja sama dzieli grosze dokumentu, przelicza VAT, porównuje wynik i stosuje zatwierdzone kwoty po zapisie.

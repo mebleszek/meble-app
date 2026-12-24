@@ -77,6 +77,19 @@ const labor = FC.wycenaCoreLabor.collectCabinetLabor(['kuchnia']);
 const laborDetails = labor.flatMap((row)=> row.details || []);
 assert(!laborDetails.some((row)=> ['dishwasher_mount','fridge_mount','oven_mount','hob_mount','hood_under_cabinet_mount','hood_chimney_mount','microwave_mount','washer_mount','dryer_mount','coffee_machine_mount','warming_drawer_mount'].includes(String(row.key || row.name || '')) || /^(appliance\.|labor\.agd\.)/.test(String(row.quantitySource || ''))), 'osobne automaty AGD nie mogą dublować się w Robocizna szafek', laborDetails);
 
+load(ctx,'js/app/cabinet/oven-module.js');
+const tower={id:'tower',type:'moduł',subType:'piekarnikowa',width:60,height:120,depth:55,frontCount:1,
+  details:{ovenModule:{cover:'door',appliances:[{kind:'microwave',heightMm:380},{kind:'tall',heightMm:600}]}}};
+projectData.kuchnia.cabinets.push(tower);
+const towerRows=()=>FC.wycenaCoreLines.collectBuiltInAppliances(['kuchnia']).filter(row=>row.sourceId===tower.id);
+const two=towerRows();
+assert(two.length===4&&new Set(two.map(row=>row.laborCode)).size===4,'Moduł ma po jednym przygotowaniu i montażu każdego urządzenia',two);
+assert(FC.workQuantityFacts.getCabinetFact('kuchnia',tower,'appliance.count').value===2,'Ilość AGD odczytana z faktycznej konfiguracji modułu');
+tower.details.ovenModule.appliances.pop();
+assert(towerRows().length===2&&towerRows().every(row=>row.laborCode.includes('microwave')),'Sama mikrofala nie uruchamia montażu piekarnika');
+tower.details.applianceMountingMode='none';
+assert(towerRows().length===0,'Wyłączenie montażu obejmuje wszystkie urządzenia w module');
+
 console.log('OK labor-appliance-separate-automats smoke');
 console.log(' - AGD ma osobne techniczne automaty i źródła ilości');
 console.log(' - Montaż AGD liczy się z cennika robocizny/stawki wyceny, bez wspólnego appliance_mount');

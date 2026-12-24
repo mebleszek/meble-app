@@ -25,15 +25,85 @@
           const cabinet = list.querySelector('svg [data-cabinet="cab1"]');
           H.assert(cabinet,'Brak tej samej szafki');
           const layers = [...list.querySelectorAll('[data-drawing-action="layer"]')];
-          H.assert(layers.map(layer=>layer.dataset.value).join(',')==='lower,countertop,upper,led,module,wall,dimensions'&&
-            layers.every(layer=>layer.getAttribute('aria-pressed')==='true'),'Warstwy powinny być domyślnie widoczne');
-          const lower = layers.find(layer=>layer.dataset.value==='lower');
-          lower.click();
-          H.assert(cabinet.style.display==='none'&&lower.getAttribute('aria-pressed')==='false','Warstwa dolnych szafek się nie ukryła');
-          lower.click();
-          H.assert(cabinet.style.display===''&&lower.getAttribute('aria-pressed')==='true','Warstwa nie wróciła');
+          H.assert(layers.map(layer=>layer.dataset.value).join(',')==='lower,upper,module,countertop,led,wall,finishes,dimensions,numbers'&&
+            layers.every(layer=>layer.getAttribute('aria-pressed')===String(layer.dataset.value!=='numbers')),
+            'Domyślnie pokazuj wszystkie warstwy poza numeracją szafek');
+          const lower=()=>list.querySelector('[data-drawing-action="layer"][data-value="lower"]');
+          const visibleCabinet=()=>list.querySelector('svg [data-cabinet="cab1"]');
+          lower().click();
+          H.assert(visibleCabinet().style.display==='none'&&lower().getAttribute('aria-pressed')==='false','Warstwa dolnych szafek się nie ukryła');
+          lower().click();
+          H.assert(visibleCabinet().style.display===''&&lower().getAttribute('aria-pressed')==='true','Warstwa nie wróciła');
+          list.querySelector('[data-drawing-action="wall-form"][data-value="edit"]').click();
+          const length = list.querySelector('[data-drawing-form="wall"] input[name="length"]');
+          H.assert(!FC.drawingEditor.hasPendingForm(),'Czysty formularz nie powinien blokować Wstecz');
+          length.value = String(Number(length.value)+100);
+          H.assert(FC.drawingEditor.hasPendingForm(),'Wstecz i odświeżenie muszą chronić wpisany wymiar');
+          list.querySelector('[data-drawing-action="cancel-form"]').click();
+          H.assert(!FC.drawingEditor.hasPendingForm(),'Anulowany formularz nadal blokuje przejście');
           H.assert(JSON.stringify(root.projectData)===before,'Render zmienił dane');
-        }finally{root.projectData=previous;}
+        }finally{FC.drawingEditor.unmount();root.projectData=previous;}
+      }),
+      H.makeTest('Rysunek','Wykończenia i moduły w menu Widok','Osobne warstwy działają na rzucie i elewacji, także na wspólnym froncie.',()=>{
+        const previous=root.projectData;
+        const finishes=['plinth','filler','side-filler','top-filler','closing-side','side'];
+        const panels=['wall','panel'];
+        const cabinets=[{id:'base',type:'stojąca',setId:'tower',width:60,height:82,depth:55},
+          {id:'oven',type:'moduł',setId:'tower',width:60,height:60,depth:55}];
+        const room={cabinets,sets:[{id:'tower',presetId:'C'}],fronts:[{setId:'tower',width:60,height:142}],
+          settings:{legHeight:10},drawing2d:{...drawing,
+            placements:cabinets.map(({id},index)=>({cabinetId:id,wallId:1,along:0,inset:0,elevation:index*820,rotation:0})),
+            surfaces:[...finishes,...panels,'countertop'].map((kind,index)=>({id:kind,kind,sections:[{
+              wallId:1,cabinetIds:[],along:700+index*150,inset:0,elevation:0,length:100,depth:18,height:100
+            }]}))
+          }};
+        root.projectData={kuchnia:room};
+        const host=root.document.createElement('div');
+        try{
+          const before=JSON.stringify(room);
+          FC.tabsRysunek.renderDrawingTab(host,'kuchnia');
+          const control=(action,value)=>host.querySelector(`[data-drawing-action="${action}"][data-value="${value}"]`);
+          const surface=id=>host.querySelector(`[data-surface="${id}"]`);
+          const visible=node=>node&&node.style.display!=='none';
+          const module=()=>host.querySelector('[data-cabinet="oven"]');
+          const shared=layer=>host.querySelector(`[data-shared-front="tower"][data-drawing-layer="${layer}"]`);
+          H.assert(control('layer','finishes')?.textContent==='Cokoły, blendy i boki','Brak osobnej warstwy wykończeń');
+          H.assert([...finishes,...panels].every(id=>visible(surface(id)))&&visible(module()),'Brak elementów przed zmianą filtra');
+          control('layer','finishes').click();
+          control('layer','module').click();
+          for(const [action,value] of [['view','1'],['view','0']]){
+            control(action,value).click();
+            H.assert(finishes.every(id=>surface(id)?.style.display==='none')&&module()?.style.display==='none',
+              'Zmiana widoku przywróciła ukryte elementy');
+            H.assert([...panels,'countertop'].every(id=>visible(surface(id))),'Filtr wykończeń ukrył panel lub blat');
+            if(value==='1')H.assert(shared('module')?.style.display==='none'&&visible(shared('lower')),'Wspólny front nie respektuje warstwy modułów');
+          }
+          control('layer','finishes').click();
+          control('layer','module').click();
+          control('layer','wall').click();
+          H.assert(finishes.every(id=>visible(surface(id)))&&visible(module())&&panels.every(id=>surface(id)?.style.display==='none'),
+            'Warstwa paneli i warstwa wykończeń nie są niezależne');
+          H.assert(JSON.stringify(room)===before,'Filtry zmieniły dane projektu');
+        }finally{
+          FC.drawingEditor.unmount();
+          root.projectData=previous;
+        }
+      }),
+      H.makeTest('Rysunek','HEXA i UZ-819 na fizycznych frontach','Elewacja i model 3D korzystają z tych samych wymiarów i SKU.',()=>{
+        const handles=FC.cabinetHandles, S=FC.cabinetAppearanceSvg, M=FC.drawing3dScene;
+        const cabinet={id:'handle-test',type:'stojąca',subType:'standardowa',width:60,height:82,depth:56,frontCount:2,details:{}};
+        const plain=M.sample({cabinet,appearance:{}}).mesh;
+        for(const openingSystem of [handles.HEXA,handles.UZ]){
+          const cab={...cabinet,openingSystem}, handleLayout={orientation:'vertical'};
+          const parts=handles.panelParts(cab,{settings:{legHeight:10}},820).filter(part=>part.handleKey);
+          const expected=parts.map(part=>handles.resolve(cab,part,handleLayout));
+          H.assert(expected.length===2&&expected[0].edge==='right'&&expected[1].edge==='left','Okucia skrzydeł powinny być lustrzane');
+          const elevation=S.preview(cab,{handleLayout});
+          H.assert([...elevation.querySelectorAll('[data-handle-sku]')].map(el=>el.dataset.handleSku).join(',')===
+            expected.map(result=>result.model.sku).join(','),'Widok 2D rozminął się z doborem');
+          const detailed=M.sample({cabinet:cab,appearance:{},handleLayout}).mesh;
+          H.assert(detailed.length>plain.length&&detailed.every(Number.isFinite),'Brak geometrii 3D wybranego okucia');
+        }
       }),
       H.makeTest('Rysunek','Kuchnia w L','Wspólny narożnik, osie ściany, kierunek frontu i przyciąganie.',()=>{
         const G = FC.drawingGeometry, [a,b] = G.walls(drawing);
@@ -82,6 +152,10 @@
         H.assert(side.elevation===0&&side.height===2500,'Stracono wysokość ściany blendy bocznej');
         H.assert(plinth.map(row=>row.length).join(',')==='1200,600'&&plinth.every(row=>row.elevation===0&&row.height===100),
           'Cokół nie respektuje szerokości korpusów albo poziomu podłogi');
+        H.assert(plinth.every(row=>row.inset+row.depth===550-70),'Cokół nie przylega do nóżek cofniętych o 70 mm');
+        const varied={...room,cabinets:cabinets.map(c=>c.id==='b'?{...c,depth:51}:c)};
+        const split=M.fit('plinth',varied,cabinets.map(row=>row.id));
+        H.assert(split.map(row=>row.inset+row.depth).join(',')==='480,440,480','Złączono cokoły z różnych płaszczyzn');
         H.assert(top.map(row=>row.length).join(',')==='1200,600'&&top.every(row=>row.elevation===820&&row.height===1780),
           'Blenda górna nie respektuje wymiarów biegu');
       }),

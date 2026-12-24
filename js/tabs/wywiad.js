@@ -83,6 +83,12 @@
       <div class="cabinet-header__meta">Front: ${frontMeta}</div>
       <div class="cabinet-header__meta">${cab.width} × ${cab.height} × ${cab.depth}</div>
     `;
+    if(FC.studioFurniture?.isCabinet(cab)){
+      const model=cab.studioFurniture;
+      copy.children[0].textContent=`#${displayIndex} • ${model.name}`;
+      copy.children[1].textContent=model.category+' · Mebel niestandardowy';
+      copy.children[2].textContent=model.parts.length+' formatek';
+    }
     try{
       const laborApi = window.FC && window.FC.wywiadLaborSummary ? window.FC.wywiadLaborSummary : null;
       const laborNode = laborApi && typeof laborApi.renderHeaderSummary === 'function'
@@ -111,7 +117,7 @@
     toggle.className = 'cabinet-card-shell__toggle wywiad-room-accordion__chevron';
     toggle.setAttribute('aria-hidden', 'true');
 
-    const preview = window.FC.cabinetAppearanceSvg?.preview(cab);
+    const preview = window.FC.cabinetAppearanceSvg?.preview(cab,{room:projectData[uiState.roomType],floorTop:window.FC.cabinetHandles?.top(cab,projectData[uiState.roomType])});
     if(preview)copy.prepend(preview);
     header.appendChild(copy);
     header.appendChild(actions);

@@ -10,7 +10,10 @@
     return text(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
   }
   function xmlUnescape(value){
-    return text(value).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    return text(value).replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (match,code)=>{
+      const point=code[0].toLowerCase()==='x'?parseInt(code.slice(1),16):Number(code);
+      return point>=0&&point<=0x10ffff?String.fromCodePoint(point):match;
+    }).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
   }
   function colName(index){
     let n = Number(index) + 1;
@@ -216,11 +219,16 @@
     text(raw).replace(/([\w:.-]+)\s*=\s*("([^"]*)"|'([^']*)')/g, (_m, key, _q, dq, sq)=>{ attrs[key] = xmlUnescape(dq != null ? dq : sq); return ''; });
     return attrs;
   }
+  // Office and other XLSX producers may prefix the spreadsheet element names.
+  // Keep relationship attributes (r:id) and text values intact.
+  function localTags(xml){
+    return text(xml).replace(/(<\/?)[\w.-]+:(?=[\w.-]+(?:\s|\/?>))/g,'$1');
+  }
   function parseSharedStrings(xml){
     const out = [];
-    text(xml).replace(/<si[\s\S]*?<\/si>/g, (chunk)=>{
+    localTags(xml).replace(/<si(?:\s[^>]*)?>[\s\S]*?<\/si>/g, (chunk)=>{
       const parts = [];
-      chunk.replace(/<t[^>]*>([\s\S]*?)<\/t>/g, (_m, value)=>{ parts.push(xmlUnescape(value)); return ''; });
+      chunk.replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, (_m, value)=>{ parts.push(xmlUnescape(value)); return ''; });
       out.push(parts.join(''));
       return '';
     });
@@ -228,15 +236,16 @@
   }
   function parseSheet(xml, sharedStrings){
     const rows = [];
-    text(xml).replace(/<row([^>]*)>([\s\S]*?)<\/row>/g, (_rowMatch, _rowAttrs, rowXml)=>{
+    localTags(xml).replace(/<row\b([^>]*)>([\s\S]*?)<\/row>/g, (_rowMatch, _rowAttrs, rowXml)=>{
       const row = [];
-      rowXml.replace(/<c([^>]*)>([\s\S]*?)<\/c>/g, (_cellMatch, attrRaw, cellXml)=>{
+      rowXml.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (_cellMatch, attrRaw, contents)=>{
+        const cellXml=contents||'';
         const attrs = parseAttrs(attrRaw);
         const idx = attrs.r ? colIndex(attrs.r) : row.length;
         let value = '';
-        const inline = cellXml.match(/<is[\s\S]*?<t[^>]*>([\s\S]*?)<\/t>[\s\S]*?<\/is>/);
+        const inline = cellXml.match(/<is\b[^>]*>([\s\S]*?)<\/is>/);
         const v = cellXml.match(/<v[^>]*>([\s\S]*?)<\/v>/);
-        if(inline) value = xmlUnescape(inline[1]);
+        if(inline) value = Array.from(inline[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g),m=>xmlUnescape(m[1])).join('');
         else if(attrs.t === 's' && v) value = sharedStrings[Number(v[1]) || 0] || '';
         else if(v) value = xmlUnescape(v[1]);
         row[idx] = value;
@@ -249,9 +258,9 @@
   }
   function parseWorkbookSheets(workbookXmlText, relsXmlText){
     const rels = {};
-    text(relsXmlText).replace(/<Relationship([^>]*)\/>/g, (_m, raw)=>{ const attrs = parseAttrs(raw); if(attrs.Id && attrs.Target) rels[attrs.Id] = attrs.Target; return ''; });
+    localTags(relsXmlText).replace(/<Relationship\b([^>]*)\/>/g, (_m, raw)=>{ const attrs = parseAttrs(raw); if(attrs.Id && attrs.Target) rels[attrs.Id] = attrs.Target; return ''; });
     const out = [];
-    text(workbookXmlText).replace(/<sheet([^>]*)\/>/g, (_m, raw)=>{
+    localTags(workbookXmlText).replace(/<sheet\b([^>]*)\/>/g, (_m, raw)=>{
       const attrs = parseAttrs(raw);
       const target = rels[attrs['r:id']] || '';
       out.push({ name:attrs.name || ('Arkusz' + (out.length + 1)), path:target ? ('xl/' + target.replace(/^\//, '').replace(/^xl\//, '')) : ('xl/worksheets/sheet' + (out.length + 1) + '.xml') });
@@ -264,6 +273,7 @@
     const entries = await readZipEntries(buffer);
     const sharedStrings = entries['xl/sharedStrings.xml'] ? parseSharedStrings(utf8Text(entries['xl/sharedStrings.xml'])) : [];
     const sheets = parseWorkbookSheets(utf8Text(entries['xl/workbook.xml'] || new Uint8Array()), utf8Text(entries['xl/_rels/workbook.xml.rels'] || new Uint8Array()));
+    if(!sheets.length)throw Error('Nie znaleziono arkuszy w pliku XLSX.');
     const out = {};
     sheets.forEach((sheet)=>{ if(entries[sheet.path]) out[sheet.name] = parseSheet(utf8Text(entries[sheet.path]), sharedStrings); });
     return out;

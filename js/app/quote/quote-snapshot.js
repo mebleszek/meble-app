@@ -53,8 +53,18 @@
       name: String(row.name || ''),
       qty: Math.max(0, num(row.qty, 0)),
       unit: String(row.unit || ''),
+      ...(row.sku?{sku:String(row.sku)}:{}),
+      ...(row.catalogId||row.materialId||row.resolvedHardwareItemId?{catalogId:String(row.catalogId||row.materialId||row.resolvedHardwareItemId)}:{}),
+      ...(row.priceUpdatedAt?{priceUpdatedAt:String(row.priceUpdatedAt)}:{}),
+      ...(row.stockIds?.length?{stockIds:row.stockIds.map(String)}:{}),
+      ...(row.stockSuggestion?{stockSuggestion:clone(row.stockSuggestion)}:{}),
+      ...(Number.isFinite(row.purchaseQuantity)&&row.purchaseUnit?{purchaseQuantity:row.purchaseQuantity,purchaseUnit:String(row.purchaseUnit)}:{}),
       unitPrice: Math.max(0, num(row.unitPrice, 0)),
       total: Math.max(0, num(row.total, 0)),
+      ...(Number.isFinite(row.purchaseGrossTotal)?{purchaseGrossTotal:row.purchaseGrossTotal}:{}),
+      ...(Number.isFinite(row.purchaseEconomicTotal)?{purchaseEconomicTotal:row.purchaseEconomicTotal}:{}),
+      ...(Number.isFinite(row.purchaseVat)?{purchaseVat:row.purchaseVat}:{}),
+      ...(row.purchaseEstimated===true?{purchaseEstimated:true}:{}),
       priceUnit: String(row.priceUnit || '').trim(),
       pricingMode: String(row.pricingMode || '').trim(),
       starterPrice: row.starterPrice === true && !editedAt,
@@ -92,6 +102,7 @@
       quantity:Math.max(0, num(row.quantity, 0)),
       unit:String(row.unit || ''),
       rateType:String(row.rateType || ''),
+      ...(row.workStage?{workStage:String(row.workStage)}:{}),
       hourlyRate:Math.max(0, num(row.hourlyRate, 0)),
       hours:Math.max(0, num(row.hours, 0)),
       baseHours:Math.max(0, num(row.baseHours, 0)),
@@ -326,7 +337,15 @@
     const totals = computeTotals((calculationRegister && calculationRegister.totals) || src.totals || {}, lines, commercial);
     const materialScope = normalizeMaterialScope(src.materialScope || (src.selection && src.selection.materialScope) || (src.scope && src.scope.materialScope));
     const scopeMode = materialScopeMode(materialScope);
+    const costs=FC.businessCosts?.read(), finance=FC.companyFinance;
+    let financeBasis=src.financeBasis?clone(src.financeBasis):null;
+    if(!financeBasis && !src.id && !src.meta?.storageSchema && costs && finance){
+      const initial=costs.finance||finance.options(), config=finance.staffForMonth?.(initial)||initial, rates=finance.calculate(costs);
+      financeBasis={labor:rates.labor??'',shared:rates.shared??'',crew:config.crew,
+        vat:config.vat,buyVat:config.buyVat??'',deduction:config.deduction??'',planning:finance.planningRates(costs)};
+    }
     const snapshot = {
+      ...(financeBasis?{financeBasis}:{}),
       version: SNAPSHOT_STORAGE_VERSION,
       generatedAt,
       ...(src.schedule ? {schedule:clone(src.schedule)} : {}),

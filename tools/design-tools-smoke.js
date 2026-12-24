@@ -1,0 +1,270 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+
+function compareProductionSources(){
+  const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
+  for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
+    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','material/material-part-options','cabinet/studio-cabinet-import']){
+    const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
+  }
+  const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
+    drawing2d:{version:1,walls:[{id:1,length:3200,height:2600}],placements:[],obstacles:[],surfaces:[]}};
+  s.projectData[roomId]=room;
+  const [layout]=f.drawingLayoutSuggestions.propose(roomId,room,{walls:[1],sink:{},dishwasher:{width:450},oven:{},hob:{}});
+  s.structuredClone=structuredClone;
+  const before=JSON.stringify(layout),config={upperWalls:[1],upper:'standard',standard:'compare',chosen:[],prices:{},drawers:'auto'};
+  const customize=override=>f.layoutOptions.configure(roomId,room,layout,{...config,...override},'economy');
+  const rules=f.kitchenSettings.factory();
+  const flags={...config,upper:'auto',rules,excluded:[]};
+  const widths=[];
+  const samples=f.kitchenStandards.plan(flags,{walls:[1]},true,opt=>{widths.push(opt.dishwasher?.width||0);return [layout];});
+  assert.deepEqual(widths,[0,450,600]);
+  const division=f.kitchenStandards.division;
+  assert.equal(division(1480,2450,600,false).split,2000);
+  assert.equal(division(1480,3000,600,false).height,550);
+  assert.equal(division(1480,2300,600,false),null);
+  for(const key of f.kitchenSettings.types){
+    const row=f.layoutOptions.configure(roomId,room,samples[key][0],flags,key);
+    assert.ok(row.cabinets.length);
+    f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(room,row));
+    assert.ok(row.cabinets.every(c=>!!c.details.kitchen));
+    assert.equal(JSON.stringify(layout),before);
+  }
+  {
+    // Three measured walls, only 800 mm between two 600 mm runs. Preserve the 900 mm minimum.
+    const narrow={...room,drawing2d:{...room.drawing2d,walls:[3000,2000,2500].map((length,i)=>({id:i+1,length,height:2500}))}};
+    const options={walls:[1,2,3],rules,sink:{},fridge:{width:600,height:2000},oven:{},hob:{},hood:{}};
+    const automatic={...flags,upperWalls:options.walls};
+    const choices=f.kitchenStandards.plan(automatic,options,true,
+      opts=>f.drawingLayoutSuggestions.propose(roomId,narrow,opts),
+      opts=>f.drawingLayoutSuggestions.tryL(roomId,narrow,opts));
+    for(const [index,key] of f.kitchenSettings.types.entries()){
+      const candidates=choices[key];
+      assert.ok(candidates.length,key);
+      const row=f.layoutOptions.configure(roomId,narrow,candidates[index%candidates.length],automatic,key);
+      assert.ok(row.summary.alerts.some(note=>note.includes('Układ L')));
+      assert.equal(new Set(row.added.map(p=>p.wallId)).size,2);
+      assert.equal(row.cabinets.filter(c=>c.type==='stojąca'&&c.subType==='rogowa_slepa').length,1);
+      assert.equal(row.cabinets.find(c=>c.subType==='zmywarkowa')?.width,[undefined,45,60,60][index]);
+      const current=f.layoutOptions.fullRoom(narrow,row);
+      f.projectExportContract.validateLocalOwnedRoom(current);
+      assert.equal(f.drawingGeometry.warnings(f.drawingCanvas.itemsForRoom(current,f.drawingGeometry.walls(row.drawing)),[]).size,0);
+    }
+    const constrained={...narrow,drawing2d:{...narrow.drawing2d,obstacles:[{kind:'drain',wallId:3,along:1200,elevation:450}]}};
+    assert.equal(f.drawingLayoutSuggestions.tryL(roomId,constrained,{...options,fridge:{...options.fridge,wallId:1}}).length,0);
+    assert.equal(narrow.drawing2d.placements.length,0);
+  }
+  const simple=customize({});
+  assert.equal(simple.summary.drawerCount,1);
+  assert.equal(simple.cabinets.find(c=>c.subType==='szuflady').frontCount,3);
+  assert.equal(customize({drawers:'none',upperWalls:[],upper:'none'}).summary.upper,0);
+  assert.equal(customize({drawers:'none'}).summary.drawerCount,0);
+  assert.ok(customize({upper:'double'}).summary.upper>simple.summary.upper);
+  assert.ok(customize({upper:'ceiling'}).cabinets.filter(c=>c.type==='wisząca').every(c=>
+    c.height*10+layout.added.find(p=>p.cabinetId===c.id).elevation===2600));
+  const equipped=customize({chosen:['sorter'],prices:{sorter:{price:270}}});
+  assert.equal(equipped.cabinets.find(c=>c.subType==='zlewowa').details.layoutExtra.price,270);
+  assert.equal(customize({chosen:['sorter']}).summary.missing.length,1);
+  assert.equal(JSON.stringify(layout),before);
+  assert.equal(room.cabinets.length,0);
+  const automatic=layout.cabinets.find(cab=>cab.type==='wisząca'&&cab.width===60);
+  const manual={...f.cabinetModalDraft.buildFreshDraft(roomId,'wisząca'),id:'manual-parity'};
+  f.projectPcvGuard={read:()=>({ok:true,mode:'legacy'})};
+  function partKey(id,a,b){return id+' '+Math.min(a,b)+' × '+Math.max(a,b);}
+  function calculation(cab){
+    const one={...room,cabinets:[cab],fronts:f.cabinetFronts.previewFrontsForCabinet(room,cab).map(front=>({...front,cabId:cab.id}))};
+    s.projectData[roomId]=one;
+    const bill=f.cabinetCutlist.getCabinetCutList(cab,roomId).filter(row=>row.a>0&&row.b>0).flatMap(row=>{
+      const item=f.catalogSelectors.findSheetMaterial(row.material.split(' • ').at(-1));
+      return Array.from({length:row.qty??1},()=>partKey(item.id,Math.round(row.a*10),Math.round(row.b*10)));
+    }).sort();
+    const labor=f.wycenaCoreLabor.collectCabinetLabor([roomId])[0],hardware=f.wycenaCoreLines.collectAccessories([roomId]);
+    return {one,bill:Array.from(bill),labor,hardware};
+  }
+  const sortCab=equipped.cabinets.find(c=>c.subType==='zlewowa');
+  const extra=calculation(sortCab).hardware.filter(row=>row.name.includes('Segregator odpadów'));
+  assert.equal(extra.length,1);assert.equal(extra[0].total,270);
+  const first=calculation(manual),second=calculation(automatic);
+  assert.deepEqual(first.bill,second.bill,'Equivalent manual and proposed cabinet has the same material and part dimensions');
+  assert.equal(first.labor.total,second.labor.total);
+  const hardwareCost=rows=>rows.reduce((sum,row)=>sum+row.total,0);
+  assert.equal(hardwareCost(first.hardware),hardwareCost(second.hardware));
+  let serial=0;
+  const {model,assembled}=f.studioCabinetImport.convert(automatic,second.one,{roomId,projectId:'P',uid:()=>String(++serial),
+    work:()=>f.wycenaCoreLabor.studioSourceWork(roomId,automatic.id),accessories:()=>second.hardware});
+  assert.equal(assembled,true);
+  assert.deepEqual(Array.from(model.parts,part=>partKey(part.materialId,part.a,part.b)).sort(),second.bill);
+  const catalog=f.catalogStore.getQuoteRates(),rates=f.laborCatalog.buildHourlyRates(catalog);
+  const operations=f.studioFurniture.labor({...model,category:'Szafki'},catalog,rates);
+  const studio=operations.reduce((sum,row)=>sum+row.calc.total,0);
+  assert.ok(Math.abs(studio-second.labor.total)<0.001,'The imported model keeps the shared labor prices and quantities');
+  assert.ok(Math.abs(operations.reduce((sum,row)=>sum+row.calc.pricedHours,0)-second.labor.details.reduce((sum,row)=>sum+row.hours,0))<1e-8);
+  const supplies=f.studioFurniture.hardwareRows(model).map(({row,item})=>({total:row.qty*item.price}));
+  assert.ok(Math.abs(hardwareCost(supplies)-hardwareCost(second.hardware))<0.001);
+  const oven=layout.cabinets.find(cab=>cab.type==='stojąca'&&cab.subType==='piekarnikowa');
+  if(oven){
+    const ordinary={...oven,details:{...oven.details,ovenOption:'klapka_dol'}};
+    const thin={...ordinary,details:{...ordinary.details,hplOvenFillerMm:35}};
+    const height=c=>f.cabinetFronts.previewFrontsForCabinet(room,c)[0].height;
+    assert.ok(Math.abs(height(ordinary)-height(thin)-3.5)<0.001);
+    const thinRoom={...room,cabinets:[thin],fronts:f.cabinetFronts.previewFrontsForCabinet(room,thin)};
+    s.projectData[roomId]=thinRoom;
+    const part=f.cabinetCutlist.getCabinetCutList(thin,roomId).find(row=>row.partRoleIds?.includes('body.hpl-oven-filler'));
+    assert.ok(part);assert.equal(part.a,thin.width);assert.equal(part.b,3.5);
+  }
+  console.log('PASS production parity: manual + suggested + Studio cabinet share their physical BOM and labor calculation');
+}
+
+function main(){
+  const context={window:{FC:{}},structuredClone};
+  for(const name of ['ui/drawing-geometry.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-library.js','ui/drawing-layout-suggestions.js',
+    'ui/drawing-3d-motion.js','ui/drawing-3d-ar.js','investor/delivery-simulator.js']){
+    const file=path.join(__dirname,'..','js/app',name);vm.runInNewContext(fs.readFileSync(file,'utf8'),context,{filename:file});
+  }
+  const {drawingSurvey,drawingGeometry:G,projectExportContract,drawingLayoutSuggestions,deliverySimulator,drawing3dMotion,drawingRoomAr}=context.window.FC;
+  const read=(kind,value,index)=>({source:'laser',wallId:1,depth:600,along:0,height:630,note:'Odczyt przy listwie',id:'measure-'+index,kind,value});
+  const readings=[['width',3008],['width',2998],['floor',995],['floor',1007],['ceiling',1529],['ceiling',1537],
+    ['side-a',3000],['side-b',2000],['diagonal',3650]].map(([kind,value],index)=>read(kind,value,index));
+  const summary=drawingSurvey.summarize(readings);
+  assert.equal(summary.minimum,2998);assert.equal(summary.envelope,2524);assert.ok(Math.abs(summary.angle-91.54)<.02);
+  assert.equal(summary.widthRange,10);assert.equal(summary.floorRange,12);assert.equal(summary.ceilingRange,8);
+  assert.equal(summary.wallRange,null);
+  assert.equal(drawingSurvey.summarize([...readings,read('offset',-8,20),read('offset',4,21)]).wallRange,12);
+  assert.equal(drawingSurvey.summarize([...readings.slice(0,-1),read('diagonal',6000,9)]).angle,false);
+  const drawing={version:1,walls:[{id:1,length:3200,height:2600}],placements:[],survey:{readings,revisions:[2,9]}};
+  assert.doesNotThrow(()=>projectExportContract.validateDrawing(drawing,[]));
+  assert.throws(()=>projectExportContract.validateDrawing({...drawing,survey:{readings,revisions:[3,2]}},[]),error=>error.code==='EXPORT_INVALID_FIELD');
+  assert.throws(()=>projectExportContract.validateDrawing({...drawing,survey:{readings:[{...readings[0],wallId:5}],revisions:[]}},[]),error=>error.code==='EXPORT_INVALID_FIELD');
+  const unit=(id,subType,width)=>({id,type:'stojąca',subType,width,height:82,depth:53});
+  const cabinets=[unit('sink','zlewowa',60)];
+  const fixed={cabinetId:'sink',wallId:1,along:1000,inset:0,elevation:0,rotation:0};
+  const room={cabinets,fronts:[],settings:{legHeight:0},drawing2d:{...drawing,placements:[fixed]}};
+  let serial=0;
+  Object.assign(context.window.FC,{utils:{uid:()=>`layout-${++serial}`},
+    cabinetModalDraft:{buildFreshDraft:(key,type)=>({...unit('', 'standardowa',60),type,height:type==='wisząca'?68:82,
+      depth:type==='wisząca'?36:51,details:{}})},
+    cabinetFronts:{previewFrontsForCabinet:()=>[],applySubTypeRules(key,cab,type){cab.subType=type;}}});
+  context.window.FC.drawingCanvas={itemsForRoom(room,walls){return room.drawing2d.placements.map(p=>{
+    const cabinet=room.cabinets.find(cab=>cab.id===p.cabinetId),wall=walls.find(wall=>wall.id===p.wallId),dimensions=G.size(cabinet,p.rotation,room);
+    return {p,cabinet,wall,dimensions,box:G.planBox(wall,p,dimensions),shape:G.planShape(wall,p,dimensions),label:cabinet.id};
+  });}};
+  const options={walls:[1],sink:{},dishwasher:{width:450},oven:{},hob:{}};
+  const before=JSON.stringify(room),candidates=drawingLayoutSuggestions.propose('kuchnia',room,options);
+  assert.ok(candidates.length>=2);
+  for(const variant of candidates){
+    assert.equal(variant.drawing.placements[0],fixed);
+    const items=context.window.FC.drawingCanvas.itemsForRoom({...room,cabinets:[...room.cabinets,...variant.cabinets],drawing2d:variant.drawing},G.walls(drawing));
+    assert.equal(G.warnings(items,[]).size,0);
+    assert.ok(variant.cabinets.some(row=>row.type==='wisząca'));
+    assert.ok(variant.cabinets.some(row=>row.subType==='zmywarkowa'&&row.width===45));
+    assert.equal(variant.locations.sink.cabinetId,'sink');
+    assert.equal(variant.locations.hob,variant.locations.oven);
+    assert.ok(variant.drawing.surfaces.some(s=>s.kind==='countertop'&&s.sections.some(row=>row.fixtures?.hob?.confirmed===false)));
+  }
+  const library=context.window.FC.layoutLibrary;
+  const measuredRoom={...room,drawing2d:drawing,layoutVariants:[{id:'separate'}]};
+  const snapshot=library.snapshot(measuredRoom);
+  assert.ok(!snapshot.layoutVariants&&!snapshot.drawing2d.survey);
+  const updated=structuredClone(measuredRoom);
+  updated.drawing2d.survey.revisions.push(10);
+  assert.deepEqual(library.restore(updated,snapshot).drawing2d.survey.revisions,[2,9,10]);
+  updated.drawing2d.walls[0].length++;
+  assert.equal(library.matches(updated,snapshot),false);
+  assert.throws(()=>library.restore(updated,snapshot));
+  assert.equal(library.matches({...room,drawing2d:{...drawing,obstacles:[{kind:'drain'}]}},snapshot),false);
+  const modes=context.window.FC.layoutMode;
+  const old={...room,sets:[{id:'set'}],production:{partOverrides:{sink:{}}},layout:{segments:[]},
+    drawing2d:{...room.drawing2d,handleLayouts:{sink:{}},finish:{silicone:5},surfaces:[{id:'old'}]}};
+  const untouched=JSON.stringify(old),fresh=modes.measured(old);
+  assert.deepEqual(fresh.drawing2d.survey,drawing.survey);
+  assert.equal(fresh.drawing2d.placements.length+fresh.cabinets.length+fresh.sets.length+fresh.drawing2d.surfaces.length,0);
+  for(const key of ['handleLayouts','finish'])assert.ok(!(key in fresh.drawing2d));
+  for(const key of ['layout','production'])assert.ok(!(key in fresh));
+  const impossible={walls:[1],fridge:{wallId:1,width:3400,height:2000}};
+  impossible.diagnostic=modes.diagnostics(impossible,G.walls(drawing),room);
+  assert.equal(drawingLayoutSuggestions.propose('kuchnia',room,impossible).length,0);
+  assert.match(impossible.diagnostic.message(),/Lodówka.*3400 mm.*Ściana A.*mm.*Zaprojektuj od nowa/);
+  assert.equal(JSON.stringify(old),untouched);
+  assert.equal(JSON.stringify(room),before);
+  assert.throws(()=>drawingLayoutSuggestions.propose('kuchnia',room,{walls:[]}),/zmierzonych ścian/);
+  const across={...room,cabinets:[],drawing2d:{...drawing,walls:[{id:1,length:2350,height:2600},{id:2,length:2450,height:2600},
+    {id:3,length:2350,height:2600}],placements:[],obstacles:[{id:'door',kind:'door',wallId:3,along:1400,width:900,height:2100,elevation:0}]}};
+  const multiple=drawingLayoutSuggestions.propose('kuchnia',across,{walls:[1,2,3],fridge:{width:600,height:2000},sink:{wallId:2},dishwasher:{width:450}});
+  assert.ok(multiple.length);
+  for(const variant of multiple){
+    assert.equal(new Set(variant.added.map(p=>p.wallId)).size,3);
+    const walls=G.walls(across.drawing2d);
+    const items=context.window.FC.drawingCanvas.itemsForRoom({...across,cabinets:variant.cabinets,drawing2d:variant.drawing},walls);
+    assert.equal(G.warnings(items,G.obstacles(across.drawing2d,walls)).size,0);
+    assert.equal(variant.locations.sink.wallId,2);
+    const corners=items.filter(row=>row.cabinet.type==='stojąca'&&row.cabinet.subType==='rogowa_slepa');
+    assert.equal(corners.length,2);
+    for(const row of corners){
+      const ends=row.shape.fronts[0].map(pt=>G.fromPlan(row.wall,pt).along);
+      if(row.p.along===0)assert.equal(Math.min(...ends),600);
+      else assert.equal(Math.max(...ends),row.wall.length-600);
+    }
+    assert.ok(variant.cabinets.filter(c=>c.subType==='standardowa').every(c=>c.width>=30&&c.width<=90));
+  }
+  const point={id:'waste',kind:'drain',wallId:1,along:1350,elevation:500,width:0,height:0};
+  const socket={...point,id:'power',kind:'socket',along:100,elevation:350};
+  const plan=(points,opts)=>drawingLayoutSuggestions.propose('kuchnia',
+    {...room,cabinets:[],drawing2d:{...drawing,obstacles:points}},{walls:[1],...opts});
+  const connected=plan([point,socket],{sink:{},dishwasher:{width:450},fridge:{}});
+  assert.ok(connected.length);
+  for(const entry of connected){
+    const {sink,dishwasher}=entry.locations;
+    assert.ok(point.along>=sink.along+20&&point.along<=sink.along+580);
+    assert.ok(dishwasher.along+450===sink.along||sink.along+600===dishwasher.along);
+    assert.deepEqual(entry.drawing.obstacles,[point,socket]);
+  }
+  assert.equal(plan([point],{sink:{wallId:1,along:100}}).length,0);
+  assert.equal(plan([{...point,elevation:950}],{sink:{}}).length,0);
+  assert.equal(plan([point,{...point,id:'other',along:2400}],{sink:{}}).length,0);
+  assert.equal(plan([socket],{fridge:{}})[0].locations.fridge.along,20);
+  assert.equal(plan([{...socket,along:3150}],{fridge:{}})[0].locations.fridge.along,2580);
+  assert.throws(()=>projectExportContract.validateDrawing({...drawing,obstacles:[{...point,width:400}]},[]));
+  const vehicle={w:1700,d:2900,h:1800,doorW:1600,doorH:1700,doorX:50,wheels:[{x:0,y:800,w:320,d:650,h:350},{x:1380,y:900,w:320,d:700,h:350}]};
+  const pack=deliverySimulator.pack(vehicle,[{name:'Boki w folii',w:570,d:2300,h:170,qty:2},{name:'Za szeroka paczka',w:1100,d:2400,h:170,qty:1},{name:'Wysoki słupek',w:350,d:400,h:1740,qty:1}]);
+  assert.equal(pack.trips.length,2);assert.equal(pack.trips.flat().length,2);
+  assert.ok(pack.trips.flat().every(item=>item.x>=320&&item.x+item.w<=1380));
+  assert.deepEqual(Array.from(pack.unloaded,x=>x.label),['Za szeroka paczka','Wysoki słupek']);
+  assert.equal(deliverySimulator.pack({...vehicle,wheels:[]},[{name:'Szersza paczka',w:1100,d:2400,h:170,qty:1}]).unloaded.length,0);
+  const stack=deliverySimulator.pack(vehicle,[{name:'Boki w folii',w:570,d:2300,h:170,qty:3,stack:true}]);
+  assert.equal(stack.trips.length,1);assert.deepEqual(Array.from(stack.trips[0],item=>item.z),[0,170,340]);
+  assert.equal(deliverySimulator.pack({...vehicle,doorH:320},[{name:'Boki',w:570,d:2300,h:170,qty:3,stack:true}]).trips.length,3);
+  assert.equal(drawingSurvey.fittingAdvice(readings,60)[0].stock,70);
+  const front={origin:{x:0,y:0},far:{x:500,y:0},outside:{x:0,y:1},bottom:100,top:700,start:0,end:12};
+  const mesh=[0,100,0,1,1,1,500,700,0,1,1,1],p=drawing3dMotion.vertices(mesh,front,90)[1];
+  assert.ok(Math.abs(p.x)<.001);assert.equal(p.y,500);
+  const hit=drawing3dMotion.limits(mesh,front,[{label:'Sąsiad',low:0,high:1000,box:{left:100,right:320,top:150,bottom:400}}],90);
+  assert.ok(hit.value>0&&hit.value<90);assert.equal(hit.label,'Sąsiad');
+  const slide={...front,travel:480,far:undefined},wide=[0,100,0,1,1,1,500,700,18,1,1,1];
+  assert.deepEqual(JSON.parse(JSON.stringify(drawing3dMotion.vertices(wide,slide,150))),[{x:0,y:150},{x:500,y:168}]);
+  assert.equal(drawing3dMotion.limits(wide,slide,[{label:'Bok',low:0,high:1000,box:{left:100,right:320,top:150,bottom:400}}],480).value,134);
+  const flap={...front,axis:'top'};
+  const flapHit=drawing3dMotion.limits(mesh,flap,[{label:'Krawędź przy klapie',low:645,high:715,box:{left:100,right:320,top:380,bottom:580}}],90);
+  assert.ok(flapHit.value>60&&flapHit.value<90);
+  const ar=Array.from(drawingRoomAr.meters({mesh,contentsEnd:mesh.length}));
+  assert.equal(ar[6]-ar[0],.5);assert.ok(Math.abs(ar[7]-.7)<1e-6);assert.deepEqual(mesh,[0,100,0,1,1,1,500,700,0,1,1,1]);
+  const horizontal=(x,y,z,normal=1)=>({position:{x,y,z},matrix:[1,0,0,0,0,normal,0,0,0,0,1,0,0,0,0,1]});
+  const floor=horizontal(5,-.05,-6),desk=horizontal(5,.85,-6),wall=horizontal(5,0,-6,0),viewer=horizontal(3,1.65,-4);
+  assert.equal(drawingRoomAr.floorTarget([desk,wall],0,.25),null);
+  assert.equal(drawingRoomAr.floorTarget([desk,wall,floor],0,.25),floor);
+  const centered=drawingRoomAr.placement(floor,viewer,drawingRoomAr.heading(viewer));
+  assert.deepEqual(Array.from(centered.anchor),[3,-.05,-4]);
+  assert.equal(centered.scale,100);
+  assert.equal(drawingRoomAr.adjusted(centered,'grow',0).scale,105);
+  assert.equal(drawingRoomAr.adjusted(centered,'shrink',0).scale,95);
+  assert.equal(drawingRoomAr.adjusted(centered,'turnRight',0).angle,Math.PI/36);
+  assert.equal(drawingRoomAr.adjusted(centered,'turnLeft',0).angle,-Math.PI/36);
+  assert.deepEqual(Array.from(drawingRoomAr.adjusted(centered,'right',0).anchor),[3.05,-.05,-4]);
+  assert.deepEqual(Array.from(drawingRoomAr.adjusted(centered,'down',0).anchor),[3,-.1,-4]);
+  assert.deepEqual(Array.from(centered.anchor),[3,-.05,-4]);
+  const lookingDown={matrix:[1,0,0,0,0,0,-1,0,0,1,0,0,0,0,0,1]};
+  assert.ok(Math.abs(drawingRoomAr.heading(lookingDown))<1e-12);
+  console.log('PASS design tools: survey references/revisions, collision-free layout, wheel arches and wrapped bundles, door sweep and AR scale');
+  compareProductionSources();
+}
+if(require.main===module)main();
+module.exports={main};

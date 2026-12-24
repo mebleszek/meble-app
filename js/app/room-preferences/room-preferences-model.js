@@ -70,9 +70,9 @@
   const PCV_OPTIONS = [{ value:'body', label:'Pod kolor płyty' }, { value:'front', label:'Pod kolor frontu' }];
 
   const OPENING_OPTIONS = {
-    standing: ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','UKW','korytkowy'],
-    hanging: ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','korytkowy','UKW'],
-    module: ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','UKW','korytkowy']
+    standing: ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'],
+    hanging: ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'],
+    module: ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy']
   };
 
   function clone(value){
@@ -306,6 +306,7 @@
       finishStandard: text(src.finishStandard),
       blendStandard: text(src.blendStandard),
       ...(Object.keys(surfaceMaterials).length?{surfaceMaterials}:{}),
+      ...(src.ledPanelMaterialZone==='lower'?{ledPanelMaterialZone:'lower'}:{}),
       zones: {},
       hardwareProducers: normalizeHardwareProducerPreferences(src.hardwareProducers || src.hardware, src),
       hardwareDrawerSystems: normalizeHardwareDrawerSystemPreferences(src.hardwareDrawerSystems || src.drawerSystems || src.hardwareDrawerSystem, src),
@@ -355,7 +356,7 @@
       if(ns.session.begin() !== true) return Object.assign({ok:false}, ns.session.lastError || {});
       if(typeof applyAfterBegin === 'function') applyAfterBegin();
       const result = ns.project && typeof ns.project.saveConfirmed === 'function'
-        ? ns.project.saveConfirmed(nextProject) : null;
+        ? ns.project.saveConfirmed(nextProject, ns.applicationWrite ? {draft:true} : undefined) : null;
       if(!(result && result.ok === true && result.project && typeof result.project === 'object')){
         // The common session gate already reports an unconfirmed/partial write.
         if(!(result && (result.projectSaved || result.code === 'SESSION_UNCONFIRMED'))) notifyRoomSaveFailure();
@@ -365,6 +366,29 @@
       try{ ns.views && typeof ns.views.refreshSessionButtons === 'function' && ns.views.refreshSessionButtons(); }catch(_){ }
       return { ok:true, changed:true, project:result.project };
     }catch(_){ notifyRoomSaveFailure(); return { ok:false }; }
+  }
+
+  function runRoomDraft(room, change, onSaved){
+    const writer = ns.applicationWrite;
+    const projectId = ns.projectStore?.getCurrentProjectId?.();
+    const investorId = ns.investors?.getCurrentId?.();
+    if(!writer){
+      const result = change();
+      if(result?.ok) onSaved?.(result);
+      return result;
+    }
+    const roomBefore = JSON.stringify(getSharedProjectData()?.[room]);
+    return writer.draftHandler(()=>{
+      if(!projectId || !investorId || writer!==ns.applicationWrite
+        || projectId!==ns.projectStore.getCurrentProjectId() || investorId!==ns.investors.getCurrentId()
+        || room!==window.uiState?.roomType || roomBefore!==JSON.stringify(getSharedProjectData()?.[room])
+        || ns.session?.active && (ns.session.projectId!==projectId || ns.session.roomId && ns.session.roomId!==room)){
+        throw Object.assign(Error('LF_ROOM_PREFERENCES_CONTEXT_CHANGED'),{code:'LF_ROOM_PREFERENCES_CONTEXT_CHANGED'});
+      }
+      const result = change();
+      if(result?.ok && onSaved) writer.afterCommit(()=>onSaved(result));
+      return result;
+    })();
   }
 
   function ensureProjectRoom(room){
@@ -645,7 +669,7 @@
 
   function hasMeaningfulPreferences(preferences){
     const prefs = normalizeRoomPreferences(preferences);
-    if(text(prefs.finishStandard) || text(prefs.blendStandard) || text(prefs.hardwareManufacturer) || prefs.surfaceMaterials || hasMeaningfulHardwareProducers(prefs) || prefs.drawerPreference || text(prefs.hardwareDrawerSystems && prefs.hardwareDrawerSystems.drawers)) return true;
+    if(text(prefs.finishStandard) || text(prefs.blendStandard) || text(prefs.hardwareManufacturer) || prefs.surfaceMaterials || prefs.ledPanelMaterialZone || hasMeaningfulHardwareProducers(prefs) || prefs.drawerPreference || text(prefs.hardwareDrawerSystems && prefs.hardwareDrawerSystems.drawers)) return true;
     return ZONE_KEYS.some((zoneKey)=> hasMeaningfulZone(prefs.zones && prefs.zones[zoneKey]));
   }
 
@@ -725,6 +749,7 @@
     getSharedProjectData,
     syncSharedProjectData,
     saveRoomProjectConfirmed,
+    runRoomDraft,
     notifyRoomSaveFailure,
     zoneKeyForCabinetType,
     openingKeyForType,

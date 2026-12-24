@@ -39,7 +39,9 @@
     const app=sdk.app.initializeApp(config,options.appName||'meble-auth-test');
     let auth;
     try{
-      const persistences=options.sessionOnly===true?[a.inMemoryPersistence]:[a.indexedDBLocalPersistence,a.browserLocalPersistence];
+      const persistences=options.sessionOnly===true
+        ?(options.resumeTab===true?[a.browserSessionPersistence,a.inMemoryPersistence]:[a.inMemoryPersistence])
+        :[a.indexedDBLocalPersistence,a.browserLocalPersistence];
       auth=a.initializeAuth(app,{persistence:persistences.filter(value=>typeof value==='function'),...(typeof a.browserPopupRedirectResolver==='function'?{popupRedirectResolver:a.browserPopupRedirectResolver}:{})});
       if(options.target==='emulator')a.connectAuthEmulator(auth,'http://'+options.emulator.host+':'+options.emulator.port,{disableWarnings:true});
       // SDK owns all tokens. No application token/localStorage implementation.

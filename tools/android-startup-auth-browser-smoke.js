@@ -43,7 +43,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    window.startupImport=async file=>{
     if(file==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({})};
     if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async()=>{startupCalls.runtime++;return {status:()=>({state:'active'})};}};
-    if(['./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
+    if(['../cabinet/studio-furniture.js','./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
     throw Error('NATIVE_AUTH_UNEXPECTED_IMPORT');
    };return true;
   })()`);

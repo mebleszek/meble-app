@@ -44,7 +44,8 @@ assert(companyStore.includes('Stolarnia Format') && companyStore.includes('Retki
 assert(companyStore.includes('billableDistanceKm') && companyStore.includes('round_trip') && companyStore.includes('openrouteservice'), 'Brak zasad transportu w companyProfile');
 assert(costsStore.includes('Księgowa / biuro rachunkowe') && costsStore.includes('Ochrona / monitoring / alarm') && costsStore.includes('monthlyTotals'), 'Koszty firmy nie mają oczekiwanych pozycji i sumowania');
 assert(menu.includes("setView('company')") && menu.includes("setView('businessCosts')"), 'Trybik nie ma kafelków nowych sekcji');
-assert(modal.includes("view === 'company'") && modal.includes("view === 'businessCosts'"), 'Modal ustawień nie renderuje nowych widoków');
+assert(modal.includes("view === 'company'") && modal.includes("['businessCosts','workers','profitability'].includes(view)") &&
+  modal.includes("FC.dataSettingsBusinessCostsView.render(scroll,()=>setView('hourlyRates'),view)"), 'Kafle finansowe korzystają z jednego widoku');
 assert(investorModel.includes('transport: normalizeTransport') && investorEditor.includes('setTransportField') && investorRender.includes('transportPanel'), 'Inwestor nie przenosi transportu przez model/editor/render');
 assert(orsTransport.includes('ORS_GEOCODE_URL') && orsTransport.includes('ORS_DIRECTIONS_URL') && orsTransport.includes('openrouteservice.org'), 'Brak modułu OpenRouteService');
 assert(investorTransport.includes('calculate-ors') && investorTransport.includes('openRouteServiceTransport') && investorTransport.includes('Otwórz trasę w mapach'), 'Panel inwestora nie ma tras/ORS/map');
@@ -52,4 +53,5 @@ assert(sources.includes("code:'transport.distance_km'") && defs.includes("id:'tr
 assert(offer.includes('buildTransportRateLine') && offer.includes('transport.distance_km') && offer.includes('sourceType:\'transport\''), 'WYCENA nie ma automatycznej linii transportu z inwestora');
 assert(!read('js/app/ui/data-settings-company-view.js').includes("h('select'") && !read('js/app/ui/data-settings-business-costs-view.js').includes("h('select'"), 'Nowe widoki nie mogą używać natywnych selectów');
 
+require('./helpers/company-finance-cases.js')();
 console.log('Company/transport/business costs smoke: OK');

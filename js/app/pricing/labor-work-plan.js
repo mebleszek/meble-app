@@ -5,7 +5,8 @@
   const clone=v=>JSON.parse(JSON.stringify(v));
   const n=v=>Math.max(0,Number(v)||0);
   const scope=d=>['room','quote','day'].includes(d?.billingScope)?d.billingScope:'standard';
-  const stage=d=>['workshop','assembly'].includes(d.workStage)?d.workStage:(d.rateType==='assembly'?'assembly':'workshop');
+  const manual=(row,definition)=>row.sourceKind==='manual'||row.sourceType==='manual'||definition?.automationMode==='manual';
+  const stage=d=>['workshop','assembly','helper'].includes(d.workStage)?d.workStage:(['assembly','helper'].includes(d.rateType)?d.rateType:'workshop');
   const normalizeServices=value=>Object.fromEntries(['delivery','carrying','assembly'].map(key=>[key,value?.[key]!==false]));
   function serviceFor(row){
     if((row.laborDefinitionId||row.laborCode||row.id)==='labor_delivery_loading'||row.sourceRole==='delivery-loading')return 'delivery';
@@ -29,7 +30,8 @@
   function hoursByStage(rows){
     const result={workshop:0,assembly:0};
     for(const row of rows||[])for(const part of Array.isArray(row.details)?row.details:[row]){
-      if(part.rateType!=='helper')result[stage(part)]+=n(part.hours);
+      const kind=stage(part);
+      if(kind!=='helper')result[kind]+=n(part.hours);
     }
     return result;
   }
@@ -48,9 +50,25 @@
     return Object.values(collections).flatMap(rows=>(rows||[]).flatMap(parent=>
       (Array.isArray(parent.details)?parent.details:[parent]).map(row=>({row,parent,roomId:parent.roomId||row.roomId||''}))));
   }
+  function financialStages(collections,workRows,travelMinutes,carryingExtras){
+    const design=new Set(flatten({project:collections.project||[]}).map(read=>read.row));
+    const rows=[{kind:'measurement',group:'workshop',minutes:0},{kind:'design',group:'workshop',minutes:0},
+      {kind:'transport',group:'assembly',minutes:travelMinutes},{kind:'carrying',group:'assembly',minutes:carryingExtras}];
+    for(const row of workRows){
+      const code=row.laborDefinitionId||row.sourceId||'';
+      const service=serviceFor(row);
+      const index=/^realization_survey(?:_travel)?$/.test(code)?0:
+        design.has(row)||/^project_design|^realization_changes$/.test(code)?1:service==='delivery'?2:service==='carrying'?3:-1;
+      if(index>=0)rows[index].minutes+=n(row.hours)*60;
+    }
+    return rows.filter(row=>row.minutes>0);
+  }
   function trim(collections,defs){
     for(const rows of Object.values(collections))for(let i=rows.length-1;i>=0;i--){
-      const parent=rows[i],keep=row=>['automatic-blocked','automatic-suppressed'].includes(row.sourceKind)||scope(defs.get(row.laborDefinitionId||row.laborCode))==='standard';
+      const parent=rows[i],keep=row=>{
+        const definition=defs.get(row.laborDefinitionId||row.laborCode);
+        return manual(row,definition)||['automatic-blocked','automatic-suppressed'].includes(row.sourceKind)||scope(definition)==='standard';
+      };
       if(Array.isArray(parent.details)){
         parent.details=parent.details.filter(keep);
         parent.total=parent.details.reduce((s,r)=>s+n(r.total),0);parent.unitPrice=parent.total;
@@ -68,13 +86,13 @@
     };
     for(const {row,roomId} of leaves.slice().sort((a,b)=>String(a.row.key||a.roomId).localeCompare(String(b.row.key||b.roomId),'en'))){
       const def=definitions.get(row.laborDefinitionId||row.laborCode);
-      if(!def||scope(def)==='standard'||['automatic-suppressed','automatic-blocked'].includes(row.sourceKind))continue;
+      if(!def||manual(row,def)||scope(def)==='standard'||['automatic-suppressed','automatic-blocked'].includes(row.sourceKind))continue;
       // Shared offer-level selections are already scoped to the selected quote, not an arbitrary first room.
       const targets=roomId?[roomId]:rooms.filter(room=>!def.conditions?.length||entries.some(e=>e.roomId===room&&FC.wycenaCoreLabor.evaluateConditions(def,e).matched));
       for(const room of targets)add(def,room,(row.carrying?.highFronts?n(row.carrying.quantityPerItem)*n(row.carrying.itemCount):n(row.quantity??row.qty))/(roomId?1:Math.max(1,targets.length)),n(row.volumeM3)/(roomId?1:Math.max(1,targets.length)),row.matchedConditions||[]);
     }
     // Fixed/elapsed definitions without a quantity source are one event per scope.
-    for(const def of definitions.values())if(scope(def)!=='standard'&&!def.quantitySource&&def.active!==false&&!def.isHourlyRate){
+    for(const def of definitions.values())if(scope(def)!=='standard'&&!def.quantitySource&&def.active!==false&&!def.isHourlyRate&&!manual({},def)){
       for(const room of rooms){
         const candidates=entries.filter(e=>e.roomId===room);
         const matches=!def.conditions?.length||candidates.some(e=>FC.wycenaCoreLabor.evaluateConditions(def,e).matched);
@@ -134,7 +152,7 @@
     }
     return result;
   }
-  function build({selectedRooms,collections,catalog,transport,helperHours=0,services:serviceSelection,materialScope,billBreaks=true,between=[],carryDaily=[]}){
+  function build({selectedRooms,collections,catalog,transport,helperHours=0,deliveryTrips=null,services:serviceSelection,materialScope,billBreaks=true,between=[],carryDaily=[]}){
     const services=normalizeServices(serviceSelection);
     filterServices(collections,services,materialScope);
     const rooms=[...new Set(selectedRooms||[])].sort(),defs=new Map((catalog||[]).map(d=>[d.id,FC.laborCatalog.normalizeDefinition(d)]));
@@ -145,7 +163,8 @@
     // No day-dependent source may participate in the daily denominator.
     for(const row of daily)if([row.quantitySource,...(row.conditions||[]).map(c=>c.source)].some(code=>/^(schedule|workday|work_plan|harmonogram)\./.test(code||'')))fail('SCHEDULE_CIRCULAR_SOURCE');
     trim(collections,defs);
-    const base=flatten(collections).map(x=>x.row).concat(once).filter(row=>!row.completedWork&&!String(row.sourceType).startsWith('transport')&&!String(row.sourceRole).startsWith('transport-')&&!String(row.quantitySource).startsWith('transport.')&&row.rateType!=='helper');
+    const workRows=flatten(collections).map(x=>x.row).concat(once);
+    const base=workRows.filter(row=>!row.completedWork&&!String(row.sourceType).startsWith('transport')&&!String(row.sourceRole).startsWith('transport-')&&!String(row.quantitySource).startsWith('transport.')&&stage(row)!=='helper');
     const minutes=kind=>base.filter(r=>stage(r)===kind).reduce((s,r)=>s+n(r.hours)*60,0);
     const applicable=(row,kind)=>row.dailyStages==='both'||row.dailyStages===kind;
     const breakRule=defs.get('labor_daily_break');
@@ -154,10 +173,20 @@
     const conditional=kind=>daily.filter(r=>applicable(r,kind)&&r.id==='labor_daily_break').map(row=>({id:row.id,minutes:row.hours*60,afterMinutes:breakParams.breakAfterHours*60}));
     const perDay=kind=>daily.filter(r=>applicable(r,kind)&&r.id!=='labor_daily_break').reduce((s,r)=>s+n(r.hours)*60,0);
     const schedule={version:3,status:'READY',services,order:['workshop','assembly'],dayMinutes,billBreaks:billBreaks!==false,breakAfterHours:breakParams.breakAfterHours,helperHours:n(helperHours),rates:clone(rates),dailyRules:daily.map(r=>({id:r.id,dailyStages:r.dailyStages,quantity:r.quantity,minutes:r.hours*60,cost:r.total,hourlyRate:r.hourlyRate,rateType:r.rateType,quantitySource:r.quantitySource,contributingRooms:r.contributingRooms})),warnings:[]};
+    schedule.completedMinutes=workRows.filter(row=>row.completedWork).reduce((sum,row)=>sum+n(row.hours)*60,0);
+    schedule.profileMinutes=schedule.order.flatMap(kind=>{
+      const byRate=new Map();
+      for(const row of base){
+        const code=row.rateType;
+        if(stage(row)===kind&&code&&n(row.hours)>0)byRate.set(code,(byRate.get(code)||0)+n(row.hours)*60);
+      }
+      return Array.from(byRate,([code,minutes])=>({stage:kind,code,minutes}));
+    });
     schedule.workshop=solve(minutes('workshop'),perDay('workshop'),0,{dayMinutes,conditional:conditional('workshop')});
     const travel=transport?.transport,known=travel&&(transport.durationKnown ?? (travel.durationMin!==''&&travel.durationMin!=null))&&!transport.isStale;
     const travelMinutes=known?2*n(transport.durationMin):0;
-    if(minutes('assembly')>0&&!known){schedule.status='BLOCKED';schedule.warnings.push('SCHEDULE_ROUTE_REQUIRED');schedule.assembly=null;}
+    const requestedTrips=services.delivery&&Number.isInteger(deliveryTrips)&&deliveryTrips>=0?deliveryTrips:null;
+    if((minutes('assembly')>0||requestedTrips>0)&&!known){schedule.status='BLOCKED';schedule.warnings.push('SCHEDULE_ROUTE_REQUIRED');schedule.assembly=null;}
     else schedule.assembly=solveAssembly(minutes('assembly'),perDay('assembly')+carryDaily.reduce((sum,row)=>sum+row.hours*60,0),travelMinutes,{dayMinutes,conditional:conditional('assembly')},between);
     const extras=once.slice();
     for(const kind of schedule.order){
@@ -170,12 +199,21 @@
         extras.push({...row,key:row.key+':'+kind,workStage:kind,occurrences,hours:row.hours*occurrences,baseHours:row.baseHours*occurrences,multiplier:row.multiplier*occurrences,total:billed?row.total*occurrences:0,unitPrice:billed?row.unitPrice*occurrences:0,billed,note:row.note+' • wystąpienia: '+occurrences+(billed?'':' • koszt przerwy pokrywa firma; czas pozostaje w harmonogramie')});
       }
     }
-    const trips=schedule.assembly?.days||0;schedule.trips=trips;
+    const assemblyDays=schedule.assembly?.days||0;
+    const trips=schedule.assembly?Math.max(assemblyDays,requestedTrips??0):0;
+    schedule.trips=trips;
+    if(requestedTrips!==null){
+      schedule.deliveryTrips=requestedTrips;
+      schedule.extraTravelMinutes=(trips-assemblyDays)*travelMinutes;
+      if(schedule.assembly)schedule.assembly.totalMinutes+=schedule.extraTravelMinutes;
+    }
+    schedule.financialStages=financialStages(collections,workRows,trips*travelMinutes,
+      assemblyDays*carryDaily.reduce((sum,row)=>sum+n(row.hours)*60,0));
     const transitions=schedule.assembly?.betweenDays||0;
     if(transitions)for(const row of between)extras.push({...row,qty:transitions,quantity:transitions,
       quantitySourceValue:transitions,hours:row.hours*transitions,baseHours:row.baseHours*transitions,total:row.total*transitions});
-    if(trips)for(const row of carryDaily)extras.push({...row,occurrences:trips,hours:row.hours*trips,
-      baseHours:row.baseHours*trips,total:row.total*trips,note:row.note+' • dni montażu: '+trips});
+    if(assemblyDays)for(const row of carryDaily)extras.push({...row,occurrences:assemblyDays,hours:row.hours*assemblyDays,
+      baseHours:row.baseHours*assemblyDays,total:row.total*assemblyDays,note:row.note+' • dni montażu: '+assemblyDays});
     const quoteRates=collections.quoteRates||[];
     for(let i=quoteRates.length-1;i>=0;i--){const r=quoteRates[i];
       if(r.sourceType==='transport'||String(r.quantitySource).startsWith('transport.')){
@@ -186,6 +224,8 @@
         r.total*=factor;r.hours=n(r.hours)*factor;r.baseHours=n(r.baseHours)*factor;
         if(!travelTime){r.startPrice=n(r.startPrice)*trips;r.includedQty=n(r.includedQty)*trips;r.billableQty=n(r.billableQty)*trips;}
         r.qty=n(r.qty)*factor;r.quantity=n(r.quantity)*factor;r.quantitySourceValue=n(r.quantitySourceValue)*factor;
+        if(Number.isFinite(r.purchaseGrossTotal))r.purchaseGrossTotal*=trips;
+        if(Number.isFinite(r.purchaseEconomicTotal))r.purchaseEconomicTotal*=trips;
         r.trips=trips;r.note=(r.note||'')+' • wyjazdy: '+trips+(r.sourceRole==='transport-travel-time'?' • tam i z powrotem':'');
         r.calculation='Cena = '+r.total+' zł; wyjazdy: '+trips;
       }
@@ -197,13 +237,16 @@
   }
   function collect(selectedRooms,helperHours=0,services=FC.quoteOfferStore?.getCurrentDraft?.()?.services){
     const core=FC.wycenaCoreLabor,offer=FC.wycenaCoreOffer;
-    const collections={labor:core.collectCabinetLabor(selectedRooms),project:core.collectProjectPreparationLines(selectedRooms),carrying:core.collectCarryingLines(selectedRooms),agdServices:FC.wycenaCoreLines?.collectBuiltInAppliances?.(selectedRooms)||[],quoteRates:offer.collectQuoteRateLines()};
+    const draft=FC.quoteOfferStore?.getCurrentDraft?.();
+    const materialScope=draft?.selection?.materialScope;
+    const vehicle=FC.quoteOfferStore?.deliveryVehicle?.(draft,{selectedRooms,materialScope});
+    const transport=FC.investorTransport?.getCurrentTransportContext?.(vehicle);
+    const collections={labor:core.collectCabinetLabor(selectedRooms),project:core.collectProjectPreparationLines(selectedRooms),carrying:core.collectCarryingLines(selectedRooms),agdServices:FC.wycenaCoreLines?.collectBuiltInAppliances?.(selectedRooms)||[],quoteRates:offer.collectQuoteRateLines(transport)};
     const catalog=FC.catalogSelectors.getQuoteRates();
-    const transport=FC.investorTransport?.getCurrentTransportContext?.();
-    const materialScope=FC.quoteOfferStore?.getCurrentDraft?.()?.selection?.materialScope;
+    const deliveryTrips=FC.quoteOfferStore?.deliveryTrips?.(draft,{selectedRooms,materialScope});
     const extra=FC.realizationQuote?.collectForActivities({selectedRooms,materialScope,catalog,transport,services});
     if(extra)collections.quoteRates.push(...extra.work);
-    return {...build({selectedRooms,collections,catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours,services,billBreaks:FC.quoteOfferStore?.getCurrentDraft?.()?.commercial?.billBreaks!==false,materialScope}),collections};
+    return {...build({selectedRooms,collections,catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours,deliveryTrips,services,billBreaks:draft?.commercial?.billBreaks!==false,materialScope}),collections};
   }
   FC.laborWorkPlan={build,collect,solve,scope,normalizeServices,serviceFor,included,hoursByStage};
 })();

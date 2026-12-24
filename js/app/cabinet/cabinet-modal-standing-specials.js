@@ -563,6 +563,7 @@
       draft.frontCount = 1;
     });
     addNumber('Wysokość piekarnika (cm)', 'ovenHeight', 60);
+    ns.cabinetModalFields.appendHplOvenFiller(ctx);
     addNumber('Przegroda techniczna (szt)', 'techShelfCount', 1);
     const oo = String((draft.details && draft.details.ovenOption) ? draft.details.ovenOption : 'szuflada_dol');
     if(oo.indexOf('szuflada') !== -1){

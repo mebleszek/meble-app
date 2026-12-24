@@ -84,7 +84,7 @@ assert(map['appliance.count'].value === 0, 'appliance.count dla zwykłej szafki 
 const ovenMap = api.buildCabinetFactMap('kuchnia', Object.assign({}, cabinet, { subType:'piekarnikowa' }));
 assert(ovenMap['appliance.count'].value === 1, 'appliance.count wykrywa AGD z reguł montażu sprzętu');
 assert(ovenMap['appliance.type'].value === 'Piekarnik do zabudowy', 'appliance.type pokazuje typ AGD');
-assert(ovenMap['worktop.length_m'].available === false, 'planowane źródła bez logiki pozostają niepodpięte');
+assert(ovenMap['worktop.length_m'].available === false, 'długość blatów pomieszczenia nie należy do pojedynczej szafki');
 let carryingReads=0;
 FC.carryingLogistics={evaluateCabinet(){carryingReads++;return {weightKg:1};}};
 const detached=ctx.projectData.kuchnia;

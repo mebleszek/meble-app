@@ -296,6 +296,10 @@
     }
     return Math.max(0, num(raw, 0));
   }
+  function hoursFromGross(amount,rate){
+    const gross=Number(amount),hourly=Number(rate);
+    return amount!==''&&Number.isFinite(gross)&&gross>0&&Number.isFinite(hourly)&&hourly>0 ? gross/hourly : null;
+  }
   function normalizeMode(value, allowed, fallback){
     const raw = text(value) || fallback;
     return allowed.some((row)=> row.key === raw) ? raw : fallback;
@@ -372,15 +376,24 @@
   }
   function normalizeTier(row){
     const src = row && typeof row === 'object' ? row : {};
-    const min = Math.max(0, Math.floor(num(src.min, 0)));
-    const maxRaw = Math.floor(num(src.max, 0));
-    const max = maxRaw > 0 ? Math.max(min, maxRaw) : 0;
+    const min = src.min==null ? 0 : num(src.min,-1);
+    const max = src.max==null ? 0 : num(src.max,-1);
     const hours = Math.max(0, normalizeLegacyFortyFiveMinutes(src.hours));
     const price = Math.max(0, num(src.price, 0));
     return { min, max, hours, price };
   }
   function normalizeTiers(rows){
-    return (Array.isArray(rows) ? rows : []).map(normalizeTier).filter((row)=> row.min > 0 && (row.hours > 0 || row.price > 0)).sort((a,b)=> a.min - b.min);
+    return (Array.isArray(rows) ? rows : []).map(normalizeTier).sort((a,b)=>a.min-b.min);
+  }
+  function validTiers(rows){
+    const tiers=normalizeTiers(rows);
+    if(!tiers.length||![0,1].includes(tiers[0].min))return false;
+    return tiers.every((row,index)=>{
+      const previous=tiers[index-1],last=index===tiers.length-1;
+      if(row.min<0||row.max<0||(!row.max&&!last)||(row.max>0&&row.max<row.min))return false;
+      if(!previous)return true;
+      return (!row.max||row.max>previous.max)&&(row.min===previous.max||Number.isInteger(row.min)&&row.min===previous.max+1);
+    });
   }
   function parseTierText(value){
     const raw = text(value);
@@ -388,19 +401,16 @@
     return raw.split(/[;\n]+/).map((chunk)=>{
       const part = text(chunk);
       if(!part) return null;
-      const bits = part.split('=');
-      if(bits.length < 2) return null;
-      const range = text(bits[0]);
-      const val = Math.max(0, normalizeLegacyFortyFiveMinutes(parseDurationHours(bits.slice(1).join('='))));
-      const rangeBits = range.split('-');
-      const min = Math.max(0, Math.floor(num(rangeBits[0], 0)));
-      const max = Math.max(min, Math.floor(num(rangeBits.length > 1 ? rangeBits[1] : rangeBits[0], min)));
-      if(!(min > 0) || !(val > 0)) return null;
-      return { min, max, hours:val, price:0 };
+      const format=part.match(/^(\d+(?:[.,]\d+)?)\s*(?:(\+)\s*|[-–]\s*(\d+(?:[.,]\d+)?)\s*)?=\s*(\d.*)$/);
+      const hours=format?normalizeLegacyFortyFiveMinutes(parseDurationHours(format[4])):0;
+      if(!format||!(hours>0))return {min:-1,max:-1,hours:0,price:0};
+      const min=num(format[1],-1),max=format[2]?0:num(format[3]??format[1],-1);
+      return {min,max,hours,price:0};
     }).filter(Boolean);
   }
   function tiersToText(rows){
-    return normalizeTiers(rows).map((row)=> `${row.min}-${row.max || row.min}=${row.hours > 0 ? formatHoursAsMinutes(row.hours) : Number(row.price || 0)}`).join(';');
+    return normalizeTiers(rows).map((row,index,tiers)=>
+      `${row.max&&index<tiers.length-1?row.min+'-'+row.max:row.min+'+'}=${row.hours > 0 ? formatHoursAsMinutes(row.hours) : Number(row.price || 0)}`).join(';');
   }
   function parseVolumeTierText(value){ return parseTierText(value); }
   function volumeTiersToText(rows){ return tiersToText(rows); }
@@ -456,8 +466,12 @@
       includedQty:isHourly ? 0 : Math.max(0, num(src.includedQty != null ? src.includedQty : src.startIncludedQty, 0)),
       ...(Object.hasOwn(src,'billingScope')?{billingScope:['room','quote','day'].includes(src.billingScope)?src.billingScope:'standard'}:{}),
       ...(Object.hasOwn(src,'dailyStages')?{dailyStages:['workshop','assembly','both'].includes(src.dailyStages)?src.dailyStages:'both'}:{}),
+      ...(!isHourly&&['workshop','assembly','helper'].includes(src.workStage)?{workStage:src.workStage}:{}),
       ...Object.fromEntries(['minimumLevels','liftLevels','disassemblyWeightKg','breakAfterHours','workdayHours'].filter(key=>Object.hasOwn(src,key)).map(key=>[key,Math.max(0,num(src[key],0))])),
       ...(Object.hasOwn(src,'unitPriceSource')?{unitPriceSource:src.unitPriceSource==='fuel'?'fuel':'manual'}:{}),
+      ...(Object.hasOwn(src,'supplierCutPurchaseGross')?{supplierCutPurchaseGross:src.supplierCutPurchaseGross===''?'':Math.max(0,num(src.supplierCutPurchaseGross,0))}:{}),
+      ...(Object.hasOwn(src,'supplierCutPurchaseVat')?{supplierCutPurchaseVat:src.supplierCutPurchaseVat===''?'':Math.max(0,Math.min(100,num(src.supplierCutPurchaseVat,23)))}:{}),
+      ...(num(src.cartridgeCoverageM,0)>0?{cartridgeCoverageM:num(src.cartridgeCoverageM,0)}:{}),
       usage:normalizeMode(src.usage, USAGE_TYPES, 'universal'),
       rateKey:isHourly ? (rateKey || rateType) : rateKey,
       rateCode:isHourly ? (rateKey || rateType) : rateKey,
@@ -465,7 +479,9 @@
       systemRate:src.systemRate === true,
       nonDeletable:src.nonDeletable === true,
       rateType,
-      timeBlockHours:isHourly ? 0 : (text(src.id)==='labor_daily_break' ? Math.max(0,num(src.timeBlockHours,0)) : clampTimeBlock(src.timeBlockHours)),
+      timeBlockHours:isHourly ? 0 : (text(src.id)==='labor_daily_break'||pricingMode==='time'&&src.customTime===true ? Math.max(0,num(src.timeBlockHours,0)) : clampTimeBlock(src.timeBlockHours)),
+      ...(pricingMode==='time'&&src.customTime===true?{customTime:true}:{}),
+      ...(pricingMode==='time'&&src.billTime===false?{billTime:false}:{}),
       defaultMultiplier:isHourly || src.defaultMultiplier == null || text(src.defaultMultiplier) === '' ? 1 : Math.max(0, num(src.defaultMultiplier, 1)),
       quantityMode:isHourly ? 'none' : quantityMode,
       quantitySource:isHourly ? '' : inferQuantitySource(src),
@@ -490,7 +506,11 @@
   // Approved factory corrections. Equality includes every normalized field and editing marker.
   // Unknown fields also refuse an upgrade; existing offers are never read or rewritten here.
   function applyApprovedFactoryRules(rows){
-    const previous=[{ id:'labor_carrying_cabinet', category:'Transport i logistyka', name:'Wnoszenie korpusu / elementów', price:0, usage:'universal', rateType:'helper', quantitySource:'carrying.floor_units', pricingMode:'timeStartStep', quantityMode:'startStep', startHours:0.25, startQty:1, stepEveryQty:1, stepHours:0.0833333333, active:true, internalOnly:true, starterPrice:true, note:'Automat wnoszenia. Program liczy: 15 min startu + 5 min za każdy poziom; dla całego korpusu mnoży przez liczbę pomocników, a po rozkręceniu przez liczbę dużych elementów niewchodzących do windy.' },
+    const sink=DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='realization_sink');
+    const silicone=DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='realization_silicone');
+    const previous=[{...sink,timeBlockHours:0.5},{...silicone,timeBlockHours:0.5},...DEFAULT_LABOR_DEFINITIONS
+      .filter(row=>['realization_read_cut','realization_own_cut'].includes(row.id)).map(row=>({...row,rateType:'specialist'})),
+{ id:'labor_carrying_cabinet', category:'Transport i logistyka', name:'Wnoszenie korpusu / elementów', price:0, usage:'universal', rateType:'helper', quantitySource:'carrying.floor_units', pricingMode:'timeStartStep', quantityMode:'startStep', startHours:0.25, startQty:1, stepEveryQty:1, stepHours:0.0833333333, active:true, internalOnly:true, starterPrice:true, note:'Automat wnoszenia. Program liczy: 15 min startu + 5 min za każdy poziom; dla całego korpusu mnoży przez liczbę pomocników, a po rozkręceniu przez liczbę dużych elementów niewchodzących do windy.' },
 { id:'labor_carrying_disassembly', category:'Transport i logistyka', name:'Rozkręcenie i ponowne skręcenie korpusu', price:0, usage:'universal', rateType:'assembly', quantitySource:'carrying.requires_disassembly', timeBlockHours:1, quantityMode:'linear', active:true, internalOnly:true, starterPrice:true, note:'Osobny automat uruchamiany tylko gdy korpus jest za ciężki do wnoszenia po schodach w całości. Po rozkręceniu program sprawdza duże elementy i dolicza po schodach tylko te, które nie weszły do windy. Czas startowy: 1 h stawki montażowej.' },
 { id:'transport_distance_km', category:'Transport', name:'Transport do klienta', price:0, usage:'project', rateType:'assembly', quantitySource:'transport.distance_km', quantityMode:'linear', pricingMode:'startPlusUnit', startPrice:0, includedQty:0, active:true, internalOnly:false, starterPrice:true, note:'Kwota startowa + cena za 1 km. Ilość kilometrów wynika z Inwestora i ustawień firmy w trybiku.' },
 {id:'labor_daily_break',category:'Organizacja pracy',name:'Przerwa',price:0,usage:'universal',rateType:'workshop',billingScope:'day',dailyStages:'both',quantitySource:'',pricingMode:'time',quantityMode:'linear',timeBlockHours:0.5,active:true,internalOnly:true,starterPrice:true,note:'30 minut raz na dzień pracy, także montażowy, według aktualnej stawki warsztatowej. Czas wchodzi do dostępności dnia przez zwykłą regułę codzienną.'}];
@@ -502,7 +522,7 @@
       const normalized=normalizeDefinition(row),before=normalizeDefinition(old);
       if(Object.keys(row).some(key=>!Object.hasOwn(before,key))||stable(normalized)!==stable(before))return row;
       const current=DEFAULT_LABOR_DEFINITIONS.find(value=>value.id===row.id);
-      const keys=['rateType','note','minimumLevels','liftLevels','disassemblyWeightKg','breakAfterHours','workdayHours','unitPriceSource'];
+      const keys=['rateType','note','minimumLevels','liftLevels','disassemblyWeightKg','breakAfterHours','workdayHours','unitPriceSource',...(['realization_sink','realization_silicone'].includes(row.id)?['timeBlockHours']:[])];
       return {...row,...Object.fromEntries(keys.filter(key=>Object.hasOwn(current,key)).map(key=>[key,current[key]]))};
     });
   }
@@ -548,7 +568,11 @@
     const qty = Math.max(0, Number(quantity) || 0);
     if(!(qty > 0)) return 0;
     const tiers = normalizeTiers(rows);
-    const match = tiers.find((row)=> qty >= row.min && (row.max <= 0 || qty <= row.max)) || tiers[tiers.length - 1] || null;
+    if(!validTiers(tiers))throw Object.assign(Error('Popraw w cenniku zakres progów tej czynności.'),
+      {code:'LABOR_TIER_RANGE_INVALID',quoteValidation:true,title:'Nieprawidłowe progi robocizny'});
+    // Older integer labels such as 1–2 and 3–5 keep their meaning at integers.
+    // Positive fractions belong to the first tier whose upper bound covers them.
+    const match = tiers.find((row,index)=>index===tiers.length-1||qty<=row.max);
     return match ? Math.max(0, Number(match[valueKey || 'hours']) || 0) : 0;
   }
 
@@ -584,7 +608,7 @@
     const rates = c.hourlyRates && typeof c.hourlyRates === 'object' ? c.hourlyRates : {};
     const hourlyRate = Math.max(0, num(rates[def.rateType] == null ? c.hourlyRate : rates[def.rateType], 0));
     const mode = text(def.pricingMode) || 'fixed';
-    const unitPrice = effectiveUnitPrice(def);
+    const unitPrice = def.unitPriceSource==='fuel'&&Number.isFinite(c.vehiclePricePerKm)?c.vehiclePricePerKm:effectiveUnitPrice(def);
     const startPrice = Math.max(0, Number(def.startPrice) || 0);
     const includedQty = Math.max(0, Number(def.includedQty) || 0);
 
@@ -610,7 +634,7 @@
     const volumeHours = computeVolumeTime(def, volumeM3);
     const multiplier = Math.max(0, num(c.multiplier == null ? def.defaultMultiplier : c.multiplier, 1));
     const pricedHours = (quantityHours + volumeHours) * multiplier;
-    const laborPrice = pricedHours * hourlyRate;
+    const laborPrice = def.billTime===false ? 0 : pricedHours * hourlyRate;
     const volumePrice = volumeHours > 0 ? 0 : (volumeM3 * Math.max(0, Number(def.volumePricePerM3) || 0));
     const fixedPrice = mode === 'advanced' ? Math.max(0, Number(def.fixedPrice ?? def.price) || 0) : Math.max(0, Number(def.fixedPrice) || 0);
     const total = laborPrice + volumePrice + fixedPrice;
@@ -638,10 +662,13 @@
     if(row.unitPriceSource !== 'fuel') return Math.max(0,num(row.price,0));
     const company=FC.companyProfile;
     // One visible binding; neither the quote nor the catalog keeps a derived copy.
-    return company?.fuelPricePerKm ? Math.max(0,num(company.fuelPricePerKm(company.read()),0)) : 0;
+    if(!company?.fuelPricePerKm)return 0;
+    const profile=company.read(),kind=row.id==='realization_survey_km'?'survey':'delivery';
+    return company.vehicleRate?.(profile,kind)?.gross??Math.max(0,num(company.fuelPricePerKm(profile),0));
   }
   function ruleParameters(row){
-    const defaults={labor_carrying_cabinet:{minimumLevels:1,liftLevels:2},labor_carrying_disassembly:{disassemblyWeightKg:45},labor_daily_break:{breakAfterHours:4,workdayHours:8}};
+    const defaults={labor_carrying_cabinet:{minimumLevels:1,liftLevels:2},labor_carrying_disassembly:{disassemblyWeightKg:45},labor_daily_break:{breakAfterHours:4,workdayHours:8},
+      realization_silicone:{cartridgeCoverageM:25},realization_cutout_seal:{cartridgeCoverageM:25/3}};
     return Object.fromEntries(Object.entries(defaults[row?.id]||{}).map(([key,value])=>[key,row[key]==null?value:Math.max(0,num(row[key],value))]));
   }
   // Factory automation is anchored to approved program IDs, never to editable fields.
@@ -706,6 +733,8 @@
     isFactoryAutomaticDefinition, automationMode,
     isManualDefinition,
     parseTierText,
+    validTiers,
+    hoursFromGross,
     tiersToText,
     parseVolumeTierText,
     volumeTiersToText,

@@ -6,7 +6,7 @@ async function main(){
  const r=fixture();for(const file of ['js/app/optimizer/speed-max-sheet-plan.js','js/app/optimizer/speed-max-half-sheet.js','js/app/rozrys/rozrys-sheet-model.js','js/app/rozrys/rozrys-stock.js'])vm.runInContext(fs.readFileSync(file,'utf8'),r.s,{filename:file});const f=r.FC,c=f.catalogStore,a=f.wycenaCoreMaterialPlan,sel=f.catalogSelectors,normalize=c.normalizeMaterialRow;let count=0;
  const hdf=sel.findSheetMaterial('HDF 3mm biała');assert.equal(hdf.id,'m4');assert.equal(sel.findSheetMaterial('HDF biały 3 mm').id,hdf.id);assert.equal(sel.findSheetMaterial('HDF 5mm biała'),null);assert.equal(sel.findSheetMaterial('HDF 3mm biała',[hdf,{...hdf,id:'other'}]),null);count++;
  const manual=normalize({id:'old',materialType:'laminat',name:'Old',price:123,priceUnit:'sheet'});assert.equal(manual.price,123);assert.equal(manual.pricingMode,undefined,'Legacy implicit manual mode stays opt-in metadata');assert.equal(manual.purchasePrice,undefined);assert.equal(manual.sheetWidthMm,undefined);assert.equal(normalize({...manual,price:0}).price,0);assert.equal(normalize({...manual,pricingMode:'markup',purchasePrice:100,markupPercent:20}).price,120);assert.equal(normalize({...manual,pricingMode:'markup',purchasePrice:0,markupPercent:20}).price,0);count++;
- const seeds=c.getSheetMaterials();for(const [id,oldPrice,newPrice]of [['m5',3,10],['m7',5,20]]){const current=seeds.find(x=>x.id===id),old={...current,price:oldPrice};delete old.pricingMode;delete old.markupPercent;delete old.purchasePrice;delete old.aliases;assert.equal(normalize(old).price,newPrice);assert.equal(normalize({...old,name:old.name+' custom'}).price,oldPrice);assert.equal(normalize({...old,priceUserEditedAt:'2026-11-01'}).price,oldPrice);assert.equal(normalize({...old,price:0}).price,0);assert.equal(normalize({...old,pricingMode:'manual'}).price,oldPrice);}count++;
+ const seeds=c.getSheetMaterials();for(const [id,oldPrice,newPrice]of [['m5',3,7.44],['m7',5,7.44]]){const current=seeds.find(x=>x.id===id),old={...current,price:oldPrice};delete old.pricingMode;delete old.markupPercent;delete old.purchasePrice;delete old.aliases;assert.equal(normalize(old).price,newPrice);assert.equal(normalize({...old,name:old.name+' custom'}).price,oldPrice);assert.equal(normalize({...old,priceUserEditedAt:'2026-11-01'}).price,oldPrice);assert.equal(normalize({...old,price:0}).price,0);assert.equal(normalize({...old,pricingMode:'manual'}).price,oldPrice);}count++;
  for(const thickness of [10,16])for(const color of ['white','grey']){
   const bottom=seeds.find(row=>row.id==='m_drawer_bottom_'+thickness+'_'+color);
   assert.ok(bottom,'Both 10 mm bottom colours must be available');
@@ -22,7 +22,7 @@ async function main(){
   assert.equal(normalize({...bottom,pricingMode:'manual',price:123,priceUserEditedAt:'2026-11-23'}).price,123,'Never overwrite a private price with a factory starter');
  }
  const projected={id:'m5',materialType:'obrzeże',manufacturer:'Start',symbol:'PCV-STD',name:'Obrzeże PCV standard',price:3,priceUnit:'mb',hasGrain:false,starterPrice:true,priceUserEditedAt:'',note:''};
- const approved=c.applyApprovedMaterialRules([projected]);assert.equal(approved[0].price,10);assert.deepEqual(clone(c.applyApprovedMaterialRules(approved)),clone(approved));
+ const approved=c.applyApprovedMaterialRules([projected]);assert.equal(approved[0].price,7.44);assert.deepEqual(clone(c.applyApprovedMaterialRules(approved)),clone(approved));
  for(const patch of [{note:'custom'},{priceUserEditedAt:'2026-11-01'},{sheetWidthMm:2500},{price:0},{aliases:[]},{markupPercent:0},{pricingMode:'manual'}]){const row={...projected,...patch};assert.equal(c.applyApprovedMaterialRules([row])[0].price,row.price);}
  const privateRow={...projected,id:'synthetic-private-pcv',price:0,starterPrice:false,priceUserEditedAt:'2026-11-01T00:00:00.000Z',note:'PRIVATE LEGACY MUST REMAIN EXACT'};assert.deepEqual(clone(normalize(privateRow)),privateRow);assert.deepEqual(clone(c.applyApprovedMaterialRules([privateRow])),[privateRow]);
  assert.equal(Object.hasOwn(manual,'markupPercent'),false);assert.equal(Object.hasOwn(manual,'aliases'),false);count++;
@@ -39,7 +39,7 @@ async function main(){
  assert.equal(f.rozrysSheetModel.billableSheetFraction({placements:[{x:0,y:0,w:1300,h:1900}],realHalfBoardW:1400,realHalfBoardH:2070},{width:2800,height:2070},10),.5);count++;
  const legacyHdf={...hdf,name:'HDF biały 3 mm',price:77};delete legacyHdf.sheetWidthMm;delete legacyHdf.sheetHeightMm;delete legacyHdf.thicknessMm;c.savePriceList('materials',seeds.map(x=>x.id==='m4'?legacyHdf:x));assert.equal(sel.findSheetMaterial('HDF 3mm biała').price,77);assert.equal(sel.findSheetMaterial('HDF 3mm biała').billingIncrement,'m2');count++;
  const renamed={...mat,name:'Moja płyta',aliases:[mat.name]};c.savePriceList('materials',c.getSheetMaterials().map(x=>x.id==='m1'?renamed:x));assert.equal(sel.findSheetMaterial(mat.name).id,'m1');assert.equal(sel.findSheetMaterial({materialId:'m1'}).name,'Moja płyta');count++;
- if(!f.globalDataContract)vm.runInContext(fs.readFileSync('js/app/cloud/global-data-contract.js','utf8'),r.s);for(const row of c.getSheetMaterials())f.globalDataContract.schemas.materials(row,'material');assert.throws(()=>f.globalDataContract.schemas.materials({...mat,pricingMode:'markup'},'material'),/GLOBAL_REQUIRED_FIELD/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,pricingMode:'markup',purchasePrice:100,markupPercent:20,price:999},'material'),/GLOBAL_VALUE_INVALID/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,hiddenMaterialHack:1},'material'),/GLOBAL_UNKNOWN_FIELD/);count++;
+ if(!f.globalDataContract)vm.runInContext(fs.readFileSync('js/app/cloud/global-data-contract.js','utf8'),r.s);for(const row of c.getSheetMaterials())f.globalDataContract.schemas.materials(row,'material');const incomplete={...mat,pricingMode:'markup'};delete incomplete.purchasePrice;assert.throws(()=>f.globalDataContract.schemas.materials(incomplete,'material'),/GLOBAL_REQUIRED_FIELD/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,pricingMode:'markup',purchasePrice:100,markupPercent:20,price:999},'material'),/GLOBAL_VALUE_INVALID/);assert.throws(()=>f.globalDataContract.schemas.materials({...mat,hiddenMaterialHack:1},'material'),/GLOBAL_UNKNOWN_FIELD/);count++;
  const channel={width:60,height:82,openingSystem:'korytkowy',bodyColor:'Moja płyta',details:{channelOrientation:'horizontal'}};
  const extra=(cab,scope)=>f.materialTabData.addChannelEdges({body:0,front:0,total:0},cab,scope);
  assert.equal(extra(channel).body,1.2);
@@ -60,7 +60,7 @@ async function main(){
   assert.equal(f.laborCatalog.calculateDefinition(row,{quantity:0,hourlyRates:rates}).total,0);
  }
  count++;
- const fronts=[{name:'Front',qty:2,a:30,b:60}],opening={id:'opening',type:'wisząca',subType:'standardowa',width:60,height:82,depth:36,frontCount:2,details:{}};
+ const fronts=[{name:'Front',qty:2,a:40,b:82}],opening={id:'opening',type:'wisząca',subType:'standardowa',width:80,height:82,depth:36,frontCount:2,details:{}};
  const openingInfo=mode=>f.cabinetHardwareRequirements.getOpeningInfo({},Object.assign({},opening,{openingSystem:mode}),fronts);
  assert.equal(openingInfo('uchwyt klienta').handleQty,2);assert.equal(openingInfo('uchwyt klienta').hexaQty,0);
  assert.equal(openingInfo('krawędziowy HEXA GTV').hexaQty,2);
@@ -69,7 +69,65 @@ async function main(){
  assert.equal(f.cabinetHardwareRequirements.getOpeningInfo({},mixed,[{qty:3,a:60,b:20}]).tiponQty,2,'A drawer excludes only its own door plunger; independent doors retain theirs');
  assert.equal(f.cabinetHardwareRequirements.getOpeningInfo({},mixed,[]).code,'OPENING_FRONTS_UNCONFIRMED','A drawer/front mismatch cannot invent a negative count');
  assert.equal(openingInfo('podchwyt').handleQty,0);assert.equal(openingInfo('korytkowy').handleQty,0);
- assert.equal(f.cabinetHardwareRequirements.getOpeningInfo({},Object.assign({},opening,{openingSystem:'krawędziowy HEXA GTV'}),[{qty:1,a:10,b:60}]).code,'OPENING_HANDLE_TOO_WIDE');
+ assert.equal(openingInfo('nakładany UZ-819 GTV').handleQty,2);
+ const H=f.cabinetHandles;
+ for(const [axis,d,hexa,uz] of [['horizontal',300,96,129],['horizontal',450,190,161],['horizontal',600,225,225],
+  ['horizontal',1210,596,439],['vertical',720,290,129],['vertical',2000,796,225],['horizontal',250,96,undefined]]){
+  assert.equal(H.chooseSize('hexa',axis,d)?.model.length,hexa);
+  assert.equal(H.chooseSize('uz',axis,d)?.model.length,uz);
+ }
+ assert.equal(H.chooseSize('hexa','horizontal',300).fallback,true);
+ assert.equal(H.chooseSize('hexa','horizontal',288).model.length,50,'Strictly below the lower bound on fallback');
+ assert.equal(H.chooseSize('hexa','horizontal',600,row=>row.length!==225).model.length,290);
+ const tall={...opening,type:'stojąca',openingSystem:H.HEXA};
+ const tallFront={kind:'door',width:600,height:2000,fromFloor:100,hinge:'left',handleKey:'door-1'};
+ assert.equal(H.resolve(tall,tallFront).issue,'OPENING_HANDLE_TALL_HEXA');
+ assert.equal(H.resolve(tall,tallFront,{orientation:'vertical'}).heightFromFloor,950);
+ assert.equal(H.resolve({...tall,openingSystem:H.UZ},tallFront,{orientation:'vertical'}).x,563);
+ const door={kind:'door',width:600,height:720,fromFloor:100,hinge:'left',handleKey:'door-1'};
+ const uz={...opening,openingSystem:H.UZ};
+ assert.equal(H.resolve(uz,door).y,656);
+ const low={...uz,type:'stojąca'};
+ assert.equal(H.resolve(low,{...door,kind:'drawer'},{orientation:'vertical'}).y,360);
+ assert.equal(H.resolve(low,{...door,kind:'flap'},{hinges:{'door-1':'bottom'}}).y,64);
+ const left=H.resolve(low,door,{orientation:'vertical',hinges:{'door-1':'right'}});
+ assert.equal(left.x,37);
+ assert.equal(left.y-H.mountedSpan(left.model)/2,64);
+ const placed=H.resolve({...low,openingSystem:H.HEXA},{...door,cornerEnd:'left'});
+ assert.equal(placed.range[0],placed.model.length/2+24);
+ const override={center:300,orientation:'horizontal',series:'uz',edge:'top',sku:'UZ-819192-20'};
+ assert.equal(H.resolve(low,door,{overrides:{'door-1':override}}).x,300);
+ assert.equal(H.resolve(low,{...door,width:300},{overrides:{'door-1':override}}).issue,'OPENING_HANDLE_OVERRIDE_CONFLICT');
+ assert.equal(H.resolve(low,door,{orientation:'vertical',overrides:{'door-1':override}}).issue,'OPENING_HANDLE_OVERRIDE_CONFLICT');
+ const narrow={...opening,width:25,frontCount:1,openingSystem:H.UZ};
+ const ready={...opening,id:'ready',openingSystem:H.UZ};
+ const hood={...ready,id:'hood',subType:'okap',details:{hoodVariant:'z_szufladka',hoodDrawerHeightCm:4.5}};
+ const room={cabinets:[hood,ready,narrow],sets:[],fronts:[],settings:{legHeight:10}};
+ for(const cab of room.cabinets)room.fronts.push(...f.cabinetFronts.previewFrontsForCabinet(room,cab).map(front=>({...front,cabId:cab.id})));
+ const openingParts=cab=>f.cabinetCutlist.getCabinetCutList(cab,room).filter(part=>part.hardwareRequirement?.kind==='opening');
+ const hoodOpening=openingParts(hood);
+ assert.deepEqual(clone(hoodOpening.map(part=>[part.hardwareRequirement.expectedSymbol,part.qty])),[['UZ-819128-20',2]],'The hood pull-out trim is not a furniture front');
+ assert.doesNotThrow(()=>f.projectLocalRoomContract.validate(room),'An unresolved handle must not block saving otherwise valid cabinet geometry');
+ assert.equal(openingParts(narrow)[0].hardwareRequirement.fitIssue,'OPENING_HANDLE_FIT_UNCONFIRMED');
+ assert.equal(openingParts(narrow)[0].qty,0,'An unresolved handle is not purchasable');
+ assert.ok(f.cabinetCutlist.getCabinetCutList(narrow,room).some(part=>part.a>0&&part.b>0&&part.name.includes('Front')),'Cutlist retains the actual front');
+ const batch=fixture();
+ assert.equal(await batch.open(),true);
+ const draft=clone(room);
+ draft.cabinets.forEach(cab=>{cab.openingSystem='uchwyt klienta';});
+ draft.preferences={zones:{upper:{openingSystem:H.UZ}}};
+ batch.s.projectData.room_k=draft;
+ const saveConfirmed=batch.FC.project.saveConfirmed;
+ batch.FC.project.saveConfirmed=(value,options)=>{
+  batch.FC.projectLocalRoomContract.validate(value.room_k);
+  return saveConfirmed(value,options);
+ };
+ const bulkSelection=vm.runInContext('({zones:{upper:true},fields:{opening:true}})',batch.s);
+ const saved=batch.FC.roomPreferencesBulkApply.apply('room_k',bulkSelection);
+ assert.equal(saved.ok,true,JSON.stringify(saved));
+ const reopened=fixture(batch.seed()).record().projectData.room_k;
+ assert.deepEqual(clone(reopened.cabinets.map(cab=>cab.openingSystem)),[H.UZ,H.UZ,H.UZ]);
+ assert.deepEqual(clone(reopened.fronts),draft.fronts,'Changing the handle preserves front dimensions and finishes');
  for(const [id,rate,minutes]of [['labor_handle_layout','assembly',5],['labor_handle_install','assembly',1],['pdf_tipon_drill','workshop',5],['pdf_tipon_insert','workshop',1],['pdf_tipon_plate','assembly',1]]){
   const row=f.laborCatalogDefinitions.DEFAULT_LABOR_DEFINITIONS.find(row=>row.id===id);assert.equal(row.rateType,rate);
   assert.ok(Math.abs(f.laborCatalog.calculateDefinition(row,{quantity:2,hourlyRates:rates}).total-2*minutes/60*rates[rate])<.01);
@@ -83,25 +141,248 @@ async function main(){
  const originalParts=f.cabinetCutlist.getCabinetCutList,originalCabs=f.wycenaCoreSource.selectedCabinets;
  const originalRoomSources=f.roomQuoteSources,originalAccessories=c.getAccessories;
  try{
-  const req=f.cabinetHardwareRequirements.getOpeningRequirements({},Object.assign({},opening,{openingSystem:'krawędziowy HEXA GTV'}),fronts)[0];
+  let req=f.cabinetHardwareRequirements.getOpeningRequirements({},Object.assign({},opening,{openingSystem:'krawędziowy HEXA GTV'}),fronts)[0];
+  const priceId='hw_seed_gtv_hexa_96_black';
+  assert.equal(req.expectedSymbol,'UA-HEXA-96-20M');
   f.roomQuoteSources={enabled:()=>false,input:room=>room};f.wycenaCoreSource.selectedCabinets=()=>[{roomId:'test',roomLabel:'Kuchnia',cabinet:opening}];
   f.cabinetCutlist.getCabinetCutList=()=>[{a:0,b:0,material:req.label,qty:req.qty,hardwareRequirement:req}];
   const records=originalAccessories.call(c);let reads=0;
   c.getAccessories=()=>{reads++;return records;};
   let lines=f.wycenaCoreLines.collectAccessories(['test']);
-  const line=lines.find(row=>row.resolvedHardwareItemId===req.catalogItemId);
+  const line=lines.find(row=>row.resolvedHardwareItemId===priceId);
   assert.ok(line);assert.equal(line.qty,2);assert.ok(line.total>0);assert.equal(reads,1,'One coherent catalog snapshot per synchronous calculation');
-  const live=records.find(row=>row.id===req.catalogItemId);live.price=99;live.quotePriceGross=99;live.pricingMode='manualPrice';live.priceUserEditedAt='2026-11-23';
-  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(row=>row.resolvedHardwareItemId===req.catalogItemId).total,198,'Next calculation reads current private price');
+  const live=records.find(row=>row.id===priceId);live.price=99;live.quotePriceGross=99;live.pricingMode='manualPrice';live.priceUserEditedAt='2026-11-23';
+  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(row=>row.resolvedHardwareItemId===priceId).total,198,'Next calculation reads current private price');
   live.hardwareUnit='kpl.';assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/konkretnego okucia/,'A changed pricing unit cannot silently reuse a per-handle quantity');live.hardwareUnit='szt.';
   records.push({...live});assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/konkretnego okucia/,'Ambiguous ID cannot choose one price');records.pop();
   live.symbol='another handle';assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/konkretnego okucia/,'Changed SKU under the same ID must not bypass the fit proof');
+  req=f.cabinetHardwareRequirements.getOpeningRequirements({}, {...opening,openingSystem:H.UZ},fronts)[0];
+  assert.equal(req.expectedSymbol,'UZ-819128-20');
+  const pricedUz=records.findIndex(row=>row.symbol===req.expectedSymbol);
+  assert.ok(pricedUz>=0&&records[pricedUz].purchasePriceGross>0,'The exact UZ starter is available on a clean profile');
+  records.splice(pricedUz,1);
+  assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),/UZ-819128-20/);
+  records.push({...live,id:'confirmed-exact-uz',symbol:req.expectedSymbol});
+  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(line=>line.resolvedHardwareItemId==='confirmed-exact-uz').total,198);
+  f.cabinetCutlist.getCabinetCutList=(cab)=>originalParts(cab,room);
+  f.wycenaCoreSource.selectedCabinets=()=>[{roomId:'test',roomLabel:'Kuchnia',cabinet:narrow}];
+  assert.throws(()=>f.wycenaCoreLines.collectAccessories(['test']),error=>error.quoteValidation&&error.code==='OPENING_HANDLE_FIT_UNCONFIRMED');
+  const narrowSku='UZ-819096-20';
+  const vertical=records.findIndex(row=>row.symbol===narrowSku);
+  assert.ok(vertical>=0);records.splice(vertical,1);
+  records.push({...live,id:'confirmed-vertical-uz',symbol:narrowSku});
+  const correctedRoom={...room,drawing2d:{handleLayouts:{[narrow.id]:{orientation:'vertical'}}}};
+  f.cabinetCutlist.getCabinetCutList=(cab)=>originalParts(cab,correctedRoom);
+  assert.equal(f.wycenaCoreLines.collectAccessories(['test']).find(line=>line.resolvedHardwareItemId==='confirmed-vertical-uz').total,99);
  }finally{f.cabinetCutlist.getCabinetCutList=originalParts;f.wycenaCoreSource.selectedCabinets=originalCabs;f.roomQuoteSources=originalRoomSources;c.getAccessories=originalAccessories;}
  count++;
  const rear={name:'Plecy zewnętrzne 18 mm — PCV dookoła',material:'Laminat korpus 18 mm',backPosition:'external',materialThicknessMm:18,a:60,b:82,qty:1};
  assert.deepEqual(clone(f.materialEdgeStore.defaultEdgesForPart(rear,{})),{w1:true,w2:true,h1:true,h2:true});
  assert.equal(f.materialEdgeStore.edgingMetersForPart(rear,f.materialEdgeStore.defaultEdgesForPart(rear,{})),2.84);
  assert.deepEqual(clone(f.materialEdgeStore.defaultEdgesForPart({...rear,backPosition:'internal'},{})),{w1:false,w2:false,h1:false,h2:false},'Internal backs do not silently inherit external perimeter edging');
+ count++;
+ const studio=f.studioFurniture,material=f.catalogSelectors.findSheetMaterial('W1100');
+ const worktop={id:'blat',name:'Blat',plane:'xy',x:0,y:0,z:732,a:1200,b:600,thickness:18,materialId:material.id,
+  grain:'vertical',edges:{w1:true,w2:false,h1:true,h2:false}};
+ const book={id:'desk',name:'Biurko 1200',category:'Biurka',parts:[worktop,
+  {...worktop,id:'left',name:'Lewy bok',plane:'yz',x:0,y:0,z:0,a:600,b:732},
+  {...worktop,id:'right',name:'Prawy bok',plane:'yz',x:1182,y:0,z:0,a:600,b:732}],
+  connections:[{id:'connection',from:'left',to:'blat',rateId:'studio-test-join',qty:2}],operations:[],noWork:false};
+ const object=studio.toCabinet(book,'desk-room-a');
+ assert.deepEqual([object.width,object.height,object.depth],[120,75,60]);
+ assert.throws(()=>studio.validate({...book,category:''}),/kategorię/);
+ assert.throws(()=>studio.validate({...book,parts:book.parts.concat({...worktop,id:'overlap'})}),/przecinają/);
+ const projectRoom={cabinets:[object],fronts:[],sets:[],settings:{},preferences:{}};
+ r.s.TextEncoder=TextEncoder;
+ for(const path of ['js/app/project/project-export-contract.js','js/app/material/material-part-options.js','js/app/cabinet/studio-cabinet-import.js']){
+  vm.runInContext(fs.readFileSync(path,'utf8'),r.s,{filename:path});
+ }
+ assert.equal(f.projectExportContract.validateBusinessOwnedRoom(projectRoom),true);
+ const parts=f.cabinetCutlist.getCabinetCutList(object,projectRoom,{projectId:'test-room',roomId:'test-room'});
+ assert.equal(parts.length,3);assert.equal(parts[0].sourceRefs[0].partRoleId,'studio.blat');
+ const rotated=f.materialPartOptions.resolvePartForRozrys(parts[0]);
+ assert.deepEqual([rotated.w,rotated.h,rotated.grainLocked],[600,1200,true]);
+ assert.equal(f.materialEdgeStore.edgingMetersForPart(parts[0],parts[0].studioEdges),1.8);
+ const requirements=[{id:'studio-test-join',name:'Łączenie — test',rateType:'workshop',pricingMode:'time',quantityMode:'linear',timeBlockHours:.25,active:true}];
+ assert.equal(studio.labor(book,requirements,{workshop:120})[0].calc.total,60);
+ assert.throws(()=>studio.labor(book,[],{workshop:120}),{code:'STUDIO_LABOR_UNCONFIRMED'});
+ let id=0;const duplicate=studio.copy(book,()=> 'copy-'+(++id));
+ assert.notEqual(duplicate.parts[0].id,book.parts[0].id);assert.equal(duplicate.connections[0].to,duplicate.parts[0].id);
+ assert.equal(f.programDefaults.writeStudioFurniture([book]).studioFurniture[0].id,'desk');
+ assert.equal(f.programDefaults.reset().studioFurniture[0].parts.length,3);
+ count++;
+ const profile={outline:[[0,0],[1200,0],[1200,400],[1000,600],[0,600]],
+  holes:[{x:100,y:100,a:300,b:200},{x:800,y:250,diameter:60}],pcv:[false,false,true,false,false]};
+ const shaped={...worktop,profile,allowance:{start:10,end:15,near:3}};
+ const sample={...book,parts:[shaped,...book.parts.slice(1)]};
+ assert.equal(studio.validate(sample),sample);
+ assert.equal(studio.overlap(shaped,{...worktop,id:'inside-cutout',x:200,y:120,a:100,b:100}),false);
+ assert.equal(studio.overlap(shaped,{...worktop,id:'inside-slope',x:1170,y:550,a:25,b:20}),false);
+ assert.equal(studio.overlap(shaped,{...worktop,id:'overlap-slope',x:1140,y:430,a:40,b:50}),true);
+ assert.equal(studio.overlap(shaped,{...worktop,plane:'xz',x:120,y:150,z:700,a:200,b:100}),false);
+ assert.equal(studio.overlap(shaped,{...worktop,plane:'xz',x:90,y:150,z:700,a:200,b:100}),true);
+ assert.throws(()=>studio.validate({...sample,parts:[{...shaped,profile:{...profile,holes:[{x:1195,y:1,a:10,b:10}]}},...book.parts.slice(1)]}),/Otwory|Otwór/);
+ const panel=studio.cutParts(sample)[0];
+ assert.ok(Math.abs(f.materialEdgeStore.edgingMetersForPart(panel,panel.studioEdges)-Math.sqrt(.08))<1e-10);
+ assert.equal(panel.cutAllowance.end,15);
+ const typedFront=studio.cutParts({...sample,parts:[{...shaped,kind:'front'},...sample.parts.slice(1)]})[0];
+ assert.equal(f.materialTabData.isFrontPart(typedFront),true);
+ assert.equal(f.materialTabData.isFrontPart(panel),false);
+ const resized=studio.resize(sample,{x:1600,y:600,z:850});
+ assert.equal(resized.parts[0].a,1600);
+ assert.equal(resized.parts[0].thickness,18);
+ assert.equal(resized.parts[0].id,'blat');
+ assert.equal(resized.parts[1].b,832);
+ assert.equal(resized.parts.at(-1).x,1582);
+ assert.equal(resized.parts[0].profile.holes[1].diameter,60);
+ const params={kind:'bookcase',width:1800,depth:350,height:2100,thickness:18,materialId:material.id,bays:3,shelves:2,fronts:0,gap:0,pedestal:0};
+ for(const kind of Object.keys(studio.recipes)){
+  const recipe={...params,kind,pedestal:400,fronts:['table','drawer','bookcase'].includes(kind)?0:2};
+  const pieces=studio.generate(recipe,()=> 'generated-'+(++id));
+  assert.equal(studio.validate({...book,parts:pieces,connections:[],recipe}).parts.length,pieces.length);
+  assert.deepEqual(clone(studio.bounds({parts:pieces})),{x:recipe.width,y:recipe.depth,z:recipe.height});
+ }
+ const assigned={...sample,hardware:[{id:'fit1',partId:'blat',sku:'test-hw',qty:2}]};
+ const hw={id:'test-hw',status:'active',price:12,hardwareUnit:'szt.'};
+ assert.equal(studio.hardwareRows(assigned,[hw])[0].row.qty,2);
+ assert.throws(()=>studio.hardwareRows(assigned,[{...hw,status:'inactive'}]),{code:'STUDIO_HARDWARE_UNCONFIRMED'});
+ const assignedCopy=studio.copy(assigned,()=> 'copy-'+(++id));
+ assert.equal(assignedCopy.hardware[0].partId,assignedCopy.parts[0].id);
+ count++;
+ const nextId=()=> 'import-'+(++id);
+ const imported={...book,connections:[],imports:[{id:'source',label:'Szafka źródłowa',members:studio.importMembers(book.parts),
+  work:[{rateId:requirements[0].id,qty:2,volumeM3:.3}]}]};
+ assert.equal(studio.labor(imported,requirements,{workshop:120})[0].calc.total,60);
+ const moved={...imported,parts:imported.parts.map(part=>({...part,x:part.x+30,y:part.y+80,z:part.z+50}))};
+ assert.equal(studio.labor(studio.copy(moved,nextId),requirements,{workshop:150})[0].calc.total,75);
+ assert.throws(()=>studio.labor({...moved,parts:[{...moved.parts[0],z:moved.parts[0].z+15},...moved.parts.slice(1)]},requirements,{workshop:120}),{code:'STUDIO_IMPORT_CHANGED'});
+ assert.throws(()=>studio.labor({...moved,parts:[{...moved.parts[0],grain:'default'},...moved.parts.slice(1)]},requirements,{workshop:120}),{code:'STUDIO_IMPORT_CHANGED'});
+ const upper={...ready,id:'studio-upper',bodyColor:material.name,frontColor:material.name,backMaterial:'HDF 3mm biała',details:{shelves:2}};
+ const upperRoom={...room,cabinets:[upper],fronts:f.cabinetFronts.previewFrontsForCabinet(room,upper).map(front=>({...front,cabId:upper.id}))};
+ c.savePriceList('materials',c.getSheetMaterials().map(row=>row.id===hdf.id?hdf:row));
+ const safeBefore=JSON.stringify(upperRoom),oldGuard=f.projectPcvGuard;
+ const options={roomId:'room',projectId:'project',uid:nextId,work:()=>imported.imports[0].work,accessories:()=>[
+  {resolvedHardwareItemId:'test-hw',unitPrice:0,priceUserEditedAt:'2026-12-10',qty:2,warnings:['Akcesorium ma 0 zł — sprawdź cenę w katalogu okuć.']}]};
+ try{
+  f.projectPcvGuard={read:()=>({ok:false,code:'RAM_DIVERGENCE',projectModeRequired:true})};
+  assert.throws(()=>f.studioCabinetImport.convert(upper,upperRoom,options),/RAM_DIVERGENCE/);
+  f.projectPcvGuard={read:()=>({ok:true,mode:'legacy'})};
+  const result=f.studioCabinetImport.convert(upper,upperRoom,options);
+  assert.equal(result.assembled,true);
+  assert.equal(result.model.imports[0].unresolved,undefined);
+  assert.equal(result.model.hardware[0].qty,2);
+  const sides=result.model.parts.filter(part=>part.plane==='yz');
+  const back=result.model.parts.find(part=>part.materialId===hdf.id);
+  assert.equal(sides.length,2);
+  assert.ok(sides.every(part=>part.relief?.depth===10));
+  assert.ok(sides.every(side=>!studio.overlap(side,back)));
+  assert.ok(studio.overlap(sides[0],{...back,y:back.y+1}),'A misplaced back intersects the side outside its groove');
+  const raw=f.studioCabinetImport.convert(upper,upperRoom,{...options,assembled:false});
+  assert.equal(raw.model.parts.length,result.model.parts.length);
+  assert.equal(raw.model.imports,undefined);
+  assert.ok(raw.model.parts.every(part=>part.plane==='xy'&&part.z===0));
+  assert.equal(JSON.stringify(upperRoom),safeBefore);
+  const drawerCab={...upper,id:'studio-drawers',type:'stojąca',subType:'szuflady',width:60,depth:51,height:82,
+    openingSystem:'uchwyt klienta',frontCount:3,details:{drawerLayout:'3_equal',drawerBottomColor:'white',innerDrawerType:'brak'}};
+  for(const [details,expected] of [
+    [{drawerSystem:'systemowe',drawerBrand:'gtv',drawerModel:'axis_pro'},[0,6]],
+    [{drawerSystem:'skrzynkowe',drawerRunnerSeries:'TANDEM BLUMOTION',drawerBrand:'blum'},[6,3]]
+  ]){
+    const cab={...drawerCab,width:details.drawerSystem==='systemowe'?40:60,details:{...drawerCab.details,...details}};
+    const source={...upperRoom,cabinets:[cab],fronts:f.cabinetFronts.previewFrontsForCabinet(upperRoom,cab).map(front=>({...front,cabId:cab.id}))};
+    const before=JSON.stringify(source);
+    const fitted=f.studioCabinetImport.convert(cab,source,options);
+    assert.equal(fitted.assembled,true,details.drawerSystem);
+    assert.equal(fitted.model.imports[0].unresolved,undefined);
+    const parts=fitted.model.parts.filter(part=>/ · szuflada \d/.test(part.name));
+    assert.equal(parts.filter(part=>part.plane==='yz').length,expected[0]);
+    assert.equal(parts.filter(part=>part.materialId.startsWith('m_drawer_bottom_')).length,expected[1]);
+    assert.equal(studio.hardwareRows(fitted.model,[hw])[0].row.qty,2);
+    assert.equal(studio.labor({...fitted.model,category:'Szafki'},requirements,{workshop:120})[0].calc.total,60);
+    const staged=f.studioCabinetImport.convert(cab,source,{...options,assembled:false});
+    const sizes=model=>model.parts.map(part=>[part.materialId,Math.min(part.a,part.b),Math.max(part.a,part.b)].join(':')).sort();
+    assert.deepEqual(clone(sizes(fitted.model)),clone(sizes(staged.model)));
+    assert.equal(JSON.stringify(source),before);
+  }
+  const inner={...drawerCab,id:'studio-inner',subType:'standardowa',frontCount:1,
+    details:{insideMode:'szuflady_wew',innerDrawerType:'skrzynkowe',innerDrawerBrand:'blum',innerDrawerCount:'2',drawerBottomColor:'white'}};
+  const innerRoom={...upperRoom,cabinets:[inner],fronts:f.cabinetFronts.previewFrontsForCabinet(upperRoom,inner).map(front=>({...front,cabId:inner.id}))};
+  const copiedInner=f.studioCabinetImport.convert(inner,innerRoom,options);
+  assert.equal(copiedInner.assembled,true);
+  const innerFronts=copiedInner.model.parts.filter(part=>part.name.startsWith('Front wewnętrzny'));
+  assert.equal(innerFronts.length,2);
+  assert.ok(innerFronts.every(part=>part.plane==='xz'&&part.y>0&&part.z>0));
+  assert.equal(new Set(innerFronts.map(part=>part.z)).size,2);
+  assert.equal(copiedInner.model.imports[0].unresolved,undefined);
+  vm.runInContext(fs.readFileSync('js/app/ui/drawing-geometry.js','utf8'),r.s);
+  const corner={...upper,id:'studio-corner',subType:'narozna_l',width:90,depth:60,details:{gl:60,gp:34,st:90,sp:43,shelves:1}};
+  const cornerRoom={...upperRoom,cabinets:[corner],fronts:[]};
+  cornerRoom.fronts=f.cabinetFronts.previewFrontsForCabinet(cornerRoom,corner).map(front=>({...front,cabId:corner.id}));
+  const copiedCorner=f.studioCabinetImport.convert(corner,cornerRoom,options);
+  assert.equal(copiedCorner.assembled,true);
+  assert.equal(copiedCorner.model.parts.filter(part=>part.profile).length,3);
+  assert.equal(copiedCorner.model.parts.filter(part=>part.kind==='front').length,2);
+  const setId='studio-set',bottom={...upper,id:'bottom',setId,setRole:'dolny',setPreset:'C',type:'stojąca',height:82,depth:51};
+  const top={...upper,id:'top',setId,setRole:'gorny_modul',setPreset:'C',type:'moduł',height:30,depth:35,frontCount:0};
+  const setRoom={...upperRoom,cabinets:[bottom,top],fronts:[],sets:[{id:setId,presetId:'C',
+    params:{w:upper.width,hB:82,hTop:30},frontCount:2,frontMaterial:upper.frontMaterial,frontColor:upper.frontColor}]};
+  const copiedSet=f.studioCabinetImport.convert(top,setRoom,options);
+  assert.equal(copiedSet.assembled,true);
+  assert.equal(copiedSet.model.parts.filter(part=>part.kind==='front').length,2);
+ }finally{f.projectPcvGuard=oldGuard;}
+ count++;
+ for(const path of ['js/app/cabinet/studio-furniture-parametric.js','js/app/ui/studio-furniture-tools.js']){
+  vm.runInContext(fs.readFileSync(path,'utf8'),r.s,{filename:path});
+ }
+ const parametric=f.studioParametric,interior=parametric.defaultInterior(3,2);
+ const drawerRecipe={...params,kind:'bookcase',width:400,depth:510,height:720,back:'none',
+  interior:{...parametric.leaf('drawer-test'),front:'drawers',fronts:2}};
+ const drawerModel={...book,connections:[],operations:[],noWork:true,recipe:drawerRecipe,parts:studio.generate(drawerRecipe,nextId)};
+ const inserted=f.studioCabinetImport.fitDrawers(drawerModel,'drawer-test',
+  {system:'systemowe',brand:'gtv',model:'axis_pro',label:'Axis Pro'},'white','soft',nextId);
+ assert.ok(inserted.parts.length>drawerModel.parts.length);
+ assert.ok(inserted.hardware.length>0&&inserted.imports[0].work.length>0);
+ assert.throws(()=>f.studioCabinetImport.fitDrawers(inserted,'drawer-test',
+  {system:'systemowe',brand:'gtv',model:'axis_pro',label:'Axis Pro'},'white','soft',nextId),/już szuflad/);
+ interior.second.first.shelves=3;
+ const recipe={...params,kind:'bookcase',back:'none',interior};
+ const domain={...book,connections:[],noWork:true,recipe,parts:studio.generate(recipe,nextId)};
+ assert.equal(studio.validate(domain).parts.length,13);
+ assert.deepEqual(clone(domain.parts.filter(x=>x.role.startsWith('shelf-')).map(x=>x.a)),Array(7).fill(576));
+ assert.deepEqual(clone(domain.parts.filter(x=>x.role.startsWith('divider-')).map(x=>x.b)),[2064,2064]);
+ const pinned={...recipe,width:1200,interior:{id:'pin',axis:'x',fixedMm:400,share:0,first:parametric.leaf('l',1),second:parametric.leaf('r',1)}};
+ const before={...domain,recipe:pinned,parts:studio.generate(pinned,nextId)};
+ const resizedPinned=studio.resize(before,{x:1400,y:350,z:2100});
+ assert.deepEqual(clone(before.parts.filter(x=>x.role.startsWith('shelf-')).map(x=>x.a)),[400,746]);
+ assert.deepEqual(clone(resizedPinned.parts.filter(x=>x.role.startsWith('shelf-')).map(x=>x.a)),[400,946]);
+ assert.deepEqual(clone(resizedPinned.parts.map(x=>x.id)),clone(before.parts.map(x=>x.id)));
+ assert.throws(()=>studio.resize(before,{x:420,y:350,z:2100}),/Podział/);
+ const mixedInterior={...pinned.interior,second:{id:'right-vertical',axis:'z',fixedMm:500,share:0,
+  first:{...parametric.leaf('drawer-fronts'),front:'drawers',fronts:3},second:{...parametric.leaf('flap'),front:'flap'}}};
+ const mixedRecipe={...pinned,interior:mixedInterior,gap:2,crowns:'overlay',back:'external'};
+ const mixedModel=studio.validate({...domain,recipe:mixedRecipe,parts:studio.generate(mixedRecipe,nextId)});
+ assert.equal(mixedModel.parts.filter(x=>x.kind==='front').length,4);
+ assert.equal(mixedModel.parts.find(x=>x.role==='bottom').a,1200);
+ assert.equal(mixedModel.parts.find(x=>x.role==='back').a,1200);
+ const factsCabinet=studio.toCabinet(mixedModel,'mixed-studio');
+ const factsRoom={cabinets:[factsCabinet],fronts:[],settings:{},sets:[]};
+ assert.equal(f.workQuantityFacts.getCabinetFact(factsRoom,factsCabinet,'front.count').value,4);
+ assert.equal(f.workQuantityFacts.getCabinetFact(factsRoom,factsCabinet,'shelf.count').value,1);
+ const slope={...recipe,width:2400,height:1000,topHeightRight:2200,fronts:3};
+ const under=studio.validate({...domain,recipe:slope,parts:studio.generate(slope,nextId)});
+ assert.equal(under.parts.filter(x=>x.profile).length,3);
+ assert.equal(under.parts.some(x=>x.role==='top'),false);
+ const desk={...params,kind:'desk',width:1600,depth:700,height:750,pedestal:400,interior:parametric.leaf('pedestal')};
+ const deskParts=studio.generate(desk,nextId);
+ assert.equal(deskParts.find(x=>x.role==='support').x-400,1182);
+ const layout=f.studioFurnitureTools,grouped={...before,groups:[{id:'one',name:'Zespół',partIds:before.parts.map(row=>row.id)}]};
+ const copied=studio.copy(grouped,nextId),movedGroup=layout.moveGroup(copied,copied.groups[0],{x:60,y:30,z:10});
+ assert.equal(movedGroup.parts[0].x,60);
+ assert.notEqual(copied.groups[0].partIds[0],grouped.groups[0].partIds[0]);
+ assert.equal(copied.groups[0].partIds[0],movedGroup.parts[0].id);
+ assert.deepEqual(clone(layout.mirror(layout.mirror(shaped,'a'),'a')),clone(shaped));
+ const localParts=before.parts.map((part,index)=>index?part:{...part,materialId:'local-decor'});
+ assert.equal(studio.generate({...pinned,width:1400},nextId,localParts,pinned)[0].materialId,'local-decor');
  count++;
  console.log('material-catalog-authority smoke: '+count+'/'+count+' PASS');
 }

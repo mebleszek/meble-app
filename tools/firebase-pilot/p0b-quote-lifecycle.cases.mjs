@@ -24,6 +24,8 @@ export async function promotionCase(c){
   const row=page.locator('[data-quote-history-id="'+offer.id+'"]');
   await row.getByRole('button',{name:promote?'Końcowa':'Zaakceptuj',exact:true}).click();
   if(!promote)await page.locator('.confirm-box').getByRole('button',{name:'Zaakceptuj ofertę',exact:true}).click();
+  else if(await page.getByRole('button',{name:'Końcowa mimo to',exact:true}).isVisible())
+    await page.getByRole('button',{name:'Końcowa mimo to',exact:true}).click();
   await page.waitForFunction(()=>window.normalLifecycleResult!==undefined);
   return page.evaluate(()=>window.normalLifecycleResult);
  }
@@ -138,6 +140,8 @@ export async function stagingCase(c){
   const history=page.locator('[data-quote-history-id="'+offer.id+'"]');
   await history.getByRole('button',{name:promote?'Końcowa':'Zaakceptuj',exact:true}).click();
   if(!promote)await page.locator('.confirm-box').getByRole('button',{name:'Zaakceptuj ofertę',exact:true}).click();
+  else if(await page.getByRole('button',{name:'Końcowa mimo to',exact:true}).isVisible())
+    await page.getByRole('button',{name:'Końcowa mimo to',exact:true}).click();
   await page.waitForFunction(()=>!!window.normalQuoteChunkStaged);
   const next=(await image(phone)).outbox.find(row=>row.scope===op.scope&&!before.outbox.some(old=>old.key===row.key));assert.ok(next);
   await page.context().setOffline(true);await page.waitForFunction(()=>!navigator.onLine);

@@ -57,7 +57,13 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
  // Only these scenarios may spend more than the normal deadline reading them;
  // successful server reads must keep the unchanged no-progress watchdog alive.
  const startupTimeout=currentFactoryCatalogs?150000:60000;
- async function login(d){await d.page.evaluate(()=>window.normalReleaseReady);await d.page.evaluate(()=>{window.normalStartupWait=null;});await d.page.click('#auth-google');try{await d.page.waitForFunction(startupReady,{idleMs:30000},{timeout:startupTimeout});}catch(error){throw Error('Login phase '+JSON.stringify(await d.page.evaluate(()=>({state:document.body.dataset,phase:window.FC.applicationStartup?.inspect(),connectionError:window.normalConnectionError,rpc:window.normalRpcTimeline,pendingRpc:window.normalPendingRpc,sdkErrors:window.normalSdkErrors,held:window.normalHeldRead===true}))));}
+ async function login(d){
+  await d.page.evaluate(()=>window.normalReleaseReady);
+  await d.page.evaluate(()=>{window.normalStartupWait=null;});
+  const google=d.page.locator('#auth-google:enabled:visible');
+  await google.or(d.page.locator('body[data-business-state="ready"],body[data-auth-state="error"]')).first().waitFor({state:'visible',timeout:startupTimeout});
+  if(await google.isVisible())await google.click();
+  try{await d.page.waitForFunction(startupReady,{idleMs:30000},{timeout:startupTimeout});}catch(error){throw Error('Login phase '+JSON.stringify(await d.page.evaluate(()=>({state:document.body.dataset,phase:window.FC.applicationStartup?.inspect(),connectionError:window.normalConnectionError,rpc:window.normalRpcTimeline,pendingRpc:window.normalPendingRpc,sdkErrors:window.normalSdkErrors,held:window.normalHeldRead===true}))));}
   if(await d.page.evaluate(()=>document.body.dataset.authState==='error')){
    const evidence=await d.page.evaluate(async name=>{
     const status={state:{...document.body.dataset},error:document.getElementById('auth-error')?.textContent};
@@ -112,6 +118,7 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
   });
   const previous=structuredClone(selected);
   previous.materials[0].price+=1;
+  previous.materials[0].pricingMode='manual';
   const contract=runtime().FC.globalDataContract;
   const base=await contract.pack(uid,previous),next=await contract.pack(uid,selected);
   const head={ownerUid:uid,version:1,generation:1,revisionId:'1'.repeat(32),directoryHash:base.directoryHash,recordCount:base.records.length};
@@ -233,7 +240,11 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
       }
       return result;
      },
-     getDocFromServer(ref){countRead(ref);return f.getDocFromServer(ref);},
+     getDocFromServer(ref){
+      countRead(ref);
+      if(window.normalRefuseRestore&&ref.parent.id==='globalData')return Promise.reject(Object.assign(Error('Synthetic offline catalog'),{code:'unavailable'}));
+      return f.getDocFromServer(ref);
+     },
      async getDocsFromServer(query){budget.queries++;const rows=await f.getDocsFromServer(query);budget.documents+=rows.size;return rows;},
      runTransaction(db,run,options,rpc){budget.transactions++;let quoteHeadWrite=false,roomHeadWrite=null,roomEditorRead=null,editorRelease=null,visitWrite=null,transactionWrites=0;return f.runTransaction(db,tx=>{
       budget.attempts++;
@@ -313,7 +324,11 @@ export async function runNormalApplication(t,{deployment=false,catalogCutover=fa
  // application transaction becomes idle. Wait for that boundary, invoke the
  // real navigation exactly once and require its actual list to contain the ID.
  async function openConfirmedInvestorList(d,id){
-  await until(async()=>await d.page.evaluate(()=>!window.FC.applicationStartup.inspect().transactionPending));
+  // A received revision remains busy until its incoming queue has drained as well.
+  await until(async()=>await d.page.evaluate(()=>{
+   const {transactionPending,incomingPending}=window.FC.applicationStartup.inspect();
+   return !transactionPending&&!incomingPending;
+  }));
   const observed=await d.page.evaluate(async id=>{
    const navigation=await window.FC.actions.dispatch('open-investors-list');
    const root=document.getElementById('investorsListRoot');

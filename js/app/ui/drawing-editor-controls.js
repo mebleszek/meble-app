@@ -1,7 +1,8 @@
 (function(root){
   'use strict';
   const FC = root.FC = root.FC || {}, doc = root.document;
-  const layers = {lower:'Dolne szafki',countertop:'Blaty',upper:'Górne szafki',led:'LED-y',module:'Moduły',wall:'Panele i wykończenia',dimensions:'Wymiary'};
+  const layers = {lower:'Dolne szafki',upper:'Górne szafki',module:'Moduły',countertop:'Blaty',
+    led:'LED-y',wall:'Panele',finishes:'Cokoły, blendy i boki',dimensions:'Wymiary',numbers:'Numeracja szafek',opening:'Kierunki otwierania'};
   const cabinetLayer = cabinet=>cabinet.type==='moduł'?'module':cabinet.type==='wisząca'?'upper':'lower';
   function node(tag,attrs={},text){
     const element = doc.createElement(tag);
@@ -34,6 +35,7 @@
     input.value = value ?? '';
     wrapper.append(input);
     form.append(wrapper);
+    return input;
   }
 
   function submitBar(label){
@@ -88,7 +90,7 @@
   function changeView(state,value,keepForm){
     state.view=Number(value);
     if(state.view)state.wall=state.view;
-    if(!keepForm)Object.assign(state,{selected:null,wallForm:null,wallDraft:null,obstacle:null,surface:null});
+    if(!keepForm)Object.assign(state,{selected:null,wallForm:null,wallDraft:null,obstacle:null,surface:null,resizeCounter:false});
     state.camera=null;
   }
 
@@ -96,6 +98,7 @@
     const nav=node('nav',{class:'drawing2d-views','aria-label':'Widoki rysunku'});
     nav.append(button('Rzut z góry','view',0,!current));
     for(const wall of walls)nav.append(button(FC.drawingGeometry.wallName(wall),'view',wall.id,current===wall.id));
+    nav.append(button('3D','view','3d',current==='3d'));
     return nav;
   }
 
@@ -160,12 +163,13 @@
       ...(media.matches || wall===walls[0] ? [button('Dodaj z lewej','wall-form','left')] : []),
       ...(media.matches || wall===walls.at(-1) ? [button('Dodaj z prawej','wall-form','right')] : [])
     ] : [button('Dodaj pierwszą ścianę','wall-form','first')];
+    if(walls.length)wallActions.push(button('Pomiar pomieszczenia','survey'));
     const viewMenu = menu('Widok','◉',[...[['outline','Bez kolorów'],['color','Kolory'],['texture','Tekstury']]
       .map(([value,label])=>button(label,'mode',value,state.mode===value)),node('strong',{},'Warstwy'),
       ...Object.entries(layers).map(([value,label])=>button(label,'layer',value,!state.hiddenLayers.has(value)))]);
     viewMenu.classList.add('drawing2d-layer-menu');
     bar.append(viewMenu,menu('Ściany','▱',wallActions));
-    const addObstacles = Object.entries({window:'Dodaj okno',door:'Dodaj futrynę',radiator:'Dodaj kaloryfer'}).map(([kind,label])=>{
+    const addObstacles = Object.entries({window:'Dodaj okno',door:'Dodaj futrynę',radiator:'Dodaj kaloryfer',drain:'Dodaj odpływ',socket:'Dodaj gniazdko'}).map(([kind,label])=>{
       const el = button(label,'add-obstacle',kind);
       el.disabled = !wall;
       return el;
@@ -183,6 +187,7 @@
       for(const control of selectedActions) control.disabled = !hasSelection;
       const more = menu('Więcej','⋯',[
         button('Blaty i panele','surface-list'),
+        ...(walls.length?[button('Zaproponuj układ','suggest-layout')]:[]),
         ...(walls.length?[button('Dokumentacja montażowa PDF','installation-pdf')]:[]),
         node('strong',{},'Zaznaczona szafka'),...selectedActions,node('strong',{},'Przyciąganie'),...snap
       ]);
@@ -194,6 +199,7 @@
     }
     if(!media.matches){
       bar.append(button('Blaty i panele','surface-list'),menu('Przyciąganie','⊣',snap));
+      if(walls.length)bar.append(button('Zaproponuj układ','suggest-layout'));
       if(walls.length)bar.append(button('Dokumentacja montażowa PDF','installation-pdf'));
     }
     const zoomOut = button('−','zoom',-25), zoomIn = button('+','zoom',25);
@@ -212,5 +218,50 @@
       group.style.display=visible?'':'none';
   }
 
-  FC.drawingEditorControls = {node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs};
+  function toggleLayer(shell,button,state,canvas,draw){
+    const layer=button.dataset.value,visible=state.hiddenLayers.delete(layer);
+    if(!visible)state.hiddenLayers.add(layer);
+    button.setAttribute('aria-pressed',String(visible));
+    setLayer(canvas,layer,visible);
+    if(['lower','upper','module','countertop'].includes(layer)){
+      draw(true);
+      const toggle=shell.querySelector(`[data-drawing-action=layer][data-value=${layer}]`);
+      toggle.closest('details').open=true;toggle.focus({preventScroll:true});
+    }
+  }
+
+  function openDesignTool(id,{room,roomId,wall,walls,drawing,current,dirty,getRoom,save}){
+    let snapshot=JSON.stringify(room);
+    const survey=id==='survey';
+    if(!current()||dirty()){
+      FC.infoBox.open({title:survey?'Pomiar pomieszczenia':'Propozycje układu',message:'Zakończ edycję formularza na rysunku i spróbuj ponownie.',okOnly:true});
+      return;
+    }
+    const allowed=()=>current()&&JSON.stringify(getRoom())===snapshot;
+    async function saveLibrary(library){
+      if(!allowed())return false;
+      const ok=await save(getRoom().drawing2d,undefined,undefined,{library,expected:snapshot});
+      if(ok)snapshot=JSON.stringify(getRoom());
+      return ok;
+    }
+    void FC.designTools.open(survey?'survey':'layouts',api=>api.open({walls,wall,drawing,room,roomId,allowed,save,saveLibrary,getRoom}),allowed);
+  }
+
+  function connectionFields(fields,obstacle,walls){
+    const along=field(fields,'Środek od początku ściany','along',obstacle.along,0);
+    const elevation=field(fields,'Środek od podłogi','elevation',obstacle.elevation,0);
+    const pick=fields.querySelector('[name=wallId]');
+    const bounds=()=>{const w=walls.find(w=>w.id===Number(pick.value));along.max=w.length;elevation.max=w.height;};
+    pick.addEventListener('change',bounds);bounds();
+  }
+
+  function connectionSymbol(svg,group,o,x,y,active){
+    const drain=o.kind==='drain',color=drain?'#006fa6':'#b45309';
+    svg('title',{},group,FC.drawingGeometry.obstacleNames[o.kind]+' · '+o.along+' mm · wys. '+o.elevation+' mm');
+    svg('circle',{cx:x,cy:y,r:51,fill:color,stroke:active?'#e11d48':'white','stroke-width':active?12:6},group);
+    if(drain)svg('circle',{cx:x,cy:y,r:25,fill:'none',stroke:'#fff','stroke-width':10},group);
+    else for(const offset of [-17,17])svg('circle',{cx:x+offset,cy:y,r:10,fill:'white'},group);
+  }
+
+  FC.drawingEditorControls = {connectionFields,connectionSymbol,node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};
 })(window);

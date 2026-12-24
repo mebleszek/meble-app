@@ -50,6 +50,31 @@ async function scriptCases(){
  waiting.splice(0).reverse().forEach(fn=>fn());await flush();waiting.splice(0).reverse().forEach(fn=>fn());await many;
  assert.equal(peak,8);assert.deepEqual(ordered.w.evalLog,Array.from({length:11},(_,i)=>i));
  console.log('PASS eight fetches maximum and exact manifest execution order');
+ const requests=[];
+ const warmed=fixture(async url=>{const name=new URL(url).pathname.split('/').at(-1);requests.push(name);return new Response('window.evalLog.push('+JSON.stringify(name)+')');});
+ await warmed.loader.start([...manifest,
+  {src:'js/one.js',group:'optimizer-and-stock'},{src:'js/two.js',group:'optimizer-and-stock'},
+  {src:'js/app/rozrys/rozrys-print-layout.js',group:'rozrys-shared'},{src:'js/three.js',group:'optimizer-and-stock'}]);
+ assert.deepEqual(requests,['held.js'],'No optional scripts compete with Start');
+ warmed.w.FC.businessFeatures.warm();
+ await warmed.advance(0);await warmed.advance(0);
+ const firstEntry=warmed.w.FC.businessFeatures.prepare();
+ assert.equal(warmed.w.FC.businessFeatures.prepare(),firstEntry,'First entry shares the running background load');
+ await warmed.advance(0);await firstEntry;
+ assert.deepEqual(warmed.w.evalLog,['held.js','one.js','two.js','rozrys-print-layout.js','three.js']);
+ assert.equal(requests.length,5,'No duplicate supplemental fetch');
+ console.log('PASS background warm-up starts without a click and early navigation shares the same ordered load');
+ const fetched=[],graphics=fixture(async url=>{
+  const file=new URL(url).pathname.split('/').at(-1);fetched.push(file);return new Response('window.evalLog.push('+JSON.stringify(file)+')');
+ });
+ const presentation=['equipment','scene','preview'].map(name=>({src:'js/app/ui/drawing-3d-'+name+'.js',group:'tabs-quote-wycena'}));
+ await graphics.loader.start([...manifest,...presentation]);
+ assert.deepEqual(fetched,['held.js'],'3D leaves the startup barrier');
+ graphics.w.FC.presentationFeatures.warm();await graphics.advance(0);await graphics.advance(32);
+ await graphics.w.FC.presentationFeatures.prepare();
+ assert.deepEqual(graphics.w.evalLog,['held.js',...presentation.map(p=>p.src.split('/').at(-1))]);
+ assert.equal(fetched.length,4,'Entering 3D must reuse the scheduled modules');
+ console.log('PASS 3D loads after Start in original order without a duplicate download');
 }
 async function styleCases(){
  for(const succeeds of [false,true]){
@@ -85,4 +110,28 @@ async function diagnosticCases(){
  }finally{r.close();}
  console.log('PASS approved delayed stage: exactly 30 seconds, closed anonymous codes, backend remains pending, no writes/grants, stop on ready');
 }
-(async()=>{await scriptCases();await styleCases();await diagnosticCases();console.log('PASS startup asset safety');})().catch(e=>{console.error(e.stack);process.exitCode=1;});
+function drawingRestoreCases(){
+ const uiState={entry:'app',activeTab:'rysunek',roomType:'room-a',currentInvestorId:'owner-a'};
+ const rows={fc_ui_v1:JSON.stringify(uiState),fc_current_project_id_v1:'room-a',fc_current_investor_v1:'owner-a',fc_edit_session_v1:null};
+ const source=fs.readFileSync('js/app/bootstrap/reload-restore.js','utf8');
+ function load({draft=null,online=false,localStart=false,type='reload',view=uiState}={}){
+  const storage=new Map([['fc_p0b_rooms_reload_restore_v1',JSON.stringify({uiState:view})]]);
+  const sessionStorage={getItem:key=>storage.get(key)??null,removeItem:key=>storage.delete(key)};
+  const w={FC:{applicationRegistry:{id:'p0b-rooms-v1'},applicationStartup:{prefersLocalStart:()=>localStart}},navigator:{onLine:online},
+   localStorage:{getItem:()=>draft},__FC_MAIN_ACCESS__:{isLoading:()=>true},performance:{getEntriesByType:()=>[{type}]}};
+  new Function('window','sessionStorage',source)(w,sessionStorage);
+  return w.FC.reloadRestore;
+ }
+ const ready=load();assert.equal(ready.applySnapshot(),null);assert.equal(ready.takeOfflineDrawing(rows),'room-a');assert.equal(ready.takeOfflineDrawing(rows),null);
+ const trusted=load({online:true,localStart:true});assert.equal(trusted.applySnapshot(),null);assert.equal(trusted.takeOfflineDrawing(rows),'room-a');
+ const otherTab=load({online:true,localStart:true,view:{...uiState,activeTab:'wywiad'}});assert.equal(otherTab.applySnapshot(),null);assert.equal(otherTab.takeOfflineDrawing(rows),null);
+ for(const patch of [{fc_current_investor_v1:'owner-b'},{fc_current_project_id_v1:'room-b'},{fc_edit_session_v1:'{}'},{fc_ui_v1:'{'}]){
+  const candidate=load();assert.equal(candidate.applySnapshot(),null);assert.equal(candidate.takeOfflineDrawing({...rows,...patch}),null);
+ }
+ const wrongDocument=load({type:'navigate'});assert.equal(wrongDocument.applySnapshot(),null);assert.equal(wrongDocument.takeOfflineDrawing(rows),null);
+ for(const options of [{draft:'{}'},{online:true},{view:{...uiState,activeTab:'wywiad'}}]){
+  const legacy=load(options);assert.ok(legacy.applySnapshot());assert.equal(legacy.takeOfflineDrawing(rows),null);
+ }
+ console.log('PASS offline drawing waits for the exact saved room and investor, only once and only after reload');
+}
+(async()=>{drawingRestoreCases();await scriptCases();await styleCases();await diagnosticCases();console.log('PASS startup asset safety');})().catch(e=>{console.error(e.stack);process.exitCode=1;});

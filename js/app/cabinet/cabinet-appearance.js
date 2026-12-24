@@ -26,7 +26,25 @@
     'warming-drawer':{label:'Podgrzewacz szufladowy',aspect:.27}
   });
   const applianceStyles = {technical:'Szkic techniczny',contrast:'Szkic kontrastowy'};
+  const dimensionKey = 'dimensions';
+  const dimensionNames = {width:'Szerokość',height:'Wysokość',depth:'Głębokość'};
+  const legSetbackMm = 70;
+  const dishwasherKickMm = 120;
+  const deviceDepths = {
+    'free-fridge':660,'built-in-fridge':540,tall:550,compact:550,microwave:330,dishwasher:550,
+    hood:285,'under-hood':340,'hood-chimney':480,'hood-island':580,washer:540,dryer:570,
+    'coffee-machine':380,'warming-drawer':540
+  };
+  const countertopSizes = {sink:[560,500],hob:[590,520],'gas-hob':[590,520]};
+  const depthLimit = kind=>['tall','compact','dishwasher'].includes(kind)?550:3000;
   const applianceKey = kind => 'appliance:'+kind;
+  function opening(cab){
+    const system=String(cab.openingSystem||'').trim().toLowerCase();
+    if(system==='korytkowy')return 'channel';
+    if(system==='uchwyt klienta')return 'customer';
+    if(system==='ukw'||system==='podchwyt')return 'edge';
+    return '';
+  }
   const applianceSubTypes = Object.freeze({
     okap_podszafkowy:'under-hood',okap_teleskopowy:'hood',okap_kominowy:'hood-chimney',okap_wyspowy:'hood-island',
     mikrofalowka:'microwave',pralka:'washer',suszarka:'dryer',ekspres:'coffee-machine',
@@ -80,7 +98,8 @@
       variants(subType).filter(([,d])=>type==='moduł' || d.ovenModule?.appliances[0].kind!=='microwave')
         .filter(([,d])=>type!=='wisząca' || !['nerka','magic_corner','karuzela'].includes(d.cornerOption))
         .map(([name,details,frontCount])=>{
-          const sample = {type,subType,details,width:60,height:subType==='lodowkowa'?190:subType==='piekarnikowa'?110:78,depth:56,frontCount:frontCount ?? (details.ovenModule?1:2)};
+          const sample = {type,subType,details,width:Number(details.dishWasherWidth)||60,
+            height:subType==='lodowkowa'?190:subType==='piekarnikowa'?110:78,depth:56,frontCount:frontCount ?? (details.ovenModule?1:2)};
           return {key:key(sample),type,name:name?title+' · '+name:title,sample};
         })
     ));
@@ -93,7 +112,73 @@
     const known = new Map(catalog().map(row=>[row.key,styles]));
     for(const kind of Object.keys(appliances))known.set(applianceKey(kind),applianceStyles);
     const clean = Object.fromEntries(Object.entries(value).filter(([id,style])=>known.has(id)&&Object.hasOwn(known.get(id),style)&&style!=='technical'));
+    for(const [preset,values] of Object.entries(value[dimensionKey]||{})){
+      if(!known.has(preset)||!values||typeof values!=='object')continue;
+      const kind=Object.keys(appliances).find(kind=>applianceKey(kind)===preset);
+      for(const field of Object.keys(dimensionNames)){
+        const entry=dimensionEntry(values[field],kind&&field==='depth'?depthLimit(kind):3000);
+        if(entry){
+          clean[dimensionKey] ||= {};
+          clean[dimensionKey][preset] ||= {};
+          clean[dimensionKey][preset][field]=entry;
+        }
+      }
+    }
     return FC.storage?.setJSON(keyName,clean)===true;
+  }
+
+  function dimensionEntry(entry,max=3000){
+    const mm=Number(entry?.mm);
+    return Number.isInteger(mm)&&mm>0&&mm<=max?{mm,locked:entry.locked===true}:null;
+  }
+
+  function presets(preset,appearance=read()){
+    return appearance?.[dimensionKey]?.[preset]||{};
+  }
+
+  function equipmentDimensions(kind,appearance=read()){
+    const values=presets(applianceKey(kind),appearance);
+    const countertop=countertopSizes[kind];
+    if(countertop)return Object.fromEntries(['width','depth'].map((field,index)=>
+      [field,dimensionEntry(values[field])||{mm:countertop[index],locked:false}]));
+    const depth=deviceDepths[kind];
+    return depth?{depth:dimensionEntry(values.depth,depthLimit(kind))||
+      {mm:depth,locked:kind==='dishwasher'}}:{};
+  }
+
+  function applianceKind(cab){
+    if(cab.subType==='zmywarkowa')return 'dishwasher';
+    const option=variant(cab);
+    if(cab.subType==='lodowkowa')return option==='wolnostojaca'?'free-fridge':'built-in-fridge';
+    if(cab.subType==='piekarnikowa'&&!FC.ovenModule?.isModule(cab))return option==='compact'?'compact':'tall';
+    return applianceSubTypes[cab.subType];
+  }
+
+  function equipmentDepth(cab,kind,appearance){
+    const depth=Number(cab.details?.equipmentDepthsMm?.[kind]);
+    return Number.isInteger(depth)&&depth>0?Math.min(depthLimit(kind),depth):equipmentDimensions(kind,appearance).depth?.mm;
+  }
+
+  function freeFridgeGrip(height,door){
+    const length=Math.min(170,height*.42);
+    const gap=Math.min(60,height*.14);
+    const from=door==='freezer'?height-gap-length:door==='upper'?gap:(height-length)/2;
+    return {from,to:from+length};
+  }
+
+  function applyCabinetSize(cab,appearance=read()){
+    const selected=presets(key(cab),appearance);
+    const locked={};
+    for(const field of Object.keys(dimensionNames)){
+      const entry=dimensionEntry(selected[field]);
+      if(!entry)continue;
+      // These controls already govern the front and opening dimensions.
+      if(cab.subType==='zmywarkowa'&&field==='width')continue;
+      cab[field]=entry.mm/10;
+      if(entry.locked)locked[field]=cab[field];
+    }
+    if(Object.keys(locked).length)cab.details={...cab.details,patternDimensionsLocked:locked};
+    else delete cab.details?.patternDimensionsLocked;
   }
 
   function legsMm(cab,room){
@@ -149,6 +234,17 @@
       }
       return open();
     }
+    if(type==='szuflada_drzwi'){
+      const fronts=fittedFronts(cab,room,'door');
+      if(!fronts.length)return open();
+      const [drawer,...doors]=fronts;
+      let x=0;
+      return [{...drawer,kind:'drawer'},...doors.map(door=>{
+        const placed={...door,x,y:drawer.h};
+        x+=door.w;
+        return placed;
+      })];
+    }
     if(type==='szuflady'){
       const actual = FC.cabinetCutlist?.resolveDrawerFrontGeometry(cab,room || {settings:{legHeight:10}});
       return actual?.ok ? fittedFronts(cab,room,'drawer',{stack:true,gap:actual.gapMm}) : horizontal('drawer',drawers[selected]);
@@ -167,7 +263,10 @@
       const cover = String(d.ovenOption||'szuflada_dol').startsWith('klapka') ? 'flap' : 'drawer';
       const fronts = fittedFronts(cab,room,cover);
       const frontHeight = fronts[0]?.h || 0;
-      return [panel(selected,0,ovenFirst?0:frontHeight,1,h),...fronts.map(front=>({...front,y:ovenFirst?h:0}))];
+      const filler=Number(d.hplOvenFillerMm)===35?3.5/Math.max(1,usable):0;
+      return [...(filler?[panel('fixed',0,0,1,filler)]:[]),
+        panel(selected,0,filler+(ovenFirst?0:frontHeight),1,h),
+        ...fronts.map(front=>({...front,y:filler+(ovenFirst?h:0)}))];
     }
     if(type==='lodowkowa'){
       if(selected==='wolnostojaca')return horizontal('free-fridge',Number(d.fridgeFrontCount)===1?[1]:[2,1]);
@@ -185,12 +284,12 @@
       const drawer = selected==='z_szufladka';
       const hoodHeight = Math.min(frontHeight,.24,16/cab.height);
       return [...fronts,{...panel(drawer?'hood':'under-hood',.05,frontHeight-hoodHeight,.9,hoodHeight),ghost:true},
-        ...(drawer && frontHeight<1 ? [panel('drawer',0,frontHeight,1,1-frontHeight)] : [])];
+        ...(drawer && frontHeight<1 ? [{...panel('drawer',0,frontHeight,1,1-frontHeight),handleExcluded:true}] : [])];
     }
     if(type==='rogowa_slepa'){
       const blind = Math.min(1,Math.max(0,(Number(d.blindPart)||0)/Number(cab.width)));
       const left = !['1','true','right'].includes(String(d.cornerFlip).toLowerCase());
-      return [...fittedFronts(cab,room,'door',{x:left?blind:0}),panel(selected==='nerka'?'kidney':selected==='magic_corner'?'cargo':'blind',left?0:1-blind,0,blind,1)];
+      return [...fittedFronts(cab,room,'door',{x:left?blind:0}),{...panel(selected==='nerka'?'kidney':selected==='magic_corner'?'cargo':'blind',left?0:1-blind,0,blind,1),handleExcluded:true}];
     }
     if(type==='narozna_l'){
       const fronts = fittedFronts(cab,room,'door');
@@ -203,5 +302,7 @@
     return device ? [panel(device,0,0,1,1)] : count>0 ? fittedFronts(cab,room,'door') : open();
   }
 
-  FC.cabinetAppearance = {styles,appliances,applianceStyles,applianceKey,catalog,key,variant,read,write,pieces,legsMm,heightIncludesLegs,hoodDrawerDefault};
+  FC.cabinetAppearance = {styles,appliances,applianceStyles,applianceKey,catalog,key,variant,read,write,pieces,opening,legsMm,heightIncludesLegs,hoodDrawerDefault,
+    dimensionKey,dimensionNames,dimensionEntry,presets,equipmentDimensions,applianceKind,equipmentDepth,freeFridgeGrip,
+    applyCabinetSize,depthLimit,legSetbackMm,dishwasherKickMm};
 })(typeof window !== 'undefined' ? window : globalThis);

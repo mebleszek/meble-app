@@ -1,3 +1,7 @@
+## 23.12.2026 — porównanie standardów kuchni
+
+RYSUNEK tworzy odrębne dane szafek, frontów i powierzchni. WYCENA pobiera materiały, akcesoria, robociznę i wspólny transport od unikalnego dostawcy według wyższej obowiązującej stawki. Obróbka odcinków HPL, dopasowanie blend, rozcięcie pasa narożnego 200 mm, LED, frezy i utrudniony montaż mają osobne źródła ilości. Bez mnożnika za nazwę standardu. Szczegóły w docs/agents/PRICING.md.
+
 ## 2026-11-05 — PDF robocizny z 27.10, implementacja części jednoznacznej
 
 Źródło: `Meble-App_podsumowanie_ustalen_2026-10-27.pdf` (21 stron), SHA-256 `b621e9601d5ba7c3ae502d99b4fe8d90f1cd6ff674c6bde783a4202de016fe49`. Użytkownik zatwierdził implementację przy zachowaniu istniejącego UI cennika. Poniższe reguły zastępują pokrywające się normy z 23.10 **wyłącznie przy obecności nowych definicji w aktywnym katalogu**. Bez migracji istniejącego LOCAL-FIRST i bez przeliczenia zamrożonych ofert.

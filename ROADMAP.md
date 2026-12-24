@@ -1,6 +1,76 @@
 # ROADMAP — plan rozwoju Meble-App
 
+## Projektant kuchni — zasady właściciela z grudnia 2026
+
+Uzupełnienie 23.12.2026: cennik ma jedną regułę aktualności ceny zakupu (90 dni włącznie, bez ustawienia progu). Każda nowa pozycja kupowana ma konkretną cenę zakupu, jednostkę, źródło i datę. Brak lub stara cena trafia do listy do pobrania z aktualnej wyceny lub całego cennika. Aktualizacja cen jest świadoma i zachowuje narzuty, ręczne ceny sprzedaży oraz historię. Ostrzeżenie pozwala zaakceptować ofertę z zapisaną ceną. Przy zmianie statusu realizacji sprawdzamy ofertę właściwego pomieszczenia. HPL: materiał według cennika blatów, obróbka 1000 zł brutto za odcinek + 20%, montaż gotowego blatu 30 min/mb; zlew podwieszany 2 × 60 min, zwykły 60 min, gaz 60 min, indukcja 30 min, silikonowanie bez zwiększenia normy. Przy piekarniku bezpośrednio pod płytą grzewczą z cienkim blatem stosujemy blendę 35 mm z materiału frontów, obniżony piekarnik, klapkę na dole i dodatkowe 30 min na blendę.
+
+Porównanie po pomiarze korzysta z czterech konfigurowalnych profili. Domyślne pary zmywarka / ociekarka to brak / dwa poziomy, 45 cm / jeden, 60 cm / brak, 60 cm / brak. Wymagania użytkownika mają pierwszeństwo. Podział zabudowy Premium zależy od miejsca i kolizji. Początek nadstawek od 2000 mm, wysokość 300–550 mm, preferowany podział równy, próba klapy przy proporcji co najmniej 1,5. Zachować niezależną edycję poprzez zapis wariantu, ręczny dobór i porównanie cen z kalkulatora. Dalsza weryfikacja warsztatowa obejmuje kompletację okuć, wybór dekoru i rzeczywiste oferty dostawców.
+
+
+## Automatyczny układ kuchni • 14.12.2026
+
+Przy połączeniu wybranych ścian projektant ma uwzględniać rzeczywistą szafkę narożną i dostęp do frontu. Punkty instalacji podajemy do środka od początku ściany i podłogi. Przy wybranym zlewie odpływy na projektowanych ścianach muszą zmieścić się w szafce zlewowej. Gniazdka wpływają na dobór miejsca urządzeń. Układ wymaga zatwierdzenia przez użytkownika.
+
+W „Zaproponuj układ” standard, wyposażenie, liczba szafek szufladowych, zabudowa górna i limit brutto klienta sterują propozycjami. Budżet służy do porównania, bez zmiany cen ani rezygnowania z wybranych wymagań dla obniżenia kwoty. Tylko kompletnie wycenione propozycje spełniające wymagania mogą otrzymać wyróżnienie. Podgląd obejmuje rzut, ściany i 3D.
+
+## Raport 01–39 • odbiór 14.12.2026
+
+Po pakietach #230–237 kontrola obejmuje rozchód odcinków LED, podgląd przypisania faktury, źródła i kompletność wyniku, rozbicie odchyleń od planu, faktyczną dostępność ekip oraz pomoc w ustawieniach. Granice i odniesienia do poprzednich pakietów opisano w CURRENT_STATE.md. Symulacja pozostaje osobna od harmonogramów i stawek.
+
+## Analiza finansowa stolarni — uzgodnienie 04.12.2026
+
+Rozbudowa istniejących Kosztów firmy, sugerowane stawki brutto i osobne rozliczenie planu oraz wykonania przyjętych ofert. W WYCENIE przewidywany wynik otwierany na życzenie. Zatwierdzanie cen odbywa się w Stawkach i przerwach. Stan przygotowania pakietu i przypadek liczbowy opisuje CURRENT_STATE.
+
+**Zgoda właściciela 13.12.2026 — raport 39 ustaleń, pierwsza paczka.** Wdrożenie dotyczy składów i kosztów ekip, jednoznacznego rozliczenia dni montażowych, kosztów jednorazowych, stawek cięcia i cięcia zewnętrznego oraz korekt PCV, akcesoriów, czynności ręcznych i montażu sprzętów. W kolejnych paczkach pozostają między innymi import faktur, odrębne rozliczenie rabatów i nowych kosztów bezpośrednich, pełna historia miesięczna, powiązanie pojazdów i załadunku z kalkulacją, rezerwacje magazynowe oraz pozostałe usprawnienia Studio, ROZRYSU i statystyk. Zgoda na publikację pozostaje osobną decyzją dla gotowego pakietu.
+
+**Kolejna paczka raportu 39 ustaleń.** M02–M03 obejmują wspólny silnik rozkroju i wybór źródła cięcia w Studio. Punkt 36 obejmuje przekazanie liczby kursów do harmonogramu oraz ręczną korektę. Rozliczenie kilometrów nadal korzysta z istniejącej trasy i cennika. Osobne profile kosztowe pojazdów F08 pozostają otwarte. R09 obejmuje osobny materiał, czas i obwód zabezpieczania wycięć, a F05 pokazuje wykonane czynności w harmonogramie. Pozostałe warunki odbioru z raportu trafiają do kolejnych paczek objętych poleceniem właściciela.
+
+**Pakiet rabatów, kosztów dodatkowych i reguł.** F06 rozdziela okna, dodaje pozycje zakupu i świadome wykorzystanie istniejących danych. R06 obejmuje progi ułamkowe, a R07 przeliczenie kwoty na normę i zachowanie czasu bez opłaty. Konwersja istniejących pozycji kwotowych nadal wymaga ustalenia ich przeznaczenia. R09 obejmuje ręczny wybór normy dla rur, przepustów i kratek. E02 nalicza czyścik ze wspólnego rozkroju, wraz z materiałem użytym z zapasów. Punkt 39 wprowadza podział dostępnych funkcji oraz ich ikony. Pozostałe osobne kafelki pojawią się razem z odpowiadającymi im widokami.
+
+**Pakiet wyposażenia i materiałów eksploatacyjnych.** E01 korzysta z danych pakowania albo wymiarów elementów, E03–E04 obejmują historię zakupów drobnicy, E05 rezerwę na wymianę i serwis sprzętu. 38A porównuje warianty zatrudnienia przy ograniczeniach ekipy, stanowisk i popytu. Kolejka z aplikacji obejmuje przyjęte roboty z użytecznym rozliczeniem. Otwarte są powiązania zakupów wielomiesięcznych, modele dostaw z hurtowni i pozostałe osobne widoki z raportu.
+
+**Samochody i kursy.** F08 i 36 obejmują powiązanie kosztu kilometra z pomiarami, dostawą, montażem i wyborem auta w symulatorze. R08 wprowadza osobne dostawy płyt i akcesoriów z możliwością nadpisania liczby. Ustawienia firmy po okresach i rozliczenia rzeczywistych wydatków na transport pozostają powiązane z F09 i S01.
+
+**Materiał i cenniki.** F07 uzupełnia wskazane braki cen zakupu, M01 warianty uchwytów, a M04 materiał panelu LED w rysunku i kalkulacji. R02 umożliwia przeniesienie powiązanych czynności przed wyłączeniem stawki. R04 dodaje ilości z geometrii blatów, cokołów, wycięć i frezowań. R05 rozdziela masę rozłączonych elementów oraz jedno pakowanie korpusu szufladowego.
+
+**Rozliczenia i okresy.** F09 obejmuje datowane koszty cykliczne, składy ekip i parametry wynagrodzeń. S01 prowadzi eksport do zewnętrznej analizy i zatwierdzanie części faktur. S02–S03 obejmują wykonanie warsztatu, montażu, pomocnika oraz oddzielne godziny pomiaru, projektu, transportu i wnoszenia. Statystyki pokazują kompletność danych osobno dla czasu i wyniku finansowego.
+
+**Magazyn.** Punkt 37 dodaje kategorie i porównanie potrzebnych odcinków z fizycznym zapasem. Pozycje użyte w ROZRYSIE i materiały przypisane do zakupu można rozliczyć po wskazaniu partii.
+
+**Dostawy i źródła robocze.** R08 rozlicza oddzielne dostawy bez wprowadzania odrzuconych dodatkowych norm. R04 dodaje źródła wspólnego planu z rysunku, R02 zapewnia przekierowanie czynności przed dezaktywacją stawki. Całościowa kontrola pozostałych źródeł i pomiary wydajności z R03 pozostają planem dalszej kontroli.
+
 > **Jak czytać:** `ROADMAP.md` przechowuje plan, zależności i decyzje przyszłe. **Aktualny stan wykonania, zaliczone CI/Pages, blokery i jeden następny ruch są wyłącznie w [CURRENT_STATE.md](CURRENT_STATE.md)**. Nie aktualizować obu plików równoległymi kopiami statusów. Starsze sekcje poniżej są historią planowania i nie anulują późniejszych wydań.
+
+## Rozwój funkcjonalny — cyfrowy bliźniak mebla (decyzja właściciela 09.12.2026)
+
+Właściciel zatwierdził wpisanie do planu dziesięciu kierunków z pkt 6 konsultacji 09.12.2026. Okres do 13.12.2026 jest okazją do wykorzystania dostępnego limitu Codexa na ambitne, spójne pakiety, a nie gwarancją realizacji wszystkich kierunków. **Zgoda dotyczy planu; nie jest zgodą na implementację, konkretne UI, zmianę norm/cenników, migracje, Firebase LIVE ani wydanie kodu.** Szczegółowe koncepcje mają być przedstawione właścicielowi w odrębnych prezentacjach PDF (identyfikatory M01–M10 poniżej). Nie tworzyć drugiego kanonicznego planu; bieżące wyniki i dowody należą do CURRENT_STATE.md.
+
+| ID | Kierunek | Oczekiwany rezultat i warunek |
+|---|---|---|
+| M01 | Uniwersalny kreator korpusów | Rozwinięcie ETAPU 8 i CABINET_CREATOR_PLAN.md: podziały, przegrody, półki, fronty mieszane, szuflady, wnęki i docelowo skosy; jednorazowa szafka w projekcie, opcjonalny szablon. Jedna geometria, fakty, formatki, okucia i wycena. |
+| M02 | Dokumentacja produkcyjna i nawierty | Widok rozstrzelony i karta konkretnej formatki (gotowy wymiar, rozkrój, materiał, PCV, kierunek, strona, identyfikator); operacje z zatwierdzonych reguł warsztatu i kart konkretnych okuć; kontrola konfliktów oraz eksport rysunków, później osobno uzgodniony format CNC. Brak danych technicznych nie może skutkować fikcyjnym nawiertem. |
+| M03 | Otwieranie 3D i wykrywanie kolizji | Rozwinięcie istniejącego 2D/3D: wnętrza, fizyczne skrzydła, ruch zawiasów, szuflad, cargo, podnośników i AGD z rzeczywistymi zakresami; ostrzeżenia o kolizjach w trakcie ruchu z sąsiadem, uchwytem, ścianą, blatem lub przeszkodą. Ruch podglądu nie zmienia projektu. Nie dublować istniejących statycznych ostrzeżeń. |
+| M04 | Automatyczny projektant zabudowy | Z zadanych wymiarów, ograniczeń, wyposażenia i budżetu generuje porównywalne warianty z istniejących wzorców, sprawdza geometrię i przelicza istniejącym kalkulatorem. Właściciel może zachować nazwane układy pomieszczenia i porównać standardy przy tym samym rozstawie. Zastosowanie wymaga świadomego wyboru. Braki danych i brak rozwiązania są jawne. |
+| M05 | Optymalizacja konstrukcji i kosztów | Porównanie konstrukcji, rozkroju i kosztów wariantów przy zachowaniu wymaganej funkcji, ograniczeń wymiarowych, wytrzymałości i dekoru; wykorzystać obecne algorytmy ROZRYSU, cenniki i rozliczenia. Wskazywać różnice i założenia, nie nadpisywać projektu, reguł ani zaakceptowanej oferty. |
+| M06 | Zaawansowany pomiar pomieszczeń | Pomiary w wielu punktach, nierówności i przeszkody, obrys ścian, wysokości i poziomy, sugestie dopasowania blend i naddatków. Oddzielić pomiar od założeń i wymiaru produkcyjnego. Rozszerzenie kątów ostrych/rozwartych respektuje dotychczasowe odłożenie w ETAPIE 10; przyspieszenie wymaga osobnej decyzji. |
+| M07 | Etykiety i zarządzanie produkcją | Wykorzystać pochodzenie formatek i trwałą identyfikację pojedynczych sztuk z konkretnej zatwierdzonej wersji; etykiety, kody QR, etapy obróbki, postęp, wyjątki i ponowne wykonanie. Działanie lokalne, bez automatycznych zmian magazynu/oferty i bez udawania identyfikowalności nieprzypisanych grup. |
+| M08 | Symulator załadunku | Rozwinąć plan dostawy i pojemności pojazdu z 07.11.2026: przestrzeń, otwory, orientacja, ochrona i ograniczenia udźwigu, kolejność rozładunku, realne sztuki lub paczki i liczba kursów. Zachować wspólny przejazd dostawy i montażu oraz istniejącą normę załadunku/rozładunku; symulacja nie jest dowodem bezpieczeństwa rzeczywistego mocowania. |
+| M09 | Realistyczne wizualizacje | Rozwój istniejącego WebGL: tekstury i kierunek dekoru, materiały, światło, cienie, LED, kadry i eksport podglądu; źródła i prawa do tekstur potwierdzone, odwzorowanie koloru oznaczone jako przybliżone. Bez zmiany wymiarów i logiki kosztowej. |
+| M10 | Rzeczywistość rozszerzona (AR) | Prezentacja zatwierdzonego modelu w skali w pomieszczeniu na zgodnym urządzeniu; sprawdzanie obsługi, zgoda na kamerę, lokalne działanie, orientacja i skala, bezpieczny fallback 3D. To wizualizacja, nie narzędzie pomiarowe ani gwarancja dopasowania. |
+
+### Wspólny fundament i zależności
+
+**Ustalenie właściciela 10.12.2026.** M03 włączany w istniejącym RYSUNKU 3D. M04, M06, M08, M09 i M10 dopuszczone do implementacji i wydania. M08 obejmuje nieregularną przestrzeń obu nadkoli oraz grupy luźnych elementów z folią. Nawierty M02, optymalizacja M05 i etykiety M07 są odłożone. Po starcie aplikacji dodatkowe moduły przygotowują się w tle i korzystają ze zweryfikowanych plików urządzenia. Zakres poszczególnych wdrożeń znajduje się w CURRENT_STATE.md.
+
+**Pakiet 11.12.2026.** M01 obejmuje przestrzenny import płytowych części zwykłych szuflad frontowych wraz z potwierdzonymi okuciami i robocizną źródła. M03 obejmuje poglądowy wysuw szuflad i cargo. M04 uwzględnia sąsiednie ściany przy szukaniu położeń, a M06 pokazuje różnice odczytów ze wspólną bazą. Pełny zakres tych kierunków pozostaje otwarty.
+
+**Ustalenie właściciela 11.12.2026 — układ kuchni i wspólny pakiet.** M04 zastępuje rozstawianie wskazanych korpusów. Po pomiarze wybiera się wyposażenie i porównuje gotowe układy ze standardowymi szerokościami oraz sprawdzonymi kolizjami. Zmiana projektu wymaga wyboru wariantu. M08 obejmuje profile samochodów, rzeczywiste przejście przez drzwi, osobne nadkola, paczki w folii i piętrowanie z pełnym podparciem. Właściciel wyłączył z zakresu kontrolę udźwigu i kolejność rozładunku. Pakiet łączy M01, M03, M04, M06, M08 i M09, z kontrolą istniejącego podglądu M10. Powiązanie liczby kursów z ceną pozostaje odrębną decyzją.
+
+- Docelowy cyfrowy bliźniak korzysta z jednego modelu: widok klienta, funkcjonalny (ruch), konstrukcyjny (wnętrze), produkcyjny (formatki i obróbka) oraz montażowy (wymiary/mocowania/instalacje). Nie tworzyć odrębnej geometrii dla każdego trybu ani drugiego kalkulatora.
+- Wykorzystać wspólną geometrię RYSUNKU, generator formatek, fizyczne fronty i źródłowe SKU, fakty robocze, pochodzenie części oraz istniejące repozytoria/store. Najpierw potwierdzić zgodność geometrii i tożsamość części; dokumentacja, etykiety i ruch korzystają z tych samych elementów. Jednostki i układy współrzędnych mają być jawne.
+- Naturalne zależności do rozważenia w propozycji pakietu: fundament geometrii → M01/M03 → M02 → M07; potwierdzony pomiar M06 i reguły kolizji wspierają M04; M04/M01 i aktualny ROZRYS wspierają M05; M08 korzysta z realnych wymiarów i harmonogramu; M09 wykorzystuje geometrię wspólną z M03, M10 korzysta z modelu M09/3D. To zależności techniczne, nie nowa obowiązkowa kolejność wdrażania.
+- Zachować priorytet ochrony danych i synchronizacji z AGENTS.md; nie odblokowywać odłożonych etapów ani nie zmieniać zatwierdzonych reguł bez odrębnej zgody. Zachować Zapisz/Anuluj, niezmienność ofert, istniejące cenniki i 0 zł obowiązkowych opłat. Brak wymaganych wymiarów/parametrów, ceny, danych producenta lub zgodności urządzenia oznaczać jako niepotwierdzony, nie jako wartość domyślną przy produkcji.
+- Przed rozpoczęciem każdego pakietu: sprawdzić aktualny kod, istniejące plany i testy, wskazać funkcje już dostępne oraz luki, przedstawić UX i zakres do zatwierdzenia, kryteria odbioru i ryzyka. Przyjąć największy spójny i bezpieczny pakiet; nie wydawać nieukończonych funkcji dla samego wykorzystania limitu. CI i wydania zgodnie z obowiązującymi procedurami.
 
 ## Dostawa i pojemność pojazdu — decyzja właściciela 07.11.2026
 
@@ -519,6 +589,12 @@ Osobno zabezpieczyć klucze usług zewnętrznych (np. ORS) — nie trzymać sekr
 **Blat dostarczony przez klienta — etap przyszły, decyzja właściciela 02.12.2026.** Przed wdrożeniem ustalić warunki przyjęcia i kontroli materiału, odpowiedzialność za braki lub uszkodzenia oraz dopłatę za obsługę materiału powierzonego. Osobno określić wycenę zamówionych prac, w tym wycięć i montażu. Do tego czasu obowiązuje wybór blatu z cennika.
 
 **Naddatek do docinki — decyzja właściciela 02.12.2026.** Wprowadzać w pełnych milimetrach przy konkretnej krawędzi formatki. RYSUNEK pokazuje wymiar po montażu z oznaczeniem krawędzi, a ROZRYS i WYCENA biorą wymiar powiększony przed docinką. Dotyczy blatów, paneli LED i naściennych, blend, boków obcych oraz innych formatek dobieranych na montażu.
+
+**Uchwyty GTV HEXA i UZ-819 — decyzja właściciela 08.12.2026.** Jeden dobór po fizycznym froncie obsługuje podglądy, korektę po jednej osi w elewacji oraz SKU w WYCENIE. Zapisany projekt przechowuje orientację i ręczne położenie niezależnie dla każdego fizycznego skrzydła. Stan prób i decyzji wydaniowych opisuje [CURRENT_STATE](CURRENT_STATE.md#08122026--uchwyty-hexa-i-uz-819-na-fizycznych-frontach).
+
+**Obróbka blatów — decyzja właściciela 07.12.2026.** Rysunek pokazuje wymiar montażowy, a Rozrys wykorzystuje formatki przed obróbką. Styk równych poziomów obsługuje wcinkę z szablonu 30 mm z kolejnymi 30 mm na frezowanie i 20 mm domyślnej korekty, połączenie 45° po 20 mm na każdym odcinku, prosty styk i listwę z korektą 20 mm po stronie dopasowywanej. Gniazda liczą się od gotowej linii, po jednym na każde rozpoczęte 250 mm. Listwa pomija gniazda. PCV blat liczy zaznaczoną krawędź po montażu, zakup 5 zł i sprzedaż 30 zł brutto/mb. Ręczna liczba wycięć i potwierdzony sprzęt nie dodają tej samej sztuki dwa razy.
+
+**Podgląd 3D — decyzja właściciela 08.12.2026.** Osobna zakładka obok rzutu i elewacji korzysta z geometrii tego samego pomieszczenia. Kamera pozwala obracać, przesuwać, przybliżać oraz wracać do dopasowanego ujęcia. Edycja odbywa się w dotychczasowych widokach.
 
 **Ostry i rozwarty kąt między ścianami — odległy etap, niski priorytet.** Najpierw dopracować rysunek i rozliczanie połączeń blatów przy narożnikach ścian 90°. W późniejszym, osobno zatwierdzonym etapie rozszerzyć geometrię ścian o kąty ostre i rozwarte i sprawdzić, jak wpływają na linię łączenia, wymiary prostokątnych odcinków do ROZRYSU oraz liczbę gniazd w WYCENIE. Termin otwarty.
 

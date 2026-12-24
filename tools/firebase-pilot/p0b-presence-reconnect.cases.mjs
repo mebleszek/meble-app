@@ -37,15 +37,16 @@ export async function presenceReconnectCase({t,phone,computer,iid,pid,wardrobeId
  await desktop.locator('[data-action="open-investor"][data-inv-id="'+iid+'"]').click();await projects(desktop);
  const offlineBefore=await image(computer);
  await desktop.context().setOffline(true);await until(async()=>await released()==='Stan zajętości niepotwierdzony');
- await openRoom(computer,wardrobeId);await desktop.locator('.info-box').waitFor();
- assert.match(await desktop.locator('.info-box').innerText(),/LF_OFFLINE_EDITOR_REQUIRED/);
+ await openRoom(computer,wardrobeId);await desktop.locator('.room-project-preview').waitFor();
+ assert.match(await desktop.locator('.room-project-preview').innerText(),/Podgląd zapisanej kopii/);
+ assert.equal(await desktop.evaluate(()=>window.FC.session.active),false);
  assert.deepEqual(rows(await image(computer)),rows(offlineBefore));assert.deepEqual((await image(computer)).outbox,offlineBefore.outbox);
- await desktop.locator('.info-box .is-success').click();await desktop.context().setOffline(false);
+ await desktop.locator('.room-project-preview .panel-box__close').click();await projects(desktop);await desktop.context().setOffline(false);
  await until(async()=>await released()==='Zwolnione');await openRoom(computer,wardrobeId);
  await desktop.waitForFunction(()=>window.FC.session.active&&!window.FC.applicationStartup.inspect().transactionPending);
  await showList(desktop);await until(async()=>!(await f.getDoc(editorRef(wardrobeId))).data().active);
  await restartProbe(computer,{crash:true});assert.equal((await f.getDoc(editorRef(wardrobeId))).data().active,false);
  assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'globalData','current'))).data(),globalBefore);
  assert.deepEqual(errors,[]);
- t.diagnostic('Real main Auth/appAccess lease: trusted peer and desktop background/reconnect, released UI, real room entry, offline refusal, ACK, independent locks, IDB/outbox and restart preserved');
+ t.diagnostic('Real main Auth/appAccess lease: trusted peer and desktop background/reconnect, released UI, read-only offline without an editor, ACK, independent locks, IDB/outbox and restart preserved');
 }

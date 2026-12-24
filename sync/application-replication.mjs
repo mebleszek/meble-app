@@ -47,17 +47,36 @@ export function projectApplicationRows(rows,channel,remote,globalContract,projec
 export function createApplicationReplication({store,channels,globalContract,projectContract,eventTarget,online,onState,quota,ownsChannels,
  incoming,refresh,assertIdle,discovery,summarizeLocal,projectRows}={}){
  const globals=channels.find(c=>c.scope==='globals');if(!globals||typeof incoming!=='function'||typeof refresh!=='function'||typeof assertIdle!=='function')fail('LF_APPLICATION_DEPENDENCIES_REQUIRED');
- let closed=false,listing=null,again=false,discoveryFailure=null,discoveryConfirmed=false;
+ let closed=false,listing=null,full=false,discoveryFailure=null,discoveryConfirmed=false;
+ const changed=new Set();
  const sync=createDurableSynchronizer({store,channels,eventTarget,online,onState:value=>onState?.(value.ok&&discoveryFailure?copy(discoveryFailure):value),quota,ownsChannels,
   async projectRemote(channel,remote){const image=await store.readApplication();
    if(!image)fail('LF_APPLICATION_NOT_INITIALIZED');
    return incoming(await (projectRows?projectRows(image.rows,channel,remote):projectApplicationRows(image.rows,channel,remote,globalContract,projectContract)));},
   onApplied:refresh});
- const discover=()=>{if(closed||!discovery||online&&!online())return;if(listing){again=true;return listing;}
-  listing=(async()=>{do{again=false;const candidates=await discovery.list(scope=>!!sync.channel(scope));
-   for(const channel of candidates){if(closed)return;if(!sync.channel(channel.scope))sync.register(channel);}
-  }while(again&&!closed);discoveryConfirmed=true;discoveryFailure=null;})().catch(e=>{again=false;if(!closed){discoveryFailure={ok:false,code:'LF_PROJECT_DISCOVERY_UNCONFIRMED',reason:safeError(e).code};try{onState?.(copy(discoveryFailure));}catch(_){}}}).finally(()=>{listing=null;if(again&&!closed)discover();});return listing;};
- const stopDiscovery=discovery?.watch(discover)||(()=>{});eventTarget.addEventListener('online',discover);discover();
+ function scheduleDiscovery(ids){
+  if(closed||!discovery||online&&!online())return;
+  if(!ids)full=true;
+  else for(const id of ids)changed.add(id);
+  if(listing)return listing;
+  // Notifications arriving during a query are processed afterwards; multiple
+  // notifications for the same investor share the next observation.
+  listing=Promise.resolve().then(async()=>{
+   while(!closed&&(full||changed.size)){
+    const scopes=full||!discoveryConfirmed?undefined:[...changed];
+    full=false;changed.clear();
+    const candidates=await discovery.list(scope=>!!sync.channel(scope),scopes);
+    for(const channel of candidates){if(closed)return;if(!sync.channel(channel.scope))sync.register(channel);}
+    discoveryConfirmed=true;discoveryFailure=null;
+   }
+  }).catch(e=>{full=false;changed.clear();discoveryConfirmed=false;if(!closed){discoveryFailure={ok:false,code:'LF_PROJECT_DISCOVERY_UNCONFIRMED',reason:safeError(e).code};try{onState?.(copy(discoveryFailure));}catch(_){}}})
+   .finally(()=>{listing=null;if(!closed&&(full||changed.size))scheduleDiscovery(full?undefined:[]);});
+  return listing;
+ }
+ const discover=()=>listing||scheduleDiscovery();
+ const onOnline=()=>scheduleDiscovery();
+ const stopDiscovery=discovery?.watch(change=>scheduleDiscovery(change?.ids))||(()=>{});
+ eventTarget.addEventListener('online',onOnline);discover();
  return Object.freeze({...sync,
   notify(scope){sync.notify(scope);},
   // Discovery is a required receive boundary. A failed query cannot certify
@@ -65,14 +84,14 @@ export function createApplicationReplication({store,channels,globalContract,proj
   async flush(options){
    if(!closed&&(!online||online())){
     if(listing)await listing;
-    else if(!discoveryConfirmed||discoveryFailure)await discover();
+    else if(options?.refreshRegistry||!discoveryConfirmed||discoveryFailure)await discover();
    }
    const result=await sync.flush(options);
    if(result.ok&&!closed&&discoveryFailure&&(!online||online()))return copy(discoveryFailure);
    return result;
   },
   discover,
-  close(){closed=true;stopDiscovery();eventTarget.removeEventListener('online',discover);return Promise.all([sync.close(),listing]);},
+  close(){closed=true;stopDiscovery();eventTarget.removeEventListener('online',onOnline);return Promise.all([sync.close(),listing]);},
   async acquireEditor(scope){await assertIdle();return sync.acquireEditor(scope);},
   async releaseEditor(scope){await assertIdle();return sync.releaseEditor(scope);},
   releaseRequestedEditor(scope,request){return sync.releaseEditor(scope,{request});},

@@ -137,17 +137,18 @@
   function readString(id){ return String((ctx.byId(id) && ctx.byId(id).value) || '').trim(); }
   function readBool(id){ return !!(ctx.byId(id) && ctx.byId(id).checked); }
   function setValue(id, value){ const el = ctx.byId(id); if(el) el.value = value == null ? '' : String(value); }
-  function setDurationValue(id, value){
+  function setDurationValue(id, value, custom=false){
     const el = ctx.byId(id);
     if(!el) return;
     Array.from(el.options || []).filter((opt)=> opt.getAttribute('data-saved-duration') === 'true').forEach((opt)=> opt.remove());
     const hours = Number(value) || 0;
     const customBreak=id==='laborTimeBlockHours'&&currentEditedItem()?.id==='labor_daily_break'&&!Array.from(el.options||[]).some(opt=>Number(opt.value)===hours);
-    if(hours === 0.75 || customBreak){
+    if((hours === 0.75 || customBreak || custom) && !Array.from(el.options||[]).some(opt=>Number(opt.value)===hours)){
       const opt = document.createElement('option');
       opt.value = String(hours);
-      opt.textContent = 'Zapisany czas: '+(hours*60)+' min';
-      opt.disabled = !customBreak;
+      opt.textContent = 'Zapisany czas: '+(hours*60).toLocaleString('pl-PL',{maximumFractionDigits:4})+' min';
+      opt.disabled = !customBreak&&!custom;
+      if(custom)opt.setAttribute('data-calculated-duration','true');
       opt.setAttribute('data-saved-duration', 'true');
       el.appendChild(opt);
     }
@@ -369,6 +370,7 @@
     setBlockVisible('laborPricingModeWrap', true);
     setWrapperVisible('laborRateType', timeMode);
     setWrapperVisible('laborTimeBlockHours', isTime || isAdvanced);
+    setBlockVisible('laborTimeFromGrossWrap',isTime);
     setWrapperVisible('laborDefaultMultiplier', timeMode);
     setWrapperVisible('laborQuantitySource', autoMode || isPerUnit || isStartPlusUnit || timeMode);
     setWrapperVisible('laborQuantityMode', isAdvanced);
@@ -395,6 +397,16 @@
       setValue('laborVolumeTimeTierText', '');
     }
     syncLaborGabarytMode();
+  }
+  function deriveLaborTime(){
+    const labor=FC.laborCatalog,code=readString('laborRateType');
+    const rate=labor.buildHourlyRates(FC.catalogSelectors.getQuoteRates())[code];
+    const hours=labor.hoursFromGross(readNumber('laborGrossForTime'),rate);
+    const status=ctx.byId('laborTimeFromGrossStatus');
+    if(hours===null){status.textContent='Wpisz dodatnią kwotę brutto i wybierz dodatnią stawkę.';return;}
+    setDurationValue('laborTimeBlockHours',hours,true);
+    mountLaborChoiceLaunchers();updateItemActionState();
+    status.textContent=(hours*60).toLocaleString('pl-PL',{maximumFractionDigits:4})+' min przy '+rate+' zł/h. Zatwierdź przy zapisie reguły.';
   }
   function refreshLaborRateTypeSelect(selectedCode){
     const code = selectedCode || readString('laborRateType') || 'workshop';
@@ -467,12 +479,17 @@
     }
   }
 
-  const ruleFieldIds={minimumLevels:'laborMinimumLevels',liftLevels:'laborLiftLevels',disassemblyWeightKg:'laborDisassemblyWeightKg',breakAfterHours:'laborBreakAfterHours',workdayHours:'laborWorkdayHours'};
+  const ruleFieldIds={minimumLevels:'laborMinimumLevels',liftLevels:'laborLiftLevels',disassemblyWeightKg:'laborDisassemblyWeightKg',breakAfterHours:'laborBreakAfterHours',workdayHours:'laborWorkdayHours',cartridgeCoverageM:'laborCartridgeCoverageM'};
+  const supplierCutIds=new Set(['realization_supplier_cut','realization_supplier_hdf']);
   function getRuleParametersDraft(){
     const id=String(ctx.appUiState().editingId||'');
     const defaults=FC.laborCatalog?.ruleParameters?.({id})||{};
     const result=Object.fromEntries(Object.keys(defaults).map(key=>[key,Math.max(0,Number(readNumber(ruleFieldIds[key]))||0)]));
     if(id==='transport_distance_km')result.unitPriceSource=readString('laborUnitPriceSource')==='fuel'?'fuel':'manual';
+    if(supplierCutIds.has(id)){
+      result.supplierCutPurchaseGross=readNumber('laborSupplierCutPurchaseGross');
+      result.supplierCutPurchaseVat=readNumber('laborSupplierCutPurchaseVat');
+    }
     return result;
   }
   function syncRulePrice(){
@@ -517,7 +534,11 @@
     setWrapperVisible('formPrice',!markup);
     if(price)price.readOnly=markup;
     const preview=ctx.byId('formMaterialPricePreview'),value=markup?Math.round(purchase*(1+percent/100)*100)/100:Math.max(0,Number(price?.value)||0);
-    if(preview)preview.textContent=value.toFixed(2)+' PLN'+(readString('formMaterialPurchasePrice')===''?' • cena zakupu niepodana':' • różnica '+(value-purchase).toFixed(2)+' PLN');
+    const tax=Number(readNumber('formMaterialPurchaseVat')||'0');
+    const rate=readString('formMaterialPurchaseVat')===''?(FC.businessCosts?.read()?.finance?.buyVat??23):tax;
+    const net=purchase/(1+Math.min(100,Math.max(0,Number(rate)||0))/100);
+    if(preview)preview.textContent='Sprzedaż '+value.toFixed(2)+' zł brutto'+(readString('formMaterialPurchasePrice')===''
+      ?' · wpisz cenę zakupu':' · narzut '+(value-purchase).toFixed(2)+' zł · zakup netto '+net.toFixed(2)+' zł · VAT '+(purchase-net).toFixed(2)+' zł');
   }
   function getCurrentMaterialDraft(){
     const materialType = String((ctx.byId('formMaterialType') && ctx.byId('formMaterialType').value) || '');
@@ -530,6 +551,7 @@
       price:normalizePriceValue(ctx.byId('formPrice') && ctx.byId('formPrice').value),
       priceUnit,
       ...(readString('formMaterialPurchasePrice')===''?{}:{purchasePrice:Math.max(0,Number(readNumber('formMaterialPurchasePrice'))||0)}),pricingMode:readString('formMaterialPricingMode')==='markup'?'markup':'manual',markupPercent:Math.max(0,Number(readNumber('formMaterialMarkup'))||0),
+      ...(readString('formMaterialPurchaseVat')===''?{}:{purchaseVat:Number(readNumber('formMaterialPurchaseVat'))}),
       ...(['laminat','hdf'].includes(materialType)?{billingIncrement:readString('formMaterialBillingIncrement')||(materialType==='hdf'?'m2':'sheet'),...(readString('formMaterialOwnCutMarkup')!==''?{ownCutMarkupPercent:Math.max(0,Number(readNumber('formMaterialOwnCutMarkup'))||0)}:{})}:{}),
       ...(['laminat','hdf','blat','splashback'].includes(materialType.toLowerCase())?{
         ...(readString('formMaterialSheetWidth')&&readString('formMaterialSheetHeight')?{
@@ -590,6 +612,8 @@
       rateKey:'',
       rateCode:'',
       timeBlockHours:Number(readNumber('laborTimeBlockHours')) || 0,
+      ...(pricingMode==='time'&&ctx.byId('laborTimeBlockHours')?.selectedOptions?.[0]?.hasAttribute('data-calculated-duration')?{customTime:true}:{}),
+      ...(pricingMode==='time'&&readBool('laborTimeWithoutSale')?{billTime:false}:{}),
       defaultMultiplier:readNumber('laborDefaultMultiplier')===''?1:Math.max(0,Number(readNumber('laborDefaultMultiplier'))||0),
       quantityMode,
       quantitySource:(automationMode==='automatic' || usesQuantity) ? readString('laborQuantitySource') : '',
@@ -648,11 +672,12 @@
   }
 
   function wireItemDirtyEvents(){
+    const convert=ctx.byId('laborTimeFromGrossBtn');if(convert)convert.onclick=deriveLaborTime;
     [
-      'formMaterialPurchasePrice','formMaterialPricingMode','formMaterialMarkup','formMaterialOwnCutMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formPrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
-      'laborAutomationMode','laborPricingMode','laborRateType','laborTimeBlockHours','laborDefaultMultiplier','laborQuantitySource','laborQuantityMode','laborTierText',
+      'formMaterialPurchasePrice','formMaterialPurchaseVat','formMaterialPricingMode','formMaterialMarkup','formMaterialOwnCutMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formPrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
+      'laborAutomationMode','laborPricingMode','laborRateType','laborTimeBlockHours','laborTimeWithoutSale','laborDefaultMultiplier','laborQuantitySource','laborQuantityMode','laborTierText',
       'laborStartPrice','laborIncludedQty','laborStartHours','laborStartQty','laborStepEveryQty','laborStepHours','laborVolumePricePerM3','laborVolumeTimeMode','laborVolumeTimePerM3',
-      'laborVolumeTimeTierText','laborActive','laborInternalOnly','laborBillingScope','laborDailyStages','formEdgeWastePercent','laborMinimumLevels','laborLiftLevels','laborDisassemblyWeightKg','laborBreakAfterHours','laborWorkdayHours','laborUnitPriceSource'
+      'laborVolumeTimeTierText','laborActive','laborInternalOnly','laborBillingScope','laborDailyStages','formEdgeWastePercent','laborMinimumLevels','laborLiftLevels','laborDisassemblyWeightKg','laborBreakAfterHours','laborWorkdayHours','laborCartridgeCoverageM','laborUnitPriceSource'
     ].concat((ctx.priceModalHardwareForm && Array.isArray(ctx.priceModalHardwareForm.FIELD_IDS)) ? ctx.priceModalHardwareForm.FIELD_IDS : []).forEach((id)=>{
       const el = ctx.byId(id);
       if(!el) return;
@@ -689,7 +714,8 @@
     if(ctx.byId('formMaterialPriceUnit')) ctx.setSelectOptions(ctx.byId('formMaterialPriceUnit'), ctx.buildMaterialPriceUnitOptions ? ctx.buildMaterialPriceUnitOptions(unit) : [{ value:'sheet', label:'Arkusz' }, { value:'m2', label:'m²' }, { value:'mb', label:'mb' }, { value:'piece', label:'szt.' }], unit, unit);
     setValue('formEdgeWastePercent',item?.edgeWastePercent??10);syncEdgeWaste();
     if(ctx.byId('formHasGrain')) ctx.byId('formHasGrain').checked = !!(item && item.hasGrain);
-    setValue('formMaterialPurchasePrice',item?.purchasePrice??'');setValue('formMaterialPricingMode',item?.pricingMode==='markup'?'markup':'manual');setValue('formMaterialMarkup',item?.markupPercent??0);
+    setValue('formMaterialPurchasePrice',item?.purchasePrice??'');setValue('formMaterialPricingMode',item?.pricingMode==='markup'?'markup':'manual');setValue('formMaterialMarkup',item?.markupPercent??(item?.id?0:100));
+    setValue('formMaterialPurchaseVat',item?.purchaseVat??(item?.id?'':23));
     setValue('formMaterialBillingIncrement',item?.billingIncrement||(materialType==='hdf'?'m2':'sheet'));setValue('formMaterialOwnCutMarkup',item?.ownCutMarkupPercent??100);
     fillMaterialFormat(materialType,item);
     if(ctx.byId('formMaterialType'))ctx.byId('formMaterialType').dataset.materialType=materialType;
@@ -715,10 +741,16 @@
     const params=labor.ruleParameters(def);
     for(const [key,id] of Object.entries(ruleFieldIds)){setWrapperVisible(id,Object.hasOwn(params,key));setValue(id,params[key]??'');}
     setWrapperVisible('laborUnitPriceSource',def.id==='transport_distance_km');setValue('laborUnitPriceSource',def.unitPriceSource||'manual');
+    setWrapperVisible('laborSupplierCutPurchaseGross',supplierCutIds.has(def.id));
+    setWrapperVisible('laborSupplierCutPurchaseVat',supplierCutIds.has(def.id));
+    setValue('laborSupplierCutPurchaseGross',def.supplierCutPurchaseGross??'');
+    setValue('laborSupplierCutPurchaseVat',def.supplierCutPurchaseVat??'');
     syncRulePrice();
     setValue('laborUsage', 'universal');
     setValue('laborRateType', def.rateType || def.rateKey || 'workshop');
-    setDurationValue('laborTimeBlockHours', def.timeBlockHours);
+    setDurationValue('laborTimeBlockHours', def.timeBlockHours,def.customTime===true);
+    setValue('laborGrossForTime','');setChecked('laborTimeWithoutSale',def.billTime===false);
+    const timeStatus=ctx.byId('laborTimeFromGrossStatus');if(timeStatus)timeStatus.textContent='';
     setValue('laborDefaultMultiplier', def.defaultMultiplier == null ? 1 : def.defaultMultiplier);
     refreshLaborQuantitySourceSelect(def.quantitySource || '');
     setValue('laborQuantitySource', def.quantitySource || '');

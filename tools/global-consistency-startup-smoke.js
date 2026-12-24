@@ -11,11 +11,13 @@ async function blockedLogin(unavailable=false,startupCode=null){
  r.control.source.rows=clone(source);r.control.source.hash=await digest(source);r.receipt.sourceHash=r.control.source.hash;
  r.control.application.rows=clone(source);r.control.application.hash=await digest(json(source));r.rows.set('meble_application_authority_v1',JSON.stringify(r.receipt));
  const before={raw:[...r.rows],control:clone(r.control),queue:clone(r.queue)};let api,starts=0;
+ let startupListener;
  const d=world({},null,{beforeMain(w){
+  w.FC.offlineUpdate={observeStartupUpdate(listener){startupListener=listener;listener?.(false);}};
   w.location.hostname='localhost';const profileDB=w.indexedDB;
   w.indexedDB={...r.w.indexedDB,open(name,version){return name===r.args.name?r.w.indexedDB.open(name,version):profileDB.open(name,version);}};w.FC.globalDataContract=r.c;
   new Function('window',fs.readFileSync('js/app/cloud/global-data-diagnostics.js','utf8'))(w);
-  const modules={'./global-data-contract.js':{},'./global-data-diagnostics.js':{},'./cloud-pilot-contract.js':{},'./firebase-global-transport.js':{},
+  const modules={'../cabinet/studio-furniture.js':{},'./global-data-contract.js':{},'./global-data-diagnostics.js':{},'./cloud-pilot-contract.js':{},'./firebase-global-transport.js':{},
    '../../../sync/application-boot.mjs':{prepareApplicationBoot:async()=>({readNative:r.args.readNative})},
    '../../../sync/local-first-global-diagnostics.mjs':unavailable?{collectGlobalDiagnostics:async()=>{throw Error('PRIVATE_EXCEPTION_TOKEN');}}:reader,
    '../../../sync/application-runtime.mjs':{startApplicationRuntime:async({onStage})=>{starts++;onStage('initial-global-revision');if(startupCode)throw Object.assign(Error('PRIVATE_FAILURE'),{code:startupCode});r.c.capture(r.storage,Object.keys(r.c.sources));}}};
@@ -23,7 +25,7 @@ async function blockedLogin(unavailable=false,startupCode=null){
   new Function('window','document','localStorage','location','navigator','loadModule',source)(w,w.document,w.localStorage,w.location,w.navigator,async path=>{assert.ok(path in modules,path);return modules[path];});
   api=w.FC.applicationStartup;api.configureEmulator({name:r.args.name,connections:async()=>({})});
  }});
- return {...r,d,api,before,starts:()=>starts};
+ return {...r,d,api,before,starts:()=>starts,waiting:ready=>startupListener?.(ready)};
 }
 test('blocked main-login exposes all domains after real capture failure; original error/fatal gate and source/image/queue are unchanged',async()=>{
  const r=await blockedLogin();
@@ -42,10 +44,23 @@ test('blocked main-login exposes all domains after real capture failure; origina
   const beforeReads=r.trace.length;const denied=await r.api.inspectGlobalConsistency();assert.equal(denied.code,'DIAG_AUTH_BLOCKED');assert.equal(r.trace.length,beforeReads);
  }finally{r.d.close();}
 });
+test('only a verified waiting release adds safe restart instructions to the unknown catalog field refusal',async()=>{
+ const r=await blockedLogin(false,'GLOBAL_UNKNOWN_FIELD');
+ try{
+  await until(()=>r.d.nodes['auth-google']?.disabled===false);r.d.input('click','auth-google');
+  await until(()=>r.d.nodes['auth-error']?.textContent?.includes('GLOBAL_UNKNOWN_FIELD'));
+  const status=r.d.nodes['auth-status'],original=status.textContent,detail=r.d.nodes['auth-error'].textContent;
+  assert.doesNotMatch(original,/Nowa wersja/);
+  r.waiting(true);assert.match(status.textContent,/Nowa wersja gotowa.*Zamknij wszystkie karty.*Nie usuwaj danych/);
+  assert.equal(r.d.nodes['auth-error'].textContent,detail);assert.equal(r.d.ready(),false);assert.equal(r.starts(),1);
+  r.waiting(false);assert.equal(status.textContent,original);assert.deepEqual([...r.rows],r.before.raw);
+ }finally{r.d.close();}
+});
 test('diagnostic failure is anonymous BLOCKED and cannot replace the original startup refusal or grant login',async()=>{
  const r=await blockedLogin(true);
  try{
   await until(()=>r.d.nodes['auth-google']?.disabled===false);r.d.input('click','auth-google');await until(()=>r.d.nodes['auth-error']?.textContent?.includes('GLOBAL_ALIAS_CONFLICT'));
+  r.waiting(true);assert.doesNotMatch(r.d.nodes['auth-status'].textContent,/Nowa wersja/);
   assert.equal(r.api.diagnostics().globalConsistency.code,'DIAG_READ_BLOCKED');assert.equal(r.api.diagnostics().firstError.code,'GLOBAL_ALIAS_CONFLICT');assert.equal(r.d.ready(),false);assert.equal(r.starts(),1);
   assert.doesNotMatch(r.d.nodes['auth-error'].textContent,/PRIVATE_EXCEPTION_TOKEN/);assert.deepEqual([...r.rows],r.before.raw);
  }finally{r.d.close();}
@@ -89,7 +104,7 @@ test('a stalled diagnostic import times out without a late data read or replacem
  const {fixture}=require('./helpers/global-diagnostics-fixture'),r=fixture();let expire,finishImport,reads=0,readerImports=0,cleared=false;
  const w={FC:{globalDataContract:r.c},location:{hostname:'localhost'},localStorage:{getItem:()=>null},document:{baseURI:'http://localhost/',addEventListener(){}},addEventListener(){}};
  const load=async path=>{
-  if(path==='./global-data-contract.js')return {};
+  if(['../cabinet/studio-furniture.js','./global-data-contract.js'].includes(path))return {};
   if(path==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({readNative(){reads++;assert.fail('Late data read');}})};
   if(path==='./global-data-diagnostics.js')return new Promise(resolve=>{finishImport=resolve;});
   readerImports++;assert.fail('Expired import must not load the reader');

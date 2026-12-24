@@ -25,18 +25,36 @@
     if(kind==='tall'||kind==='compact'||kind==='microwave'){
       const microwave = kind==='microwave';
       rect(2,2,96,96);
-      rect(4,5,92,18,dark,1);
-      ellipse(14,14,4,5,metal);ellipse(86,14,4,5,metal);
-      rect(43,9,14,8,light,1);
-      rect(7,28,microwave?72:86,64,glass,3);
-      rect(13,40,microwave?60:74,40,'none',2);
-      if(microwave){rect(81,31,11,44,metal);ellipse(87,84,5,6,metal);path('M84 42h6m-6 10h6m-6 10h6');}
-      else {handle(18,30,64);path('M20 70H80M22 76H78');}
+      if(microwave){
+        rect(5,6,68,88,glass,3);rect(10,12,56,76,'none',2);
+        rect(77,5,18,90,dark,1);rect(80,13,12,11,light,1);
+        ellipse(86,48,4.7,6,metal);path('M82 34h8m-8 31h8m-8 11h8');
+        rect(66,33,4,38,metal,1);
+      }else{
+        rect(4,5,92,18,dark,1);
+        ellipse(14,14,4,5,metal);ellipse(86,14,4,5,metal);
+        rect(43,9,14,8,light,1);
+        rect(5,26,90,68,glass,3);rect(10,35,80,54,'none',2);
+        handle(11,28,78);path('M20 70H80M22 76H78');
+      }
     }else if(kind.endsWith('fridge')){
-      rect(2,2,96,96,kind==='free-fridge'?metal:'#e8e4de',3);
-      path('M7 6H93M97 92H3');
-      if(kind==='free-fridge')rect(11,14,4,29,ink,1);
-      else handle(43,86,20);
+      const {door,mirrored}=box;
+      rect(.5,0,99,100,kind==='free-fridge'?metal:'#e8e4de',1.5);
+      if(!door){
+        path('M.5 66.667H99.5');
+        path('M4 3H96M4 97H96');
+      }
+      if(kind==='free-fridge'){
+        function grip(y,hr,role){
+          const height=h*hr/100;
+          // Project elevations use millimeters. The standalone sketch uses 1900 mm.
+          const mm=door?height:1900*hr/100;
+          const {from,to}=FC.cabinetAppearance.freeFridgeGrip(mm,role);
+          rect(mirrored?92:5,y+hr*(1-to/mm),2.6,hr*(to-from)/mm,ink,1);
+        }
+        if(door)grip(0,100,door);
+        else {grip(0,100*2/3,'upper');grip(100*2/3,100/3,'freezer');}
+      }
     }else if(kind==='dishwasher'){
       rect(3,2,94,96,'#e7e9e9');
       rect(4,5,92,14,metal);
@@ -52,12 +70,12 @@
       vents(19,70,62);path('M15 81h14m42 0h14');
     }else if(kind==='hob'||kind==='gas-hob'){
       rect(2,3,96,94,kind==='hob'?glass:metal,4);
-      for(const [cx,cy,r] of [[25,27,13],[71,27,16],[25,71,16],[71,71,12]]){
+      for(const [cx,cy,r] of [[26,24,12],[73,24,13],[26,64,14],[73,64,10]]){
         ellipse(cx,cy,r,r,kind==='hob'?metal:glass);
         ellipse(cx,cy,r*.59,r*.59,kind==='hob'?glass:ink);
         if(kind==='gas-hob')path(`M${cx-r-4} ${cy}h${r*2+8}M${cx} ${cy-r-4}v${r*2+8}`);
       }
-      if(kind==='gas-hob')for(const [cx,cy] of [[95,25],[95,42],[95,59],[95,76]])ellipse(cx,cy,2.4,2.4,ink);
+      if(kind==='gas-hob')for(const cx of [35,45,55,65])ellipse(cx,91,2.1,2.7,ink);
       else path('M44 91h12');
     }else if(kind==='sink'){
       rect(3,7,94,86,metal,12);rect(10,15,68,71,'#aabdc4',11);
@@ -81,26 +99,52 @@
     return mark;
   }
 
-  function appliancePreview(kind,style='technical'){
+  function appliancePreview(kind,style='technical',dimensions){
     const model = FC.cabinetAppearance.appliances[kind];
     if(!model)return null;
-    const height=100*model.aspect;
+    const height=100*(dimensions?.aspect??(kind==='warming-drawer'?140/600:model.aspect));
     const image=node(null,'svg',{viewBox:`-5 -5 110 ${height+10}`,width:72,height:82,
       'aria-hidden':'true',class:'cabinet-pattern-preview'});
     appliance(image,kind,{x:0,y:0,w:100,h:height},style);
     return image;
   }
 
-  function opening(cab){
-    const system=String(cab.openingSystem||'').trim().toLowerCase();
-    if(system.includes('hexa'))return 'hexa';
-    if(system==='korytkowy')return 'channel';
-    if(system==='uchwyt klienta')return 'customer';
-    if(system==='ukw'||system==='podchwyt')return 'edge';
-    return '';
+  function handle(parent,cab,front,box,settings){
+    const H=FC.cabinetHandles;
+    if(!front.handleKey||!H)return;
+    const result=H.resolve(cab,front,settings), {x,y,w,h,mirrored}=box;
+    const mark=node(parent,'g',{'data-handle-owner':H.owner(cab)||'', 'data-handle-front':front.handleKey});
+    node(mark,'title',{}).textContent=H.status(result);
+    const placement=result.issue?result.model&&result.proposal:result;
+    if(!placement)return;
+    const vertical=placement.orientation==='vertical';
+    const scale=vertical?h/front.height:w/front.width;
+    const length=result.model.length*scale, cross=result.kind==='hexa'?4.5:8.5;
+    const seam=vertical&&result.kind==='hexa'&&front.paired?placement.edge==='right'?-3.5:3.5:0;
+    const ratio=(placement.x+seam)/front.width;
+    const fx=x+(mirrored?1-ratio:ratio)*w;
+    const fy=y+placement.y/front.height*h;
+    node(mark,'rect',{x:fx-(vertical?cross:length)/2,y:fy-(vertical?length:cross)/2,width:vertical?cross:length,
+      height:vertical?length:cross,rx:Math.min(cross/2,2),fill:result.issue?'#9b6828':'#22282a',
+      'data-opening-system':result.kind,'data-handle-sku':result.model.sku,
+      'data-handle-orientation':placement.orientation});
   }
 
-  function elevation(group,cab,box,{room,style,showFronts=true,mirrored=false,frontFill,parts}={}){
+  function direction(group,direction,x,y,w,h){
+    if(!direction||Math.min(w,h)<25)return;
+    const minX=x+3,maxX=x+w-3,minY=y+3,maxY=y+h-3,midX=x+w/2,midY=y+h/2;
+    const paths={
+      left:[[maxX,minY],[minX,midY],[maxX,maxY]],right:[[minX,minY],[maxX,midY],[minX,maxY]],
+      up:[[minX,maxY],[midX,minY],[maxX,maxY]],down:[[minX,minY],[midX,maxY],[maxX,minY]],
+      drawer:[[minX,maxY],[maxX,minY]]
+    };
+    node(group,'path',{d:'M'+paths[direction.mark].map(point=>point.join(' ')).join('L'),
+      fill:'none',stroke:'#293e49','stroke-width':1.6,'stroke-linecap':'round','stroke-linejoin':'round',
+      'vector-effect':'non-scaling-stroke','stroke-dasharray':'7 4',
+      'data-drawing-layer':'opening','data-opening-direction':direction.mark,'pointer-events':'none'});
+  }
+
+  function elevation(group,cab,box,{room,style,showFronts=true,mirrored=false,frontFill,parts,floorTop,handleLayout,showDirection=false}={}){
     const A = FC.cabinetAppearance;
     const preferences = A.read();
     const choice = style || preferences[A.key(cab)] || 'technical';
@@ -128,24 +172,34 @@
       for(const pos of [.09,.91])rect(left+width*pos-hanger/2,top+faceHeight*.04,hanger,hanger,'none',{...stroke,'data-cabinet-hanger':'true',opacity:.68});
     }
     if(!showFronts)return;
-    for(const part of parts||A.pieces(cab,room)){
+    const H=FC.cabinetHandles, settings=handleLayout||H?.get(room,cab);
+    const panels=parts||H?.panelParts(cab,room,floorTop??height+leg*(includesLegs?0:1))||A.pieces(cab,room);
+    for(const part of panels){
       const x = left+width*(mirrored?1-part.x-part.w:part.x), y = top+faceHeight*part.y, w = width*part.w, h = faceHeight*part.h;
       if(w<=0||h<=0)continue;
       if(Object.hasOwn(A.appliances,part.kind)){
         const preferred = preferences[A.applianceKey(part.kind)];
         const piece = node(mark,'g',{'data-cabinet-piece':part.kind,...(part.ghost?{opacity:.34,'data-appliance-ghost':'true'}:{})});
-        appliance(piece,part.kind,{x,y,w,h},preferred||'technical');
-        continue;
+        if(part.kind!=='built-in-fridge'){
+          const door=part.kind==='free-fridge'?(panels.length===1?'single':part.y>0?'freezer':'upper'):undefined;
+          appliance(piece,part.kind,{x,y,w,h,door,mirrored},preferred||'technical');
+          if(showDirection)direction(mark,H?.movement(cab,part,room,part.displayMirrored??mirrored),x,y,w,h);
+          continue;
+        }
+        if(part.ghost)continue;
       }
       const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
-      const kind=opening(cab);
-      if(kind&&['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(part.kind)){
+      if(cab.details?.layoutExtra?.kind==='glass')rect(x+w*.1,y+h*.06,w*.8,h*.88,'#aacbd8',stroke);
+      if(showDirection)direction(mark,H?.movement(cab,part,room,part.displayMirrored??mirrored),x,y,w,h);
+      const kind=A.opening(cab);
+      if(H?.series(H.openingCabinet(cab).openingSystem))handle(mark,cab,part,{x,y,w,h,mirrored:part.displayMirrored??mirrored},settings);
+      else if(kind&&['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(part.kind)){
         const attrs={'data-opening-system':kind}, t=Math.min(12,w*.04,h*.09);
         if(kind==='channel'&&cab.details?.channelOrientation==='vertical')
           rect(mirrored?x:x+w-t,y+h*.08,t,h*.84,hardwareColor,attrs);
-        else if(kind==='channel'||kind==='edge'||kind==='hexa')
-          rect(x+w*.04,part.kind==='flap'?y+h-t:y,w*.92,t,hardwareColor,{...attrs,...(kind==='hexa'?{rx:t/2}:{})});
+        else if(kind==='channel'||kind==='edge')
+          rect(x+w*.04,part.kind==='flap'?y+h-t:y,w*.92,t,hardwareColor,attrs);
         else
           rect(x+w*.34,y+h*(part.kind==='flap' ? .78 : .19),w*.32,t,hardwareColor,{...attrs,rx:t/2});
       }
@@ -164,19 +218,40 @@
     elevation(image,cab,{left:0,top:0,right:width,bottom:height},options);
     return image;
   }
-  function plan(group,cab,a,b,style,room){
+  function plan(group,cab,a,b,style,room,item){
     const A = FC.cabinetAppearance;
     const choice = style || A.read()[A.key(cab)] || 'technical';
     const mark = node(group,'g',{'pointer-events':'none','data-cabinet-pattern':A.key(cab),'data-cabinet-appearance':choice,'aria-hidden':'true'});
     const point = t => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-    const kind=opening(cab), length=Math.hypot(b.x-a.x,b.y-a.y);
+    const kind=A.opening(cab), length=Math.hypot(b.x-a.x,b.y-a.y);
+    const H=FC.cabinetHandles, family=H?.series(H.openingCabinet(cab).openingSystem);
+    if(family&&length){
+      const settings=H.get(room,cab), panels=item?.shared||H.panelParts(cab,room,item?.top);
+      let sharedX=0;
+      for(const front of item?.cornerPart===undefined?panels:[panels[item.cornerPart]]){
+        if(!front?.handleKey)continue;
+        const from=sharedX;
+        if(item?.shared)sharedX+=front.width;
+        const handle=H.resolve(cab,front,settings);
+        if(handle.issue)continue;
+        const vertical=handle.orientation==='vertical';
+        const span=vertical?(family==='hexa'?4.5:8.5):handle.model.length;
+        const x=item?.shared?(from+handle.x)/length:item?.cornerPart===undefined?front.x+front.w*handle.x/front.width:handle.x/front.width;
+        const at=item?.mirrored?x:1-x;
+        const start=point(at-span/(2*length)),end=point(at+span/(2*length)),depth=family==='hexa'?20:27.5;
+        const dx=(b.y-a.y)/length*depth,dy=(a.x-b.x)/length*depth;
+        node(mark,'line',{x1:start.x+dx,y1:start.y+dy,x2:end.x+dx,y2:end.y+dy,stroke:'#22282a','stroke-width':3,
+          'data-opening-system':family,'data-handle-sku':handle.model.sku});
+      }
+      return;
+    }
     if(!length||!kind||!A.pieces(cab,room).some(p=>['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(p.kind)))return;
     const [from,to]=kind==='customer'?[.34,.66]:[.06,.94];
-    const p=point(from),q=point(to),offset=kind==='customer'?20:kind==='hexa'?10:0;
+    const p=point(from),q=point(to),offset=kind==='customer'?20:0;
     const x=(b.y-a.y)/length*offset,y=(a.x-b.x)/length*offset;
     node(mark,'line',{x1:p.x+x,y1:p.y+y,x2:q.x+x,y2:q.y+y,'data-opening-system':kind,
-      stroke:'#364b55','stroke-width':kind==='channel'?2.4:1.6,'stroke-linecap':kind==='hexa'?'round':'butt',
+      stroke:'#364b55','stroke-width':kind==='channel'?2.4:1.6,'stroke-linecap':'butt',
       'stroke-dasharray':kind==='channel'?'5 2':'none','vector-effect':'non-scaling-stroke'});
   }
-  FC.cabinetAppearanceSvg = {elevation,preview,plan,appliancePreview,appliance};
+  FC.cabinetAppearanceSvg = {elevation,preview,plan,handle,appliancePreview,appliance,direction};
 })(typeof window !== 'undefined' ? window : globalThis);

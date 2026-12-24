@@ -17,6 +17,9 @@ const modules = [
   'js/app/pricing/labor-catalog-definitions.js', 'js/app/pricing/labor-catalog.js',
   'js/app/catalog/catalog-store.js', 'js/app/catalog/hardware-catalog-import-plan.js', 'js/app/settings/hourly-rates-store.js',
   'js/app/ui/data-settings-dom.js', 'js/app/ui/data-settings-company-view.js',
+  'js/app/settings/company-finance.js',
+  'js/app/ui/company-finance-view.js',
+  'js/app/ui/finance-jobs-view.js',
   'js/app/ui/data-settings-business-costs-view.js', 'js/app/ui/data-settings-hourly-rates-view.js', 'js/app/material/price-modal-context.js',
   'js/app/material/price-modal-persistence.js', 'js/app/material/price-modal-hardware-manufacturers.js',
   'js/app/material/price-modal-hardware-suppliers.js', 'js/app/material/price-modal-hardware-dictionaries.js',
@@ -210,7 +213,7 @@ test('Company and costs UI keep the edited input on failure and report success o
 });
 test('Price-item save and deletion retain the modal/cache on failure; retry succeeds',async()=>{
   const r=runtime();saves[0][2](r);const ctx=r.FC.priceModalContext;let closed=0,rendered=0;
-  r.s.uiState.editingId='user_material';ctx.getCurrentMaterialDraft=()=>({id:'user_material',name:'NEW board',manufacturer:'USER',materialType:'laminat',price:555,priceUnit:'sheet',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18});
+  r.s.uiState.editingId='user_material';ctx.getCurrentMaterialDraft=()=>({id:'user_material',name:'NEW board',manufacturer:'USER',materialType:'laminat',price:555,purchasePrice:300,priceUnit:'sheet',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18});
   ctx.doClosePriceItemModal=()=>closed++;ctx.renderPriceModal=()=>rendered++;
   ctx.confirmDelete=()=>Promise.resolve(true);r.fail('fc_sheet_materials_v1','false');
   assert.equal(ctx.saveMaterialFromForm(),false);assert.equal(closed,0);assert.equal(rendered,0);
@@ -352,7 +355,7 @@ test('Import and dictionary batches report earlier confirmed writes when a later
 test('Read-only global diagnostic detects a real primary-confirmed / compatibility-copy write failure without retry or repair',()=>{
   const r=runtime();
   for(const file of ['js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/global-data-diagnostics.js'])r.load(file);
-  const next=r.FC.catalogStore.getSheetMaterials();next[0].price+=12.125;r.fail('fc_materials_v1','false');
+  const next=r.FC.catalogStore.getSheetMaterials();next[0].price+=12.125;next[0].pricingMode='manual';r.fail('fc_materials_v1','false');
   assert.throws(()=>r.FC.catalogStore.savePriceList('materials',next),error=>error.partial===true&&error.confirmedKeys.includes('fc_sheet_materials_v1'));
   const before=[...r.rows],ops=r.ops.length;
   const report=r.FC.globalDataDiagnostics.inspect(key=>r.s.localStorage.getItem(key)),materials=report.domains.find(row=>row.domain==='materials');

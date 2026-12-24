@@ -50,7 +50,7 @@ function applyTypeRules(room, updated, typeVal){
     updated.height = calculateAvailableTopHeight(room);
     updated.depth = 36;
     updated.details = Object.assign({}, updated.details || {}, { shelves: 2 });
-    if(!['TIP-ON','podchwyt','uchwyt klienta','krawędziowy HEXA GTV','korytkowy','UKW'].includes(updated.openingSystem)){
+    if(!['TIP-ON','podchwyt','uchwyt klienta','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'].includes(updated.openingSystem)){
       updated.openingSystem = 'uchwyt klienta';
     }
     if(typeof updated.frontCount !== 'number') updated.frontCount = 2;
@@ -58,7 +58,7 @@ function applyTypeRules(room, updated, typeVal){
     updated.subType = 'standardowa';
     updated.height = projectData[room].settings.bottomHeight;
     updated.depth = 51;
-    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','korytkowy','UKW'].includes(updated.openingSystem)){
+    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'].includes(updated.openingSystem)){
       updated.openingSystem = 'uchwyt klienta';
     }
     if(typeof updated.frontCount !== 'number') updated.frontCount = 2;
@@ -71,7 +71,7 @@ function applyTypeRules(room, updated, typeVal){
     updated.depth = 51;
     updated.height = Math.round((gap + counter + 1.8) * 10) / 10;
     updated.details = Object.assign({}, updated.details || {}, { shelves: (updated.details && updated.details.shelves != null ? updated.details.shelves : 2) });
-    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','korytkowy','UKW'].includes(updated.openingSystem)){
+    if(!['TIP-ON','uchwyt klienta','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW'].includes(updated.openingSystem)){
       updated.openingSystem = 'uchwyt klienta';
     }
     // Moduł standardowy domyślnie jak drzwi (1/2 do wyboru)
@@ -604,6 +604,9 @@ function syncDraftFromCabinetModalForm(d){
   const w = dimension('cmWidth');  if(w !== null) d.width = w;
   const h = dimension('cmHeight'); if(h !== null) d.height = h;
   const dep = dimension('cmDepth'); if(dep !== null) d.depth = dep;
+  for(const [field,value] of Object.entries(d.details?.patternDimensionsLocked||{})){
+    if(['width','height','depth'].includes(field)&&Number.isFinite(value))d[field]=value;
+  }
   const leg = dimension('cmLegHeight');
   const legWrap = document.getElementById('cmLegHeightWrap');
   const legsCheck = document.getElementById('cmHeightIncludesLegs');
@@ -710,7 +713,9 @@ function generateFrontsForCabinet(room, cab, preview, options){
     if(cab.type === 'stojąca'){
       h=legacyHeight||!ns.cabinetCutlist?.bodyHeightCm?Math.max(0,h-legacyLeg):ns.cabinetCutlist.bodyHeightCm(cab,roomData);
     }
-    return hoodFrontHeight(cab,h);
+    const k=cab.details?.kitchen;
+    const extra=cab.type==='wisząca'?((k?.topExtension||0)+(cab.openingSystem==='podchwyt'?k?.bottomExtension||0:0))/10:0;
+    return hoodFrontHeight(cab,h)+extra;
   }
   if(drawerGeometry){
     const mat = cab.frontMaterial || 'laminat';
@@ -833,7 +838,8 @@ if((cab.type === 'wisząca' || cab.type === 'moduł') && cab.subType === 'uchyln
   // piekarnikowa: front = wysokość szafki (bez nóżek) minus wysokość piekarnika
   if(cab.type === 'stojąca' && cab.subType === 'piekarnikowa'){
     const ovenH = Number(cab.details?.ovenHeight) || 60;
-    const h = Math.max(0, getFrontHeightForCab() - ovenH);
+    const filler=Number(cab.details?.hplOvenFillerMm)===35?3.5:0;
+    const h = Math.max(0, getFrontHeightForCab() - ovenH - filler);
     emit({ cabId: cab.id, material: mat, color: col, width: Number(cab.width)||0, height: h, note: `piekarnikowa (front bez piekarnika)` });
     return;
   }

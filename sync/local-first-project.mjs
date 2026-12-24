@@ -111,7 +111,7 @@ export function createProjectChannel({writer, reader, ownerUid, deviceId, projec
   async function editor() {
     guard(); const out = await f.runTransaction(reader.db,async tx => value(fresh(await tx.get(editorRef(reader.db)))),{maxAttempts:1});guard();return out;
   }
-  async function loadPinnedGlobals(pin) {
+  async function loadPinnedGlobals(pin,reusableRecords=[]) {
       // A project pins its immutable catalog revision; newer prices must not
       // silently rebase a saved project or make its older dependencies disappear.
       const sdk=reader.firestore;
@@ -130,12 +130,19 @@ export function createProjectChannel({writer, reader, ownerUid, deviceId, projec
       }
       const entries=Object.values(directory).flat();
       if(entries.length!==rev.recordCount||entries.length>globalContract.MAX_RECORDS)fail('LF_GLOBAL_DEPENDENCY_INTEGRITY');
+      const reusable=new Map(reusableRecords.map(record=>[record.hash,record]));
       const records=[];let total=0;
       for(let offset=0;offset<entries.length;offset+=32){
-        const part=await sdk.runTransaction(reader.db,async tx=>Promise.all(entries.slice(offset,offset+32).map(async e=>{
+        const batch=entries.slice(offset,offset+32);
+        const missing=batch.filter(entry=>!reusable.has(entry.hash));
+        const fetched=missing.length?await sdk.runTransaction(reader.db,async tx=>Promise.all(missing.map(async e=>{
           globalContract.hashValue(e.hash);const snap=fresh(await tx.get(sdk.doc(reader.db,'users',ownerUid,'globalRecords',e.hash)));
-          if(!snap.exists())fail('LF_GLOBAL_DEPENDENCY_INCOMPLETE');return snap.data();})),{maxAttempts:1});guard();
-        for(const record of part){if(typeof record.json!=='string'||record.byteLength<1||record.byteLength>globalContract.MAX_RECORD_BYTES
+          if(!snap.exists())fail('LF_GLOBAL_DEPENDENCY_INCOMPLETE');return snap.data();})),{maxAttempts:1}):[];
+        guard();
+        const byHash=new Map(fetched.map(record=>[record.hash,record]));
+        for(const {hash} of batch){
+          const record=reusable.get(hash)||byHash.get(hash);
+          if(!record||typeof record.json!=='string'||record.byteLength<1||record.byteLength>globalContract.MAX_RECORD_BYTES
           ||new TextEncoder().encode(record.json).length!==record.byteLength)fail('LF_GLOBAL_DEPENDENCY_INTEGRITY');
           total+=record.byteLength;if(total>globalContract.MAX_TOTAL_BYTES)fail('LF_GLOBAL_DEPENDENCY_INTEGRITY');records.push(record);}
       }
@@ -144,7 +151,7 @@ export function createProjectChannel({writer, reader, ownerUid, deviceId, projec
   }
   async function readGlobals(pin) {
     guard();
-    return globals.readPinned?globals.readPinned(pin,()=>loadPinnedGlobals(pin)):loadPinnedGlobals(pin);
+    return globals.readPinned?globals.readPinned(pin,records=>loadPinnedGlobals(pin,records)):loadPinnedGlobals(pin);
   }
   async function readPinned(pin) {
     guard();

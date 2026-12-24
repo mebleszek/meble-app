@@ -38,7 +38,7 @@
     hardwareSeries:{ title:'System okucia', message:'Rodzina albo system okucia widoczny jednym wyborem, np. Blum TANDEMBOX, Rejs Comfort Box, Blum CLIP top. Producent i kategoria zostają zapisane osobno, żeby import/export i zamienniki działały bez zgadywania.' },
     hardwareSupplierId:{ title:'Dostawca / miejsce zakupu', message:'Miejsce, z którego zwykle kupujesz tę pozycję. Zmiana dostawcy podstawia rabat dostawcy; VAT jest globalny w ustawieniach cen okuć.' },
     hardwarePriceSource:{ title:'Źródło ceny', message:'Opis źródła ceny, np. Bivert, MAGO, faktura albo hurtownia. Może być zgodny z dostawcą albo doprecyzować konkretną fakturę.' },
-    hardwareVatRate:{ title:'VAT %', message:'Globalna stawka VAT z ustawień cen okuć, używana do przeliczania netto/brutto.' },
+    hardwareVatRate:{ title:'VAT %', message:'Stawka VAT tej pozycji służy do przeliczenia kwot netto i brutto. Nowy produkt dziedziczy stawkę z ustawień cen okuć.' },
     hardwareCatalogPriceNet:{ title:'Cena katalogowa netto', message:'Cena przed rabatem dostawcy. Jeśli wpiszesz netto, program przeliczy brutto.' },
     hardwareCatalogPriceGross:{ title:'Cena katalogowa brutto', message:'Cena przed rabatem dostawcy. Jeśli wpiszesz brutto, program przeliczy netto.' },
     hardwareSupplierDiscountPercent:{ title:'Rabat dostawcy %', message:'Rabat, jaki realnie dostajesz u dostawcy. Służy do liczenia kosztu firmy, ale nie musi obniżać ceny do wyceny klienta.' },

@@ -12,12 +12,14 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   for(const key of ['storage','catalogStore','catalogMigration','catalogStoragePolicy'])assert.throws(()=>s.FC[key],/CODE_FACTORY_IO_FORBIDDEN/);
  });
  test('full validateBundle and runtime contracts, exact record IDs, dictionary closure, rates and quantity source references',async()=>{
-  assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,4);
+  assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,5);
   assert.deepEqual(first.validation.dependencies.map(d=>d.kind),['programDefaults']);
-  assert.equal(m.materials.length,13);assert.equal(m.hardware.length,496);assert.equal(m.labor.length,198);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,46);
+  assert.equal(m.materials.length,23);assert.equal(m.hardware.length,538);assert.equal(m.labor.length,234);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,54);
+  const silicone=m.hardware.find(row=>row.id==='hw_realization_silicone');
+  assert.deepEqual([silicone.supplierId,silicone.manufacturer,silicone.hardwareUnit,silicone.purchasePriceGross],['castorama','Mapei','szt.',54.98]);
   for(const [id,symbol,name,hasGrain,price] of [
-   ['m_worktop_d4225_ov','D4225 OV','Dąb Artisan',true,533],
-   ['m_worktop_f800_st9','F800 ST9','Marmur Crystal',false,666.65],
+   ['m_worktop_d4225_ov','D4225 OV','Dąb Artisan',true,931.02],
+   ['m_worktop_f800_st9','F800 ST9','Marmur Crystal',false,1342.02],
   ]){
    const row=m.materials.find(row=>row.id===id);
    assert.deepEqual([row.materialType,row.symbol,row.name,row.sheetWidthMm,row.sheetHeightMm,row.thicknessMm,row.priceUnit,row.hasGrain,row.price],
@@ -31,7 +33,11 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   const ref=clone(m);ref.hardware[0].supplierId='synthetic-absent';assert.throws(()=>c.validateBundle(ref),e=>e.code==='GLOBAL_REFERENCE_MISSING');
  });
  test('neutral company survives runtime read/normalize without foreign identity; defaults/stock/costs contain no invented owner data',()=>{
-  assert.equal(Object.values(m.company.company).some(Boolean),false);assert.deepEqual(m.stock,[]);assert.ok(m.businessCosts.rows.every(r=>r.amountNet===''));assert.equal(s.FC.businessCosts.monthlyTotals(m.businessCosts).filled,0);
+  assert.equal(Object.values(m.company.company).some(Boolean),false);assert.deepEqual(m.stock,[]);
+  const amounts=s.FC.businessCosts.monthlyTotals(m.businessCosts);
+  assert.equal(amounts.gross,7600);assert.equal(amounts.expense,7600);assert.equal(amounts.deductible,0);
+  assert.ok(Math.abs(amounts.net-(4500+3100/1.23))<1e-8);
+  assert.equal(amounts.filled,7);assert.equal(amounts.rows,17);assert.equal(amounts.netIncomplete,true);
   const before=JSON.stringify(m.company),normalized=s.FC.companyProfile.normalizeProfile(m.company);delete normalized.transport.apiKey;assert.equal(JSON.stringify(clone(normalized)),before);
   // A synthetic storage reader only, with a real program module. No WRITE.
   const isolated={};isolated.window=isolated;isolated.localStorage={getItem:()=>JSON.stringify(m.company),setItem(){throw Error('Forbidden WRITE');}};vm.createContext(isolated);vm.runInContext(fs.readFileSync('js/app/settings/company-profile-store.js','utf8'),isolated);
@@ -39,8 +45,20 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   const own=clone(m.company);own.company.displayName='SYNTHETIC_OWNER';assert.equal(isolated.FC.companyProfile.normalizeProfile(own).company.displayName,'SYNTHETIC_OWNER');
   assert.equal(s.FC.programDefaults.hasMeaningfulDefaults(m.programDefaults),false);assert.equal('apiKey' in m.company.transport,false);
  });
+ test('a settlement with a grouped invoice round-trips with the protected global cost domain',async()=>{
+  const withJob=clone(m);
+  const planned=[{id:'p1',name:'Płyta',kind:'material',source:'quote',plan:123,actual:'',vat:23,deduction:100},
+   {id:'p2',name:'Okucia',kind:'material',source:'reserve',plan:200,actual:'',vat:23,deduction:100}];
+  withJob.businessCosts.jobs=[{id:'job',investorId:'investor',rooms:['kitchen'],sales:[],days:[],basisVersion:1,assumptions:['Budżet'],
+   purchaseDeduction:100,purchases:planned,invoices:[{id:'invoice',name:'FV test',rows:['p1','p2'],gross:246,vat:23,deduction:50}]}];
+  const packed=await c.pack('synthetic-owner',withJob);
+  const restored=await c.unpack('synthetic-owner',packed.directory,packed.records);
+  assert.deepEqual(clone(restored.model.businessCosts),withJob.businessCosts);
+  planned[0].actual='0';
+  assert.throws(()=>c.validateBundle(withJob),e=>e.code==='GLOBAL_REFERENCE_CONFLICT','Zero is a separate actual value and cannot also be covered by a grouped invoice');
+ });
  test('every labor definition preserves current calculator results and exact approved rates/time norms/replacement mappings',()=>{
-  const rates=l.buildHourlyRates(m.labor),codes=['workshop','assembly','specialist','helper'];assert.deepEqual(codes.map(k=>rates[k]),[150,250,300,80]);
+  const rates=l.buildHourlyRates(m.labor),codes=['workshop','assembly','specialist','specialist_cutting','helper'];assert.deepEqual(codes.map(k=>rates[k]),[150,250,300,300,80]);
   for(const [index,row]of raw.labor.entries())for(const quantity of [0,1,2,3,6,13])for(const volumeM3 of [0,0.4]){
    const options={quantity,volumeM3,hourlyRates:rates};assert.deepEqual(clone(l.calculateDefinition(row,options)),clone(l.calculateDefinition(m.labor[index],options)));
   }
@@ -89,11 +107,10 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   // runtime-normalized seed, not only three outputs of a pure comparison.
   // The unchanged engine has its independent exhaustive compatibility suite.
   for(const source of m.hardware)assert.deepEqual(clone(source),clone(normalizedRaw.get(source.id)));
-  // Preserve the previous cross-product, including both new opening SKUs.
-  // The157 sourced dimension variants are proven input-identical above; duplicating
-  // this pure-engine invocation for 23,409 pairs adds no generator evidence.
-  const originalAndOpenings=m.hardware.filter(row=>!s.FC.hardwareDrawerCatalog.specFor(row.id)&&!/^hw_bivert_(?:axilo_|camar806_|blum_|lift_)/.test(row.id)&&!row.id.startsWith('hw_schach_camar816_')&&!row.id.startsWith('hw_gral_lift_duo_')&&!row.id.startsWith('hw_stolmet_lift_duo_')&&!row.id.startsWith('hw_bivert_cargo_')&&!row.id.startsWith('hw_realization_'));
-  assert.equal(originalAndOpenings.length,18,'Preserve every released18×18 compatibility case; all new products have complete ordinary/prepared normalization equality above and actual requirement/cost tests');
+  // Keep the 18 existing products and include the five Simal entries.
+  const originalAndOpenings=m.hardware.filter(row=>!s.FC.hardwareDrawerCatalog.specFor(row.id)&&!/^hw_bivert_(?:axilo_|camar806_|blum_|lift_)/.test(row.id)&&!row.id.startsWith('hw_schach_camar816_')&&!row.id.startsWith('hw_gral_lift_duo_')&&!row.id.startsWith('hw_stolmet_lift_duo_')&&!row.id.startsWith('hw_bivert_cargo_')&&!row.id.startsWith('hw_realization_')&&!row.id.startsWith('hw_gtv_'));
+  assert.equal(originalAndOpenings.length,23);
+  assert.equal(originalAndOpenings.filter(row=>row.supplierId!=='simal').length,18);
   for(const source of originalAndOpenings)for(const candidate of originalAndOpenings){
    const compared=engine.compareItems(source,candidate,options),expected=engine.compareItems(normalizedRaw.get(source.id),candidate,options);
    assert.equal(compared.compatible,expected.compatible);assert.equal(compared.score,expected.score);assert.deepEqual(clone(compared.failures),clone(expected.failures));
@@ -109,17 +126,94 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   scope.FC.catalogStore.adoptVerified(m);assert.deepEqual(clone(scope.FC.catalogStore.getSheetMaterials()),m.materials);assert.deepEqual(clone(scope.FC.catalogStore.getQuoteRates()),m.labor);assert.deepEqual(clone(scope.FC.catalogStore.getAccessories()),m.hardware);
   assert.equal(Object.values(scope.FC.companyProfile.read().company).some(Boolean),false);assert.equal(JSON.stringify(rows),before);
  });
+ test('factory purchase units reach existing untouched materials; explicit prices and supplier edits survive',async()=>{
+  const {planPricingFactoryAdditions:plan}=await import('../sync/pricing-factory-additions.mjs');
+  const current=clone(m),material=id=>current.materials.find(row=>row.id===id);
+  for(const [id,unit,cost] of [['m4','m2',9.65],['m5','mb',6.2],['m7','mb',6.2]]){
+   assert.equal(material(id).priceUnit,unit);assert.equal(material(id).purchasePrice,cost);
+   delete material(id).purchasePrice;
+   if(id!=='m4'){
+    delete material(id).pricingMode;
+    delete material(id).markupPercent;
+    material(id).price=id==='m5'?10:20;
+   }
+  }
+  Object.assign(material('m4'),{manufacturer:'Start',note:'Cena startowa za m² pleców.'});
+  Object.assign(material('m7'),{price:0,purchasePrice:0,pricingMode:'manual'});
+  for(const [id,cost] of [['strip',19.8],['profile',8.74]]){
+   const row=current.hardware.find(row=>row.id==='hw_realization_'+id);
+   assert.equal(row.hardwareUnit,'mb');assert.equal(row.purchasePriceGross,cost);
+   row.note='Private supplier offer';
+  }
+  const result=plan({current,candidate:m,contract:c}).model;
+  assert.deepEqual(result.hardware,current.hardware);
+  assert.deepEqual(result.materials.filter(row=>['m4','m5','m7'].includes(row.id)).map(row=>row.purchasePrice),[9.65,6.2,0]);
+  assert.equal(plan({current:result,candidate:m,contract:c}),null);
+ });
+ test('every technical HEXA/UZ-819 reference is available at its own catalog price and custom exact SKUs still win',async()=>{
+  const {planPricingFactoryAdditions:plan}=await import('../sync/pricing-factory-additions.mjs');
+  const old=clone(m);
+  const sku='UA-HEXA-256-596-20M';
+  const factory=old.hardware.find(row=>row.symbol===sku);
+  Object.assign(factory,{id:'private_hexa_596',price:30,purchasePriceGross:15,markupPercent:100,priceUserEditedAt:'2026-12-13'});
+  const missing='UZ-819480-20';
+  old.hardware=old.hardware.filter(row=>row.symbol!==missing);
+  const {model,added}=plan({current:old,candidate:m,contract:c});
+  assert.equal(model.hardware.filter(row=>row.symbol===sku).length,1);
+  assert.deepEqual(model.hardware.find(row=>row.symbol===sku),factory);
+  assert.ok(added.hardware.some(id=>model.hardware.find(row=>row.id===id).symbol===missing));
+  const design=m.hardware.filter(row=>/^UA-HEXA-|^UZ-819/.test(row.symbol));
+  assert.equal(design.length,18);
+  for(const row of design){
+   assert.ok(row.purchasePriceGross>0&&row.supplierId&&row.priceUpdatedAt&&/https:\/\//.test(row.note));
+   assert.ok(row.price>=row.purchasePriceGross);
+  }
+ });
+ test('legacy untouched material cost defaults may be completed, with manual sale and zero VAT preserved',async()=>{
+  const {planPricingFactoryAdditions:plan}=await import('../sync/pricing-factory-additions.mjs');
+  const old=clone(m);
+  const previous=old.materials.find(row=>row.id==='m1');
+  Object.assign(previous,{price:280,note:'Cena startowa — sprawdzić przed realną ofertą.'});
+  for(const field of ['purchasePrice','purchaseVat','purchaseEstimated','markupPercent','pricingMode'])delete previous[field];
+  const custom=old.materials.find(row=>row.id==='m2');
+  Object.assign(custom,{pricingMode:'manual',price:1200,purchaseVat:0,priceUserEditedAt:'2026-12-13'});
+  const {model}=plan({current:old,candidate:m,contract:c});
+  assert.equal(model.materials.find(row=>row.id==='m1').purchasePrice,429.10);
+  assert.deepEqual(model.materials.find(row=>row.id==='m2'),custom);
+  assert.equal(plan({current:model,candidate:m,contract:c}),null);
+ });
+ test('Simal gross prices per square metre are estimates, with one markup and preserved manual edits',async()=>{
+  const {planPricingFactoryAdditions:plan}=await import('../sync/pricing-factory-additions.mjs');
+  const current=clone(m);
+  for(const [key,gross,sale] of [['mirror_4',250,375],['shelf_6',250,375],['f1_optiwhite',400,600],['f11_mirror',700,1050],['f11_lacobel',760,1140]]){
+   const row=current.hardware.find(r=>r.id==='hw_simal_'+key);
+   assert.deepEqual([row.hardwareUnit,row.supplierId,row.priceStatus,row.purchasePriceGross,row.markupPercent,row.price],['m²','simal','review',gross,50,sale]);
+   assert.equal(row.supplierPrices.find(p=>p.useForQuote).supplierId,'simal');
+   assert.equal(row.starterPrice,true);
+  }
+  const mirror=current.hardware.find(r=>r.id==='hw_simal_mirror_4');
+  const context={...m.hardwareSettings,hardwareSuppliers:m.suppliers,hardwareTechnicalParams:m.technicalParams};
+  Object.assign(mirror,clone(s.FC.hardwareCatalog.normalizeAccessory({...mirror,quotePriceGross:431,pricingMode:'manualPrice',priceUserEditedAt:'2026-12-22'},null,context)));
+  assert.equal(mirror.price,431);
+  current.hardware=current.hardware.filter(r=>r.id!=='hw_simal_shelf_6');
+  const result=plan({current,candidate:m,contract:c});
+  assert.deepEqual(result.added.hardware,['hw_simal_shelf_6']);
+  assert.deepEqual(result.model.hardware.find(r=>r.id===mirror.id),mirror);
+  assert.equal(plan({current:result.model,candidate:m,contract:c}),null);
+ });
  test('approved pricing additions preserve every existing row and private/zero price; repeated update is a no-op',async()=>{
   const {planPricingFactoryAdditions:plan,matchesApprovedPricingAdditions:matches}=await import('../sync/pricing-factory-additions.mjs');
   const old=clone(m),newLabor=new Set(['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate','pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms','pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust','pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
-  old.materials=old.materials.filter(row=>!row.id.startsWith('m_drawer_bottom_'));
+  old.materials=old.materials.filter(row=>!/^m_(drawer_bottom_|kitchen_)/.test(row.id));
   old.hardware=old.hardware.filter(row=>!s.FC.hardwareDrawerCatalog.specFor(row.id)&&!row.id.startsWith('hw_bivert_axilo_')&&!row.id.startsWith('hw_bivert_camar806_')&&!row.id.startsWith('hw_bivert_blum_')&&!row.id.startsWith('hw_bivert_lift_')&&!row.id.startsWith('hw_schach_camar816_')&&!row.id.startsWith('hw_gral_lift_duo_')&&!row.id.startsWith('hw_stolmet_lift_duo_')&&!row.id.startsWith('hw_bivert_cargo_')&&!['hw_seed_gtv_hexa_96_black','hw_seed_blum_tipon_long_956a1004'].includes(row.id));
-  old.hardware=old.hardware.filter(row=>!row.id.startsWith('hw_realization_'));
-  old.labor=old.labor.filter(row=>!newLabor.has(row.id)&&!row.id.startsWith('realization_'));old.suppliers=old.suppliers.filter(row=>!['bimeb','rik','wip_rumia','mf_akcesoria','intar','belmeb','schachermayer','stolmet'].includes(row.id));
+  old.hardware=old.hardware.filter(row=>!row.id.startsWith('hw_realization_')&&!row.id.startsWith('hw_gtv_')&&!row.id.startsWith('hw_simal_'));
+  old.suppliers=old.suppliers.filter(row=>row.id!=='simal');
+  old.manufacturers=old.manufacturers.filter(name=>name!=='Simal');
+  old.labor=old.labor.filter(row=>!newLabor.has(row.id)&&!row.id.startsWith('realization_'));old.suppliers=old.suppliers.filter(row=>!['castorama','bimeb','rik','wip_rumia','mf_akcesoria','intar','belmeb','schachermayer','stolmet'].includes(row.id));
   old.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options=old.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.filter(value=>value!=='AVENTOS HF środkowy134°');
   old.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options=['M','N','H','niska','średnia','wysoka'];
   old.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='kolor_okucia').options=['biały','szary','antracyt'];
-  old.materials[0].price=987;old.materials[0].priceUserEditedAt='2026-11-23';
+  old.materials[0].price=987;old.materials[0].pricingMode='manual';old.materials[0].priceUserEditedAt='2026-11-23';
   old.materials.push({...clone(m.materials.find(row=>row.id==='m_drawer_bottom_16_white')),price:0,purchasePrice:0,priceUserEditedAt:'2026-11-23'});
   const before=JSON.stringify(old),candidateBefore=JSON.stringify(m),result=plan({current:old,candidate:m,contract:c});
   assert.ok(result);assert.equal(JSON.stringify(old),before);assert.equal(JSON.stringify(m),candidateBefore);
@@ -127,7 +221,13 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   for(const [index,row]of old.technicalParams.entries()){const updated=result.model.technicalParams[index];assert.deepEqual({...updated,options:row.options},row);assert.deepEqual(updated.options?.slice(0,row.options?.length),row.options);}
   assert.equal(result.model.materials.find(row=>row.id==='m_drawer_bottom_16_white').price,0);
   for(const id of ['m_drawer_bottom_10_white','m_drawer_bottom_10_grey','m_drawer_bottom_16_grey'])assert.ok(result.added.materials.includes(id));
-  assert.equal(result.added.hardware.length,480);for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,76);assert.ok(result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
+  assert.ok(result.added.suppliers.includes('simal'));assert.ok(result.added.manufacturers.includes('Simal'));
+  assert.equal(result.added.hardware.length,522);assert.ok(result.added.hardware.includes('hw_realization_silicone'));assert.ok(result.added.suppliers.includes('castorama'));for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,111);assert.ok(result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
+  const withOldSink=clone(result.model),sink=withOldSink.labor.find(row=>row.id==='realization_sink');
+  sink.timeBlockHours=0.5;
+  assert.equal(plan({current:withOldSink,candidate:m,contract:c}).model.labor.find(row=>row.id===sink.id).timeBlockHours,1);
+  sink.priceUserEditedAt='2026-12-01';
+  assert.equal(plan({current:withOldSink,candidate:m,contract:c}),null,'A private sink norm is preserved');
   assert.equal(plan({current:result.model,candidate:m,contract:c}),null);
   assert.equal(matches({current:old,remote:result.model,candidate:m,contract:c}),true,'A second installation recognizes only the exact approved additive upgrade');
   const conflicting=clone(result.model);conflicting.materials[0].price=1;
@@ -144,7 +244,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.doesNotThrow(()=>c.validateBundle(fresh));
   const before=JSON.stringify(fresh),result=plan({current:fresh,candidate:m,contract:c});
   assert.equal(JSON.stringify(fresh),before);assert.doesNotThrow(()=>c.validateBundle(result.model));
-  assert.equal(result.model.labor.filter(row=>row.systemRate).length,4);
+  assert.equal(result.model.labor.filter(row=>row.systemRate).length,5);
   assert.equal(plan({current:result.model,candidate:m,contract:c}),null);
   const privateRates=clone(fresh);privateRates.labor.push({...clone(m.labor.find(row=>row.rateKey==='assembly')),id:'private-assembly-rate',price:0,name:'Private assembly'});
   const preserved=plan({current:privateRates,candidate:m,contract:c}).model;

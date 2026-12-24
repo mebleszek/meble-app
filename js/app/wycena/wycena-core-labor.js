@@ -123,7 +123,7 @@
   }
   function calculate(def, ctx){
     try{ return FC.laborCatalog && typeof FC.laborCatalog.calculateDefinition === 'function' ? FC.laborCatalog.calculateDefinition(def, ctx) : null; }
-    catch(_){ return null; }
+    catch(error){ if(error?.code==='LABOR_TIER_RANGE_INVALID')throw error;return null; }
   }
   function factFor(entry, code){
     const key = text(code);
@@ -282,6 +282,7 @@
       stepEveryQty:Number(def.stepEveryQty) || 0,
       startQty:Number(def.startQty) || 0,
       pricingMode:text(def.pricingMode || ''),
+      ...(def.workStage?{workStage:def.workStage}:{}),
       quantityMode:text(def.quantityMode || 'none'),
       quantityTiers:Array.isArray(def.quantityTiers) ? def.quantityTiers.map((row)=> ({ min:Number(row && row.min) || 0, max:Number(row && row.max) || 0, hours:Number(row && row.hours) || 0, price:Number(row && row.price) || 0 })) : [],
       startPrice:Number(calc.startPrice != null ? calc.startPrice : def.startPrice) || 0,
@@ -777,6 +778,7 @@
     return (Array.isArray(defs) ? defs : []).filter((def)=> {
       if(!(def && def.active !== false && def.isHourlyRate !== true && text(def.quantitySource) && FC.laborCatalog?.isAutomaticDefinition(def))) return false;
       if(/^(transport|realization)\./.test(text(def.quantitySource)) || blocked.has(text(def.id)) || replacedLegacyDefinition(def, defs) || (!opts.applianceOnly && isApplianceAutomation(def)) || isCarryingAutomation(def)) return false;
+      if(FC.workQuantitySources?.isRoomSource?.(def.quantitySource))return false;
       if(opts.applianceOnly) return text(def.quantitySource).startsWith('labor.agd.');
       const project = isProjectAutomation(def);
       return projectOnly ? project : !project;
@@ -889,10 +891,22 @@
     const cab = entry && entry.cabinet || {};
     const volumeM3 = cabinetVolumeM3(cab);
     const components = [];
-    addFrontLabor(components, entry, defs, rates, volumeM3);
-    addHingeLabor(components, entry, defs, rates, volumeM3);
-    addGenericQuantitySourceLabor(components, entry, defs, rates, volumeM3);
-    const manual = Array.isArray(cab && cab.laborItems) ? cab.laborItems : [];
+    const studio=FC.studioFurniture?.isCabinet(cab);
+    if(studio){
+      let work;
+      try{work=FC.studioFurniture.labor(cab.studioFurniture,defs,rates);}
+      catch(error){throw FC.wycenaCoreSelection.createQuoteValidationError(error.code,'Sprawdź robociznę w Studio mebli',error.message);}
+      for(const row of work){
+        const component=componentFromCalc(row.calc,{key:`${cab.id}_${row.id}`,allowZero:true,
+          sourceType:'manual-cabinet',sourceLabel:cab.studioFurniture.name,sourceId:cab.id,sourceKind:row.imported?'automatic':'manual'});
+        if(component)components.push(component);
+      }
+    }else{
+      addFrontLabor(components, entry, defs, rates, volumeM3);
+      addHingeLabor(components, entry, defs, rates, volumeM3);
+      addGenericQuantitySourceLabor(components, entry, defs, rates, volumeM3);
+    }
+    const manual = !studio&&Array.isArray(cab.laborItems) ? cab.laborItems : [];
     manual.forEach((item, idx)=>{
       const rateId = text(item && (item.rateId || item.id));
       const def = (defs || []).find((row)=> text(row && row.id) === rateId) || null;
@@ -933,7 +947,7 @@
     const hours = components.reduce((sum, row)=> sum + (Number(row.hours) || 0), 0);
     if(!(total > 0) && !components.length) return null;
     const number = Number(entry && entry.cabinetNumber) || 0;
-    const name = `Szafka #${number}${entry.roomLabel ? ' — ' + entry.roomLabel : ''}`;
+    const name = (studio?cab.studioFurniture.name:`Szafka #${number}`)+(entry.roomLabel?' — '+entry.roomLabel:'');
     return {
       key:slug(`${entry.roomId || 'room'}_${cab.id || number}_labor`),
       type:'labor-cabinet',
@@ -991,6 +1005,18 @@
     return components.map(row=>Object.assign({},row,{qty:row.quantity,category:'Montaż AGD',sourceType:'appliance',sourceRole:'appliance-labor',note:'Automat AGD: '+row.laborCode+' • '+row.note}));
   }
 
+  function studioSourceWork(roomId,cabinetId){
+    const entry=enumerateSelectedCabinets([roomId]).find(row=>row.cabinet.id===cabinetId);
+    if(!entry)throw Error('Nie odnaleziono szafki w potwierdzonym projekcie.');
+    const defs=laborDefs();
+    const line=buildCabinetLaborLine(entry,defs,hourlyRates(defs));
+    const rows=line?.details||[];
+    if(rows.some(row=>!row.laborDefinitionId||row.sourceKind==='automatic-blocked'||row.warnings?.length)){
+      throw Error('Sprawdź robociznę szafki źródłowej przed przeniesieniem jej norm do Studio.');
+    }
+    return rows.map(row=>({rateId:row.laborDefinitionId,qty:row.quantity,volumeM3:row.volumeM3}));
+  }
+
   FC.wycenaCoreLabor = {
     evaluateConditions,
     collectApplianceLabor,
@@ -998,7 +1024,7 @@
     cabinetVolumeM3,
     cabinetBodyHeightCm,
     cabinetBodyVolumeM3,
-    collectCabinetLabor,
+    collectCabinetLabor,studioSourceWork,
     collectProjectPreparationLines,
     collectCarryingLines,
   };

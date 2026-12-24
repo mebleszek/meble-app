@@ -30,5 +30,33 @@
   let stopped=false;function stop(){if(stopped)return;stopped=true;observer.disconnect();watch?.close();window.removeEventListener('online',refresh);window.removeEventListener('offline',refresh);}
   observer.observe(document.body,{childList:true,subtree:true});active={body,stop};return true;
  }
- FC.roomProjectPicker={open,close};
+ function preview(roomId){
+  if(!window.__FC_MAIN_ACCESS__?.isValid()||FC.session.active||FC.investorEditorState.hasUiLock())return false;
+  const investorId=FC.investors.getCurrentId();
+  if(!investorId)return false;
+  const record=FC.roomProjectStore.list(investorId).find(row=>row.id===roomId&&row.investorId===investorId);
+  const room=record?.projectData?.[roomId];
+  if(!room)return false;
+  const h=FC.dataSettingsDom.h,body=h('div',{class:'panel-box-form panel-box-form__scroll'});
+  body.append(h('p',{text:'Podgląd zapisanej kopii. Edycja wymaga potwierdzenia blokady po połączeniu z chmurą.'}));
+  const drawing=room.drawing2d,geometry=FC.drawingGeometry;
+  if(drawing?.walls?.length&&geometry&&FC.drawingCanvas){
+   const walls=geometry.walls(drawing),items=FC.drawingCanvas.itemsForRoom(room,walls);
+   const obstacles=geometry.obstacles(drawing,walls);
+   const canvas=FC.drawingCanvas.paint(body,{walls,items,obstacles,room,mode:'outline',zoom:100,
+    surfaces:drawing.surfaces||[],warnings:geometry.warnings(items,obstacles)});
+   canvas?.querySelectorAll('[role="button"]').forEach(node=>{
+    for(const attribute of ['role','tabindex','aria-pressed'])node.removeAttribute(attribute);
+   });
+  }
+  const list=h('ul');
+  for(const cabinet of room.cabinets||[]){
+   const size=[cabinet.width,cabinet.height,cabinet.depth].map(value=>Math.round(Number(value)*10)).join(' × ');
+   list.append(h('li',{text:[cabinet.name||cabinet.type,cabinet.subType,size+' mm'].filter(Boolean).join(' · ')}));
+  }
+  if(list.childElementCount)body.append(list);
+  FC.panelBox.open({title:'Podgląd · '+(record.title||'Pomieszczenie'),contentNode:body,width:'720px',boxClass:'panel-box--rozrys room-project-preview'});
+  return true;
+ }
+ FC.roomProjectPicker={open,close,preview};
 })();

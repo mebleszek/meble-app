@@ -12,7 +12,9 @@
     const installed=[section.length,horizontal?section.depth:section.height];
     const fastening=blend(surface.kind)?60:0, spare=blend(surface.kind)?50:0;
     const allowance=section.cutAllowance, nominal=installed.slice();
+    if(surface.work?.kitchenFit==='corner')nominal[0]=200;
     nominal[surface.kind==='side-filler'?0:1]+=fastening+spare;
+    nominal[0]+=section.joinAllowance||0;
     const blank=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
     return {installed,blank,fastening,spare};
   }
@@ -21,10 +23,12 @@
     const result=[];
     for(const roomId of roomIds){
       const room=project?.[roomId];
-      for(const surface of room?.drawing2d?.surfaces||[]){
+      const surfaces=room?.drawing2d?.surfaces||[];
+      const resolvedById=FC.drawingCountertopJoints.resolveAll(surfaces,room?.drawing2d?.walls);
+      for(const surface of surfaces){
         const id=FC.drawingMaterials.reference(surface,room);
-        if(!id&&(surface.kind==='countertop'||FC.drawingSurfaces.isFittingPart(surface.kind)||surface.sections?.some(row=>row.cutAllowance)))
-          fail('DRAWING_MATERIAL_REQUIRED','Wybierz materiał formatki w RYSUNKU.');
+        if(!id&&(surface.kind==='countertop'||surface.kind==='led'||FC.drawingSurfaces.isFittingPart(surface.kind)||surface.sections?.some(row=>row.cutAllowance)))
+          fail('DRAWING_MATERIAL_REQUIRED',surface.kind==='led'?'Wybierz płytę laminowaną do panelu LED w RYSUNKU lub w preferencjach pomieszczenia.':'Wybierz materiał formatki w RYSUNKU.');
         if(!id)continue;
         const item=FC.catalogSelectors.findSheetMaterial({materialId:id});
         if(!FC.drawingMaterials.accepts(surface.kind,item)||item.id!==id)
@@ -32,12 +36,12 @@
         if(!(Number(item.sheetWidthMm)>0&&Number(item.sheetHeightMm)>0&&Number(item.thicknessMm)>0))
           fail('DRAWING_MATERIAL_FORMAT_REQUIRED','Uzupełnij format zakupu i grubość w cenniku dla '+FC.drawingMaterials.label(item)+'.');
         const countertop=surface.kind==='countertop',drawing=room.drawing2d;
-        const resolved=FC.drawingCountertopJoints.resolve(surface,drawing.walls);
+        const resolved=resolvedById.get(surface.id);
         if(!resolved.valid)fail('DRAWING_COUNTERTOP_CUT_INVALID','Sprawdź wymiary połączeń blatu w RYSUNKU.');
         const material=FC.catalogSelectors.findSheetMaterial(item.name)?.id===id?item.name:id;
         for(const [index,section] of resolved.pieces.entries()){
           const flat=countertop||surface.kind==='led'&&surface.plane!=='vertical';
-          const strip=blend(surface.kind);
+          const strip=blend(surface.kind)||surface.work?.kitchenFit==='corner';
           const allowance=section.cutAllowance;
           const {blank}=dimensions(surface,section);
           if(!blank.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');
@@ -48,7 +52,7 @@
           result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:note?name+' • '+note:name,
             w:blank[0],h:blank[1],qty:1,sourceSig,grainMode:'default',
             drawingSource:source,...(allowance?{cutAllowance:allowance}:{}),
-            ...(strip?{drawingEdges:coveredEdges}:{}),
+            ...(strip?{drawingEdges:coveredEdges}:surface.kind==='led'?{drawingEdges:{w2:true}}:{}),
             lockRotation:product(item)&&(countertop||item.hasGrain===true)});
         }
       }
@@ -71,8 +75,10 @@
     return aggregate;
   }
 
-  const signature=part=>part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(FC.cutAllowance?.key(part.cutAllowance)||'')+(part.drawingEdges?'||edges4':'');
-  const edgeMeters=parts=>parts.reduce((sum,row)=>sum+(row.drawingEdges?2*(row.w+row.h)*row.qty/1000:0),0);
+  const signature=part=>part.sourceSig+'||'+part.grainMode+'||'+part.w+'x'+part.h+(FC.cutAllowance?.key(part.cutAllowance)||'')+
+    (part.drawingEdges&&Object.keys(coveredEdges).every(edge=>part.drawingEdges[edge])?'||edges4':part.drawingEdges?'||'+Object.keys(part.drawingEdges).sort().join(','):'');
+  const edgeMeters=parts=>parts.reduce((sum,{drawingEdges:e,w,h,qty})=>e?
+    sum+((Number(!!e.w1)+Number(!!e.w2))*w+(Number(!!e.h1)+Number(!!e.h2))*h)*qty/1000:sum,0);
   function validate(selected,current,roomIds,scope){
     const expectedParts=parts(current,roomIds).filter(part=>!scope||(scope.includeCorpus&&(scope.kind!=='material'||scope.material===part.material)));
     const expected=new Map(expectedParts.map(part=>[part.sourceSig,part]));

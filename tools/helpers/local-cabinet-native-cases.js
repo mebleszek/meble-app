@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {waitForGesturePoint}=require('./browser-test-readiness');
 module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
  const evaluate=expression=>getBrowser().evaluate(expression);
  const modal='document.getElementById("cabinetModal").style.display';
@@ -24,11 +25,14 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
    await tap('#cmOvenModule .oven-module-buttons button:nth-child(3)');
    assert.deepEqual(await evaluate('cabinetModalState.draft.details.ovenModule.appliances.map(a=>a.kind)'),['microwave','compact']);
    const devices='#cmOvenModule .oven-module-preview [data-oven-slot]';
-   const points=await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(devices)}),el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})`);
-   assert.equal(points.length,2);
-   await getBrowser().send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...points[0]});
-   await getBrowser().send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...points[1]});
-   await getBrowser().send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...points[1]});
+   await evaluate('document.querySelector("#cmOvenModule .oven-module-preview").scrollIntoView({block:"center",behavior:"instant"});true');
+   assert.equal(await evaluate(`document.querySelectorAll(${JSON.stringify(devices)}).length`),2);
+   const from=await waitForGesturePoint(evaluate,`${devices}[data-oven-slot="0"]`,{stable:true});
+   const to=await waitForGesturePoint(evaluate,`${devices}[data-oven-slot="1"]`,{stable:true});
+   assert.deepEqual(await waitForGesturePoint(evaluate,`${devices}[data-oven-slot="0"]`,{stable:true}),from,"Both devices must be hittable at once");
+   await getBrowser().send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...from});
+   await getBrowser().send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...to});
+   await getBrowser().send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...to});
    assert.deepEqual(await evaluate('cabinetModalState.draft.details.ovenModule.appliances.map(a=>a.kind)'),['compact','microwave']);
    await tap('#cmOvenModule .oven-module-buttons button:nth-child(1)');
    assert.deepEqual(await evaluate('cabinetModalState.draft.details.ovenModule.appliances.map(a=>a.kind)'),['tall','microwave']);
@@ -217,7 +221,7 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   profile.options=['M','N','H','niska','średnia','wysoka'];profile.label='Prywatna nazwa profilu';
   model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='kolor_okucia').options=['biały','szary','antracyt'];
   const privateRow=model.materials.find(row=>row.id==='m_drawer_bottom_16_white');privateRow.price=0;privateRow.purchasePrice=0;privateRow.priceUserEditedAt='2026-11-23';
-  model.materials[0].price=333;model.materials[0].priceUserEditedAt='2026-11-23';
+  model.materials[0].price=333;model.materials[0].pricingMode='manual';model.materials[0].priceUserEditedAt='2026-11-23';
   const newLiftNorms=['other_prepare','other_mount','hki_prepare','hki_mill_partial','hki_mill_full','arms','stabilizer_cut','stabilizer_mount','other_pack','other_rehang','other_gap_adjust'].map(id=>'pdf_lift_'+id).concat(["pdf_cargo_auto_runner","pdf_cargo_auto_catch","pdf_cargo_auto_fit","pdf_cargo_auto_tall_prepare","pdf_cargo_auto_tall_mount"]);
   model.labor=model.labor.filter(row=>!newLiftNorms.includes(row.id));
   for(const domain of ['materials','hardware','technicalParams','labor'])for(const key of c.sources[domain])localStorage.setItem(key,c.canonical(model[domain]));

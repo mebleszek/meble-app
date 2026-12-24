@@ -36,7 +36,10 @@ async function saveProject(page,{flush=true}={}){
  assert.match(await notice.innerText(),/Projekt zapisany/);await notice.locator('.is-success').click();
  await page.waitForFunction(()=>!window.FC.applicationStartup.inspect().transactionPending);
  // Existing P0-B regressions explicitly synchronize; P1 cases observe batching.
- if(flush)assert.equal((await page.evaluate(()=>window.FC.applicationStartup.synchronize())).ok,true);
+ if(flush){
+  const result=await page.evaluate(()=>window.FC.applicationStartup.synchronize());
+  assert.equal(result.ok,true,`Project fixture sync failed: ${JSON.stringify(result)}`);
+ }
 }
 async function showList(page){
  await waitForApplicationIdle(page);
@@ -89,7 +92,7 @@ async function addCabinet(device,width,drawer){
  }
  await page.locator('#cabinetModalSave').click();await page.locator('#cabinetModal').waitFor({state:'hidden'});
 }
-async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,quoteReadBudget=false,quoteAcceptance=false,quoteAcceptanceRace=false,quotePromotion=false,quoteStaging=false,quoteVariants=false,quoteDuplicate=false,quoteRemoval=false,quoteFilm=false,manualQuote=false,startupDraft=false,accessResume=false,presenceReconnect=false,p1=false}={}){
+async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,quoteReadBudget=false,quoteAcceptance=false,quoteAcceptanceRace=false,quotePromotion=false,quoteStaging=false,quoteVariants=false,quoteDuplicate=false,quoteRemoval=false,quoteFilm=false,manualQuote=false,startupDraft=false,accessResume=false,presenceReconnect=false,cloudRestoreProbe=false,p1=false}={}){
  await runNormalApplication(t,{deployment,p0bRegistry:true,factoryLabor:p1==='tab-save'||deployment&&quoteReadBudget,currentFactoryCatalogs:['offline-quote','reservation'].includes(p1),quoteReservationCandidate:p1==='reservation',realMainAuth:presenceReconnect||quoteVariants,testOwner:startupDraft?'synthetic-startup-draft-owner':manualQuote?'synthetic-manual-quote-'+manualQuote+'-owner':quoteFilm?'synthetic-phone-flow-'+quoteFilm+'-owner':quoteRemoval?'synthetic-quote-removal-'+quoteRemoval+'-owner':presenceReconnect?'synthetic-presence-reconnect-owner':accessResume?'synthetic-background-owner':quoteDuplicate?'synthetic-duplicate-owner':p1?'synthetic-p1-'+p1+'-owner':deployment&&quoteProbe?'synthetic-signed-room-quote-owner':quoteVariants?'synthetic-quote-variants-owner':quotePromotion?'synthetic-quote-promotion-owner':quoteStaging?'synthetic-quote-staging-owner':quoteAcceptanceRace?'synthetic-room-acceptance-race-owner':quoteProbe?'synthetic-room-quote-owner':deployment?'synthetic-room-signed-owner':'synthetic-room-normal-owner',startupProbe:async({phone,computer,device,configure,login,restartProbe,source,env,ownerUid,until})=>{
   const artifacts=fs.mkdtempSync(path.join(os.tmpdir(),'meble-p0b-normal-'));
   await phone.page.context().tracing.start({screenshots:true,snapshots:true,sources:true});
@@ -97,6 +100,15 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    await configure(phone);await phone.page.reload();
    if(accessResume||presenceReconnect)await phone.page.evaluate(async()=>{await window.FC.offlineShell.prepare();await indexedDB.databases();});
    await login(phone);
+   if(quoteVariants){
+    assert.equal(await phone.page.evaluate(()=>window.popupCalls),0,'Reloading an active tab reuses its verified SDK account without another popup');
+    const origin=await phone.page.evaluate(()=>performance.timeOrigin);
+    await phone.page.locator('#openFurnitureProjectsBtn').click();
+    await phone.page.waitForFunction(()=>window.uiState?.entry==='modeHub'&&!window.FC.applicationStartup.inspect().transactionPending);
+    await phone.page.evaluate(()=>history.back());
+    await phone.page.waitForFunction(()=>window.uiState?.entry==='home'&&!window.FC.applicationStartup.inspect().transactionPending);
+    assert.equal(await phone.page.evaluate(()=>performance.timeOrigin),origin,'Back returned to Start within the same document');
+   }
    const initial=await image(phone);
    assert.deepEqual(JSON.parse(rows(initial).fc_investors_v1),[]);
    assert.deepEqual(JSON.parse(rows(initial).fc_projects_v1),[]);
@@ -117,7 +129,10 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    assert.equal(archive.sourceRows.fc_projects_v1,source.projects);
    assert.equal(await phone.page.evaluate(()=>window.readNormalSource('fc_investors_v1')),source.investors);
    t.diagnostic('Clean normal startup preserved legacy RAW and archived the previous registry');
-   if(!computer)computer=await device('computer',{prepareStatic:accessResume||presenceReconnect});else{await configure(computer);await computer.page.reload();if(accessResume||presenceReconnect)await computer.page.evaluate(async()=>{await window.FC.offlineShell.prepare();await indexedDB.databases();});await login(computer);}
+   // The quote barrier needs an independent receiver, not a simultaneous
+   // first installation. Verify its public shell before asking it to sign in.
+   const prepareReceiver=accessResume||presenceReconnect||p1==='quote';
+   if(!computer)computer=await device('computer',{prepareStatic:prepareReceiver});else{await configure(computer);await computer.page.reload();if(prepareReceiver)await computer.page.evaluate(async()=>{await window.FC.offlineShell.prepare();await indexedDB.databases();});await login(computer);}
    await phone.page.evaluate(()=>window.FC.localDeviceLabel.write('Telefon DEMO'));
    await computer.page.evaluate(()=>window.FC.localDeviceLabel.write('Komputer DEMO'));
    // Persist only the test's old source/name setup. All crash-tested business
@@ -153,7 +168,18 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    t.diagnostic('New contact is durable in IndexedDB, ACK verified, second profile received it, globals unchanged');
    if(!full)return;
    assert.equal(JSON.parse(rows(await image(phone)).fc_projects_v1).length,0,'Contact creation must not create an apartment or select the first room');
+   // Only the signed quote barrier needs an explicitly synchronized starting
+   // pair. The later room Saves in batchingCase must remain unflushed.
+   async function establishQuoteRoom(device,id){
+    if(p1!=='quote')return;
+    await until(async()=>(await image(device)).outbox.some(row=>row.scope===id),[device]);
+    await waitForApplicationIdle(device.page);
+    const sync=await device.page.evaluate(()=>window.FC.applicationStartup.synchronize());
+    assert.equal(sync.ok,true,'Initial room synchronization failed: '+JSON.stringify(sync));
+    await waitForApplicationIdle(device.page);
+   }
    const project=await addRoom(phone,'P0B kitchen'),pid=project.id,roomId=pid;
+   await establishQuoteRoom(phone,pid);
    await until(async()=>{const state=await image(phone);return state.outbox.some(row=>row.scope===pid&&row.phase==='verified');});
    const lease=(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomEditors',pid))).data();
    assert.equal(lease.active,true);
@@ -161,6 +187,36 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    const body=await page.locator('body').innerText();assert.ok(!body.includes('LF_ASYNC_TRANSACTION_REQUIRED'),body);
    await until(async()=>{const state=await image(computer);return JSON.parse(rows(state).fc_projects_v1).find(row=>row.id===pid)?.projectData.meta.roomDefs[roomId];});
    t.diagnostic('Real Add room is durable, project ACK verified and second profile received the room');
+   if(cloudRestoreProbe){
+    const peer=computer.page,receiptKey='meble_application_authority_v1';
+    const receipt=await peer.evaluate(key=>window.readNormalSource(key),receiptKey);
+    const name=JSON.parse(receipt).name,hasDatabase=()=>peer.evaluate(async name=>(await indexedDB.databases()).some(db=>db.name===name),name);
+    await peer.locator('#main-signout').click();
+    await peer.locator('#auth-google').waitFor();
+    await peer.evaluate(name=>new Promise((resolve,reject)=>{
+     const request=indexedDB.deleteDatabase(name);
+     request.onsuccess=()=>resolve();request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Fixture database deletion blocked'));
+    }),name);
+    await peer.reload();
+    await peer.locator('#auth-google:enabled').click();
+    const rebuild=peer.locator('#auth-cloud-restore');
+    await rebuild.waitFor();
+    assert.match(await peer.locator('#auth-error').textContent(),/preparing-source \/ LF_IDB_MISSING/);
+    assert.equal(await hasDatabase(),false);
+    await peer.evaluate(()=>{window.normalRefuseRestore=true;});
+    await rebuild.click();await rebuild.waitFor();
+    assert.equal(await hasDatabase(),false,'A failed server read leaves no replacement database');
+    assert.equal(await peer.evaluate(key=>window.readNormalSource(key),receiptKey),receipt);
+    await peer.evaluate(()=>{window.normalRefuseRestore=false;});
+    await rebuild.click();await login(computer);
+    await until(async()=>JSON.parse(rows(await image(computer)).fc_projects_v1).some(row=>row.id===pid));
+    assert.equal(await hasDatabase(),true);
+    assert.equal(await peer.evaluate(key=>window.readNormalSource(key),receiptKey),receipt);
+    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'globalData','current'))).data(),globalBefore);
+    assert.equal((await image(computer)).outbox.length,0);
+    await showList(peer);
+    t.diagnostic('A stale receipt after IDB loss refuses offline restoration and rebuilds the same profile from verified Firebase data');
+   }
    async function openPeerInvestor(){
     await showList(computer.page);
     await computer.page.locator('[data-action="open-investor"][data-inv-id="'+iid+'"]').click();
@@ -170,6 +226,7 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    if(!quoteVariants)await openPeerInvestor();
    const wardrobeAuthor=quoteVariants?phone:computer;
    const wardrobe=await addRoom(wardrobeAuthor,'P0B wardrobe'),wardrobeId=wardrobe.id;
+   await establishQuoteRoom(wardrobeAuthor,wardrobeId);
    await until(async()=>{const state=await image(wardrobeAuthor);return state.outbox.some(row=>row.scope===wardrobeId&&row.phase==='verified');});
    if(quoteVariants){
     const editor=async id=>(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomEditors',id))).data();
@@ -212,15 +269,13 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    if(p1==='reservation'){await roomReservationCase({t,phone,computer,iid,pid,wardrobeId,db,ownerUid,until,image,rows,globalBefore,saveProject,addCabinet});return;}
    if(p1==='tab-save'){await tabSaveCase({t,phone,computer,iid,pid,wardrobeId,until,image,rows,openRoom,addCabinet,restartProbe,artifacts});return;}
    if(p1){await batchingCase({t,phone,computer,iid,pid,wardrobeId,db,ownerUid,until,image,rows,showList,openRoom,addCabinet,saveProject,restartProbe,globalBefore},{idle:p1==='idle',quoteOnly:p1==='quote',offlineQuote:p1==='offline-quote'});return;}
-   if(quoteRemoval==='combined'){
-    // Keep the independent UI Saves parallel. The two explicit full Sync
-    // commands are fixture setup here, and each also reads the other room.
-    await Promise.all([saveProject(page,{flush:false}),saveProject(computer.page,{flush:false})]);
-    for(const peer of [page,computer.page]){
-     const result=await peer.evaluate(()=>window.FC.applicationStartup.synchronize());
-     assert.equal(result.ok,true,`Combined quote fixture sync failed: ${JSON.stringify(result)}`);
-    }
-   }else await Promise.all([saveProject(page),saveProject(computer.page)]);
+   // Keep the two independent UI Saves parallel. Each full sync also reads
+   // the other room, so fixture setup confirms publications in sequence.
+   await Promise.all([saveProject(page,{flush:false}),saveProject(computer.page,{flush:false})]);
+   for(const peer of [page,computer.page]){
+    const result=await peer.evaluate(()=>window.FC.applicationStartup.synchronize());
+    assert.equal(result.ok,true,`Quote fixture sync failed: ${JSON.stringify(result)}`);
+   }
    await until(async()=>{const state=await image(phone);return state.outbox.filter(row=>row.scope===pid).every(row=>row.phase==='verified');});
    assert.equal((await image(phone)).outbox.filter(row=>row.scope===pid).length,beforeCabinet.outbox.filter(row=>row.scope===pid).length+1);
    await until(async()=>{const state=await image(computer);return state.outbox.filter(row=>row.scope===wardrobeId).every(row=>row.phase==='verified');});
@@ -607,12 +662,18 @@ async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,q
    assert.ok(copied.protected.some(row=>row.key.startsWith('recovery-')&&JSON.parse(row.json).operations.some(op=>op.key===unsent.key)));
    assert.equal(copied.outbox.filter(row=>row.key.startsWith('room-copy-')).length,1);
    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',pid))).data(),confirmedHead,'Recovery must not publish the copy into the original scope');
-   assert.equal((await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',recoveredId))).data().generation,1);
+   const recoveredHead=(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',recoveredId))).data();
+   assert.equal(recoveredHead.generation,1);
+   assert.ok(recoveredHead.currentRevisionId);
    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomProjects',wardrobeId))).data(),wardrobeHead,'Kitchen recovery must not overwrite the concurrently saved wardrobe');
    assert.deepEqual((await f.getDoc(f.doc(db,'users',ownerUid,'globalData','current'))).data(),globalBefore);
    t.diagnostic('Real PIN refusal/takeover, offline durable save, SIGKILL, room copy with new IDs and one verified publication');
    await showList(phone.page);
    await until(async()=>(await f.getDoc(f.doc(db,'users',ownerUid,'p0bRoomEditors',pid))).data().active===false);
+   // The phone's publication and editor release can precede the peer's
+   // incoming refresh, which rebuilds the investor view and closes its picker.
+   await until(async()=>(await image(computer)).replicas.find(row=>row.key===recoveredId)?.base?.currentRevisionId===recoveredHead.currentRevisionId);
+   await waitForApplicationIdle(computer.page);
    await openRoom(computer,roomId);
    await computer.page.locator('.panel-box').filter({hasText:'Odzyskaj projekt'}).waitFor();
    assert.equal(await computer.page.getByLabel('PIN przejęcia').count(),0);
@@ -661,7 +722,7 @@ test('P0-B room quote staging: interrupted immutable publication resumes after S
 test('P0-B room quote acceptance: real combined acceptance preserves frozen sources and prices',t=>cleanApplication(t,{quoteProbe:true,quoteAcceptance:true}));
 test('P0-B room quote acceptance conflict: a changed epoch fences publication and preserves recovery',t=>cleanApplication(t,{quoteProbe:true,quoteAcceptance:true,quoteAcceptanceRace:true}));
 
-test('P0-B signed DEMO clean registry: real new investor, two profiles and durable independent contact',t=>cleanApplication(t,{deployment:true}));
+test('P0-B signed DEMO clean registry: real new investor, two profiles and durable independent contact',t=>cleanApplication(t,{deployment:true,cloudRestoreProbe:true}));
 
 
 test('P0-B signed room deployment: combined quote and immutable history survive restart and lost ACK',t=>cleanApplication(t,{deployment:true,quoteProbe:true,quoteReadBudget:true}));

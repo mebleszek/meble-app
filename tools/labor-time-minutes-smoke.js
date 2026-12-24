@@ -59,6 +59,22 @@ assert(tiers[2].hours === 1, 'Progi powinny czytać zapis 60 min jako 1 h', tier
 assert(tiers[3].hours === 0.75, 'Stary zapis progu 0.75 h musi pozostać 45 min', tiers);
 assert(labor.tiersToText([{min:1,max:2,hours:0.25}]).includes('15 min'), 'Progi mają pokazywać czas w minutach');
 
+const fractional=labor.parseTierText('0-0,6=15 min;0,6-1,2=30 min;1,2+=60 min');
+const priceAt=(quantity,quantityTiers=fractional)=>labor.calculateDefinition({id:'fractional',pricingMode:'timeTiers',quantityTiers},{quantity,hourlyRate:120}).total;
+assert(labor.validTiers(fractional), 'Progi dziesiętne i przedział otwarty są prawidłowe');
+assert([0.1,0.6,0.61,1.2,1.21,100].map(qty=>priceAt(qty)).join(',')==='30,30,60,60,120,120', 'Granice progów pokrywają wszystkie ilości dodatnie');
+assert(priceAt(2.1,tiers)===60, 'Przedziały całkowite zachowują ciągłość przy ilości ułamkowej');
+for(const bad of ['0-0,6=15 min;0,7+=30 min','0-0,6=15 min;0,5+=30 min','0+=15 min;1+=30 min','abc']){
+  assert(!labor.validTiers(labor.parseTierText(bad)), 'Nieprawidłowe progi są blokowane',bad);
+}
+const hours=labor.hoursFromGross(75,150);
+assert(hours===0.5, '75 zł przy 150 zł/h daje 30 min');
+const custom={id:'custom',pricingMode:'time',timeBlockHours:labor.hoursFromGross(37,150),customTime:true};
+const priceAfterRaise=labor.calculateDefinition({...custom,timeBlockHours:hours},{quantity:1,hourlyRate:180});
+assert(priceAfterRaise.total===90, 'Ta sama norma zmienia cenę po zmianie stawki');
+const free=labor.calculateDefinition({...custom,billTime:false},{quantity:1,hourlyRate:150});
+assert(free.pricedHours===custom.timeBlockHours&&free.total===0, 'Bez opłaty nadal rozlicza się cały czas');
+
 assert(labor.normalizeDefinition({timeBlockHours:1}).timeBlockHours === 1, 'Zapisane 60 min pozostaje 60 min');
 const seventyFive = labor.calculateDefinition({pricingMode:'time',timeBlockHours:0.25}, {quantity:5,hourlyRates:{workshop:120}});
 assert(seventyFive.pricedHours === 1.25 && seventyFive.total === 150, '5 × 15 = 75 min bez zaokrąglania', seventyFive);

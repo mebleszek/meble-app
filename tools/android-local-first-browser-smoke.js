@@ -85,11 +85,30 @@ async function main(){
     tx.oncomplete=()=>{db.close();resolve(true);};tx.onabort=reject;};
   })`);
   const settledImage=await browser.evaluate('localProof()');
+  const alterHandover=epoch=>browser.evaluate(`new Promise((resolve,reject)=>{
+   const q=indexedDB.open(${JSON.stringify(server.name)},1);
+   q.onerror=reject;q.onsuccess=()=>{const db=q.result,tx=db.transaction(['control','replicas'],'readwrite');
+    const control=tx.objectStore('control'),replicas=tx.objectStore('replicas');
+    const scope='update-room',key='handover:'+scope,binding=JSON.parse(localStorage.getItem('meble_application_authority_v1'));
+    if(${epoch}){
+     control.put({key,deviceId:binding.deviceId,epoch:${epoch}});
+     replicas.put({key:scope,dirty:false,base:{ownerUid:binding.ownerUid,projectId:scope},
+      editor:{active:true,deviceId:binding.deviceId,epoch:3}});
+    }else{control.delete(key);replicas.delete(scope);}
+    tx.oncomplete=()=>{db.close();resolve(true);};tx.onabort=reject;};
+  })`);
+  await alterHandover(3);
+  const localExit=await browser.evaluate('localProof()');
+  assert.equal(await browser.evaluate('window.FC.applicationStartup.prepareClientUpdate(check=>{check();return true;})'),true);
+  assert.deepEqual(await browser.evaluate('localProof()'),localExit,'Update readiness must retain the deferred release byte-for-byte');
+  await alterHandover(2);
+  await assert.rejects(browser.evaluate('window.FC.applicationStartup.prepareClientUpdate(()=>{throw Error("UNSAFE_RELOAD")})'),/UPDATE_SAVE_PENDING/);
+  await alterHandover(3);
   await alterQueue(true);
   try{await assert.rejects(browser.evaluate('window.FC.applicationStartup.prepareClientUpdate(()=>{throw Error("UNSAFE_RELOAD")})'),/UPDATE_SAVE_PENDING/);}
-  finally{await alterQueue(false);}
+  finally{await alterQueue(false);await alterHandover(0);}
   assert.deepEqual(await browser.evaluate('localProof()'),settledImage);
-  console.log('PASS genuine signed startup: updater refuses an uncertain outbox without changing business storage');
+  console.log('PASS signed startup: a deferred local release survives update readiness; stale release and uncertain outbox refuse without changing storage');
   const model=await browser.evaluate('window.FC.globalDataContract.capture(localStorage,Object.keys(window.FC.globalDataContract.schemas)).model');
   const factory=server.candidate;assert.deepEqual(model,factory.model);
   if(process.argv.includes('--cabinet-variants-only')){
@@ -110,6 +129,32 @@ async function main(){
    })()`);
    assert.equal(sketches.length,17);
    assert.ok(sketches.every(Boolean));
+   const beforeModel=await browser.evaluate('localProof()');
+   const applianceNames=await browser.evaluate('Object.values(window.FC.cabinetAppearance.appliances).map(row=>row.label)');
+   for(const name of applianceNames){
+    const inspector='.cabinet-pattern-inspector[open]';
+    await tap(`button[aria-label="${name} · podgląd 2D / 3D"]`);
+    await until(`document.querySelector(${JSON.stringify(inspector+' h3')})?.textContent===${JSON.stringify(name)}`);
+    if(await browser.evaluate(`!!document.querySelector('${inspector} canvas')`)){
+     await tap(inspector+' [aria-label="Powiększ 3D"]');
+     assert.ok(await browser.evaluate(`document.querySelector('${inspector} canvas').width>0`));
+    }else{
+     assert.match(await browser.evaluate(`document.querySelector('${inspector} .drawing-3d-message').textContent`),/WebGL/);
+    }
+    await tap(inspector+' .cabinet-pattern-inspector-controls button:first-of-type');
+    assert.ok(await browser.evaluate(`!!document.querySelector('${inspector} [data-appliance-sketch]')&&!document.querySelector('${inspector} canvas')`));
+    await tap(inspector+' .cabinet-pattern-inspector-controls button:nth-of-type(2)');
+    await tap(inspector+' .cabinet-pattern-inspector-controls button:last-of-type');
+    await until('!document.querySelector(".cabinet-pattern-inspector")');
+   }
+   await tap('details:has([data-cabinet-set-preview]) > summary');
+   await tap('[data-cabinet-set-preview="A"]');
+   await until('document.querySelector(".cabinet-pattern-inspector[open] h3")?.textContent==="Zestaw A"');
+   await tap('.cabinet-pattern-inspector-controls button:first-of-type');
+   assert.ok(await browser.evaluate('!!document.querySelector(".cabinet-pattern-inspector img")'));
+   await tap('.cabinet-pattern-inspector-controls button:last-of-type');
+   await until('!document.querySelector(".cabinet-pattern-inspector")');
+   assert.deepEqual(await browser.evaluate('localProof()'),beforeModel,'3D inspection must not change profile or project data');
    await tap('.data-settings-actions .btn-success');
    await tap('.info-box button');
    assert.equal(await browser.evaluate(`window.FC.cabinetAppearanceSvg.preview({type:'stojąca',subType:'lodowkowa',
@@ -140,6 +185,9 @@ async function main(){
    await tap('#cabinetTypeChoices .choice-tile:first-child');
    if(index===0)for(const id of ['cmBodyColor','cmFrontColor'])assert.match(await browser.evaluate(`document.getElementById(${JSON.stringify(id)}).value`),/W1100/);
    await fill('#cmWidth',String(width));await fill('#cmHeight','82');await fill('#cmDepth','50');
+   if(index===0&&process.argv.includes('--drawing-only')){
+    await fill('#cmFrontCount','2');await fill('#cmOpeningSystem','krawędziowy HEXA GTV');
+   }
    await tap('#cabinetModalSave');await until('document.getElementById("cabinetModal").style.display==="none"&&!window.FC.applicationStartup.inspect().transactionPending');
    assert.equal(await browser.evaluate('projectData[uiState.roomType].cabinets.length'),index+1);
    if(index===0&&process.argv.includes('--cabinet-variants-only')){
@@ -187,8 +235,28 @@ async function main(){
    if(await browser.evaluate('!!document.querySelector(".info-box button")'))await tap('.info-box button');
    await browser.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
    await tap('.tab-btn[data-tab="rysunek"]');await until('!!document.querySelector(".drawing2d")');await ready();
+   const headerState=()=>browser.evaluate(`(()=>{
+    const menu=document.getElementById('drawingNavigation'), title=document.getElementById('drawingRoomName');
+    return {compact:document.body.classList.contains('drawing2d-compact-header'),mobile:document.body.classList.contains('drawing2d-mobile'),
+      menu:menu.getClientRects().length>0,open:menu.open,title:title.getClientRects().length>0,
+      tabs:document.getElementById('topTabs').getClientRects().length>0,account:document.getElementById('main-auth-bar').getClientRects().length>0};
+   })()`);
+   assert.deepEqual(await headerState(),{compact:true,mobile:false,menu:true,open:false,title:true,tabs:false,account:false});
+   assert.ok((await rect('header')).height<=60,'Desktop uses a single drawing header row');
+   await tap('#drawingNavigation summary');
+   assert.deepEqual(await headerState(),{compact:true,mobile:false,menu:true,open:true,title:true,tabs:true,account:true});
+   assert.equal(await browser.evaluate('document.querySelectorAll("#drawingNavigation #topTabs button").length'),8);
+   assert.ok((await rect('#main-signout')).height>=36);
+   assert.ok((await rect('#drawingNavigationContents')).width<500,'Open menu stays near its button on a wide screen');
+   await reviewShot('desktop-menu');
+   await tap('#drawingNavigation .tab-btn[data-tab="wywiad"]');
+   await until('uiState.activeTab==="wywiad"&&!document.body.classList.contains("drawing2d-compact-header")');
+   assert.equal(await browser.evaluate('!document.getElementById("drawingNavigation").open&&document.getElementById("main-auth-bar").parentElement===document.body&&document.getElementById("topTabs").parentElement.id==="topBar"&&document.getElementById("sessionCancel").parentElement.id==="sessionButtons"'),true);
+   await tap('.tab-btn[data-tab="rysunek"]');await until('!!document.querySelector(".drawing2d")');await ready();
    assert.equal(await browser.evaluate('('+value+')===undefined'),true,'Reading the tab must not invent or save a drawing');
    await tap('.drawing2d-empty button');await fill(wallForm+' [name=length]','3200');await tap(wallForm+' button[type=submit]');await ready();
+   assert.equal(await browser.evaluate('(!document.getElementById("drawingNavigation").contains(document.getElementById("sessionSave")))&&document.getElementById("sessionSave").getClientRects().length>0&&document.getElementById("drawingSessionStatus").textContent==="Niezapisane zmiany"'),true,'Desktop Save remains next to the compact menu while the drawing is edited');
+   await reviewShot('desktop-save');
    await tap(action('undo'));await ready();
    assert.equal(await browser.evaluate('('+value+')===undefined'),true,'Undoing the first wall restores a project without a drawing');
    await tap('.drawing2d-empty button');await fill(wallForm+' [name=length]','3200');await tap(wallForm+' button[type=submit]');await ready();
@@ -196,11 +264,25 @@ async function main(){
    assert.equal(await browser.evaluate('!!document.querySelector(".drawing2d-join")'),true,'The connected endpoint must be marked before adding a wall');
    await fill(wallForm+' [name=length]','2400');await tap(wallForm+' button[type=submit]');await ready();
    assert.deepEqual(await browser.evaluate('window.FC.drawingGeometry.walls('+value+').map(({x,y,dx,dy})=>[x,y,dx,dy])'),[[0,0,1,0],[3200,0,0,1]]);
-   await tap(action('view',1));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[0]));await ready();
+   await require('./helpers/local-design-tools-cases')({browser,tap,fill,until,ready,reviewShot,action,value});
+   await tap(action('view',1));await tap(action('panel','cabinet-list'));
+   const listedCabinets='[...document.querySelectorAll("[data-drawing-action=cabinet]")].map(e=>e.dataset.value)';
+   assert.deepEqual(await browser.evaluate(listedCabinets),cabinetIds,'Unplaced cabinets are available on the first wall');
+   await tap(action('view',2));await tap(action('cabinet',cabinetIds[0]));await ready();
+   assert.equal(await browser.evaluate('('+value+').placements[0].wallId'),2,'Clicking places the cabinet on the current wall');
+   await tap(action('view',1));await tap(action('panel','cabinet-list'));
+   assert.deepEqual(await browser.evaluate(listedCabinets),cabinetIds.slice(1),'Keep cabinets placed on other walls out of the list');
+   await tap(action('undo'));await ready();
+   await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[0]));await ready();
+   await tap(action('view',1));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[0]));
    await fill(position+' [name=along]','650');await tap(action('view',0));await tap(action('view',1));
    assert.equal(await browser.evaluate(`document.querySelector(${JSON.stringify(position+' [name=along]')}).value`),'650','Widok zachowuje wpisaną wartość');
+   await tap(action('view','3d'));
+   assert.equal(await browser.evaluate('window.FC.drawingEditor.hasPendingForm()'),true,'Podgląd 3D nadal chroni otwarty formularz');
+   await tap(action('view',1));
+   assert.equal(await browser.evaluate(`document.querySelector(${JSON.stringify(position+' [name=along]')}).value`),'650','Powrót z 3D przywraca ten sam formularz');
    await tap(position+' button[type=submit]');await ready();
-   await tap(action('view',2));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[1]));await ready();
+   await tap(action('view',2));await tap(action('view',0));await tap(action('panel','cabinet-list'));await tap(action('cabinet',cabinetIds[1]));await ready();
    await tap('.drawing2d-menu summary[aria-label="Obrót"]');await tap(action('rotate',1));await ready();
    const second='('+value+').placements[1]';
    assert.equal(await browser.evaluate(second+'.rotation'),1);
@@ -235,6 +317,7 @@ async function main(){
    phase='mobile drawing chrome, selection and touch';
    await browser.send('Emulation.setDeviceMetricsOverride',{width:360,height:780,deviceScaleFactor:1,mobile:true});
    await until('document.body.classList.contains("drawing2d-mobile")');
+   assert.deepEqual(await headerState(),{compact:true,mobile:true,menu:true,open:false,title:true,tabs:false,account:false});
    assert.equal(await browser.evaluate('document.getElementById("topTabs").getClientRects().length'),0,'Main navigation is collapsed');
    assert.equal(await browser.evaluate('document.getElementById("main-auth-bar").getClientRects().length'),0,'Account controls are collapsed');
    assert.match(await browser.evaluate('document.getElementById("drawingRoomName").textContent'),/Synthetic Kitchen/);
@@ -421,6 +504,7 @@ async function main(){
    phase='drawing surfaces in an L kitchen';
    await browser.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
    await until('!document.body.classList.contains("drawing2d-mobile")');
+   assert.deepEqual(await headerState(),{compact:true,mobile:false,menu:true,open:false,title:true,tabs:false,account:false});
    async function selectCabinet(id){
     await tap(action('panel','cabinet-list'));await tap(action('cabinet',id));await ready();
    }
@@ -429,7 +513,7 @@ async function main(){
     await tap(position+' button[type=submit]');await ready();
    }
    await tap(action('view',1));await selectCabinet(cabinetIds[0]);await cabinetPosition(1788);
-   await selectCabinet(cabinetIds[2]);await cabinetPosition(2400);
+   await tap(action('view',0));await selectCabinet(cabinetIds[2]);await cabinetPosition(2400);
    await tap(action('view',2));await selectCabinet(cabinetIds[1]);await cabinetPosition(0);
    await tap('.drawing2d-menu summary[aria-label="Obrót"]');await tap(action('rotate',-1));await ready();
    await tap(action('view',0));
@@ -466,6 +550,44 @@ async function main(){
    assert.deepEqual(counter.sections[0].cutAllowance,{end:50});
    assert.match(await browser.evaluate(`[...document.querySelectorAll('[data-surface="${counter.id}"] title')].map(e=>e.textContent).join(' ')`),/Koniec odcinka \+50 mm/);
    assert.equal(await browser.evaluate(`window.FC.drawingCutParts.parts(projectData,[uiState.roomType]).find(p=>p.drawingSource.surfaceId==='${counter.id}'&&p.cutAllowance).w`),1462);
+   phase='countertop fit, geometry and cabinet filtering';
+   const formValue=name=>browser.evaluate(`document.querySelector('[data-drawing-form=surface] [name=${name}]').value`);
+   await tap(action('surface-list'));await tap(action('edit-surface',counter.id));
+   await fill(surfaceForm+' [name=right0]','300');assert.equal(await formValue('along0'),'1488');
+   await fill(surfaceForm+' [name=right0]','9999');assert.equal(await formValue('right0'),'300');
+   await fill(surfaceForm+' [name=depth0]','386 mm + 0,8 cm + 3 cm');assert.equal(await formValue('depth0'),'424');
+   await tap(surfaceForm+' [data-counter-resize]');assert.ok(await browser.evaluate('document.querySelectorAll("[data-counter-handle]").length>=3'));
+   {
+    await tap('.drawing2d-menu summary[aria-label="Przyciąganie"]');await tap(action('snap','off'));
+    await browser.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+    const selector='[data-counter-handle="right"]',origin=await waitForGesturePoint(browser.evaluate,selector,{stable:true});
+    const scale=await browser.evaluate('document.querySelector(".drawing2d-canvas").getScreenCTM().a');
+    const beforeLength=Number(await formValue('length0')),anchor=await formValue('along0');
+    await browser.send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...origin});
+    const end={x:origin.x+Math.round(scale*50),y:origin.y};
+    await browser.send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...end});
+    assert.match(await browser.evaluate('document.querySelector(".drawing2d-counter-guide")?.textContent||""'),/mm/);
+    await browser.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...end});
+    assert.equal(await formValue('along0'),anchor);
+    assert.ok(Math.abs(Number(await formValue('length0'))-beforeLength-50)<7,'Dragging the right handle preserves the left edge');
+   }
+   await tap(action('counter-pcv',0));
+   await until('document.querySelector(".drawing2d-counter-pcv")?.open');
+   await tap('.drawing2d-counter-pcv fieldset label:first-of-type input');
+   assert.match(await browser.evaluate('document.querySelector(".drawing2d-counter-pcv output").textContent'),/mb/);
+   await tap('.drawing2d-counter-pcv button[value=save]');
+   await until('!document.querySelector(".drawing2d-counter-pcv")&&JSON.parse(document.querySelector("[data-drawing-form=surface] [name=pcv0]").value).rear===true');
+   assert.match(await formValue('pcv0'),/"rear":true/);
+   await tap(action('cancel-form'));
+   await tap(action('view',1));await tap(action('panel','cabinet-list'));
+   assert.deepEqual(await browser.evaluate('[...document.querySelectorAll("[data-drawing-action=cabinet]")].map(e=>e.dataset.value)'),[cabinetIds[0],cabinetIds[2]]);
+   await tap('.drawing2d-menu summary[aria-label="Widok"]');await tap(action('layer','numbers'));
+   assert.deepEqual(await browser.evaluate('[...document.querySelectorAll("[data-drawing-layer=numbers]")].map(e=>e.textContent)'),['#1','#3']);
+   await tap(action('layer','lower'));
+   assert.equal(await browser.evaluate('document.querySelectorAll("[data-drawing-action=cabinet]").length'),0);
+   await tap(action('layer','lower'));
+   await tap('.drawing2d-menu summary[aria-label="Widok"]');
+   await tap(action('view',0));
    const dimensionFilter=action('layer','dimensions');
    await tap('.drawing2d-menu summary[aria-label="Widok"]');await tap(dimensionFilter);
    const dimensionsHidden=`(()=>{const nodes=[...document.querySelectorAll('[data-drawing-layer="dimensions"]')];return nodes.length>0&&nodes.every(node=>node.style.display==='none');})()`;
@@ -523,6 +645,13 @@ async function main(){
    await until('document.getElementById("cabinetModal").style.display==="none"&&!window.FC.applicationStartup.inspect().transactionPending');
    assert.equal(await browser.evaluate(value+'.surfaces[0].sections[1].length'),230);
    assert.equal(await browser.evaluate('projectData[uiState.roomType].cabinets[1].width'),75);
+   phase='HEXA corrections through the real drawing form';
+   await browser.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+   await browser.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+   await tap(action('view',1));await selectCabinet(cabinetIds[0]);
+   await require('./helpers/local-drawing-handles-cases')({browser,tap,fill,until,ready,reviewShot});
+   await browser.send('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1,mobile:true});
+   await until('document.body.classList.contains("drawing2d-mobile")');
    const finalDrawing=await browser.evaluate(value);
    if(await browser.evaluate('!!document.querySelector(".drawing2d-panel.is-open")'))await tap(action('panel-close'));
    await browser.send('Emulation.setTouchEmulationEnabled',{enabled:false});
@@ -530,12 +659,55 @@ async function main(){
    assert.equal(await browser.evaluate('document.getElementById("drawingSessionStatus").textContent'),'Zapisano');
    await reopenOffline(61.2);
    assert.deepEqual(await browser.evaluate('window.FC.projectStore.readAll()[0].projectData[window.FC.investors.readAll()[0].rooms[0].id].drawing2d'),finalDrawing);
+   assert.ok(finalDrawing.handleLayouts[cabinetIds[0]].overrides['door-1'].center>0,'Correction must survive the offline restart');
    await tap('[data-action="open-room"][data-room^="room_"]');
    await until('window.FC.session.active&&window.FC.session.durable&&!window.FC.applicationStartup.inspect().transactionPending');
    await tap('.tab-btn[data-tab="rysunek"]');await until('!!document.querySelector(".drawing2d-canvas")');
    assert.equal(await browser.evaluate('document.querySelectorAll(".drawing2d-canvas [data-cabinet]").length'),3);
    assert.equal(await browser.evaluate('document.querySelectorAll(".drawing2d-canvas [data-obstacle]").length'),3);
    assert.equal(await browser.evaluate('document.querySelectorAll(".drawing2d-canvas [data-surface]").length'),5);
+   phase='read-only 3D navigation';
+   const before3d=await browser.evaluate('localProof()');
+   await tap(action('view','3d'));
+   assert.equal(await browser.evaluate('document.querySelector(".drawing2d-views [aria-pressed=true]").dataset.value'),'3d');
+   assert.equal(await browser.evaluate('document.querySelector(".drawing2d-work").getClientRects().length'),0);
+   if(await browser.evaluate('!!document.querySelector(".drawing-3d-canvas")')){
+    await browser.evaluate(`(()=>{
+      const gl=document.querySelector('.drawing-3d-canvas').getContext('webgl'), write=gl.uniform3fv, draw=gl.drawArrays;
+      window.cameraWitness={vectors:[],triangles:0};
+      gl.uniform3fv=function(location,vector){cameraWitness.vectors.push([...vector]);return write.call(this,location,vector);};
+      gl.drawArrays=function(mode,start,count){cameraWitness.triangles+=count/3;return draw.call(this,mode,start,count);};
+      return true;
+    })()`);
+    const camera=()=>browser.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(cameraWitness.vectors.splice(0).slice(-5,-1)))))');
+    await tap('[aria-label="Dopasuj widok 3D"]');
+    const initial=await camera();
+    assert.equal(initial.length,4);
+    assert.ok(await browser.evaluate('cameraWitness.triangles>12'),'WebGL drew actual triangles for the room');
+    await tap('[aria-label="Powiększ 3D"]');
+    const enlarged=await camera();
+    assert.notDeepEqual(enlarged[0],initial[0],'Zoom moves the camera');
+    await browser.evaluate('document.querySelector(".drawing-3d-canvas").focus();true');
+    await browser.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    await browser.send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    const rotated=await camera();
+    assert.notDeepEqual(rotated[1],enlarged[1],'Rotation changes the right vector');
+    await browser.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40,modifiers:8});
+    await browser.send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40,modifiers:8});
+    const panned=await camera();
+    assert.notDeepEqual(panned[0],rotated[0],'Pan moves the camera');
+    assert.deepEqual(panned[1],rotated[1],'Pan keeps the angle');
+    await tap('[aria-label="Dopasuj widok 3D"]');
+    assert.deepEqual(await camera(),initial,'Fit restores the original camera');
+    await reviewShot('10-podglad-3d');
+    console.log('PASS 3D renders the project and responds to zoom, orbit, pan and fit');
+   }else{
+    assert.match(await browser.evaluate('document.querySelector(".drawing-3d-message").textContent'),/WebGL/);
+   }
+   await tap(action('view',0));
+   assert.equal(await browser.evaluate('!!document.querySelector(".drawing-3d")'),false);
+   assert.deepEqual(await browser.evaluate('localProof()'),before3d,'Navigation must not change the durable state');
+   assert.deepEqual(await browser.evaluate(value),finalDrawing);
    assert.deepEqual(external,[]);console.log('PASS Rysunek 2D: mobilne gesty i formularze, przeszkody, blat w L, panele, Tak/Nie, odmowa zapisu, Cofnij i restart offline.');return;
   }
   if(process.argv.includes('--cabinet-variants-only')||process.argv.includes('--cabinet-base-probe')){

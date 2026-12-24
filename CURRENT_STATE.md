@@ -1,12 +1,477 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
-## Logistyka i dokumenty WYCENY — 04.12.2026
+## 24.12.2026 — logistyka i dokumenty WYCENY, PR #194
 
 - **USTALONE** — jeden dział „Logistyka” pokazuje przebieg, czas dojazdu, załadunek z rozładunkiem i wnoszenie. Projekt i przygotowanie są osobno. PDF dla klienta zawiera zakres, materiały, usługi i cenę. Szczegóły operacyjne są dostępne w „Kosztorysie roboczym”.
 - **WDROŻONE** — podsumowanie i plik roboczy korzystają z jednego podziału zapisanych kosztów. Pokazują liczbę kursów i przeliczenie z zapisanej oferty. Przerwy warsztatowe i montażowe są podpisane osobno. Kalkulator, cenniki i zapisane ceny zachowują dotychczasowe reguły. PDF przypisuje dekory blatu i wykończeń z formatek tego samego rozkroju, który posłużył do wyceny. Jeżeli starsza oferta zawiera montaż blatu bez potwierdzonego dekoru, wydruk sygnalizuje brak danych.
-- **SPRAWDZONE** — Windows Chrome 158, podpisany profil syntetyczny. Cztery grupy logistyki, pięć wydruków i dwa warianty. Pierwszy pozostał na 4 410,98 zł, drugi zachował 4 644,58 zł po rabacie i 4 544,58 zł do zapłaty po wpłacie. Kontrakty WYCENY 113/113, wyliczenia 83/83, harmonogram i materiały 31/31. Zmienione reguły PDF sprawdzono również od wybranej formatki blatu przez koszt do dekoru w PDF.
-- **KOREKTA PO CI #1446** — [test weryfikacji źródła PCV](https://github.com/mebleszek/meble-app/actions/runs/47225252712/job/144677850714) ujawnił pominięcie jednego istniejącego odczytu przy ponownym użyciu agregatu. Przywrócono niezależny odczyt przed przygotowaniem zapisanej listy formatek. Ten sam segment testu wydajności i spójności źródła przechodzi 7/7. Kosztorys roboczy odtwarza brakujący opis tylko z zapisanych operandów, według tej samej reguły co szczegóły WYCENY.
-- **OCZEKUJE** — pełne CI i odbiór wydania. Baza `0f8911ba53e82c1dd9c448cf23fe9887872b2a94`, gałąź `fix/wycena-logistyka-dokumenty`. Oferta Martiki z 02.12.2026 zachowuje wartość 30 582,81 zł. Rzeczywisty dekor blatu i zakres wykończeń w tej zapisanej wersji pozostają do potwierdzenia.
+
+Połączenie z main 9944fd6d i zasadami oszczędnej pracy ff8c850b. W opisie trasy uwzględniono wybrany pojazd i zapisane koszty zakupu. Przed zmianą w Chrome na Windowsie wycena wstępna kuchni Martiki wyniosła 33 296,83 zł. Odbiór po publikacji wymaga sprawdzenia tej samej wersji oferty.
+
+## 24.12.2026 — oszczędny tryb pracy
+
+Po wydaniu [#246](https://github.com/mebleszek/meble-app/pull/246) właściciel zatwierdził zmianę zasad w AGENTS.md (§9, §18, §20) i powiązanych instrukcjach. Krótkie odpowiedzi, celowane kontrole, oszczędne monitorowanie CI i Chrome według potrzeb. Szczegółowe pomiary wydania pozostają w dokumentacji. Zakres wyłącznie dokumentacyjny.
+
+## 24.12.2026 — gotowa aktualizacja przy błędzie katalogu
+
+[#245](https://github.com/mebleszek/meble-app/pull/245) wydano na main `3a5c69fe4d0030bc6216b7c332942a6ef7605fb3`. [CI i Pages](https://github.com/mebleszek/meble-app/actions/runs/51547578699) zakończone sukcesem. Od startu CI do weryfikacji plików 08:39:52–08:50:23 UTC, w tym 12 s safety, kolejka części testów do ok. 5 min, ostatni signed-quote 08:45:03–08:48:26, podsumowania do 08:48:53, scalenie 4 s, Pages 62 s i kontrola 12 s.
+
+Właściciel zatwierdził informację na ekranie błędu i wydanie. Gałąź `fix/catalog-startup-release-hint` z powyższej bazy. Przy zablokowanym starcie initial-global-revision / GLOBAL_UNKNOWN_FIELD ekran logowania podaje sposób bezpiecznego przełączenia po potwierdzeniu kompletności oczekującej wersji. Po utracie gotowości wraca oryginalny opis. Diagnostyka pozostaje widoczna. Komunikat nie przełącza wersji, nie odświeża karty ani nie odblokowuje dostępu. Kontrole celowane: offline-update, global-consistency-startup 7/7 i startup-assets PASS. Odbiór na koncie właściciela nadal wymaga zalogowania.
+
+## 24.12.2026 — zgodność katalogu podczas uruchomienia
+
+Zgoda właściciela na naprawę i wydanie. Gałąź `fix/global-startup-compat`, BASE `28f16a4aa5badd9cc74f58e2814a917bbfc67f24` po [#244](https://github.com/mebleszek/meble-app/pull/244), [CI i Pages 598/598](https://github.com/mebleszek/meble-app/actions/runs/51453278266). W Windows raport sw-update pokazał aktywną wersję z 11.12 (`db05187e`, 588 plików) i pełną oczekującą #244 (596 plików). Po opuszczeniu jedynej karty na ekranie logowania i ponownym wejściu raport potwierdził aktywny manifest `680044b5cdeab40c19b34ef1e3ef6d35e5b1a46e96a7492407306cfa18e2c694`. Odbiór po zalogowaniu czeka na wybór konta właściciela.
+
+Odtworzenie na katalogach z kodu: klient z 11.12 przyjmuje swój zestaw (500 akcesoriów i 206 norm), odrzuca zaktualizowany katalog przy `materials.purchaseVat` z GLOBAL_UNKNOWN_FIELD. Kontrakt #244 przyjmuje obie rewizje. Konkretnego pola prywatnego katalogu nie odczytano. Wcześniejsze sprawdzanie już zainstalowanego pakietu działa w tle przed uruchomieniem synchronizacji, wyłącznie w zakresie bieżącego workera. Bez automatycznego przełączania karty, migracji prywatnych danych i zmian reguł walidacji. Kontrola uruchomienia na BASE bez nowego sprawdzenia zgłosiła brak żądania aktualizacji. Po zmianie przeszły testy powłoki, bezpiecznego przełączenia, kontraktów katalogów 15/15, diagnostyki startu 11/11 i spójności 6/6, logowania i ładowania zasobów. Pełny Preflight oraz kontrola plików Pages w zadaniu wydania.
+
+[#245](https://github.com/mebleszek/meble-app/pull/245), [pierwsza próba CI](https://github.com/mebleszek/meble-app/actions/runs/51545277554), HEAD `007ccf2ba560ce2425e11e1470e38a0919b41e85`. Preflight, w tym aktualizacja dwóch wydań w Chromium, przeszedł. Pierwsza odmowa w signed-clean: po potwierdzeniu kopii i zwolnieniu edytora przez telefon panel projektów komputera nie był widoczny w limicie 30 s. Diagnostyka odbiorcy pokazała już trzy pokoje i aktywny widok inwestora. Odebranie kopii odświeża ten widok. Przed pojedynczym kliknięciem test czeka teraz na konkretną rewizję kopii u odbiorcy i ukończenie jej odświeżenia. Sprawdzenia PIN, przejęcia, odtwarzania i danych po restarcie pozostają obowiązkowe. Kontrola kolejności na syntetycznym opóźnionym odbiorze RED → GREEN i odmowa bez rewizji, składnia poprawna. Próba trwała ok. 10 min (08:25:58–08:36:06 UTC), do 5 min kolejki. Propozycja do decyzji: uruchomić najdłuższe grupy DEMO wcześniej, z zachowaniem pełnego zakresu.
+
+## 23.12.2026 — aktualność cen, HPL i statusy realizacji
+
+Zgoda właściciela „Do dzieła i wydaj”. Baza main `8c6b3b5c74724933ffe956fa9b507077df6ac679`, gałąź fix/wycena-ceny-status-hpl. Audyt czystego katalogu startowego: 538 akcesoriów i 23 materiały mają dodatnią cenę zakupu, 24 pozycje wymagają potwierdzenia aktualności według daty 23.12.2026. Przy jednolitej regule 90 dni dawne oznaczenia review/current nie decydują o aktualności. Lista XLSX cen z wyceny i całego cennika ma kontrolowany import aktualizacji według ID, dostawcy, jednostki i poprzedniej ceny/daty. Poprawiono odczyt arkuszy z prefiksami XML. W trybie pokojowym walidacja statusu korzysta z właściwego projektu, a ręczne etapy realizacji zachowują ledger zaakceptowanej oferty. Przy akceptacji i konwersji wyceny ostrzegamy o cenach do sprawdzenia. HPL korzysta z osobnych norm montażu, szablonów, połączeń, podwieszanego zlewu i blendy nad piekarnikiem oraz dotychczasowej pozycji zakupu usługi obróbki. Weryfikacja obejmuje katalogi, import, wyceny, harmonogram, status i cztery standardy. Publikacja po potwierdzonym Preflight i Pages.
+
+Windows Chrome: wybór zapamiętanego konta Google zadziałał. Start wersji zastanej w profilu zatrzymał się na `initial-global-revision / GLOBAL_UNKNOWN_FIELD` (diagnostyka obrazu: 14 materiałów, 500 akcesoriów). Prywatny cennik nie jest dostępny do sprawdzenia. Nie resetowano danych ani nie zmieniano zapisów użytkownika. Sam błąd nie wskazuje nazwy niedozwolonego pola.
+
+PR [#244](https://github.com/mebleszek/meble-app/pull/244). Pierwsza próba CI [ae2a4530](https://github.com/mebleszek/meble-app/actions/runs/51451352624) wykazała nieaktualne oczekiwania liczby norm w testach aktualizacji i wydruku oraz dane próbne bez cen zakupu i dat. Dopasowano asercje do pięciu nowych norm, reguły 90 dni i wymaganej ceny zakupu. Test katalogu akcesoriów 57/57, zapisu danych globalnych 31/31 i wydruku robocizny 13/13 przeszły lokalnie. Ponownie wygenerowano manifest offline.
+
+## 23.12.2026 — Projektant i cenniki kuchni
+
+Gałąź feat/simal-cennik-odbior, BASE a0f1e4dd9ef1292e72082bcc1eb5a6fffdcaa051. Zgoda właściciela na wykonanie i wydanie. Cztery profile, wyposażenie, zabudowa górna, budżet z blokadami, wydruk porównania, istniejące warianty pomieszczenia. Wspólny odbiór i Simal z etapu 22.12 wchodzą w tę samą paczkę. Przeszły lokalne testy kontraktu pomieszczeń, kalkulatora, katalogów, planu pracy i symulacji układu U. Przed zamówieniem wymagają sprawdzenia ceny orientacyjne, okucia i dopasowanie na miejscu. PR [#243](https://github.com/mebleszek/meble-app/pull/243). Pierwsza próba [695b10d4](https://github.com/mebleszek/meble-app/actions/runs/51265387933) zatrzymana. Wydzielono formularz i rzut z generatora, odtworzono katalog po zmianie źródeł, dopisano materiały w starszej ścieżce startu, wskazano białą HDF w scenariuszu edycji, skorygowano listy oczekiwanych norm i pozycji oraz oczekiwanie na zakończenie odbioru danych przed nawigacją. Oddzielny profil Chrome na Windows z adapterem uruchomienia przeszedł porównanie czterech wycen, symulację okna wydruku z czterema widokami, dopasowanie, edycję, zimny restart offline oraz migrację starszego profilu. Próba [8cc5681f](https://github.com/mebleszek/meble-app/actions/runs/51266802673) potwierdziła poprawki migracji i synchronizacji. Pozostałe dwie kontrole dotyczyły liczby kafli i liczby norm w profilu prywatnym. Projektant dostał własną ikonę i opis pomocy. Kontrole wymagają 18 różnych ikon oraz 229 norm i jednej dodatkowej prywatnej. Lokalnie 7/7 testów wzorców i próba zachowania prywatnych norm po restarcie Chrome przeszły. Przed publikacją [9471d41d](https://github.com/mebleszek/meble-app/actions/runs/51357668385) odtworzono pomieszczenie 3000 × 2000 × 2500 mm. Wstrzymano scalanie, ponieważ zabudowa U nie spełniała minimalnego przejścia 900 mm i nie proponowano alternatywy. Dla nowego projektu dodano wyłączalną próbę układu L z zachowaniem przypisań sprzętów i odpływu oraz informacją o wolnej ścianie. Test czterech profili, narożników, braku kolizji i odmowy pominięcia odpływu przeszedł. Przy [b7fd2d04](https://github.com/mebleszek/meble-app/actions/runs/51358533919) test wyceny w Chrome ujawnił odmowę przy obróconej formatce z jednostronnym PCV. Skorygowano weryfikację osi, zachowując odmowę dla błędnej krawędzi. Przeszły 42 grupy testów robocizny, kontrola projektu i cztery wyceny przykładowego L w Chrome. Test nowej instalacji przekroczył czas oczekiwania na ustanie żądań. Dodano diagnostykę bez zmiany limitu i potwierdzono poprawne powtórzenie scenariusza na Windows. Stan publikacji potwierdza pełny przebieg GitHub Actions dla ostatecznego SHA.
+
+
+## 22.12.2026 — Simal i wspólny odbiór materiałów
+
+Lokalnie na `feat/simal-cennik-odbior`, baza `a0f1e4dd9ef1292e72082bcc1eb5a6fffdcaa051`. Pięć cen startowych Simalu w cenniku akcesoriów i jeden automatyczny kurs na dostawcę według wyższej obowiązującej stawki. Bez zmian w Projektancie i historycznych ofertach. Testy katalogu 14/14, planu pracy 42/42, ustawień transportu i zgodności wygenerowanego katalogu przeszły. Próba aktualizacji z katalogu bazowego dodała tylko Simal i pięć pozycji, powtórzenie nie zmienia danych. Ceny czekają na potwierdzenie u dostawcy. Bez publikacji.
+
+## 15.12.2026 — RYSUNEK, zapisane warianty pomieszczenia
+
+Zgoda właściciela na realizację i wydanie. Gałąź feat/warianty-pomieszczenia, BASE 18be2a96f8eed9c01237526af96d5c4dfaf3a35d po #241. W „Zaproponuj układ” zapiszesz obecny projekt i propozycje pod własnymi nazwami. Warianty mają podglądy rzutu, ścian i 3D, cenę z dnia zapisu oraz możliwość bieżącego przeliczenia. Po potwierdzeniu można zastąpić zabudowę, cofnąć zmianę i zapisać sesję. Widok dawnego pomiaru jest dostępny do porównania. Zastosowanie wymaga zgodności ścian, przeszkód i przyłączy. W porównaniu standardów można utrzymać jeden rozstaw. Wybór pojedynczego standardu pokazuje dostępne alternatywy.
+
+Chrome na Windows, odizolowana kopia Martiki z 17 szafkami, szerokość 393 px. Trzy zapisane wersje, zmiana, cofnięcie i ponowne otwarcie offline. Cena budżetowa 29 589,11 zł przy zachowaniu tego samego rozstawu i po zastosowaniu w WYCENIE. W odizolowanym cenniku materiał oryginalnego projektu wymaga sprawdzenia, więc układ zachowano bez kwoty. Test syntetyczny obejmuje walidację, kopię z nowymi identyfikatorami, pakowanie i odebranie danych z historią ofert. Wydanie po pełnym CI i kontroli Pages. PDF porównawczy pozostaje kolejnym etapem.
+
+## 14.12.2026 — RYSUNEK, ponowne projektowanie zabudowanej kuchni
+
+Zlecenie właściciela z wydaniem. Gałąź feat/uklad-od-nowa, BASE c0fb903a5bd9ffdd28d76e10241ca7bd05435e22 po #240. Domyślne „Zaprojektuj od nowa” zachowuje pomiary, przeszkody i przyłącza oraz podpowiada sprzęty. Wariant i jego cena powstają na kopii bez poprzednich szafek, zestawów, powierzchni i ręcznych korekt zabudowy. Wymiana dotyczy całego pomieszczenia, także niewybranych ścian. Wymaga dodatkowego potwierdzenia. Edytor sprawdza aktualność źródła również przy cofnięciu. „Uzupełnij istniejący układ” wykorzystuje wolne miejsca, zachowuje szafki i podaje przyczynę odrzucenia próby. Bez zmian formatu danych i ofert.
+
+Na izolowanej kopii Martiki w Chrome na Windows, 17 szafek, ściany B 2950, A 2250 i C 2350 mm, płyta gazowa na B, LED. Wcześniej wszystkie 48 prób odpadało przy narożnikach. Teraz cztery warianty, z czego Premium bez pełnych dopłat. Budżetowa 29 589,11 zł w porównaniu i po zastosowaniu w WYCENIE. Sprawdzono anulowanie oraz cofnięcie do identycznej zawartości pokoju. Przy uzupełnianiu program wskazuje brak wolnego miejsca na nową szafkę 600 mm na B. Dane testowe, oryginał bez zmian. Lokalna kontrola rozmiaru zatrzymała zmianę przy 600 liniach edytora. Obsługę stanu po zamianie przeniesiono do modułu trybów. Publikacja po CI i weryfikacji Pages.
+
+## 14.12.2026 — RYSUNEK, budżet klienta i porównanie kuchni
+
+Zlecenie właściciela obejmuje realizację oraz wydanie. Gałąź feat/uklad-budzet-kuchni, BASE 65c29e3faee64afc578c113087acc506b4fb839f po #239. W „Zaproponuj układ” można porównać cztery standardy lub dobrać własny, określić liczbę szafek szufladowych, zabudowę górną i ściany, wybrać wyposażenie oraz wpisać maksymalną kwotę brutto. Projektant porównuje gotowe układy, może sprawdzić dodatkowy wariant z LED lub uproszczenie z półkami. Wyróżnia najbliższą kompletną cenę w limicie. Nie gwarantuje optimum wśród wszystkich konstrukcji. Wyposażenie bez ceny wymaga wskazania dopłaty lub pozycji z cennika. Nadstawki, klapy, cargo i dopłaty są przypisane do konkretnych nowych szafek. Podglądy rzutu, ścian i 3D korzystają z wariantu w pamięci. Zastosowanie i cofnięcie korzystają z operacji edytora.
+
+Test Chrome na Windows w odizolowanym profilu offline, kopia geometrii Martiki i punkty testowe jak w #239. Limit testowy 32 000 zł, przy ręcznych dopłatach po 250 zł za komplet. Wynik dodatkowego wariantu z LED 31 477,04 zł. Premium 36 877,88 zł przed i po zastosowaniu, zapisaniu i obliczeniu zwykłą WYCENĄ. To dane testowe. Wcześniejsza próba bez dopłat wykluczyła niepełny wariant z porównania cen. Sprawdzono szerokość 393 px w emulacji Chrome oraz widok desktopowy. W próbach przejścia z uproszczonego rozkroju na zwykły optymalizator pierwszy błąd PLAN_CONTEXT_MISMATCH wymagał objęcia przygotowania danych dla workera zakresem wariantu. Osobno kontrolowana jest rewizja projektu bazowego. Końcowy test z optymalizatorem przeszedł. Bez zmian w projekcie klienta, cennikach i ofertach. Publikacja po CI i weryfikacji Pages.
+
+## 14.12.2026 — RYSUNEK, narożniki i punkty instalacji
+
+Właściciel zlecił poprawę projektanta, odpływy i gniazdka, test kopii Martiki oraz wydanie. Gałąź feat/uklad-narozniki-instalacje, BASE d2dd8f6c080d7e671786f07ad826703e25289ac8 (po #238). Projektant łączy ściany po geometrii i identyfikatorach. Dawne wyszukiwanie przez indexOf na obiektach z dwóch oddzielnych przeliczeń ścian dawało błędne sąsiedztwo. Dla każdego wybranego styku sprawdza obie strony, rezerwuje 600 mm na powrót, ustawia część ślepą przy rogu i odrzuca brak miejsca. Uwzględnia odpływy na wybranych ścianach dla jednego zlewu i premiuje dostęp do gniazdek. Odległość do 600 mm to wskazówka wzdłuż ściany. Nie oznacza zweryfikowania podłączeń. Podgląd opisuje dolną zabudowę, punkty i zestawienie obu poziomów.
+
+Testy lokalne przeszły. tools/design-tools-smoke.js pokrywa dwa narożniki i kierunek frontów, pozycję zlewu, odmowę sprzecznego przypisania, wysokość, dwa rozbieżne odpływy, gniazdko po obu stronach oraz wyliczenia materiału. Pierwszą próbę uruchomienia Chrome przed odświeżeniem pakietu offline zatrzymał LF_CDP_TIMEOUT przy starcie. Po wygenerowaniu spójnego manifestu Chrome na Windows w profilu testowym offline przeszedł dodawanie czterech punktów przez formularz, trzy propozycje, zastosowanie pierwszej i cofnięcie do identycznego stanu. Użyto kopii pomiarów B 2950, A 2250, C 2350 mm z oknem i pustą zabudową. Próbne punkty w mm (od początku, wysokość) to odpływ C (1410, 500) oraz gniazdka B (650, 350), B (1900, 350), C (1660, 400). W każdym wariancie dwie szafki narożne, odpływ w osi szafki 600, zmywarka 450 obok, bez ostrzeżeń geometrii i blatów. Bez zmian oryginału i operacji na danych LIVE. Następny krok to CI, Pages i weryfikacja plików publicznych. Pomiary instalacji wymagają potwierdzenia na miejscu.
+
+## 14.12.2026 — kontrola raportu 01–39 po #230–237
+
+Pierwszą próbę PR #238 zatrzymał test android-globals-recovery-smoke. Plik katalogów zawierał wcześniejsze sumy źródeł global-data-contract.js i business-costs-store.js. Ponowne wygenerowanie katalogów zmieniło wyłącznie dowody pochodzenia. Po aktualizacji manifestu test odzyskiwania przeszedł lokalnie (7/7).
+
+W drugiej próbie test dwóch profili DEMO wyszukał jednocześnie kafelek Bezpieczeństwo i nowy przycisk pomocy. Scenariusz ładuje teraz również rejestr ikon, sprawdza obecność pomocy i ikony, a do edycji PIN przechodzi przez tytuł właściwego kafelka. Zachowano obie próby zmiany PIN i kontrolę drugiego profilu.
+
+Próba trzecia utknęła w przygotowaniu scenariusza project-batch-quote przed właściwą próbą wyceny. Po utworzeniu pierwszego pokoju brakowało potwierdzonego ACK, w diagnostyce wystąpił LF_PROJECT_READ_CONFLICT. Dla tego scenariusza DEMO po trwałym dodaniu każdego pokoju test oczekuje na bezczynność aplikacji i jednokrotnie synchronizuje stan wejściowy. Wymaga sukcesu i zachowuje kontrole operacji, blokad, odbiornika oraz późniejszych zapisów bez ręcznej synchronizacji. Nie zmieniano produkcyjnej obsługi konfliktów.
+
+Mapa wcześniejszych zmian pozostaje poniżej. Kontrola objęła kod i scenariusze na danych testowych. Poprawki dotyczą punktów 01, 09–12, 37, 38, 38A i 39.
+
+- Nowe wyceny uwzględniają skład z miesiąca wyceny. Eksport zakupów przyjętej oferty działa także przed uzupełnieniem finansów. Podgląd importu pokazuje przydziały, dostawcę i datę. Rozliczenie rozróżnia magazyn i faktury.
+- Po potwierdzeniu rozchodu LED przeliczane są pozostałe pełne jednostki handlowe na podstawie zapisanych odcinków. Starsze oferty bez odcinków zachowują poprzednie dane. Szczegóły w docs/agents/PRICING.md.
+- Statystyki rozbijają zmianę względem planu dla porównywalnych zleceń, oddzielają godziny pomocnika, pokazują kompletność danych i wykorzystanie czasu pełnych zamkniętych miesięcy. Każdy z 17 kafli ustawień ma ikonę oraz opis pomocy.
+- Symulator korzysta ze wspólnej osi czasu. Dwie ekipy mogą montować dwa zlecenia równocześnie. Jedno miejsce montażu obsługuje jedna ekipa naraz. Po zakończeniu produkcji montaż zaczyna się najwcześniej następnego dnia. Zmiany dostępności, wydajności i ról w scenariuszu pozostają w podglądzie.
+- Regresje obejmują testy wyceny, obliczeń firmy, importu, kontraktu danych i składników interfejsu w Chrome na Windows w dwóch szerokościach. Bez Firebase LIVE i danych inwestorów. Parametry rzeczywistego auta, gilzy i ceny właściciela wymagają sprawdzenia na miejscu. Bez automatycznej zmiany dawnych norm, korekt przyjętych dostaw lub cen historycznych.
+
+## 13.12.2026 — jednostki zakupowe LED i godziny miesiąca
+
+WYCENA bierze fizyczne odcinki z korpusów i paneli. Dla znanych produktów porównuje rolki 5 m i profile 2 m z odcinkami w MAGAZYNIE. Trzy odcinki po 110 cm wymagają trzech dwumetrowych profili. Dwa odpady po 90 cm nie zastępują żadnego z wymaganych odcinków. Potwierdzenie rozchodu nadal odbywa się w rozliczeniu. Oferta zachowuje cenę klienta z cennika oraz odrębny plan zakupów i sugestię z magazynu.
+
+Zamknięcie miesiąca ma opcjonalne rzeczywiste dni, płatne i produktywne godziny. Podsumowanie pokazuje udział czasu produktywnego, a roczny mechanizm sugerowania stawek nadal korzysta ze skonfigurowanej dostępności.
+
+Demontaż i wynoszenie starych mebli można dodać ręcznie w WYCENIE. Wpisana liczba godzin ekipy korzysta z jej stawki montażowej. Żadna norma automatyczna nie dopisuje pozycji.
+
+W pomiarze WYCENY na tej samej syntetycznej próbce 20 szafek w trzech pomieszczeniach mediana trzech mierzonych przebiegów MAX wyniosła 20,95 s przed pakietem i 21,07 s po zmianach. Każdy pomiar poprzedziło jedno uruchomienie. Próba obliczeń nie obejmowała sieci ani pracy przeglądarkowego Workera.
+
+Mapa wdrożenia ustaleń z raportu 01–39:
+
+- 01–09: pracownicy, stawki, cięcie, zakupy usług, pomiar, rabaty, ceny materiałów, auta i kalendarz kosztów. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#234](https://github.com/mebleszek/meble-app/pull/234), [#235](https://github.com/mebleszek/meble-app/pull/235).
+- 10–20: import i rozliczenia, skład ekip, uchwyty, wspólny rozkrój WYCENY i Studio, płyty LED, ceny, narzut, PCV i drobnica. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#234](https://github.com/mebleszek/meble-app/pull/234), [#235](https://github.com/mebleszek/meble-app/pull/235), [#236](https://github.com/mebleszek/meble-app/pull/236).
+- 21–34: źródła i tryby robocizny, stawki, pakowanie, progi, eksploatacja, transport od dostawców i normy montażu. [#230](https://github.com/mebleszek/meble-app/pull/230), [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#234](https://github.com/mebleszek/meble-app/pull/234).
+- 35–39: zgodność kalkulacji z trzech źródeł, kursy z symulatora, MAGAZYN, statystyki, scenariusze załogi i nawigacja trybika. [#231](https://github.com/mebleszek/meble-app/pull/231), [#232](https://github.com/mebleszek/meble-app/pull/232), [#233](https://github.com/mebleszek/meble-app/pull/233), [#235](https://github.com/mebleszek/meble-app/pull/235), [#236](https://github.com/mebleszek/meble-app/pull/236).
+
+## 13.12.2026 — przyjęcia magazynowe z faktur, stawki i odbiór RYSUNKU
+
+Nieprzypisaną ilość z dokumentu można świadomie przyjąć na magazyn. Rozliczenie oraz przyjęcie lub rozchód zapisują się wspólnie. Koszt zawiera faktyczną kwotę pozostałej części faktury i uwzględnia odliczenie VAT. Ta sama ilość nie wróci do importu jako dostępna do przypisania. Dla zapisanego dokumentu z jednoznacznym SKU i jednostką można osobno zatwierdzić aktualizację kosztu zakupu w cenniku. Przy okuciach porównanie wymaga zgodnego dostawcy używanego w cenniku oraz tej samej stawki VAT.
+
+Rozliczenie przyjętej oferty pozwala uzupełnić liczbę osób, koszt wykonania i dodatkowe etapy. Statystyki pokazują nadwyżkę wynikającą z proporcji przychodu w zapisanej ofercie. Symulator umie porównać pracę jednej i dwóch równoległych ekip, z osobnymi ograniczeniami montażu i warsztatu.
+
+Test RYSUNKU w Chrome na Windows ujawnił, że ukryte pola wymiarów wycięć blokowały zapis zwykłego blatu. Pola są aktywne przy potwierdzonym sprzęcie. Brak obu wymiarów pozwala zapisać blat i pozostawia obwód do uzupełnienia. Próba w Chrome na Windows objęła blat w L, zmianę wymiarów, PCV, panele, cofanie, odmowę zapisu i restart offline.
+
+## 13.12.2026 — szczegółowe wykonanie i statystyki
+
+Przyjęte oferty z nowym harmonogramem pokazują oddzielny koszt czasu pomiaru, projektu, transportu i wnoszenia. W rozliczeniu można wpisać faktyczne godziny ekipy albo zero. Etapy bez wpisu pozostają oparte na pierwotnym planie. Oddzielny tryb zapobiega dodaniu tych godzin drugi raz do warsztatu i montażu.
+
+Trybik daje bezpośrednie wejścia „Pracownicy” i „Statystyki i rentowność” do wspólnego modelu finansów. Statystyki mają zakres kwartału, roku albo wybranych dat, z oddzielnym wynikiem zleceń i pełnych miesięcy. Oznaczenie drobnicy w jej cenniku pozostawia SKU przy kalkulacji technicznej i rozlicza zakup w kosztach wspólnych. Folia i czyścik ze startowych norm pozostają pozycjami bezpośrednimi zgodnie z raportem.
+
+## 13.12.2026 — zapasy i potwierdzony rozchód
+
+MAGAZYN rejestruje płyty, blaty, odcinki LED, listwy, PCV, okucia i inne pozycje z katalogu. Długości można porównać z fizycznymi zapasami i kupowanymi sztukami. Pozycja z rozkroju pozostaje sugestią do chwili jawnego zatwierdzenia rozchodu w rozliczeniu przyjętej oferty. Wydatek z magazynu i wynik rzeczywisty zapisują się wspólnie. Koszt wcześniej rozliczonego materiału wynosi zero, udokumentowany koszt nowej partii przechodzi do zlecenia, a brak potwierdzonego pochodzenia widnieje jako szacunek. Cena dla klienta nadal wynika z cennika.
+
+## 13.12.2026 — kalendarz kosztów i import rozliczenia zakupów
+
+Koszt cykliczny oraz ekipa mogą mieć zmianę obowiązującą od wybranego miesiąca. Budżet miesiąca uwzględnia ostatnie zapisane wartości i jednorazowe wydatki przypisane do tego okresu. Można wprowadzić parametry szacunku wynagrodzeń dla danego roku lub pełny koszt z listy płac. Wykonanie rozróżnia czas wynikający z oferty, wpisany montaż i godziny dodatkowego pomocnika. Statystyki mają zakres dat i pokazują zmierzony czas także dla prac bez kompletnej rentowności.
+
+Wewnętrzny plik JSON przenosi ilości, jednostki, SKU i planowane koszty zakupu bez danych klienta i bez wysyłania do usługi AI. Import po podglądzie odkłada przypisane części dokumentów do wskazanych zakupów. Niewykorzystana ilość pozostaje widoczna w dokumencie, a część zakupu bez dokumentu pozostaje w planie. Korekta istniejącego numeru wymaga świadomego wyboru.
+
+## 13.12.2026 — ceny zakupu, uchwyty i materiał panelu LED
+
+Cennik ma 17 brakujących wariantów czarnych uchwytów HEXA i UZ-819 z konkretnymi SKU, cenami i źródłami. Warianty bazowe płyt, blatów i frontów rozdzielają zakup, VAT i sprzedaż. Ceny zastępcze akrylu, lakieru i uniwersalnego blatu są oznaczone jako szacunek. Dodawanie pozycji uwzględnia istniejące rekordy użytkownika.
+
+W WYWIADZIE panel LED może dziedziczyć materiał górnych albo dolnych frontów lub korzystać z niezależnej płyty laminowanej. Ręczne przypisanie w RYSUNKU ma pierwszeństwo. Zakup, rozkrój i podglądy korzystają z identyfikatora tej samej płyty, a ROZRYS uwzględnia oklejenie jednej widocznej długiej krawędzi. Wybór niezgodnego materiału wymaga wskazania laminatu.
+
+## 13.12.2026 — dostawy z hurtowni, źródła z rysunku i przekierowanie stawek
+
+Dostawy płyt i akcesoriów są odrębnymi pozycjami WYCENY. Automatyczna liczba wynika z unikalnych dostawców, a brak powiązania pokazuje ostrzeżenie. Liczbę można ręcznie nadpisać, także zerem. Ustawienia transportu pozwalają powiązać materiał z istniejącym dostawcą i zmienić ceny 200 zł i 50 zł brutto za kurs. Koszt dokumentu lub przejazdu własnego auta jest oddzielony od ceny klienta.
+
+Nowe źródła ilości korzystają z odcinków blatów i cokołów, potwierdzonych wycięć oraz frezowań. WYCENA, CZYNNOŚCI i HARMONOGRAM korzystają z wyniku wspólnego planu. Szczegółowa reguła wycięcia rozlicza otwór raz. Przed wyłączeniem stawki ustawienia pokazują czynności do przeniesienia i zapisują zmiany wspólnie po wyborze aktywnych stawek.
+
+Szafka szufladowa korzysta z jednego pakowania całego korpusu. Wnoszenie pokazuje osobno szacowaną masę korpusu i wyjmowanych elementów. W szafce można podać rzeczywiste wartości. Próg rozkręcenia dotyczy korpusu, a masa części nie wprowadza dodatkowego mnożnika robocizny.
+
+## 13.12.2026 — samochody, koszty przejazdów i załadunek
+
+W trybiku, w „Samochody i transport”, można prowadzić profile pojazdów i wskazać domyślne auto do pomiaru oraz dostawy. Przykładowe koszty dostawczego i osobowego to budżety z raportu. Wybór pozostaje świadomy, aby zachować dotychczasowe ustawienia. Koszty utrzymania dzielone są przez roczny przebieg, a mnożnik obejmuje wyłącznie paliwo. Kwoty udokumentowane zastępują budżet danego miesiąca. Istniejący koszt auta można oznaczyć jako ujęty w kilometrówce, aby wyłączyć go z kosztów wspólnych.
+
+W WYCENIE wybór pojazdu można zmienić w kosztach dodatkowych i przy zastosowaniu kursów z symulatora. Symulator oferuje katalogowe wymiary Fiat Ducato L2H2 i prosi o sprawdzenie otworu i nadkoli przed przeniesieniem takiego wyniku. Pomiary oraz dostawy zapisują zakup brutto i koszt po VAT osobno od ceny dla klienta. Analiza korzysta z zapisanego kosztu albo z rzeczywistych dokumentów w rozliczeniu.
+
+## 13.12.2026 — maszyny, materiały eksploatacyjne, folia i symulacja zespołu
+
+Maszyny i narzędzia zawierają 74 pozycje fabryczne i własne wpisy. Miesięczna rezerwa wynika z kosztu wymiany, odsprzedaży i okresu eksploatacji. Serwis można rozliczyć z budżetu lub z udokumentowanych miesięcy. Brak danych posiadanego sprzętu jest widoczny jako niepełny koszt. Można wskazać stawkę i jej planowane godziny, aby uwzględnić sprzęt w sugestii tej stawki.
+
+Materiały eksploatacyjne liczą zapisane zakupy taśm i drobnicy do kosztów wspólnych ze średnią dwunastomiesięczną. Folia stretch trafia bezpośrednio do wyceny. Można przekazać wymiary zapakowanych sztuk i osobnych paczek z symulatora załadunku. Bez danych z symulatora rozpoczyna od szacunku z wymiarów elementów.
+
+Symulator rozwoju firmy porównuje istniejącą ekipę z wybranym zatrudnieniem, wydajnością, stanowiskami i kolejką. Model pozwala wykonywać warsztat i montaż równolegle przy dostępnych osobach. Wynik opiera się na przyjętych robotach z rozliczeniem lub jawnie wpisanych zamówieniach próbnych. Symulacja nie zapisuje zmian w danych firmy ani w projektach.
+
+## 13.12.2026 — dodatkowe zakupy, progi i robocizna według czasu
+
+W Ustawieniach nowej oferty osobne okna otwierają Rabaty i Koszty dodatkowe. Koszty dodatkowe obejmują pomiary, rozrachunki pomiarów i własne pozycje zakupu. Użytkownik podaje cenę zakupu brutto, VAT i narzut. Oferta zapisuje cenę dla klienta, a wynik roboty otrzymuje osobno wydatek zakupu i jego VAT. Zachowane starsze pozycje „Osobno przy zleceniu” można wykorzystać jako podstawę kosztu w nowej wycenie przez świadome zapisanie. Są nadal wyłączone z kosztów wspólnych.
+
+Progi robocizny obejmują wartości ułamkowe i otwarty ostatni przedział. Przy ręcznej normie czasu można przeliczyć podaną kwotę według wybranej stawki i zatwierdzić uzyskane minuty. Wyłączenie opłaty za czynność pozostawia jej czas w harmonogramie. Otwory pod rury, przepusty i kratki mają ręczne normy 15 min, osobno dla warsztatu i montażu. Trybik grupuje istniejące funkcje i wyróżnia je ikonami.
+
+Czyścik LcM jest rozliczany od arkuszy laminatu wykorzystanych w rozkroju, również pobranych z magazynu i wykorzystanych w połowie. HDF jest wyłączony. Cena 25 zł brutto/l, narzut 20% oraz 80 ml na arkusz 2800 × 2070 mm to edytowalne wartości startowe z raportu.
+
+## 13.12.2026 — rozkrój, kursy dostawy i zabezpieczanie wycięć
+
+WYCENA i Studio używają ustawień i silnika ROZRYSU do wyliczenia pełnych formatów do zakupu. Studio pozwala wybrać cięcie własne albo w hurtowni dla każdego materiału płytowego. Podgląd pokazuje materiały i robociznę z tych samych reguł co WYCENA. Przy cenniku arkuszy zachowano rzeczywiste formaty i dostępne zapasy.
+
+Zakres usług WYCENY umożliwia użycie liczby kursów z symulatora załadunku. W Harmonogramie można wpisać ją ręcznie. Wspólne przejazdy liczą się według większej z liczby kursów z meblami i dni pracy ekipy na miejscu. Dodatkowy kurs liczy przejazd w obie strony. Zapis kursów dotyczy zakresu roboczej wyceny. Pomiar i inne już wykonane czynności są widoczne osobno od prac pozostałych.
+
+We właściwościach zlewu i płyty można wpisać rzeczywiste wymiary wycięcia. Obwód potwierdzonego wycięcia nalicza ochronę surowej krawędzi i osobny silikon transparentny. Wydajność kartuszy można zmienić w regułach robocizny. Brak wymiaru pozostawia dotychczasowe naliczenie otworu i pokazuje uwagę o niezabezpieczonym w kalkulacji obwodzie.
+
+## 13.12.2026 — ekipy, rozliczenia i pierwsze korekty z raportu 39 ustaleń
+
+W **Kosztach firmy** można przypisać konkretne osoby do stawek i porównać progi oraz sugerowane stawki brutto z cennikiem. Koszt godzin osób dorywczych trafia bezpośrednio do robót. Rozliczenie używa zapisanego składu z wyceny lub składu wybranego na dany dzień. Pusta lista dni zostawia plan montażu. Zero godzin wymaga oznaczenia, że montażu nie wykonano. Koszt jednorazowy ma miesiąc ujęcia. Przy rozliczaniu miesiąca można pobrać bieżący budżet i zapisać go z rzeczywistymi korektami.
+
+Rozkrój własny ma osobną stawkę i dwie minuty pracy ekipy na formatkę, po minucie na odczyt i cięcie. Cennik cięcia u dostawcy ma osobno cenę sprzedaży i opcjonalny koszt zakupu z VAT. WYCENA pobiera ceny akcesoriów z właściwego SKU, zachowuje jawne 0% narzutu i nie nakłada narzutu ponownie na wyliczoną kwotę. Fabryczne PCV do płyt ma 6,20 zł brutto zakupu, 7,44 zł brutto sprzedaży i 10% zapasu. Silikonowanie wykończeniowe ma normę 15 min/mb. Korekty fabryczne obejmują rozpoznane pierwotne pozycje. Zapisane oferty zachowują swój plan. Piekarnik i mikrofala w jednym module generują odrębne czynności według rzeczywistej konfiguracji.
+
+Pakiet implementacyjny. Wydanie i pozostałe punkty są opisane osobno w planie.
+
+## 11.12.2026 — automatyczny układ kuchni, pomiar, załadunek i 3D
+
+RYSUNEK → **Zaproponuj układ** zaczyna od wyboru ścian i sprzętów. Przygotowuje podgląd układu prostego, L lub U z szafkami o standardowych szerokościach, z istniejącymi ustawieniami stref i z wyposażeniem pomieszczenia. Można wskazać ścianę urządzenia i jego odległość od początku ściany, użyć zmywarki 450 lub 600 mm, ustawić wysokość lodówki i wybrać piekarnik w słupku. Po wyborze wariantu szafki, fronty, położenie, blaty i elementy wykończenia zapisują się jednym mechanizmem RYSUNKU. Cofnięcie obejmuje całą operację. Urządzenia na blacie zachowują status wycięcia do potwierdzenia.
+
+Pomiar podpowiada zapas na podstawie zatwierdzonych odczytów ze wspólnej bazy i pokazuje przykładową szerokość formatki blendy. Symulator przechowuje nazwane profile aut na bieżącym urządzeniu i może układać paczki oznaczone do piętrowania. Uwzględnia wymiary obu nadkoli, drzwi i prosty tor od drzwi do miejsca odłożenia.
+
+Studio kopiuje także potwierdzone płytowe części szuflad wewnętrznych z ich pozycją, a geometrię wymagającą ręcznej korekty otwiera do ułożenia. RYSUNEK 3D sprawdza tor klapy, pozwala otworzyć skrzydła narożnika i uwzględnia kierunek słojów na frontach i blatach. Używa podglądowej faktury i danych dekoru z katalogu. AR nadal korzysta z istniejącego pomiaru podłogi i ręcznych korekt.
+
+## 11.12.2026 — poprawki otwierania 3D, elewacji i AR
+
+W RYSUNKU 3D „Otwieranie” uruchamia domyślnie wyłączony tryb i pokazuje wartość procentową. Przejście do przesuwania lub wizualizacji zamyka fronty. Wysuw obejmuje skrzynkę szuflady z frontem, dnem, bokami i tyłem. Stałe wnętrza korzystają z konfiguracji półek i znanych szuflad wewnętrznych. Zabudowana zmywarka obraca cały front, razem z uchwytem, na wysokości ponad cokołem.
+
+Znak kierunku biegnie od narożników do środka przeciwległej krawędzi. Dokumentacja montażowa PDF korzysta z tej samej geometrii i respektuje ustawienie warstwy „Kierunki otwierania”.
+
+AR wykorzystuje wykryty poziom podłogi i położenie telefonu do ustawienia środka projektu. Perspektywa wynika z rzeczywistej pozycji i wysokości telefonu. Są korekty obrotu o 5°, przesunięcia o 5 cm w czterech kierunkach i zmiany skali co 5 punktów procentowych.
+
+## 11.12.2026 — kompletne szuflady, kopiowanie zestawów i otwieranie 3D
+
+Studio dobiera do komory z frontami formatki, okucia i normy szuflad według istniejącego katalogu. Kopia zestawu A, C lub D przenosi korpusy oraz wspólny front jeden raz. Kopia obsługiwanego narożnika przenosi jego obrys i formatki. Docinka i PCV na krawędziach ręcznie dopasowywanego konturu wymagają zatwierdzenia technologii w Studio.
+
+RYSUNEK ma oddzielną warstwę kierunków otwierania na elewacjach. Kliknięcie frontu w 3D otwiera go lub zamyka, a pole procentowe ustala zakres ruchu. Przy 100% skrzydło obraca się o 90°, a szuflada wysuwa się na pełną głębokość podglądu. Scena ma światło nad środkiem pomieszczenia, delikatny cień i widoczne wnętrza szafek. Propozycje układu prostych korpusów dolnych można przygotować dla kilku ścian.
+
+## 11.12.2026 — szuflady w Studio i 3D, układ przy narożniku, porównanie pomiarów
+
+„Kopiuj z pomieszczenia” w Studio układa formatki zwykłych szafek z szufladami frontowymi. Kopiuje potwierdzony system i robociznę z szafki źródłowej oraz przypisania materiału, słojów, PCV i naddatków. Model skrzynki zawiera wykonane z płyty części. Przy systemie z metalowymi bokami wizualizacja pokazuje formatki dna i tyłu, a komplet okuć trafia do kalkulacji. Gdy układu formatek nie da się potwierdzić, pozostaje kopiowanie do ręcznego ułożenia. Komory Studio nadal pozwalają definiować same fronty szuflad.
+
+W RYSUNEK → 3D → Otwieranie kliknięcie wysuwa lub wsuwa front szuflady albo cargo wraz z uchwytem. Odległość jest poglądowa, ustawiana w milimetrach. Ostrzeżenie o możliwym styku uwzględnia między innymi blaty i boki zamykające. Propozycje układu jednej ściany próbują też położeń przy obrysach korpusów sąsiednich ścian. Pomiar pokazuje różnice pomiędzy skrajnymi odczytami szerokości, poziomów i odchylenia ściany. Różnice służą do samodzielnego doboru zapasu przy pomiarach ze wspólną bazą.
+
+Preflight PR #226 wykrył dodatkowe cyfry przed wersją czterech skryptów w adresach obu stron HTML. Adresy poprawiono względem dokładnych wartości w rejestrze wersji i ponownie wygenerowano manifest offline.
+
+W kolejnej próbie ślad Chromium potwierdził, że opóźnione ustawienie kursora w „Edytuj pomieszczenia” przeniosło wpisywaną nazwę z wybranego wiersza do pierwszego. Formularz zachowuje teraz aktywną kontrolkę przy późnym uruchomieniu początkowego fokusu. Asercje zachowania danych i formularza po odmowie zapisu pozostały w teście.
+
+Segment wstrzymania wyceny do potwierdzenia źródeł zatrzymał się na przygotowaniu drugiego profilu w DEMO (LF_WRITER_FENCE_UNCONFIRMED) przed wykonaniem scenariusza. Test korzysta teraz z istniejącego przygotowania pakietu publicznego w drugim profilu przed logowaniem. Produkcyjne sprawdzanie blokady zapisu i asercje scenariusza pozostały bez zmian.
+
+## 11.12.2026 — lista szafek i otwieranie frontów w RYSUNKU
+
+Lista „Szafki z projektu” na każdej ścianie pokazuje szafki już na niej ustawione oraz szafki bez położenia. Kliknięcie pozycji „Na rysunek” wstawia szafkę na wybranej ścianie. Filtry warstw nadal działają.
+
+Kliknięcie widocznego frontu lub korpusu w 3D otwiera front pod wybranym kątem. Kolejne kliknięcie go zamyka, zachowując ustawiony kąt. Przeciąganie nadal obraca scenę. Wybór frontu i przycisk w trybie „Otwieranie” umożliwiają również obsługę klawiaturą. Potwierdzony kąt zawiasu ogranicza zakres. Bez danych zawiasu kąt jest opisany jako poglądowy. Otwarcie nie zmienia projektu.
+
+## 10.12.2026 — pomiary, warianty RYSUNKU, widoki 3D i załadunek
+
+Właściciel zatwierdził narzędzia po przeglądzie M01–M10. Zapis pomiarów znajduje się w RYSUNEK → Ściany → Pomiar pomieszczenia. Zachowuje surowe odczyty, kolejne zatwierdzenia, źródło, lokalizację i notatki. Pokazuje minimum próbek wnęki, zakres między skrajnymi poziomami podłogi i sufitu oraz kąt obliczony z trzech zgodnych odczytów. Wymiary rysunku zachowują własne wartości. „Zaproponuj układ” porównuje rozstaw wybranych istniejących prostych dolnych korpusów na jednej ścianie. Rysunek zmienia się dopiero po wybraniu wariantu, przez istniejący zapis.
+
+W RYSUNEK → 3D są tryby „Otwieranie” i „Wizualizacja”. Otwieranie odczytuje kąt konkretnego zawiasu dla obsługiwanych zwykłych drzwi, przesuwa fizyczny front z uchwytem i pokazuje potencjalny styk według poglądowego toru. Nieznany kąt wyłącza suwak. Wizualizacja ma poglądową fakturę materiału, dzień i noc, zaznaczenie LED oraz zapis PNG. WebXR osadza meble w skali nominalnej 1:1 na poziomej powierzchni. Na urządzeniach bez obsługi pozostaje podgląd 3D. Rzeczywista kamera wymaga odbioru na kompatybilnym urządzeniu.
+
+Symulator załadunku przy Dostawie w WYCENIE układa na podłodze pojedyncze elementy, korpusy i ręcznie opisane grupy w folii. Ma niezależne lewe i prawe nadkole, otwór drzwiowy z przesunięciem, dozwolony obrót oraz listę kursów i sztuk, które nie przeszły. Symulacja obejmuje prostą drogę od drzwi i raportuje ograniczenia. Profil auta, piętrowanie oraz wpływ na koszt dostawy pozostają osobnymi rozszerzeniami.
+
+Renderer 3D oraz nowe narzędzia przygotowują się w tle po pokazaniu aplikacji. Wcześniejsze wejście współdzieli przygotowanie, a zasoby opublikowanego pakietu nadal korzystają ze zweryfikowanego cache urządzenia. Nowe moduły bez osobnej infrastruktury i bez zmian Firebase LIVE. Dokumentacja mebla dostępna na dole Studio, karta PDF przy każdej formatce.
+
+Preflight PR #224 wykrył niezgodność podłączenia przycisku załadunku z istniejącym testem sekcji WYCENY. Przycisk dołącza teraz ta sama metoda DOM co pozostałe elementy tej sekcji. Podpowiedź sterowania 3D ma jasne tło także w trybie nocnym.
+
+## 10.12.2026 — komory i zespoły w Studio mebli
+
+Wzorzec korpusu może zawierać indywidualne, zagnieżdżone komory. Podziały w trzech osiach tworzą po jednej fizycznej przegrodzie i mogą być równe, proporcjonalne lub ustawione na stały wymiar. Każda komora ma własne półki, luzy i układ frontów. Ustawienia obejmują wieńce między bokami lub nakładane, plecy wewnętrzne, zewnętrzne lub ich brak. Wpis dwóch wysokości pozwala zaprojektować otwartą górą zabudowę pod skosem z ukośnymi frontami. Skosy wymagają zatwierdzonej obróbki przed wyceną.
+
+Kopie z biblioteki mają przesuwalne podzespoły ze stabilnymi ID. Edytor zawiera wyrównanie i odbicie formatek, dwa lub cztery widoki, ukrywanie frontów oraz skróty cofania i ponawiania. Wspólne fakty robocze odczytują fizyczne fronty i półki modelu. Koszt materiałów, PCV, okuć i czasu nadal wynika z istniejących danych i reguł. Ręczne przypisanie technologii pozostaje wymagane, gdy konstrukcja nie ma potwierdzonej normy. Front szufladowy opisuje fizyczną płytę frontu. Automatyczny dobór i ułożenie pełnego systemu szuflady oraz kompletne adaptery narożników i zestawów pozostają osobnym zakresem.
+
+Chrome i Edge na Windows: indywidualne komory regału 2/3/2, 13 fizycznych formatek, cztery widoki ze wspólnym zaznaczeniem, obliczenie kosztu i rozkroju, zapis oraz identyczna biblioteka po ponownym uruchomieniu offline. Regresje sprawdzają szerokość każdej komory 576 mm, zmianę wolnego wymiaru z 746 na 946 mm przy zachowaniu komory 400 mm, wycentrowany podzespół z własnymi ID, rozstaw 1182 mm w biurku, fronty, skosy, fakty, geometrię odbicia i przenoszenie nowych pól przez kontrakt danych wspólnych.
+
+## 10.12.2026 — konwersja szafki do Studio mebli
+
+„Kopiuj z pomieszczenia” ma dwie ścieżki. Automatyczna kopia obsługiwanego prostokątnego korpusu układa boki, wieńce, trawersy, półki, plecy i fronty. Odczytuje deski, kierunek słojów, przypisania PCV i naddatki z istniejących danych produkcyjnych. Przenosi potwierdzone pozycje i ilości okuć oraz normy robocizny szafki. Jeżeli zmieniono konstrukcję, wycena w Studio wymaga świadomego odłączenia norm źródłowych i podania właściwych czynności.
+
+Druga ścieżka kopiuje same formatki. Geometria wariantu, której nie potwierdza adapter, wymaga ręcznego ułożenia i sprawdzenia technologii. Element zestawu ze wspólnymi frontami korzysta wyłącznie z kopiowania formatek. Automatyczna kopia uwzględnia robociznę samej szafki. Wyposażenie, prace AGD i zadania całego pomieszczenia mają osobne kalkulacje. Kopia jest niezależna od oryginału i historii jego ofert.
+
+Regresja materiałów obejmuje szafkę wiszącą z plecami HDF we wpustach, stawki i ilości po przeniesieniu i przesunięciu całego korpusu, odmowę po zmianie części oraz wariant samych formatek. Dane z próby na Windows: standardowa dolna szafka, dziewięć formatek w tym dwa boki i dwa fronty, podstawa korpusu 100 mm nad podłogą, zgodne pozycje i ilości okuć oraz norm, zapis i ponowne otwarcie offline.
+
+## 10.12.2026 — rozszerzenie Studio mebli
+
+Właściciel zatwierdził rozwój Studio z prezentacji M01 i wyłączył eksport CNC. Edytor umożliwia przesuwanie formatek myszą, dotykiem i klawiaturą w trzech rzutach, przyciąganie do krawędzi, cofanie i ponawianie, powiększanie, wybór formatki oraz interaktywny podgląd 3D.
+
+Sześć wzorców generuje formatki korpusów, komór, półek, frontów i skrzynki szuflady. Zmiana gabarytów zachowuje grubość płyt oraz identyfikatory formatek, a wstawienie mebla z biblioteki do zespołu kopiuje go z niezależnymi identyfikatorami. Kopiowanie zwykłej szafki odczytuje jej formatki z dotychczasowego generatora. Położenie, połączenia i okucia takiej kopii wymagają ułożenia w Studio.
+
+Własne kontury, skosy, wcięcia, otwory prostokątne i okrągłe oraz naddatki na krawędziach mają wspólną geometrię. ROZRYS planuje prostokątny półfabrykat z naddatkami, PCV liczy zaznaczoną długość gotowego konturu, a normy i dokładne okucia pochodzą z cenników. Karta formatki i dokumentacja mebla dostępne do zapisu jako PDF. Stare meble pozostają zgodne z tym samym kontraktem.
+
+Odbiór na Windows: Chrome i Edge potwierdziły przeciąganie myszą i dotykiem, cofanie, WebGL, kontur, naddatek, PCV, okucie, treść wydruku i ponowny odczyt wyceny po otwarciu offline. Osobna próba złożenia regału i kopii mebla ujawniła nieaktualną początkową pozycję X. Domyślne X jest odczytywane z aktualnego obrysu przy otwarciu i dodawaniu, wpis ręczny ma pierwszeństwo. Chrome i Edge potwierdziły zespół i przeliczenie jego szerokości z zachowaniem przypisań. Chrome potwierdził kopiowanie wszystkich dziewięciu formatek standardowej szafki, w tym frontów z rozpoznaniem dekoru z cennika i osobnego zakresu wyceny.
+
+Pełna automatyczna konwersja geometrii oraz reguł okuć i obróbki wszystkich typów szafek wymaga osobnych adapterów i dowodów zgodności. Studio nie przyjmuje nowych domyślnych norm warsztatowych.
+
+## 09.12.2026 — Studio mebli M01
+
+Studio mebli na ekranie Start służy do projektowania i zapisywania w bibliotece mebli z formatkami prostokątnymi. Wymaga kategorii i nazwy. W WYWIADZIE opcja „Mebel niestandardowy” otwiera pusty szkic lub niezależną kopię z biblioteki. Model ma jedną listę fizycznych płyt, połączenia, czynności i obsługuje podglądy ortogonalne, projektowy RYSUNEK, rozkrój, PCV na krawędziach i blokadę kierunku słojów. Formatki wchodzą do istniejącej kalkulacji materiałów i rozkroju. Czas i cena wynikają z wybranych pozycji cennika i ilości. Bez nowych norm warsztatowych i bez zmiany zapisanych ofert.
+
+Biblioteka korzysta z istniejącej synchronizacji ustawień konta. Instancja w projekcie używa potwierdzonego zapisu pokoju. Chrome na Windows potwierdził odmowę bez kategorii, obliczenie kosztu i rozkroju, zapis biblioteki, wstawienie niezależnej kopii do projektu oraz ponowny odczyt obu po uruchomieniu offline. Kontrakt synchronizacji sprawdza przeniesienie biblioteki z kierunkiem słojów i PCV. Skosy, CNC, konwersja wszystkich istniejących szafek i parametryczne komory pozostają kolejnymi etapami M01. Bez zmian Firebase LIVE.
+
+Pierwsza próba CI PR #220 ujawniła brak modułu walidacji Studio w izolowanych fixture’ach startu i emulatora oraz próbę przeciągnięcia urządzenia ze współrzędnych bez potwierdzonego trafienia w podglądzie słupka. Fixture’y ładują zależność zgodnie z kontraktem startu. Test słupka potwierdza oba cele na ekranie przed pojedynczym natywnym przeciągnięciem.
+
+## 09.12.2026 — zbiorcza zmiana uchwytów na UZ-819
+
+Walidator zapisu pokoju pobiera listę części do kontroli geometrii. W PR #217 błąd doboru uchwytu przerywał tworzenie tej listy i cofał całą zmianę otwierania. Odtworzono `OPENING_HANDLE_FIT_UNCONFIRMED` na okapie wysuwanym, którego listwa była traktowana jako dodatkowy front, oraz sprawdzono prawidłowe rozpoznanie rzeczywiście wąskiego frontu.
+
+Listwa okapu jest częścią sprzętu. Preferencję otwierania można zapisać z pełnym rozkrojem niezależnie od doboru uchwytu. Przy nierozwiązanym dopasowaniu nowa WYCENA wskazuje pomieszczenie, typ i wymiary szafki oraz przyczynę, bez naliczania zastępczego okucia. Ceny pochodzą z dokładnych SKU, zapisane oferty zachowują dane.
+
+Testy syntetyczne sprawdzają zapis zbiorczy i ponowne otwarcie, zachowanie frontów, dokładny SKU okapu oraz wstrzymanie nowej wyceny do potwierdzenia wariantu. Po korekcie orientacji wąskiego frontu wycena ponownie pobiera cenę dokładnego SKU. Bez zmian projektu Martiki. Pakiet na gałęzi roboczej, publikacja wymaga zgody wydaniowej.
+
+## 08.12.2026 — uchwyty HEXA i UZ-819 na fizycznych frontach
+
+**Ustalone.** Specyfikacja właściciela „Meble-App — uchwyty HEXA / UZ-819”, 08.12.2026, zawiera katalog techniczny, otwarte przedziały długości, reguły montażu, korektę w elewacji i odrębną zgodę na publikację oraz ceny. Dane produktu i rozstawy pochodzą z [kart GTV HEXA](https://gtv.com.pl/en/produkt/UA-HEXA-96-20M/), [HEXA LONG](https://files.gtv.com.pl/resource/assets/attachments/karta_produktowa/UA-HEXA_LONG__PL-EN-RU-UA__KP.pdf) i [UZ-819](https://gtv.com.pl/en/produkt/UZ-819096-20/).
+
+**Wdrożone w gałęzi.** Ten sam resolver dobiera długość, rozstaw, SKU, położenie i orientację dla fizycznego frontu w karcie szafki, wzorcu, elewacji, scenie 3D i WYCENIE. Wysokie fronty używają środka chwytu na 950 mm nad podłogą, a przy ograniczeniu montażu aplikacja pokazuje propozycję lub konflikt. Samodzielna korekta dotyczy jednego frontu, działa po jednej osi i przechodzi przez istniejący zapis RYSUNKU. Wspólne fronty A/C/D liczą się raz na skrzydło. Profile 3D powstały parametrycznie z danych GTV. WYCENA pobiera cenę dokładnego SKU z cennika okuć i pokazuje brak ceny, gdy pozycja nie została wprowadzona.
+
+**Sprawdzenie lokalne.** Test cennika 20/20, normy 9/9, katalog danych fabrycznych 11/11, eksport i kopiowanie 66/66, RYSUNEK 14/14 oraz statyczny Preflight PASS. Chrome na Windows potwierdził podglądy obu serii w 2D i WebGL, modele AGD oraz dwa wspólne skrzydła w zestawach A/C/D. W syntetycznym projekcie natywne przeciąganie działa poziomo i pionowo, kończy się przy granicy właściwego frontu i zachowuje drugie skrzydło. Anuluj, powrót do automatu oraz Zastosuj przeszły. Po głównym Zapisz i ponownym otwarciu Chrome offline korekta wróciła z projektu, a scena 3D pokazała zapisany układ. Analiza cen dotyczyła syntetycznych pozycji cennika i istniejącej ceny HEXA 150 mm.
+
+**Do wydania.** Pełne CI i odbiór opublikowanej wersji czekają na osobną zgodę. Ceny nowych wariantów wymagają zatwierdzenia przed dodaniem do fabrycznego cennika.
+
+## 08.12.2026 — proporcje sprzętów 3D i domyślne wymiary
+
+Uchwyt zamrażarki jest blisko górnej krawędzi dolnych drzwi, a uchwyt chłodziarki przy dolnej krawędzi górnych. Wzorce pokazują podział frontów zabudowanej lodówki, poprawione fronty piekarnika i mikrofali, różne korpusy oraz spód okapów, pokrętła gazu, okrągłe drzwi pralki i suszarki oraz detale ekspresu i podgrzewacza. Zlew nadal jest nakładany na blat. Obrzeże, wewnętrzna ścianka, odpływ i armatura pokazują głębię komory bez podblatowej geometrii.
+
+Nowe cokoły dopasowane do szafek przylegają do linii nóżek cofniętych o 70 mm. Dolna strefa obudowy zmywarki ma cofnięcie 70 mm na wysokości do 120 mm. Front korzysta z wymiarów projektu. Parametry wzorców umożliwiają ustawienie wymiarów i ich blokad. Wymiary sprzętu są odrębne od wymiarów korpusu. Zmywarka startuje z zablokowanymi 550 mm, piekarnik ma maksymalnie 550 mm, a wbudowana lodówka fabrycznie 540 mm głębokości sprzętu. Blokady i wybrane rozmiary są zachowywane w projekcie. Zapisane położenia istniejących cokołów pozostają w danych projektu i można je ponownie dopasować świadomie.
+
+Celowane sprawdzenie pokrywa wysokość uchwytów, odstępy 70 mm, rozdzielenie czół cokołów, głębokość wyposażenia, zapis wzorca i pola kreatora. Chrome na Windows przy szerokości 393 px sprawdził wszystkie 17 podglądów, zestawy A/C/D i 13 regresji RYSUNKU 2D.
+
+Pierwszy Preflight PR #216 wykrył przekroczenie limitu pliku kontrolek powierzchni, niepełny szkic lodówki do zabudowy, założenie o pełnym DOM w podłączonych testach zapisu i nieświeże metadane pochodzenia katalogu do odbudowy. Wydzielono kontrolki zlewu i płyt, uzupełniono kontur lodówki, zawężono kontrolę pól głębokości do obecnych kontrolek formularza i ponownie wygenerowano podpisy źródeł katalogu.
+
+## 08.12.2026 — pełny katalog wzorców 3D
+
+„Wzorzec szafek” pozwala przełączyć każdy dostępny wariant szafki, wszystkie 17 sprzętów i elementów wyposażenia oraz zestawy A/C/D między 2D i 3D. Ten sam opis frontów, uchwytów i wyposażenia jest używany w podglądzie oraz w RYSUNKU. Zlew i płyty w scenie pokoju korzystają z zapisanych wymiarów i położenia. Nieużywany podgląd zwalnia WebGL. Kolory są oparte na dekorze projektu z przybliżonym odwzorowaniem materiałów bez próbki koloru.
+
+Pakiet próbny [PR #214](https://github.com/mebleszek/meble-app/pull/214) przeszedł pełny Preflight i kontrolę bajtów Pages. Zwykły Chrome na Windows zaktualizował się przyciskiem „Aktualizuj”. W ustawieniach potwierdzono obrót, powiększenie, przełączenie widoku oraz stabilny obraz lodówki, piekarnika i zmywarki. Wykonano trzy zrzuty z wydania. Produkcyjny pokój Martiki był zajęty przez telefon, więc zamknięto ekran przejęcia i zwolniono własną kartotekę. Rozszerzone próby geometrii obejmują wszystkie wzorce, dodatkowe wyposażenie, wspólne fronty A/C/D i zachowanie dotychczasowej geometrii.
+
+Celowany Chrome na Windows przy szerokości 393 px potwierdził rysowanie w WebGL, obrót, zoom i powrót do 2D dla wszystkich 17 sprzętów. Podglądy zestawów A/C/D działają w obu trybach. RYSUNEK 2D przeszedł 13/13 po uaktualnieniu testu warstw o istniejącą numerację i użyciu aktualnego przycisku po odrysowaniu panelu.
+
+## 08.12.2026 — podgląd wzorców 3D, pakiet próbny AGD
+
+Lodówki, zmywarki, piekarniki i mikrofala korzystają z tych samych wymiarów i podziałów w podglądzie „Wzorca szafek” oraz w scenie RYSUNKU. W trybiku otwiera się jeden podgląd 2D/3D z obrotem i powiększeniem. Zmywarka ma oddzielną płaszczyznę frontu i obudowy, piekarnik ma szybę, sterowanie i uchwyt, a lodówka wolnostojąca własne wykończenie obudowy. Wymiary i dane projektu pozostają źródłem dla obu widoków.
+
+Celowany test 20 wariantów kreatora i zestawów A/C/D przeszedł wraz z kontrolą rzeczywistej głębokości elementów AGD w modelu. Lokalny statyczny Preflight przeszedł. Rozszerzony test przeglądarkowy weryfikuje przełączanie podglądu wzorca i nienaruszalność danych. Odbiór wydanej wersji na Windows jest bramką do dokończenia pozostałych sprzętów.
+
+## 08.12.2026 — podgląd 3D RYSUNKU
+
+Zakładka 3D wyświetla przestrzenną geometrię obecnego pomieszczenia w WebGL. Pokazuje ściany z otworami, szafki z frontami, blaty z obrysem połączeń, wyposażenie blatów i panele. Ściany od strony kamery ustępują, aby odsłonić wnętrze. Widok ma obrót, przesuwanie, przybliżanie i reset kamery. Działa na danych projektu bez oddzielnego zapisu. Brak WebGL pozostawia rzut i elewacje dostępne.
+
+Na Windows potwierdzono logowanie ze zwykłego Chrome po przeniesieniu okna wyboru zapamiętanego konta Google na wierzch. Przebieg jest opisany w AGENTS.md.
+
+Celowany test pełnej ścieżki Rysunku w Chrome na Windows potwierdził renderowanie trójkątów sceny, zmianę kamery przy obrocie, powiększeniu i przesunięciu, reset do początkowych parametrów oraz identyczny stan zapisanego projektu po powrocie do rzutu. Otwarty formularz 2D zachowuje wpis po powrocie z 3D. Scenariusz używał syntetycznego projektu i działania bez sieci.
+
+Pierwszy [Preflight PR #213](https://github.com/mebleszek/meble-app/actions/runs/47949241198) wykrył wyścig w teście zapisu inwestora. Callback Playwright zwracał obietnicę i kończył oczekiwanie także wtedy, gdy odczyt IndexedDB nie zawierał jeszcze potwierdzenia. Test teraz czeka na wynik zakończonego odczytu kolejki, sprawdza tę samą fazę `verified` dla tej samej rewizji serwera i nadal potwierdza dane w drugim profilu. Zmiana dotyczy testu.
+
+## 08.12.2026 — naliczanie montażu gotowych blatów
+
+Przy tym samym układzie blatów skos 45° zwiększał ilość „Montaż gotowego blatu”, bo wycena sumowała najdłuższe boki formatek. Montaż korzysta teraz z długości prostych odcinków z narożnikiem policzonym raz. Cztery metody połączenia nadal mają własne pozycje robocizny. Długość styku nadal wyznacza liczbę gniazd, a ROZRYS korzysta z gotowego obrysu i naddatków. Zapisane wyceny nie są przeliczane.
+
+Celowany test odtworzył 4,03 m zamiast 4,00 m dla wcinki i sprawdza tę samą ilość oraz wartość montażu dla wszystkich czterech metod. Pokrycie obejmuje również różne głębokości i zachodzące na siebie odcinki, a wcześniejsze asercje kosztów połączeń, długości linii, PCV i formatek nadal obowiązują. W AGENTS.md zapisano zgodę i procedurę zwykłego logowania na Windows.
+
+Pierwszy [Preflight PR #212](https://github.com/mebleszek/meble-app/actions/runs/47943326475) wykazał rozbieżność wersji skryptu pomiędzy wejściem aplikacji, stroną testową i rejestrem przypiętych wersji. Wszystkie trzy miejsca wskazują teraz obie nowe wersje, a kontrole nadal porównują dokładne wartości.
+
+## 07.12.2026 — blaty, połączenia i listy szafek w Rysunku
+
+Rysunek filtruje listy szafek i podpór według ściany oraz warstw. Numeracja pokazuje numery z listy projektu. Po zaznaczeniu podpory panel zachowuje pozycję. Właściwości odcinka pokazują oba odsunięcia od końców ściany oraz przyjmują sumy wymiarów w mm i cm. Dopasowanie głębokości bierze położenie korpusu przed frontem, np. 386 + 30 + 8 = 424 mm. Uchwyty są włączane osobno dla edytowanego blatu.
+
+Styk równych poziomów można skonfigurować także między osobnymi blatami. Długość linii montażowej wyznacza liczbę gniazd. Rozrys dostaje zapasy technologiczne i korektę, a PCV korzysta z osobnych krawędzi gotowego obrysu. W wycenie listwa z silikonowaniem ma 30 minut bez gniazd, styk ma 30 minut i osobno gniazda, a skos i wcinka korzystają z tych samych norm startowych. Zlew oraz płyta gazowa mają po 60 minut osadzenia, elektryczna korzysta z dotychczasowej normy 30 minut. Wcięcie przy oknie wymaga wskazania okna i wymiarów w Rysunku. Dotychczasowy opis szablonu pojawia się przy zaznaczonym blacie i nadal nalicza pracę.
+
+Pierwszy Preflight PR #211 ujawnił dwa przestarzałe oczekiwania liczby pozycji oraz błąd importu nowego PCV bez pola producenta. Testy liczą również dokładnie nową grupę, a PCV zapisuje się z oznaczeniem „Bez marki”. Próba wskaźnikiem w Chrome na Windows potwierdziła ruch prawego uchwytu o 50 mm przy nieruchomym lewym końcu po poprawieniu obsługi ruchu wychodzącego poza uchwyt.
+
+Celowane testy potwierdziły milimetry i dopasowanie 424 mm, cztery metody styku, dwa poziomy bez połączenia, rozkrój mierzony przed docinką, długości PCV i naliczenia robocizny. Cennik dodaje nowe pozycje i aktualizuje normę zlewu wyłącznie dla zgodnej fabrycznej wersji; własne zmiany i zapisane oferty zachowują dotychczasowe wartości.
+
+## 06.12.2026 — kompaktowy nagłówek Rysunku na wszystkich ekranach
+
+Rysunek używa jednego nagłówka przy każdej szerokości. Nazwa pokoju, stan zapisu i „Zapisz” są obok menu ☰. Menu zawiera dotychczasowe zakładki, wyjście z pokoju oraz pasek konta. Przy wyjściu z Rysunku elementy wracają na swoje zwykłe miejsca. Układ płótna i panelu narzędzi nadal dobiera się do szerokości ekranu.
+
+Próba w Chrome na Windows potwierdziła jednorzędowy nagłówek na 1280 px, osiem zakładek w rozwijanym menu, powrót zwykłego paska poza Rysunkiem i widoczny „Zapisz” po zmianie. Rozszerzony test Rysunku sprawdza te przypadki oraz zmianę szerokości na mobilną i z powrotem. Przydział obowiązkowych grup CI pozostaje kompletny.
+
+## 06.12.2026 — odbudowa brakującej bazy lokalnej z Firebase
+
+Na laptopie z PR #208 przeglądarka widziała znacznik instalacji bez odpowiadającej bazy `meble-local-first-v1`. Zapis Chromium wskazuje utworzenie obecnego magazynu witryny o 21:56:37. Przyczyna utraty poprzedniej bazy pozostaje niepotwierdzona.
+
+Start rozróżnia brak bazy od odmowy otwarcia. Odbudowa wymaga świadomej decyzji na ekranie logowania i świeżego potwierdzenia tego samego konta przez serwer. Najpierw klient weryfikuje istniejącą rewizję katalogu w Firebase. Następnie tworzy bazę, źródło, obraz i potwierdzoną replikę katalogu w jednej transakcji IndexedDB. Zapisany znacznik instalacji zachowuje identyfikator urządzenia. Brak lub niedostępność rewizji, utrata dostępu i pojawienie się bazy w trakcie odbudowy blokują zastąpienie. Odbudowa nie przygotowuje nowej publikacji cennika, a resztę danych pobiera zwykła synchronizacja. Niedostępne zmiany zapisane wyłącznie w dawnej bazie nie są odtwarzane.
+
+Celowane kontrole logowania i diagnostyki (11/11), natywnego Chromium/IndexedDB, manifestu oraz przydziału CI przeszły. Po uzupełnieniu zależności od kontraktu eksportu wczesnego startu celowany fragment podpisanego DEMO na gotowym katalogu (1/1) potwierdził odmowę przy niedostępnym Firebase, brak pustej bazy po odmowie oraz późniejszy odbiór pokoju w tym samym profilu. Znacznik instalacji i rewizja chmurowa zachowały dokładne wartości, a kolejka zmian pozostała pusta. Pełny scenariusz i wymagane CI pozostają do wykonania przed publikacją. Odbiór na profilu laptopa jest odrębny.
+
+## 06.12.2026 — koszty, VAT i automatyczny plan realizacji
+
+Koszty firmy przyjmują kwotę brutto z dokumentu, pozostawiając stare kwoty netto i brutto w dotychczasowym znaczeniu. Czynsz 4 000 zł i składki właściciela zachowują 0% VAT. Wspólne odliczenie ma pierwszeństwo, jeśli wiersz nie zawiera wyjątku. Przy braku ustawienia użyto pełnego kosztu brutto z informacją o szacunku. Zatrudnienie, wydatki bezpośrednie i wydatki przypisane do płac nie są dublowane w kosztach wspólnych. Stawki korzystają z rocznego nominału i produktywnych osobogodzin, a przeniesienie sugestii nadal wymaga zapisu cennika.
+
+Widok wewnętrzny i nowe rozliczenie korzystają z tego samego planu. Rezerwy z cen sprzedaży są oznaczone i nie ma w nich odliczenia VAT zakupowego. Pojedynczy koszt rzeczywisty zastępuje plan, a faktura zbiorcza zastępuje jawne pozycje jednej kategorii bez duplikatów. Puste pole pozostawia plan, wpisane zero jest rzeczywistą kwotą. Zakończenie montażu pozwala rozliczyć jego daty i skład ekipy przy szacowanym warsztacie. Wyniki planu i wykonania pokazują VAT sprzedaży oraz rozbicie kosztów. Statystyki przyjętych, zakończonych zleceń rozróżniają szacunki i wyniki potwierdzone. W rozliczeniu miesiąca pełne koszty firmy i płace są naliczane jednokrotnie.
+
+W Chrome na Windows przy 360 px wykonano próbę z syntetycznym kosztem czynszu, rachunkiem brutto 1 200 zł i wyjątkiem 50%, planem 9 797 zł, jedną kwotą rzeczywistą zero, fakturą zbiorczą, rzeczywistym montażem, szacowanym warsztatem i wynikiem 16 725 zł. Zapis i ponowny odczyt zachowały obie kwoty oraz pierwotną ofertę. Sprawdzono statystyki, ustawienie nagłówka na górze okna, ostatnią sekcję, zagnieżdżenie i szybkie przełączanie. Testy domenowe sprawdzają rozróżnienie zakupów i sprzedaży, niedublowanie, przeliczenie kosztu miesiąca oraz odczyt nowej postaci rozliczenia przez synchronizację. Starsze klienty wymagają aktualizacji przed odbiorem nowych pól rozliczenia. Pierwszą próbę CI zatrzymał test zachowania formularza po odmowie zapisu, ponieważ śledzenie otwartych sekcji wymagało właściwości DOM nieobsługiwanej przez fixture. Przejście po rodzicach i bezpośrednia aktualizacja sum zachowują ten sam układ i nie wymagają sztucznych zdarzeń. Test odmowy, zachowania wpisu i poprawnego ponowienia przeszedł.
+
+## 06.12.2026 — rozliczenie w Widoku wewnętrznym WYCENY
+
+Widok pokazuje przychód netto, zakupy, zatrudnienie, udział kosztów firmy i przewidywany wynik wraz z procentem od przychodu netto. Inne koszty bezpośrednie i korekta zaokrąglenia pojawiają się w osobnych wierszach, gdy mają zastosowanie. Rozwijane „Jak to obliczono?” zawiera wzory i założenia istniejącej kalkulacji. Podgląd pozostaje zwinięty przy otwarciu, a prywatne dane są pomijane przy wydruku.
+
+Na syntetycznym przykładzie z kwotami Martiki w Chrome na Windows potwierdzono 2 898,46 zł i 10,7%, stan zwinięty, formuły, układ przy 320, 360, 575 i 1024 px oraz ukrycie w trybie drukowania. Mechanizm wyceny i zapis ofert pozostają bez zmian.
+
+## 06.12.2026 — gotowość aktualizacji w trybie lokalnym
+
+Aktualizator może skorzystać z działającego połączenia z GitHub Pages podczas braku synchronizacji Firestore, gdy zapisy są potwierdzone i jedyny oczekujący typ pracy to trwałe żądanie zwolnienia własnego pokoju zgodne z lokalną repliką i jej epoką. Wniosek o zwolnienie i blokada pozostają zapisane. Niezapisana edycja, niepotwierdzony zapis, odzyskiwanie i sprzeczna epoka nadal blokują aktualizację.
+
+W Chrome na Windows z emulatorami i wyczerpaniem limitu potwierdzono odmowę przy aktywnym pokoju, zgodę na aktualizację po „Wyjdź” i zachowanie tej samej kolejki, repliki oraz żądania zwolnienia po odświeżeniu. Kontrole aktualizatora objęły także wymaganie zgodnego pakietu i bezpieczną aktywację. Pierwsza próba celowanego testu jednoklikowego w Windows zatrzymała się na treści komunikatu po poprawnej odmowie. Zachowano w komunikacie informację o potwierdzeniu zapisu, doprecyzowując warunek odzyskiwania i wznowienia synchronizacji.
+
+## 06.12.2026 — wskaźnik trybu lokalnego
+
+Biały napis „LOKALNY” pokazuje się po lewej stronie czarnego paska konta przez cały czas pracy na kopii lokalnej i znika po odzyskaniu synchronizacji. Usunięto stałą podpowiedź „Zaufany” pod paskiem. Komunikaty o wyniku włączenia zaufania nadal działają jako dostępny status dla czytników ekranu.
+
+W Chrome na Windows sprawdzono 320, 360, 393, 575 i 1024 px. W obu stanach pasek ma 50 px, a napis i przyciski mieszczą się w jednym wierszu. Kontrola istniejącej obsługi ręcznej synchronizacji potwierdziła wskazanie po przejściu offline i zniknięcie po powrocie online.
+
+## 06.12.2026 — zwykła sesja lokalna przy niedostępnej synchronizacji
+
+Zwykłe logowanie Google dopuszcza dostęp lokalny podczas tymczasowego braku odpowiedzi Firestore lub wyczerpania jego limitu. Wymaga tego samego konta, istniejącego potwierdzonego profilu i zweryfikowanej kopii lokalnej. „Zaufany” nadal zmienia zasady podtrzymania sesji. Zwykła sesja zachowuje limit pięciu minut bezczynności. Potwierdzona odmowa chmurowa blokuje także kolejne próby lokalne tego konta, aż serwer ponownie potwierdzi dostęp. Nowy profil potrzebuje pierwszego potwierdzenia online.
+
+Tryb lokalny zachowuje dotychczasowe zasady blokad pokoi. Można zapisać zmiany we własnym, wcześniej potwierdzonym pokoju. Zapis czeka na ponowne potwierdzenie dostępu i tej samej operacji w Firestore. Testy celowane objęły nowe i obce konto, bezczynność, odmowę po poprzednim potwierdzeniu i zwykły powrót z odświeżenia. Lokalny Preflight przeszedł 807/807 kontroli składni oraz kontrole zależności, pamięci i kolejności ładowania.
+
+**Windows, Chrome 158.0.8127.89, syntetyczny profil z emulatorami Auth i Firestore.** Po uruchomieniu profilu online ponowne logowanie Google przy wymuszonym resource-exhausted otworzyło kopię z wyłączonym „Zaufany”. Dwie ściany i położenie szafki zapisano lokalnie. Odświeżenie wróciło do RYSUNKU z tymi samymi danymi i tą samą pozycją w kolejce. Po powrocie synchronizacji ta pozycja uzyskała potwierdzenie automatycznie. „Wyjdź” zwolniło własną blokadę, a wylogowanie zakończyło dostęp. Wynik 1/1 PASS. Pierwszą próbę przerwała błędna asercja testowa, która wymagała aktywnego formularza po zapisie. RYSUNEK i oczekujący zapis były widoczne. Przed publikacją test odmowy wykazał, że trwała blokada działała, ale ekran nie pokazał odmowy. Ścieżka cofnięcia dostępu ponownie przekazuje komunikat do widoku. Regresja sprawdza ekran, zachowanie blokady i późniejszą odmowę przy wyczerpaniu limitu.
+
+## 05.12.2026 — lokalny start zaufanego profilu przy wyczerpanym limicie Firestore
+
+Zaufany profil otwiera istniejący obraz IndexedDB po potwierdzeniu właściciela, profilu i lokalnego pakietu aplikacji. Sprawdzanie dostępu do chmury zaczyna się po uruchomieniu interfejsu. W czasie wyczerpania limitu pasek aplikacji pokazuje tryb lokalny, a przerwy między kolejnymi próbami połączenia rosną do pięciu minut. Ponowna autoryzacja w chmurze poprzedza odbiór i potwierdzanie zapisów z trwałej kolejki. Nadal obowiązuje istniejące grupowanie zapisów projektów.
+
+Pokój z potwierdzoną własną blokadą można edytować. Przy braku blokady aplikacja pokazuje zapisany rzut i listę szafek w podglądzie, bez uruchamiania edycji. RYSUNEK zostaje odtworzony po przeładowaniu także wtedy, gdy komputer ma internet, a aplikacja pracuje lokalnie. Podczas pierwszego udanego startu profil bez zaufania podpowiada jednorazowe przygotowanie urządzenia. Wylogowanie oraz potwierdzona odmowa dostępu lub inny właściciel cofają dostęp lokalny. Nowy profil potrzebuje pierwszego potwierdzenia online.
+
+**Odbiór Chrome na Windows, Auth i Firestore DEMO.** Przy działającym internecie wymuszono odpowiedź `resource-exhausted` na próbie potwierdzenia uprawnień. Zaufany profil otworzył Kuchnię przed próbą chmurową, bez okna Google. Zapis dwóch ścian i położenia szafki przeżył odświeżenie. Po przywróceniu dostępu i upływie zwykłego czasu grupowania serwer potwierdził tę samą operację bez ręcznej synchronizacji. „Wyjdź” zwolniło własną blokadę, a wylogowanie zablokowało ponowny start lokalny. Test w Chrome i Edge potwierdził podgląd offline pokoju bez blokady, identyczną lokalną treść i kolejkę przed i po podglądzie oraz późniejsze wejście do edycji online. Testy celowane objęły także obce konto, odmowę dostępu, odtworzenie widoku i izolację wycen. Wynik przeglądarkowy 2/2 PASS w DEMO.
+
+**Pierwszy Preflight PR #204.** [CI #1461](https://github.com/mebleszek/meble-app/actions/runs/47580469166) wykazało nieaktualną asercję kształtu kodu zaufanego startu oraz `LF_PROJECT_READ_CONFLICT` w przygotowaniu testu podmiany wariantu oferty. Asercja nadal sprawdza przyjęcie prawidłowej lokalnej zdolności dostępu i uruchomienie właściwej ścieżki. Wspólne przygotowanie testów zachowuje równoległe zapisy pokojów i sprawdza oba ACK po wykonaniu pełnych synchronizacji kolejno. Lokalnie przeszły `trusted-session-smoke.js`, cały scenariusz podmiany wariantu z odzyskaniem niepewnego ACK w Chrome i Edge na Windows oraz kontrola rozłącznego przydziału CI. Pliki pakietu aplikacji zachowują wcześniejszy manifest.
+
+## 05.12.2026 — powrót do zapisanego RYSUNKU po odświeżeniu offline
+
+Po zapisie i odświeżeniu karty z otwartym RYSUNKIEM odtworzenie widoku rozpoczynało etap edycji przed weryfikacją lokalnego obrazu. Ochrona aktywnej edycji zatrzymywała start z `LF_ACTIVE_RAM_PROTECTED`. Aplikacja odtwarza teraz zapisany widok po uruchomieniu lokalnego obrazu, gdy zgadzają się pokój, inwestor i potwierdzona własna blokada. Używa zwykłego wejścia do pokoju. Zapis oczekujący pozostaje w kolejce do potwierdzenia po powrocie sieci.
+
+**Odbiór Chrome na Windows, Auth i Firestore DEMO.** W układzie „TEST PR202 - Rysunek offline” zapisano offline dwie ściany i położenie szafki 600 × 820 × 500 mm. Fizyczne przeładowanie z otwartym pokojem wróciło prosto do RYSUNKU, bez okna logowania i bez utraty geometrii. Po przywróceniu sieci ta sama operacja otrzymała potwierdzenie, a „Wyjdź” zwolniło własną blokadę. Test startu sprawdza dodatkowo jednorazowe odtworzenie i odmowę przy innym inwestorze, pokoju lub zapisanym szkicu.
+
+**Naprawa przygotowania testu PR #203.** [Preflight #1459](https://github.com/mebleszek/meble-app/actions/runs/47570800217) zatrzymał się z `LF_PROJECT_READ_CONFLICT` w przygotowaniu scenariusza konfliktu akceptacji wyceny. Dwa pełne cykle synchronizacji czytały nawzajem swoje pokoje podczas publikacji rewizji. Zapisy pokojów z UI nadal wykonują się równolegle. Przygotowanie kończy teraz pełne synchronizacje kolejno, z potwierdzeniem obu publikacji. Kontrolowany konflikt po zmianie epoki, odmowa publikacji i zachowanie danych odzyskiwania nadal są sprawdzane. Po zmianie cały celowany scenariusz przeszedł w Chrome i Edge na Windows z Firestore DEMO (1/1). Kontrola przydziału CI, dokumentacji i manifestu 569 plików również przeszły.
+
+## 05.12.2026 — uruchamianie, odczyty Firestore i lokalna praca podczas limitu
+
+Pakiet roboczy łączy warstwy RYSUNKU z szybszym uruchamianiem i ograniczeniem odczytów. Przy odbiorze katalogu klient wykorzystuje lokalne rekordy z potwierdzonej rewizji, gdy zgadza się ich hash. Rewizja, właściciel, katalog i wynikowy komplet rekordów nadal przechodzą walidację, a publikacja wymaga pełnej kontroli z serwera. Odbiór kartotek współdzieli trwające zapytanie i rozpatruje kolejne zmiany według identyfikatorów kartotek. Niepewność, pierwsze uruchomienie i odzyskanie połączenia wymagają pełnego odczytu rejestru.
+
+Kontrolowany start sprawdza plik wejściowy. Instalacja, aktualizacja i nadawanie zaufania sprawdzają komplet plików. Service Worker nadal weryfikuje bajty każdego serwowanego zasobu. MAGAZYN i elementy obliczeniowe ROZRYSU oraz układ jego wydruku rozgrzewają się po uruchomieniu, trzema plikami na porcję. Pierwsze wejście przyspiesza to samo ładowanie. Wstecz przechodzi w obrębie aplikacji i zachowuje decyzję zapisu z „Wyjdź”. Odświeżenie działającej karty może przywrócić sesję po ponownej weryfikacji tego samego konta i profilu, w granicach pierwotnych pięciu minut bezczynności.
+
+Gotową aktualizację można uruchomić przyciskiem na ekranie Start. Niezatwierdzony formularz RYSUNKU wstrzymuje Wstecz i uruchamia ochronę przeglądarki przed przeładowaniem. Po fizycznym przeładowaniu odtwarzane są zatwierdzone szkice edycji z pamięci trwałej.
+
+Przy wyczerpaniu limitu zaufana instalacja korzysta z istniejącej kopii z potwierdzonym katalogiem. Zapis własnego pokoju korzysta ze zweryfikowanej tożsamości lokalnej blokady, pozostaje w kolejce i czeka na potwierdzenie serwera. Wstępna wycena offline ma osobny lokalny zapis. Brak własnej blokady wciąż blokuje edycję wspólnego pokoju.
+
+Osobny edytowalny szkic pokoju bez blokady pozostaje otwarty. Bieżące przechowywanie szkicu edycji korzysta z tego samego lokalnego obrazu co projekt. Taka sesja nie daje izolacji koniecznej do bezpiecznego stosowania kopii po powrocie synchronizacji.
+
+**Pomiary lokalne.** W emulatorze Firestore odczyt tej samej nowej rewizji po zmianie jednej pozycji wymagał 84 żądań odczytu dokumentu przy pełnym pobraniu oraz trzech przy ponownym użyciu zweryfikowanych rekordów. Próba syntetyczna Windows z testowym Auth mierzyła czas od kliknięcia logowania do gotowego Startu. Chrome pierwszy start 2,69 → 1,82 s, po odświeżeniu 1,91 → 1,77 s. Edge pierwszy start 2,40 → 2,08 s, po odświeżeniu 1,93 → 2,04 s. To pojedyncze próby. W tej samej wersji sprawdzenie pliku wejściowego trwało 4 ms w obu przeglądarkach, pełny odczyt pakietu 1,12 s w Chrome i 1,28 s w Edge. MAGAZYN dołączył sam po około 0,09–0,26 s od gotowego Startu. Dane nie obejmują rzeczywistego zużycia dziennej kwoty produkcyjnej.
+
+**Odbiór lokalny Windows.** Chrome 158.0.8127.89 i Edge 158.0.4370.61 w osobnych profilach z emulatorami Auth i Firestore. PASS dla niezależnych blokad, zapisu offline z restartem i potwierdzeniem po powrocie sieci, wstępnej wyceny offline oraz otwartej historii ofert z zachowaniem wcześniejszych kwot i zaznaczenia. Przypadek oferty potwierdził też powrót z odświeżenia bez okna Google oraz Wstecz w tej samej stronie. Po dodaniu ochrony formularza testy RYSUNKU przeszły 13/13 w Chrome. Test aktualizatora potwierdził, że przycisk działa po powrocie na Start. Pełny CI, wydanie i odbiór projektu Martiki pozostają otwarte.
+
+**Naprawa kontroli PR #202.** Pierwszy Preflight (#1456, HEAD `4c1311ad5df45c36072ca3a3d0e32917f1362698`) zatrzymał wydanie na czterech testach. Dwie izolowane atrapy runtime uzupełniono o rzeczywisty moduł historii i brakującą metodę zdarzeń. Test pustej instalacji rozróżnia odświeżenie działającej karty od wejścia przez nową nawigację, która wymaga zalogowania. Zachowano kontrole trwałości i izolacji inwestorów. Przydział CI wymaga wszystkich 73 przypadków P0-B, w tym wznowienia pracy offline wyłącznie na wcześniej potwierdzonym pokoju. Celowana powtórka przeszła w Chrome na Windows z jednorazową obsługą procesu przeglądarki zamiast linuksowego nadzoru. Przeszły też diagnostyka (10/10), odzyskiwanie (7/7), kontrola przydziału i granice pokoju (4/4). Zmiany dotyczą testów i dokumentacji. Wynik pełnego CI dla poprawionego pakietu wymaga oddzielnej weryfikacji.
+
+Preflight #1457 (HEAD `e2217313068742e06d6996beac67082396740d98`) potwierdził testy diagnostyki, odzyskiwania i przydziału. Test pustej instalacji wykonał odświeżenie i świeże wejście, jednak późniejszy dokument znalazł się pod kontrolą publicznego Service Workera, spoza podstawionego pakietu. Fixture zachowuje adres wymagany przez diagnostykę sesji i jawnie wyłącza rejestrację oraz użycie Service Workera w tym syntetycznym profilu. Osobne kontrole aktualizacji i offline nadal używają rzeczywistego workera.
+
+## 05.12.2026 — warstwy widoku RYSUNKU
+
+Menu Widok pozwala niezależnie ukryć moduły, panele oraz cokoły, blendy i boki. Blendy dowolne, boczne i podsufitowe, cokoły, boki obce i zakańczające dzielą warstwę. Na elewacji część wspólnego frontu zestawu znika razem z modułem, do którego należy. Filtry działają także po przejściu między rzutem a elewacją i dotyczą obrazu w edytorze.
+
+W Chrome na syntetycznym projekcie test przed zmianą wykazał brak osobnej warstwy wykończeń i niewidoczny bez przewijania przełącznik modułów przy obszarze 360 × 640 px. Po zmianie wszystkie przełączniki zmieściły się w menu, a zestaw RYSUNEK przeszedł 13/13, w tym sprawdzenie zestawu ze wspólnym frontem i niezmienności danych projektu.
+
+## 05.12.2026 — preferencje stref i dekory wykończeń
+
+Zapis materiałów w WYWIADZIE oraz zbiorcze zastosowanie do istniejących elementów przechodzą przez transakcję roboczą LOCAL-FIRST. Poprzedni formularz uruchamiał zapis sesji poza transakcją, co dawało `SESSION_STORAGE_WRITE_FAILED`. Regresja wykazała brak transakcji na poprzedniej wersji i potwierdziła zapis po poprawce. Podgląd zmian pozostaje otwarty przy odmowie.
+
+Zbiorczy podgląd obejmuje dekor frontu strefy dla elementów wykończenia. Cokół należy do dołu, blenda podsufitowa do góry. Blendy i boki zakańczające od podłogi do sufitu pobierają dekor dolny. Krótsze elementy korzystają ze strefy przypisanej szafki lub wysokości odcinka. Brak zgodnej płyty tej samej grubości i sprzeczne strefy w elemencie z jednym materiałem zostawiają dotychczasowe przypisanie z informacją w podglądzie. Wymiary, położenie i naddatki pozostają zapisane. Testy obejmują zmianę według stref, odmowę zapisu i ponowne zatwierdzenie na danych syntetycznych.
+
+## 05.12.2026 — usuwanie pojedynczej oferty
+
+Po usunięciu wskazanej oferty historia lokalna zachowuje treść i kolejność wszystkich pozostałych rekordów. Wcześniej usuwanie korzystało z listy posortowanej na potrzeby ekranu i przenosiło tę kolejność do zapisu, co mogło wywołać `LF_QUOTE_OWNER_CHANGED`. Test sztucznych danych odtworzył zmianę kolejności, a po poprawce potwierdził zachowanie obu obcych ofert i drugiego wariantu własnej oferty. Nadal obowiązują walidacja właściciela, kontrola stanu edycji i zatwierdzenie transakcji.
+
+## 05.12.2026 — silikon do blatów
+
+Cennik zawiera już czynność „Silikonowanie wykończeniowe”, 30 minut ekipy montażowej za metr. Dla wpisanego metrażu spoiny zakup silikonów jest zaokrąglany do pełnych kartuszy łącznie dla wybranych pomieszczeń. W kalkulacji przyjęto 25 mb z kartusza dla narożnej spoiny 5 × 5 mm zgodnie z [tabelą zużycia Mapei](https://cdnmedia.mapei.com/docs/librariesprovider24/products-documents/1_00401_mapesil-ac_pl-pl_6c120088f00c4a719a928d86b53f594c.pdf). Fabryczny dostawca to Castorama. Wybrany [Mapesil AC 114 antracyt, 310 ml](https://www.castorama.pl/silikon-mapei-mapesil-ac-114-antracyt-310-ml/8022452010200_CAPL.prd) ma cenę startową zakupu 54,98 zł brutto za sztukę. Kilka kolorów miało tę samą najwyższą cenę kartusza u tego sprzedawcy.
+
+## 05.12.2026 — postęp aktualizacji i ceny zakupu
+
+Pasek na głównej stronie pokazuje procent i liczbę plików bieżącego etapu. Przygotowanie liczy pliki zapisane w pamięci wersji lub sprawdzone przy ponownym użyciu. Weryfikacja liczy pliki po sprawdzeniu długości i SHA-256. Po przeładowaniu ten sam licznik pokazuje kontrolę uruchomionego pakietu. Oczekiwanie na zgodę aplikacji i przełączenie wersji mają opis tekstowy. Lokalny test Chrome na Windows potwierdził pośrednie wartości procentowe, pojedyncze przeładowanie i zachowanie danych testowych.
+
+Fabryczne ceny zakupu brutto to 6,20 zł/mb dla obu obrzeży PCV, 9,65 zł/m² dla białej HDF 3 mm Swiss Krono, 8,74 zł/mb dla profilu LINE z MAGO i 19,80 zł/mb dla taśmy COB Design Light 12 V. Zakup taśmy i profilu przechodzi do nowej wyceny z VAT zakupowym i osobną ceną sprzedaży. Porównanie z katalogiem poprzedniego wydania potwierdziło aktualizację pięciu niezmienionych pozycji fabrycznych. Testy obejmują też koszt własny równy zero i prywatne ustawienia. Źródła cen referencyjnych — [HDF 2800 × 2070 mm](https://wszystkodomebli.pl/pl/p/Plyta-HDF-lakierowana-biala-3mm-28002070-Swiss-Krono/2940), [profil 2 m](https://magolodz.pl/profile-led-oslonki-led/5023-profil-do-tasm-led-line-2m-z-kloszem-mlecznym-5900652144976.html), [taśma COB 5 m](https://designlight.pl/tasmy-led-cob-12v-dc/tasma-cob-480-ledm-ip20-128wm).
+
+## 05.12.2026 — składki właściciela w budżecie
+
+Według właściciela warsztat przeznacza na tę pozycję około 500 zł miesięcznie. Osobny edytowalny wiersz uwzględnia tę kwotę w kosztach wspólnych. Rzeczywista składka zależy od podstawy ubezpieczenia, formy opodatkowania i warunków ewentualnego zwolnienia ([ZUS](https://www.zus.pl/pl/firmy/rozliczenia-z-zus/skladki-na-ubezpieczenia)). Wcześniejszy standardowy profil bez pozycji właściciela otrzymuje propozycję do edycji. Własny wpis, zatwierdzone koszty, usunięcie propozycji i kwota zero zachowują pierwszeństwo. Test potwierdza jedno naliczenie oraz 7600 zł miesięcznie w ustawieniach fabrycznych. Podczas pierwszego CI wykryto rozbieżne wersje skryptów w dev_tests.html. Oba wejścia aplikacji używają teraz tych samych wersji.
+
+## 05.12.2026 — stawki na rękę i budżet wyceny
+
+W trybiku monter i pomocnik mają edytowalne założenia 33 i 29 zł za płatną godzinę. Budżet 2026 wykorzystuje jeden pełny koszt etatu, minimum 4806 zł brutto, składki pracodawcy i roczny nominał 2008 h. Standardowy wariant zakłada PIT-2, KUP 250 zł, pierwszy próg, brak PPK i ulg. Założenia czasu do edycji to 208 godzin nieobecności i 80% produktywności. Miesięczny budżet zatrudnienia wynosi odpowiednio 9176,19 i 7993,24 zł. Indywidualne rozliczenie można wprowadzić z listy płac. Podstawa: [rozporządzenie](https://eli.gov.pl/eli/DU/2025/1242/ogl/pol), [ZUS](https://www.zus.pl/firmy/rozliczenia-z-zus/skladki-na-ubezpieczenia/spoleczne), [PIT](https://podatki.gov.pl/podatki-osobiste/pit/informacje-podstawowe/co-jest-opodatkowane/dochody-z-pracy).
+
+Wewnętrzny podgląd pokazuje szacunek również dla starszej oferty z harmonogramem. Wyjaśnia użycie bieżących parametrów, założony VAT i rezerwy na konkretne zakupy. Pełne rozliczenie nadal wymaga potwierdzonych kosztów firmy i rzeczywistych wydatków. Nowa oferta przechowuje założenia budżetu przy zapisie. Własne kwoty i skład zespołu zachowują pierwszeństwo. Testy domenowe sprawdzają oba etaty, etat minimalny, koszty tylko raz, VAT, rezerwy, zachowanie starej oferty i zamrożenie podstawy. Test formularza w osobnych profilach Chrome i Edge na Windows potwierdził edycję i ponowny odczyt obu pracowników. Test pełnego przepływu LOCAL-FIRST wymaga linuksowego środowiska CI.
+
+## 04.12.2026 — koszty startowe i przywracanie listy
+
+PR #196 umożliwił zapis kwot na koncie. Fabryczna lista nadal zawierała puste pola. Poprawka definiuje w kodzie sześć edytowalnych pozycji miesięcznych. Pierwszy odczyt bez danych i przywrócenie listy korzystają z tych samych definicji. Wczytanie zapisanego profilu zachowuje własne kwoty i celowo puste pola. Czynsz ma VAT 0, pięć pozostałych pozycji rozlicza kwotę do zapłaty. Test regresji wykazał przed zmianą zero wypełnionych pozycji zamiast sześciu. Po poprawce testy potwierdziły 7 100 zł przy pierwszym odczycie i przywróceniu, a także zachowanie późniejszych zmian. Kontrole katalogów 9/9, planu odbudowy 6/6 i kontraktów globalnych 14/14 przeszły. Testy na danych izolowanych, bez resetu konta produkcyjnego.
+
+## 04.12.2026 — osobne kwoty do zapłaty w Kosztach firmy
+
+Każda pozycja w ustawieniach firmy może korzystać z kwoty do zapłaty za wskazany okres. Ten wariant planowania uwzględnia pełny wydatek bez zakładania stawki lub odliczenia VAT. Podsumowanie wskazuje, że netto wymaga ustalenia. Wcześniejsze pozycje netto nadal korzystają z własnej stawki i odliczenia. Dane warsztatu należą do profilu firmy. Kontrola celowana obejmuje sześć osobnych kwot, ponowny odczyt, zmianę jednej pozycji i sumę kosztów wspólnych. Wersja robocza, bez potwierdzonego zapisu kwot na koncie właściciela.
+
+## 04.12.2026 — rozbudowa Kosztów firmy i rozliczenia realizacji
+
+Po uzgodnieniu perspektywy właściciela i stawek brutto właściciel dał zgodę „do dzieła”. Pakiet na gałęzi `feat/finanse-stolarni` od `0f8911ba53e82c1dd9c448cf23fe9887872b2a94`. Etap implementacji i testów celowanych.
+
+- Trybik → Koszty firmy zachowuje dotychczasowe wiersze. Obsługuje koszty okresowe i własne kategorie, rozdział wydatków wspólnych, bezpośrednich i ujętych w płacach, składki właściciela oraz zespół. Pełny koszt pracownika pochodzi z listy płac lub sumy wynagrodzenia brutto i obciążeń. Osobogodziny produktywne wynikają z rocznego nominału, nieobecności i produktywności.
+- Próg i cel brutto uwzględniają wielkość ekipy, VAT sprzedaży i marżę od sprzedaży netto. Wstawienie sugestii do roboczego formularza cennika wymaga późniejszego zapisu. Cennik i ceny historyczne mają dotychczasowe źródła.
+- Wewnętrzny wynik w WYCENIE jest domyślnie zwinięty i wyłączony z wydruku. Nowe oferty z założeniami firmy zapamiętują podstawę kalkulacji. Historyczne braki wymagają ręcznego uzupełnienia w rozliczeniu. Oferta pozostaje źródłem tylko do odczytu. Do zestawień wchodzą potwierdzone zakończone realizacje z zatwierdzonym planem oraz zaakceptowaną ofertą. Koszty wspólne przypisywane są według godzin. W osobnym rozliczeniu miesiąca zakończenia uwzględnia się cały koszt płac i firmy, również podczas przestoju. Właściciel może dopisać podatek dochodowy po rozliczeniu.
+- Przykład kontrolny: oferta 24 600 zł brutto, zakup 6150 zł brutto, VAT 23% w pełni odliczalny, 20 godzin warsztatu i 3 dni montażu po 8 godzin dla dwóch osób. Przy łącznym koszcie 60 zł/osoboh wynik planu wynosi 10 920 zł. Sześć faktycznych dni montażu daje 8040 zł przed podatkiem. Historyczny plan dalej wskazuje 10 920 zł.
+- Weryfikacja komponentów na Windows w Chrome i Edge obejmuje zatwierdzenie planu, zapis kosztów, prywatny podgląd, ponowne wejście i tryb druku na danych syntetycznych. Test emulatora Firestore sprawdza przeniesienie rozliczeń z domeną kosztów przez niezależne sesje. Kalendarium przyjmuje zwykły pięciodniowy tydzień, pełny etat 8 h oraz reguły świąt według art. 130 KP obowiązujące od 2025 r. Kwoty podatkowe i obciążenia pracodawcy wprowadza właściciel.
 
 ## Przełączanie wersji i postęp w Chrome — 03.12.2026
 

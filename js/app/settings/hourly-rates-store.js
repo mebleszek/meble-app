@@ -61,7 +61,7 @@
     try{ if(l.ensureDefaultDefinitions) rows = l.ensureDefaultDefinitions(rows); }catch(_){ }
     try{ if(l.dedupeHourlyRateDefinitions) rows = l.dedupeHourlyRateDefinitions(rows); }catch(_){ }
     const rates = rows.filter(isHourly).map((row)=> normalizeRate(row, row)).filter((row)=> row.rateCode);
-    const order = ['workshop','assembly','specialist','helper'];
+    const order = ['workshop','assembly','specialist','specialist_cutting','helper'];
     return rates.sort((a,b)=>{
       const ai = order.indexOf(a.rateCode); const bi = order.indexOf(b.rateCode);
       if(ai !== bi){ if(ai >= 0 && bi >= 0) return ai - bi; if(ai >= 0) return -1; if(bi >= 0) return 1; }
@@ -75,9 +75,10 @@
   }
 
   function validateRows(rows){
+    if(!Array.isArray(rows))return {ok:false,message:'Brak listy stawek.'};
     const l = labor();
     const seen = new Set();
-    for(const row of (Array.isArray(rows) ? rows : [])){
+    for(const row of rows){
       const rawCode = text(row && (row.rateKey || row.rateCode || row.code || row.key || row.rateType));
       const code = l.normalizeRateCode ? l.normalizeRateCode(rawCode) : rawCode;
       if(!rawCode) return { ok:false, message:'Kod techniczny stawki godzinowej jest wymagany.' };
@@ -94,12 +95,25 @@
     const row=rawQuoteRates().find(row=>row.id==='labor_daily_break')||labor().DEFAULT_LABOR_DEFINITIONS?.find(row=>row.id==='labor_daily_break')||FC.laborCatalogDefinitions.DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='labor_daily_break');
     return {...clone(row),...labor().ruleParameters(row)};
   }
-  function write(rows,breakRule){
+  function rateDependencies(rows,catalog=rawQuoteRates()){
+    const active=new Set(rows.filter(row=>row.active!==false).map(codeOf));
+    const affected=new Set(catalog.filter(row=>isHourly(row)&&row.active!==false&&!active.has(codeOf(row))).map(codeOf));
+    return catalog.filter(row=>row.active!==false&&!isHourly(row)&&affected.has(codeOf(row)));
+  }
+  function write(rows,breakRule,replacements={}){
     const validation = validateRows(rows);
     if(!validation.ok) return validation;
     const current = rawQuoteRates();
     const oldByCode = new Map(current.filter(isHourly).map((row)=> [codeOf(row), row]));
-    const nonHourly = current.filter((row)=> !isHourly(row));
+    const dependencies=rateDependencies(rows,current);
+    const active=new Set(rows.filter(row=>row.active!==false).map(codeOf));
+    const unresolved=dependencies.filter(row=>!Object.hasOwn(replacements,row.id)||!active.has(replacements[row.id]));
+    if(unresolved.length)return {ok:false,message:'Wybierz aktywną stawkę dla czynności: '+unresolved.map(row=>row.name).join(', ')};
+    const affected=new Set(dependencies.map(row=>row.id));
+    const nonHourly = current.filter(row=>!isHourly(row)).map(row=>affected.has(row.id)?{
+      ...row,rateType:replacements[row.id],workStage:row.workStage||(['assembly','helper'].includes(row.rateType)?row.rateType:'workshop'),
+      starterPrice:false,priceUserEditedAt:nowIso(),
+    }:row);
     if(breakRule){
       for(const value of [breakRule.timeBlockHours,breakRule.breakAfterHours,breakRule.workdayHours])if(!Number.isFinite(Number(value))||Number(value)<0)return {ok:false,message:'Czas przerwy, próg i długość dnia muszą być nieujemnymi liczbami.'};
       if(!(Number(breakRule.workdayHours)>0))return {ok:false,message:'Dzień pracy musi trwać więcej niż zero godzin.'};
@@ -110,7 +124,9 @@
       const next={...old,...patch,...(changed?{starterPrice:false,priceUserEditedAt:nowIso()}:{} )};
       if(index>=0)nonHourly[index]=next;else nonHourly.push(next);
     }
-    const normalizedRates = (Array.isArray(rows) ? rows : []).map((row)=>{
+    const savedCodes=new Set(rows.map(codeOf));
+    const retained=[...rows,...[...oldByCode.entries()].filter(([code])=>!savedCodes.has(code)).map(([,row])=>({...row,active:false}))];
+    const normalizedRates = retained.map((row)=>{
       const code = codeOf(row) || (labor().normalizeRateCode ? labor().normalizeRateCode(row && row.rateCode) : text(row && row.rateCode));
       const normalized = normalizeRate(Object.assign({}, row, { rateKey:code, rateCode:code, rateType:code }), oldByCode.get(code));
       delete normalized._new;
@@ -132,5 +148,5 @@
     return `${active} aktywne ${active === 1 ? 'stawka' : 'stawki'} godzinowe${inactive ? ' • wyłączone: ' + inactive : ''}. Czynności czasowe wybierają jedną z tych stawek po kodzie technicznym.`;
   }
 
-  FC.hourlyRatesSettings = { read, readBreak, write, createBlankRate, validateRows, buildSummary, normalizeRate, isHourlyRateDefinition:isHourly };
+  FC.hourlyRatesSettings = { read, readBreak, rateDependencies, write, createBlankRate, validateRows, buildSummary, normalizeRate, isHourlyRateDefinition:isHourly };
 })();

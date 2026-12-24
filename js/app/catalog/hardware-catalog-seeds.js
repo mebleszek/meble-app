@@ -25,6 +25,10 @@
     const src = row || {};
     return [key(src.manufacturer), key(src.symbol), key(src.name)].join('|');
   }
+  function handleKey(row){
+    const symbol=key(row?.symbol);
+    return key(row?.manufacturer)==='gtv'&&/^(ua-hexa-|uz-819\d)/.test(symbol)?symbol:'';
+  }
   function isLegacyPlaceholder(row){
     const src = row || {};
     return text(src.id) === LEGACY_PLACEHOLDER.id
@@ -53,18 +57,21 @@
       .filter((row)=> !isLegacyPlaceholder(row))
       .map((row)=>{
         const seedRow = findSeedFor(row);
-        if(seedRow && !hasCommercialValues(row)) return clone(seedRow);
+        if(seedRow && !handleKey(row) && !hasCommercialValues(row)) return clone(seedRow);
         return Object.assign({}, row);
       });
     const ids = new Set(rows.map((row)=> text(row && row.id)).filter(Boolean));
     const signatures = new Set(rows.map(signature));
+    const handles = new Set(rows.map(handleKey).filter(Boolean));
     ACCESSORY_SEEDS.forEach((row)=>{
       const id = text(row && row.id);
       const sig = signature(row);
-      if(!id || ids.has(id) || signatures.has(sig)) return;
+      const handle=handleKey(row);
+      if(!id || ids.has(id) || signatures.has(sig)||handle&&handles.has(handle)) return;
       rows.push(clone(row));
       ids.add(id);
       signatures.add(sig);
+      if(handle)handles.add(handle);
     });
     return rows;
   }

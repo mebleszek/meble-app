@@ -86,6 +86,28 @@
     FC.infoBox?.open({title:'Zapis niepotwierdzony',message:'Zachowano wartości formularza. Spróbuj ponownie.',okOnly:true});
   }
 
+  function openDiscounts(h,draft,save){
+    const form=h('form',{class:'quote-offer-editor'}),commercial=draft.commercial||{};
+    const input=(title,value,max)=>{
+      const field=h('input',{class:'investor-form-input',type:'number',min:0,max,step:'0.01',value:value||''});
+      const label=h('label',{class:'quote-offer-field',text:title});label.append(field);form.append(label);return field;
+    };
+    const percent=input('Rabat (%)',commercial.discountPercent,100),amount=input('Rabat kwotowy (zł)',commercial.discountAmount,1e8);
+    percent.oninput=()=>{if(Number(percent.value)>0)amount.value='';};
+    amount.oninput=()=>{if(Number(amount.value)>0)percent.value='';};
+    const status=h('p',{role:'status'}),actions=h('div',{class:'project-panel__actions'});
+    const cancel=h('button',{type:'button',class:'btn',text:'Anuluj'}),confirm=h('button',{type:'submit',class:'btn btn-success',text:'Zapisz'});
+    cancel.onclick=()=>FC.panelBox.close();actions.append(cancel,confirm);form.append(status,actions);
+    form.onsubmit=async event=>{
+      event.preventDefault();if(confirm.disabled||!form.reportValidity())return;
+      confirm.disabled=cancel.disabled=true;
+      try{if(!await save({discountPercent:Number(percent.value),discountAmount:Number(amount.value)}))throw Error();FC.panelBox.close();}
+      catch(_){status.textContent='Zapis niepotwierdzony. Zachowano wpisane wartości.';}
+      finally{confirm.disabled=cancel.disabled=false;}
+    };
+    FC.panelBox.open({title:'Rabaty',contentNode:form,width:'480px',boxClass:'panel-box--rozrys',dismissOnOverlay:false,beforeClose:()=>!confirm.disabled});
+  }
+
   function renderPreliminaryToggle(card, ctx, deps){
     const h = getFn(deps, 'h');
     const getOfferDraft = getFn(deps, 'getOfferDraft', ()=> ({}));
@@ -127,11 +149,6 @@
     const defaultVersionName = getFn(deps, 'defaultVersionName', (preliminary)=> preliminary ? 'Wstępna oferta' : 'Oferta');
     const buildOfferSummaryFn = getFn(deps, 'buildOfferSummary', (draftArg)=> buildOfferSummary(draftArg, deps));
     const buildFieldFn = getFn(deps, 'buildField', (label, inputNode, full)=> buildField(label, inputNode, full, deps));
-    const money = getFn(deps, 'money', (value)=> `${(Number(value)||0).toFixed(2)} PLN`);
-    const num = getFn(deps, 'num', (value, fallback)=> {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : fallback;
-    });
     const render = getFn(deps, 'render', ()=> {});
     const getIsOpen = getFn(deps, 'getIsOpen', ()=> false);
     const setIsOpen = getFn(deps, 'setIsOpen', ()=> {});
@@ -207,10 +224,21 @@
         label.append(input,h('span',{text:'Codziennie zabieramy narzędzia'}));
         body.appendChild(label);
       }
-      FC.realizationVisitView?.render(body,h);
+      const tools=h('div',{class:'grid-2 quote-offer-grid'});
+      const discounts=h('button',{type:'button',class:'btn',text:'Rabaty'});
+      discounts.onclick=()=>openDiscounts(h,getOfferDraft(),async patch=>{
+        const ok=await saveSettings(draft,{commercial:patch},patchOfferDraft);
+        if(ok)render(ctx);return ok;
+      });
+      tools.appendChild(discounts);
+      if(FC.realizationVisitView){
+        const expenses=h('button',{type:'button',class:'btn',text:'Koszty dodatkowe'});
+        expenses.onclick=()=>FC.realizationVisitView.open(h);tools.appendChild(expenses);
+        const supply=h('button',{type:'button',class:'btn',text:'Dostawy z hurtowni'});
+        supply.onclick=()=>FC.realizationVisitView.openSupplierDeliveries(h);tools.appendChild(supply);
+      }
+      body.appendChild(tools);
       const grid = h('div', { class:'grid-2 quote-offer-grid', style:'margin-top:14px' });
-      const discountPercentInput = h('input', { class:'investor-form-input', type:'number', min:'0', step:'0.01', value:String(num(commercial.discountPercent, 0) || '') });
-      const discountAmountInput = h('input', { class:'investor-form-input', type:'number', min:'0', step:'0.01', value:String(num(commercial.discountAmount, 0) || '') });
       const validityInput = h('input', { class:'investor-form-input', type:'text', value:String(commercial.offerValidity || '') });
       const leadTimeInput = h('input', { class:'investor-form-input', type:'text', value:String(commercial.leadTime || '') });
       const deliveryInput = h('textarea', { class:'investor-form-input investor-form-textarea quote-offer-textarea' });
@@ -220,21 +248,15 @@
 
       function syncCommercial(){
         const nextCommercial = {
-          discountPercent: Math.max(0, num(discountPercentInput.value, 0)),
-          discountAmount: Math.max(0, num(discountAmountInput.value, 0)),
           offerValidity: String(validityInput.value || '').trim(),
           leadTime: String(leadTimeInput.value || '').trim(),
           deliveryTerms: String(deliveryInput.value || '').trim(),
           customerNote: String(noteInput.value || '').trim(),
         };
-        if(nextCommercial.discountPercent > 0) nextCommercial.discountAmount = 0;
-        if(nextCommercial.discountAmount > 0) nextCommercial.discountPercent = 0;
-        if(String(discountPercentInput.value || '').trim() !== String(nextCommercial.discountPercent || '')) discountPercentInput.value = nextCommercial.discountPercent ? String(nextCommercial.discountPercent) : '';
-        if(String(discountAmountInput.value || '').trim() !== String(nextCommercial.discountAmount || '')) discountAmountInput.value = nextCommercial.discountAmount ? String(nextCommercial.discountAmount) : '';
         void saveCommercial(nextCommercial);
       }
 
-      [discountPercentInput, discountAmountInput, validityInput, leadTimeInput].forEach((input)=>{
+      [validityInput, leadTimeInput].forEach((input)=>{
         input.addEventListener('change', syncCommercial);
       });
       [deliveryInput, noteInput].forEach((input)=>{
@@ -242,8 +264,6 @@
       });
 
       [
-        buildFieldFn('Rabat %', discountPercentInput),
-        buildFieldFn('Rabat kwotowy', discountAmountInput),
         buildFieldFn('Ważność oferty', validityInput),
         buildFieldFn('Termin realizacji', leadTimeInput),
         buildFieldFn('Warunki montażu / transportu', deliveryInput, true),

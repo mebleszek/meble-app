@@ -81,6 +81,7 @@
 
   function directBody(root){
     if(!root || !root.querySelector) return null;
+    if(root.closest?.('[data-finance-accordions]'))return root.querySelector(':scope > .data-settings-accordion__body');
     return root.querySelector(':scope > .wywiad-room-accordion__body')
       || root.querySelector(':scope > .cabinet-body')
       || root.querySelector(':scope > .quote-labor-cabinet__body')
@@ -226,6 +227,29 @@
 
   function toggleDetails(details){
     if(!details || !details.matches || !details.matches(DETAILS_SELECTOR)) return;
+    const finance=details.closest('[data-finance-accordions]');
+    if(finance){
+      clearTimeout(finance._accordionScrollTimer);
+      if(details.open){animateClose(details);return;}
+      const group=groupRoot(details);
+      for(const other of group.querySelectorAll(DETAILS_SELECTOR)){
+        if(other!==details&&other.open&&groupRoot(other)===group){
+          resetAnimation(other);setOpenState(other,false);
+        }
+      }
+      animateOpen(details,{noScroll:true});
+      const scroll=finance.closest('.data-settings-scroll');
+      if(scroll)finance._accordionScrollTimer=setTimeout(()=>{
+        if(!details.isConnected||!details.open)return;
+        const summary=directTrigger(details),box=scroll.getBoundingClientRect();
+        const desired=scroll.scrollTop+summary.getBoundingClientRect().top-box.top-scroll.clientTop;
+        const oldTail=parseFloat(finance.style.getPropertyValue('--finance-scroll-tail'))||0;
+        const tail=Math.max(0,Math.ceil(desired+scroll.clientHeight-scroll.scrollHeight+oldTail));
+        finance.style.setProperty('--finance-scroll-tail',tail+'px');
+        scroll.scrollTo({top:Math.max(0,desired),behavior:'instant'});
+      },prefersReducedMotion()?0:EXPAND_MS+50);
+      return;
+    }
     const willOpen = !details.open;
     if(willOpen){
       closeInGroup(details);

@@ -59,8 +59,8 @@
     selectEl.innerHTML = '';
     const isHanging = typeVal === 'wisząca';
     const options = isHanging
-      ? ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','korytkowy','UKW']
-      : ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','UKW','korytkowy'];
+      ? ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW']
+      : ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'];
     options.forEach(function(v){
       const o = document.createElement('option');
       o.value = v;
@@ -174,7 +174,58 @@
     return div;
   }
 
+  function appendEquipmentDepthField(container,draft,kind,{isNew,onChange}){
+    const A=ns.cabinetAppearance;
+    const preset=kind&&A?.equipmentDimensions(kind).depth;
+    if(!preset)return;
+    const details=draft.details ||= {};
+    const stored=details.equipmentDepthsMm?.[kind];
+    const locked=stored!=null?details.equipmentDepthLocks?.[kind]===true:isNew&&preset.locked;
+    if(isNew&&stored==null){
+      (details.equipmentDepthsMm ||= {})[kind]=preset.mm;
+      if(locked)(details.equipmentDepthLocks ||= {})[kind]=true;
+    }
+    const unit=dimensions();
+    const label=document.createElement('label');
+    label.className='cabinet-extra-field cabinet-extra-field--number';
+    const title=document.createElement('span');
+    title.className='cabinet-extra-field__label';
+    title.textContent='Głębokość sprzętu ('+unit.name+')';
+    const input=document.createElement('input');
+    input.className='cabinet-extra-field__control';
+    input.type='number';
+    input.step=unit.name==='mm'?'1':'0.1';
+    input.min=unit.display(.1);
+    input.max=unit.display(A.depthLimit(kind)/10);
+    input.required=true;
+    input.readOnly=locked;
+    input.dataset.equipmentDepth=kind;
+    input.value=unit.display(A.equipmentDepth(draft,kind)/10);
+    input.addEventListener('change',()=>{
+      if(input.readOnly)return;
+      if(!input.validity.valid){input.reportValidity();return;}
+      (draft.details.equipmentDepthsMm ||= {})[kind]=Math.round(unit.read(input.value)*10);
+      onChange?.();
+    });
+    label.append(title,input);
+    if(locked){
+      const note=document.createElement('small');
+      note.textContent='Wymiar zablokowany we wzorcu';
+      label.append(note);
+    }
+    container.append(label);
+  }
+
+  function appendHplOvenFiller(ctx){
+    ctx.addSelect('Blenda nad piekarnikiem przy HPL','hplOvenFillerMm',[
+      {v:'0',t:'Brak'},{v:'35',t:'35 mm pod płytą grzewczą'}
+    ],()=>{
+      if(Number(ctx.draft.details.hplOvenFillerMm)===35)ctx.draft.details.ovenOption='klapka_dol';
+      ctx.renderCabinetModal();
+    });
+  }
   ns.cabinetModalFields = {
+    appendHplOvenFiller,
     populateSelect,
     populateFrontColorsTo,
     populateBodyColorsTo,
@@ -183,6 +234,7 @@
     shouldUseCompactNumberField,
     appendExtraSelectField,
     appendExtraNumberField,
+    appendEquipmentDepthField,
     dimensions,
     setDimensionInput,
   };

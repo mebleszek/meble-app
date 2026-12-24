@@ -202,6 +202,34 @@
     return Array.isArray(currentQuote && currentQuote.roomLabels) ? currentQuote.roomLabels : (currentQuote && currentQuote.scope && Array.isArray(currentQuote.scope.roomLabels) ? currentQuote.scope.roomLabels : []);
   }
 
+  function renderPrivateFinance(card, quote, h){
+    const view=h('details',{class:'quote-section finance-private'});
+    const container=h('div',{class:'quote-finance-breakdown'});
+    view.append(h('summary',{class:'btn btn-primary',text:'Widok wewnętrzny'}),container);
+    view.addEventListener('toggle',()=>{
+      container.replaceChildren();
+      if(!view.open)return;
+      const costs=FC.businessCosts.read();
+      const job=costs.jobs?.find(row=>row.id===quote.id&&row.investorId===quote.investor?.id);
+      const basis=job&&FC.companyFinance.prepareJob(quote,costs,job);
+      const {plan,assumptions}=basis
+        ?{plan:FC.companyFinance.result(basis),assumptions:basis.assumptions||[]}
+        :FC.companyFinance.previewBudget(quote,costs);
+      if(plan.profit!==null){
+        FC.financeView.renderStatement(container,plan,{assumptions,estimated:!basis?.frozen||plan.reservePurchases>0||plan.estimatedTax});
+      }else{
+        container.appendChild(h('p',{text:'Wynik niepełny. Uzupełnij w Kosztach firmy: '+[...new Set(plan.gaps)].join(', ')+'.'}));
+      }
+      if(quote.meta?.selectedByClient===true&&!quote.meta?.preliminary&&FC.financeJobsView?.downloadInvoicePlan){
+        const button=h('button',{class:'btn btn-primary',type:'button',text:'Pobierz plan zakupów do rozliczenia'});
+        button.addEventListener('click',()=>FC.financeJobsView.downloadInvoicePlan(
+          [{...(basis||FC.companyFinance.prepareJob(quote,costs)),frozen:true}],costs.invoiceRegister));
+        container.appendChild(button);
+      }
+    });
+    card.appendChild(view);
+  }
+
   function renderPreview(card, currentQuote, ctx, deps){
     const d = normalizeDeps(deps);
     const h = d.h;
@@ -238,6 +266,17 @@
     }else if(isUnsavedStorageQuote(currentQuote)){
       card.appendChild(h('div', { class:'quote-storage-warning', text:getUnsavedStorageWarning(currentQuote) }));
     }
+    if(FC.priceReview){
+      const review=FC.priceReview.pending(currentQuote);
+      const count=review.rows.length+review.unmatched.length;
+      if(count){
+        const notice=h('div',{class:'card',style:'padding:10px;margin:8px 0'});
+        notice.appendChild(h('p',{text:'Ceny do sprawdzenia: '+count+' pozycji. Możesz zachować i zaakceptować wycenę.'}));
+        const download=h('button',{class:'btn',type:'button',text:'Pobierz listę z tej wyceny'});
+        download.addEventListener('click',()=>FC.priceReview.exportReview(currentQuote));
+        notice.appendChild(download);card.appendChild(notice);
+      }
+    }
     if(Array.isArray(roomLabels) && roomLabels.length){
       card.appendChild(h('p', { class:'muted quote-scope', text:`Pomieszczenia: ${roomLabels.join(', ')}`, style:'margin-top:6px' }));
     }
@@ -245,6 +284,9 @@
     // Główny widok WYCENY ma pozostać skrótem dla klienta/użytkownika: tylko metadane, podsumowanie i historia.
     // Szczegóły materiałów, akcesoriów i robocizny są dostępne wyłącznie przez klikalne linie podsumowania i modal audytu.
     renderCommercialSection(card, currentQuote, ctx, d);
+    if(currentQuote.id && !isUnsavedStorageQuote(currentQuote) && !currentQuote.meta?.offlineUnconfirmed){
+      renderPrivateFinance(card,currentQuote,h);
+    }
     diagRender('preview:render-end', { quote:summarizeQuote(currentQuote, d), materialLines:0, accessoryLines:0, roomLabels, detailsHidden:true });
   }
 

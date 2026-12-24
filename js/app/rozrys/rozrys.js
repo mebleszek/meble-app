@@ -138,6 +138,7 @@
         return 'Domyślny z materiału';
       }
       function isPartRotationAllowed(part, grainOn, overrides){
+        if(part?.grainLocked)return false;
         if(!grainOn) return true;
         if(part && part.ignoreGrain) return true;
         const sig = partSignature(part);

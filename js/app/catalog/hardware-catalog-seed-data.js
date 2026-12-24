@@ -25,7 +25,70 @@
     }, row || {});
   }
 
+  const handleRows=[
+    ['UA-HEXA-32-20M',50,'32',4.35,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-32-20m-uchwyt-meblowy-hexa-c-32mm-cz,3,1642,148532'],
+    ['UA-HEXA-64-20M',96,'64',5.82,'bimeb','BIMEB','https://bimeb.pl/pl/products/uchwyt-meblowy-aluminiowy-gtv-hexa-64-mm-czarny-mat-u145-4416.html'],
+    ['UA-HEXA-160-20M',190,'160',7.36,'bivert','Bivert','https://bivert.pl/gtv-uchwyt-meblowy-hexa-c-160mm-l-190mm-czarny,3,1642,151156'],
+    ['UA-HEXA-192-20M',225,'192',7.58,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-160-20m-uchwyt-meblowy-hexa-c-192mm,3,1642,150942'],
+    ['UA-HEXA-256-20M',290,'256',9.94,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-256-20m-uchwyt-meblowy-hexa-c-256mm,3,2528,150937'],
+    ['UA-HEXA-320-20M',360,'320',11.96,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-320-20m-uchwyt-meblowy-hexa-c-320mm,3,1642,150940'],
+    ['UA-HEXA-256-596-20M',596,'2 × 256',26.26,'bimeb','BIMEB','https://bimeb.pl/pl/products/uchwyt-meblowy-krawedziowy-gtv-hexa-596-mm-rozstaw-2-x-256-mm-czarny-mat-12131.html'],
+    ['UA-HEXA-352-796-20M',796,'2 × 352',24.62,'rik','RiK','https://e-rik.pl/produkt/uchwyt-krawedziowy-hexa-czarny-796mm/'],
+    ['UA-HEXA-1200-20M',1200,'3 × 352',35.42,'bivert','Bivert','https://bivert.pl/uchwyt-meblowy-hexa-c-3x352mm-l-1200mm-czarny-m,3,1642,151392'],
+    ['UZ-819096-20',129,'96',8.53,'art_meb','Art-Meb','https://sklep-art-meb.pl/pl/p/Uchwyt-meblowy-UZ-819096-20-czarny/5712'],
+    ['UZ-819128-20',161,'128',7.57,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-128-czarny/'],
+    ['UZ-819160-20',193,'160',10.18,'belmeb','Belmeb','https://www.belmeb.pl/14216-uchwyt-meblowy-uz-819-160mm-czarny.html'],
+    ['UZ-819192-20',225,'192',10.94,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-192-czarny/'],
+    ['UZ-819256-20',289,'256',12.99,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-256-czarny/'],
+    ['UZ-819320-20',353,'320',13.22,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-320-czarny/'],
+    ['UZ-819416-20',439,'416',24.26,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-gtv-819-c416-mm-l439-mm-znal-czarny/'],
+    ['UZ-819480-20',511,'480',25.99,'trawers_hurt','Trawers (Allegro)','https://allegro.pl/produkt/uchwyt-meblowy-klasyczny-czarny-czarne-51-1-x-7-6-x-2-75-cm-0dc7d7a1-8367-4efe-bc0e-15aa2122c7c1'],
+  ];
+  const handleSeeds=handleRows.map(([symbol,length,spacing,gross,supplierId,supplier,url])=>{
+    const hexa=symbol.startsWith('UA-HEXA-'),series=hexa?'HEXA':'UZ-819',priceDate='2026-12-13';
+    const technicalNote=`L ${length} mm · rozstaw ${spacing} mm · ${hexa?'aluminium, czarny mat, krawędziowy':'ZnAl, czarny, nakładany'}`;
+    return seed({id:'hw_gtv_'+symbol.toLowerCase().replaceAll('-','_'),manufacturer:'GTV',symbol,series,
+      name:`Uchwyt GTV ${series} ${length} mm czarny`,hardwareCategory:'Uchwyty / profile',hardwareColor:hexa?'czarny mat':'czarny',
+      technicalNote,supplierId,catalogPriceGross:gross,purchasePriceGross:gross,priceSource:supplier,priceUpdatedAt:priceDate,
+      supplierPrices:[{supplierId,catalogPriceGross:gross,enteredPriceType:'gross',priceDate,priceStatus:'current',useForQuote:true}],
+      note:`Cena startowa brutto za sztukę. ${technicalNote}. Źródło ceny: ${url}`});
+  });
+
   const ACCESSORY_SEEDS = [
+    ...handleSeeds,
+    seed({id:'hw_realization_cleaner',manufacturer:'LcM',symbol:'221112-222',name:'Czyścik LC 1/18 AN CLEANER Jabłko',
+      hardwareCategory:'Drobnica',supplierId:'sas',quoteBase:'purchaseGross',purchasePriceGross:25,catalogPriceGross:25,
+      priceSource:'SAS · cena startowa z raportu 39 ustaleń',priceUpdatedAt:'2026-12-13',priceStatus:'review',
+      technicalParams:{cleaner_ml_per_sheet:{from:80,to:''},cleaner_capacity_ml:{from:1000,to:''}},
+      note:'Budżet startowy 25 zł brutto za 1 l. Zużycie proporcjonalne do powierzchni laminatu przeznaczonego do produkcji.'}),
+    seed({id:'hw_realization_film',manufacturer:'Bez marki',symbol:'STRETCH-23-50',name:'Folia stretch 50 cm / 23 µm',
+      hardwareCategory:'Drobnica',supplierId:'dominopack',quoteBase:'purchaseGross',purchasePriceGross:25.12,catalogPriceGross:25.12,
+      priceSource:'Dominopack · cena startowa z raportu 39 ustaleń',priceUpdatedAt:'2026-12-13',priceStatus:'review',
+      technicalParams:Object.fromEntries(Object.entries({film_width_cm:50,film_microns:23,film_gross_kg:2.25,film_core_kg:0.25,film_overlap_cm:10,film_extra_turns:1}).map(([key,from])=>[key,{from,to:''}])),
+      note:'Cena startowa za rolkę. Masa i wydajność są założeniami budżetu; zweryfikuj rolkę i gilzę przed użyciem.'}),
+    seed({id:'hw_realization_counter_pcv',manufacturer:'Bez marki',name:'PCV blat',hardwareUnit:'mb',hardwareCategory:'Drobnica',
+      supplierId:'local',quoteBase:'purchaseGross',catalogPriceGross:5,purchasePriceGross:5,markupPercent:500,
+      priceUpdatedAt:'2026-12-07',priceSource:'Stawki właściciela'}),
+    seed({id:'hw_realization_counter_profile_angle',manufacturer:'Folmag',name:'Listwa aluminiowa kątowa do blatu 38 mm, 920 mm',
+      hardwareCategory:'Uchwyty / profile',supplierId:'meble_pl',quoteBase:'purchaseGross',purchasePriceGross:40.59,catalogPriceGross:40.59,
+      priceUpdatedAt:'2026-12-07',priceSource:'Meble.pl',note:'https://centrum.meble.pl/p5263307,listwa-katowa-egger-38-92-cm-aluminium.html'}),
+    seed({id:'hw_realization_counter_profile_straight',manufacturer:'Folmag',name:'Listwa aluminiowa szczelinowa do blatu 38 mm, 920 mm',
+      hardwareCategory:'Uchwyty / profile',supplierId:'meble_pl',quoteBase:'purchaseGross',purchasePriceGross:34.99,catalogPriceGross:34.99,
+      priceUpdatedAt:'2026-12-07',priceSource:'Meble.pl',note:'https://centrum.meble.pl/p5263735,listwa-szczelinowa-do-blatu-o-grubosci-38-mm-dlugosc-92-cm-aluminium.html'}),
+    seed({
+      id:'hw_realization_silicone',manufacturer:'Mapei',symbol:'8022452010200',
+      name:'Silikon Mapei Mapesil AC 114 antracyt 310 ml',hardwareCategory:'Drobnica',
+      supplierId:'castorama',quoteBase:'purchaseGross',catalogPriceGross:54.98,purchasePriceGross:54.98,
+      priceUpdatedAt:'2026-12-05',priceSource:'Castorama',
+      note:'Cena brutto za kartusz 310 ml. Do wyceny przyjęto spoinę narożną 5 × 5 mm: 25 mb/kartusz według tabeli zużycia Mapei. https://www.castorama.pl/silikon-mapei-mapesil-ac-114-antracyt-310-ml/8022452010200_CAPL.prd',
+    }),
+    seed({
+      id:'hw_realization_cutout_silicone',manufacturer:'Mapei',symbol:'8022452010408',
+      name:'Silikon Mapei Mapesil AC 999 bezbarwny 310 ml',hardwareCategory:'Drobnica',
+      supplierId:'castorama',quoteBase:'purchaseGross',catalogPriceGross:52.48,purchasePriceGross:52.48,
+      priceUpdatedAt:'2026-12-13',priceSource:'Castorama',
+      note:'Cena startowa za 310 ml. Zużycie wg normy wycięcia w cenniku robocizny. Przygotowanie podłoża wg karty producenta. https://www.castorama.pl/silikon-mapei-mapesil-ac-999-bezbarwny-310-ml/8022452010408_CAPL.prd',
+    }),
     seed({
       id:'hw_seed_blum_71b3550_173l6100',
       manufacturer:'Blum',
@@ -327,6 +390,45 @@
   ];
 
 
+  const kitchenDate='2026-12-23';
+  for(const [key,manufacturer,name,supplierId,gross,source] of [
+    ["nerka","GTV","Nerka 450/900","krakow",693.99,"https://www.okuciakrakow.pl/pl/p/POLKA-NAROZNA-GTV-900-NERKA-Antracyt-LEWA-Magic/1277"],
+    ["magic_corner","Peka","Magic Corner Arena Classic 450/900","gral",1991.44,"https://phu-gral.eu/kosze-do-szafek-naroznych/peka/magic-corner-standard-arena-classic-silver-450-900-lewy?msg=79061ca755"],
+    ["rack","Rejs","Ociekarka jednopoziomowa 600","belmeb",98.73,"https://www.belmeb.pl/18210-ociekarkaosaczarka-jednopoziomowa-600-profil-pod-plecowke-metal-chrom.html"],
+    ["rack2","Rejs","Ociekarka dwupoziomowa 600","ntm",41.5,"https://ntmakcesoriameblowe.pl/pl/p/Ociekarka-REJS-Variant-1-60-biala-dwupoziomowa/3974"],
+    ["cutlery","Rejs","Wkład na sztućce PRO 600","belmeb",24.08,"https://www.belmeb.pl/16327-wklad-na-sztucce-pro-do-szuflady-600-530x490-bialy.html"],
+    ["sorter","Rejs","Segregator PRAKTIKO 600","stolmet",180.96,"https://stolmet.pl/pl/producer/REJS/41"],
+    ["seal","Kazi-Meb","Uszczelka cokołu 18 mm, 3 m","kazi",10.24,"https://kazi-meb.pl/produkt/uszczelka-cokolowa-18mm-transparentna-3m/"],
+    ["servo","Blum","SERVO-DRIVE uno do szuflady zlewowej","mf_akcesoria",604.19,"https://mf-akcesoria.pl/blum-akcesoria-i-elementy-szuflad/1644-blum-servo-drive-uno-do-szuflady-zlewozmywakowej.html"],
+    ["switch","Häfele","Włącznik kołyskowy Loox5","mexle",16.99,"https://mexle.pl/pl/p/Przelacznik-kolyskowy-Loox5-Czarny/1541"],
+    ["dimmer","GTV","Ściemniacz bezdotykowy do profilu COB","bimeb",19.88,"https://bimeb.pl/pl/products/wlacznik-bezdotykowy-gtv-sciemnialny-do-profili-led-z-konektorem-cob-i-przewodem-2m-2x0-20-12v-24v-max-3a-7725.html"],
+    ["mill","MDF","Frezowanie uchwytu J w lakierze","torun",36.9,"https://frontlakierowany.pl/"],
+    ["junior","Peka","Cargo Junior 300","tiboni",1106,"https://tiboni.pl/pl/c/Wyposazenie-szuflad-i-szafek-kuchennych/159/3/full"],
+    ["hpl","HPL Centrum","Obróbka HPL 12 mm za odcinek","hpl_centrum",1000,"Szacunek właściciela, zastąp wyceną dostawcy."],
+  ])ACCESSORY_SEEDS.push(seed({
+    id:'hw_realization_kitchen_'+key,manufacturer,name,supplierId,
+    quoteBase:'purchaseGross',catalogPriceGross:gross,purchasePriceGross:gross,
+    priceUpdatedAt:kitchenDate,priceStatus:'review',
+    supplierPrices:[{supplierId,catalogPriceGross:gross,enteredPriceType:'gross',priceDate:kitchenDate,priceStatus:'review',useForQuote:true}],
+    note:'Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. '+source,
+  }));
+
+  const glassDate='2026-12-22';
+  const frameEstimate='Porównanie dla 600 × 1200 mm, profil A-3/A18 zamiast F11, cennik z 2022 r. Cena zależy od obwodu i wypełnienia. https://www.stolmar-astin.pl/download/pdf/cenniki/Cennik%20ramki.pdf#page=3';
+  for(const [key,name,gross,basis] of [
+    ['mirror_4','Lustro srebrne 4 mm do naklejania',250,'Porównanie cen lustra na wymiar bez montażu. https://szybka.pl/cennik'],
+    ['shelf_6','Półka szklana bezbarwna 6 mm',250,'Stawka startowa jak za lustro 4 mm według ustalenia właściciela. Potwierdź koszt szlifu. Porównanie obróbki https://blog.glasstechnika.pl/cena-szkla-hartowanego-na-wymiar-koszty-i-wycena'],
+    ['f1_optiwhite','Gotowy front F1 czarny z szybą Optiwhite',400,'Szacunek właściciela za kompletny front. Przykład profilu https://topal.com.pl/pl/products/front-szklany-w-ramie-aluminiowej-f1-czarny-mat-konfigurator-na-wymiar-2079.html'],
+    ['f11_mirror','Gotowy front F11 z lustrem srebrnym',700,frameEstimate],
+    ['f11_lacobel','Gotowy front F11 z Lacobelem',760,frameEstimate],
+  ])ACCESSORY_SEEDS.push(seed({
+    id:'hw_simal_'+key,manufacturer:'Simal',name,hardwareUnit:'m²',supplierId:'simal',
+    quoteBase:'purchaseGross',catalogPriceGross:gross,purchasePriceGross:gross,markupPercent:50,
+    priceUpdatedAt:glassDate,priceStatus:'review',priceSource:'Simal',
+    supplierPrices:[{supplierId:'simal',catalogPriceGross:gross,enteredPriceType:'gross',priceDate:glassDate,priceStatus:'review',useForQuote:true}],
+    note:'Orientacyjny zakup brutto za m². Do potwierdzenia w Simalu. '+basis,
+  }));
+
   ACCESSORY_SEEDS.push(
     seed({id:'hw_seed_gtv_hexa_96_black',manufacturer:'GTV',symbol:'UA-HEXA-96-20M',name:'Uchwyt HEXA 150 mm czarny mat',series:'HEXA',catalogPriceGross:5.71,purchasePriceGross:5.71,priceSource:'Bivert',priceUpdatedAt:'2026-11-23',note:'Domyślny HEXA: C=96 mm, L=150 mm, czarny mat. Źródło: https://bivert.pl/gtv-ua-hexa-96-20m-uchwyt-meblowy-hexa-c-96mm-l,3,2528,148506'}),
     seed({id:'hw_seed_blum_tipon_long_956a1004',manufacturer:'Blum',symbol:'956A1004 TIP-ON V1R736',name:'TIP-ON długi Blum 956A1004 szary',series:'TIP-ON',catalogPriceGross:17.9,purchasePriceGross:17.9,priceSource:'Bivert',priceUpdatedAt:'2026-11-23',note:'Do drzwi, wpuszczany, z magnesem. Nie zastępuje TIP-ON BLUMOTION do szuflad. Źródło: https://bivert.pl/blum-tip-on-odpychacz-dlugi-szary-956a1004,3,2503,13043'})
@@ -352,19 +454,25 @@
     technicalParams:{rola_kompletu:{value:'prowadnik'},system_kompatybilnosci:{value:'CLIP top'},typ_prowadnika:{value:'standardowy'},forma_prowadnika:{value:'krzyżowy'}},
     note:'Jedna sztuka prowadnika; nie dodawać do zawiasu sprzedawanego jako komplet z prowadnikiem. Źródło: https://bivert.pl/blum-clip-prowadnik-krzyzakowy-0-mm-stal-wkret,3,2432,12693'}));
   ACCESSORY_SEEDS.push(...window.FC.hardwareSupportCatalog.seeds.concat(window.FC.hardwareLiftCatalog.seeds,window.FC.hardwareCargoCatalog.seeds).map(seed));
-  for(const [id,name,unit,base] of [
+  for(const [id,name,unit,base,product] of [
     ['glue','Klej montażowy do paneli','szt.',35],
     ['supply','Zasilacz LED','szt.',60],
     ['switch','Włącznik LED na korpus','szt.',30],
     ['front_switch','Włącznik LED na front','szt.',30],
     ['integrated_switch','Zintegrowany włącznik LED na fronty','szt.',30],
-    ['strip','Taśma LED','mb',30],
-    ['profile','Profil aluminiowy LED','mb',30],
+    ['strip','Taśma LED','mb',19.80,{
+      manufacturer:'Design Light',symbol:'R-COB-480-8-40K-02',priceUpdatedAt:'2026-12-05',
+      note:'COB 12 V, 4000 K, 1220 lm/m, 8 mm. Cena referencyjna brutto 99 zł za rolkę 5 m. https://designlight.pl/tasmy-led-cob-12v-dc/tasma-cob-480-ledm-ip20-128wm'
+    }],
+    ['profile','Profil aluminiowy LED','mb',8.74,{
+      symbol:'LINEM-OP-2M-W',supplierId:'mago',priceUpdatedAt:'2026-12-05',
+      note:'LINE aluminium, mleczny klosz, do taśm do 10 mm. Cena referencyjna brutto 17,48 zł za 2 m. https://magolodz.pl/profile-led-oslonki-led/5023-profil-do-tasm-led-line-2m-z-kloszem-mlecznym-5900652144976.html'
+    }],
   ])ACCESSORY_SEEDS.push(seed({
     id:'hw_realization_'+id,name,symbol:'REALIZATION-'+id.toUpperCase(),
     hardwareCategory:id==='glue'?'Drobnica':'LED / elektryka',hardwareUnit:unit,
     supplierId:'local',quoteBase:'purchaseGross',
-    catalogPriceGross:base,purchasePriceGross:base,priceUpdatedAt:'2026-11-29',
+    catalogPriceGross:base,purchasePriceGross:base,priceUpdatedAt:'2026-11-29',...product,
   }));
   window.FC.hardwareCatalogSeedData = {
     VERSION:'hardware_catalog_seed_v1',

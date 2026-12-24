@@ -7,7 +7,7 @@
 
   const DEFAULT_SELECTION = {
     zones:{ lower:true, middle:true, upper:true },
-    fields:{ body:true, front:true, back:false, opening:false, pcv:false }
+    fields:{ body:true, front:true, finish:true, back:false, opening:false, pcv:false }
   };
 
   function text(value){ return String(value == null ? '' : value).trim(); }
@@ -108,7 +108,7 @@
         if(!qty) return;
         list.appendChild(h('div', { class:'room-bulk-preview-row' }, [
           h('span', { text:fieldLabels[fieldKey] || fieldKey }),
-          h('strong', { text:formatCount(qty, fieldKey === 'front' ? 'frontów' : 'szafek') })
+          h('strong', { text:formatCount(qty, {front:'frontów',finish:'elementów'}[fieldKey] || 'szafek') })
         ]));
       });
       card.appendChild(list);
@@ -149,6 +149,7 @@
     const fields = [
       { key:'body', label:'Korpus' },
       { key:'front', label:'Fronty' },
+      { key:'finish', label:'Blendy, cokoły i boki zakańczające' },
       { key:'back', label:'Plecy' },
       { key:'opening', label:'Otwieranie' },
       { key:'pcv', label:'PCV korpusu' }
@@ -164,8 +165,14 @@
     applyBtn.addEventListener('click', ()=>{
       if(applyBtn.disabled) return;
       const api = getApplyApi();
-      const result = api && typeof api.apply === 'function' && api.apply(room, state.selection);
-      if(result && result.ok === true) close();
+      const preview = JSON.stringify(state.plan);
+      const selection = normalizeSelection(state.selection);
+      ns.roomPreferences.runRoomDraft(room, ()=>{
+        if(JSON.stringify(buildPlan(room, selection))!==preview){
+          throw Object.assign(Error('LF_ROOM_PREFERENCES_PLAN_CHANGED'),{code:'LF_ROOM_PREFERENCES_PLAN_CHANGED'});
+        }
+        return api.apply(room, selection);
+      }, close);
     });
     footer.appendChild(exitBtn);
     footer.appendChild(applyBtn);
@@ -187,7 +194,7 @@
 
     renderPreview();
     ns.panelBox.open({
-      title:'Zastosuj preferencje do szafek',
+      title:'Zastosuj preferencje do szafek i elementów wykończenia',
       contentNode:content,
       width:'860px',
       boxClass:'panel-box--rozrys room-bulk-box',

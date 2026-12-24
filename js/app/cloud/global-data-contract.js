@@ -24,26 +24,65 @@
   };}
   const fields=(names,fn)=>Object.fromEntries(names.split(' ').filter(Boolean).map(k=>[k,fn]));
   const common={...fields('id',id),...fields('name note',string),price:nonnegative,starterPrice:boolean,priceUserEditedAt:date};
-  const materialShape=shape({...common,...fields('materialType manufacturer symbol',string),priceUnit:choice('sheet','m2','mb','piece'),hasGrain:boolean,edgeWastePercent:nonnegative,...fields('purchasePrice markupPercent ownCutMarkupPercent',nonnegative),pricingMode:choice('manual','markup'),aliases:list(string),billingIncrement:choice('m2','half-sheet','sheet'),...fields('sheetWidthMm sheetHeightMm',(v,p)=>{integer(v,p);positive(v,p);}),thicknessMm:positive},['id','name','materialType','price','priceUnit']);
-  const material=(value,path)=>{materialShape(value,path);if(Object.hasOwn(value,'sheetWidthMm')!==Object.hasOwn(value,'sheetHeightMm'))fail('GLOBAL_REQUIRED_FIELD',path+'.sheetFormat');if(value.pricingMode==='markup'){if(!Object.hasOwn(value,'purchasePrice'))fail('GLOBAL_REQUIRED_FIELD',path+'.purchasePrice');if(value.price!==Math.round(value.purchasePrice*(1+(value.markupPercent||0)/100)*100)/100)fail('GLOBAL_VALUE_INVALID',path+'.price');}};
+  const kitchenProfile=shape({...fields('body front back top panel opening drawers upper',id),banks:integer,dishwasher:integer,
+    ...fields('cargo nerka magic_corner sorter rack led glass lift cutlery servo pantry pantryLed',boolean)});
+  const kitchenDesigner=shape({...fields('economy standard comfort premium',kitchenProfile),
+    ...fields('worktop clearance gap doorWidth drawerWidth minimumDrawer corner returnCorner',integer),order:list(id)});
+  const materialShape=shape({...common,...fields('materialType manufacturer symbol',string),priceUnit:choice('sheet','m2','mb','piece'),hasGrain:boolean,edgeWastePercent:nonnegative,...fields('purchasePrice markupPercent ownCutMarkupPercent',nonnegative),purchaseVat:nonnegative,purchaseEstimated:boolean,priceUpdatedAt:date,pricingMode:choice('manual','markup'),aliases:list(string),billingIncrement:choice('m2','half-sheet','sheet'),...fields('sheetWidthMm sheetHeightMm',(v,p)=>{integer(v,p);positive(v,p);}),thicknessMm:positive},['id','name','materialType','price','priceUnit']);
+  const material=(value,path)=>{materialShape(value,path);if(value.purchaseVat>100)fail('GLOBAL_VALUE_INVALID',path+'.purchaseVat');if(Object.hasOwn(value,'sheetWidthMm')!==Object.hasOwn(value,'sheetHeightMm'))fail('GLOBAL_REQUIRED_FIELD',path+'.sheetFormat');if(value.pricingMode==='markup'){if(!Object.hasOwn(value,'purchasePrice'))fail('GLOBAL_REQUIRED_FIELD',path+'.purchasePrice');if(value.price!==Math.round(value.purchasePrice*(1+(value.markupPercent||0)/100)*100)/100)fail('GLOBAL_VALUE_INVALID',path+'.price');}};
   const supplierPrice=shape({supplierId:id,...fields('catalogPriceNet catalogPriceGross',nonnegative),enteredPriceType:choice('net','gross',''),priceDate:date,priceStatus:string,useForQuote:boolean},['supplierId']);
   const paramValue=shape({value:(v,p)=>{if(typeof v==='boolean')return;string(v,p);},from:(v,p)=>{if(v!=='')number(v,p);},to:(v,p)=>{if(v!=='')number(v,p);}});
-  const hardware=shape({...common,...fields('manufacturer symbol hardwareCategory hardwareType hardwareUnit hardwareSystem series drawerProfile hardwareColor hardwareUsage technicalNote supplierId priceSource quoteBase pricingMode priceStatus status bundleCostMode',string),
+  const hardware=shape({...common,sharedExpense:boolean,...fields('manufacturer symbol hardwareCategory hardwareType hardwareUnit hardwareSystem series drawerProfile hardwareColor hardwareUsage technicalNote supplierId priceSource quoteBase pricingMode priceStatus status bundleCostMode',string),
     ...fields('vatRate catalogPriceNet catalogPriceGross purchasePriceNet purchasePriceGross purchasePrice quotePriceNet quotePriceGross bundleComponentsCatalogGross bundleComponentsPurchaseGross manualBaseGross',nonnegative),
     ...fields('supplierDiscountPercent markupPercent marginGross effectiveMarkupPercent',number),...fields('drawerLengthMm drawerLoadKg',(v,p)=>{if(v!=='')nonnegative(v,p);}),...fields('drawerReinforced hardwareTypeAuto',boolean),priceUpdatedAt:date,
     supplierPrices:list(supplierPrice),bundleItems:list(shape({itemId:id,qty:positive},['itemId','qty'])),
     technicalParams:(v,p)=>{if(!object(v))fail('GLOBAL_VALUE_INVALID',p);Object.values(v).forEach(x=>paramValue(x,p));}
   },['id','name','hardwareCategory','hardwareUnit','price']);
   const tier=shape({min:nullable(number),max:nullable(number),hours:nonnegative,price:nonnegative},['min','max','hours','price']);
-  const labor=shape({...common,billingScope:choice('standard','room','quote','day'),dailyStages:choice('workshop','assembly','both'),automationMode:choice('manual','automatic'),unitPriceSource:choice('fuel','manual'),...fields('category label usage rateKey rateCode rateType pricingMode quantityMode quantitySource volumeTimeMode',string),
+  const labor=shape({...common,billingScope:choice('standard','room','quote','day'),dailyStages:choice('workshop','assembly','both'),workStage:choice('workshop','assembly','helper'),automationMode:choice('manual','automatic'),unitPriceSource:choice('fuel','manual'),...fields('category label usage rateKey rateCode rateType pricingMode quantityMode quantitySource volumeTimeMode',string),
     ...fields('isHourlyRate systemRate nonDeletable active internalOnly',boolean),
     ...fields('minimumLevels liftLevels disassemblyWeightKg breakAfterHours workdayHours startPrice includedQty timeBlockHours defaultMultiplier startHours startQty stepEveryQty stepHours volumePricePerM3 volumeTimePerM3 fixedPrice',nonnegative),
+    ...fields('supplierCutPurchaseGross supplierCutPurchaseVat',(v,p)=>{if(v!=='')nonnegative(v,p);}),
+    ...fields('cartridgeCoverageM',nonnegative),
+    ...fields('customTime billTime',boolean),
     conditions:list(shape({source:string,operator:choice('range'),min:nullable(number),max:nullable(number)},['source','operator','min','max'])),quantityTiers:list(tier),volumeTimeTiers:list(tier)
   },['id','name','price']);
   const definition=shape({...fields('id',id),...fields('category key label unit legacyField',string),fieldType:choice('text','boolean','numberRange'),options:list(string),...fields('keyFeature typePart active',boolean),compareMode:string,order:number},['id','category','key','fieldType']);
   const zone=shape(fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvMode bodyPcvCustomColor',string));
   const preference=(v,p)=>{if(v===null)return;const s=v?.kind==='system'?{kind:choice('system'),systemKey:id}:{kind:choice('box'),runnerType:id,manufacturer:id,runnerSeries:id};shape(s,Object.keys(s))(v,p);};
   const updated=shape({updatedAt:date});
+  const decimal=(v,p)=>{if(v==='')return;if(typeof v==='number'){nonnegative(v,p);return;}string(v,p);if(!/^\d+(?:[.,]\d+)?$/.test(v))fail('GLOBAL_VALUE_INVALID',p);};
+  const worker=shape({id,name:string,employment:choice('employee','external'),payMode:choice('total','parts','hourlyNet'),...fields('cost fte absence productive grossPay employerCharges otherPay netHourly hourlyCost',decimal)},['name','cost','fte','absence','productive']);
+  const finance=shape({year:integer,crew:integer,margin:decimal,vat:decimal,buyVat:decimal,deduction:decimal,overheadConfirmed:boolean,ownerBudgetReviewed:boolean,workers:list(worker),
+    rateCrews:list(shape({rateId:id,workerIds:list(id)},['rateId','workerIds'])),
+    staffPeriods:list(shape({period:string,crew:integer,workers:list(worker),rateCrews:list(shape({rateId:id,workerIds:list(id)},['rateId','workerIds']))},['period','crew','workers'])),
+    payrollParameters:list(shape({year:integer,...fields('minimum employeeSocial health tax taxCredit taxExpense taxLimit employer',decimal)},['year'])),
+    months:list(shape({period:string,payroll:decimal,overhead:decimal,paidHours:decimal,productiveHours:decimal,workedDays:decimal,complete:boolean},['period','payroll','overhead','complete']))},['year','crew','margin','vat','overheadConfirmed','workers']);
+  const teamMember=shape({id,name:string,hourly:nonnegative,external:boolean},['name','hourly']);
+  const workBasis=shape({
+    ...fields('workshopSize workshopInternal assemblySize assemblyInternal helperSize helperInternal',integer),
+    ...fields('workshopHourly workshopExternalHourly assemblyHourly assemblyExternalHourly helperHourly helperExternalHourly',decimal),
+    assemblyTeam:list(teamMember),
+    segments:list(shape({stage:choice('workshop','assembly'),time:nonnegative,size:integer,internal:integer,hourly:decimal,externalHourly:nonnegative},['stage','time','size','internal','hourly','externalHourly']))
+  });
+  const job=shape({id,investorId:id,rooms:list(id),...fields('name type closed',string),
+    ...fields('gross actualGross incomeTax vat labor shared crew workshop assembly helper actualWorkshop actualHelper purchaseDeduction',decimal),
+    basisVersion:choice(1),assumptions:list(string),workBasis,
+    ...fields('workshopConfirmed purchasesConfirmed datesConfirmed assemblyNotPerformed revenueConfirmed planConfirmed frozen separateStages',boolean),
+    stages:list(shape({kind:choice('measurement','design','transport','carrying','other'),group:choice('workshop','assembly'),
+      hours:nonnegative,name:string,actual:decimal,actualPeople:decimal,actualCost:decimal,external:boolean},['kind','group','hours'])),
+    purchases:list(shape({id,name:string,kind:choice('material','other'),source:choice('quote','reserve','manual'),extra:boolean,estimated:boolean,
+      sku:string,unit:string,quantity:positive,importedLots:list(shape({quantity:positive,gross:nonnegative,vat:nonnegative,number:string},['quantity','gross','vat','number'])),
+      catalogId:id,stockIds:list(id),stockLots:list(shape({id,quantity:positive,economic:nonnegative,estimated:boolean},['id','quantity','economic','estimated'])),
+      stockSuggestion:shape({order:nonnegative,packMm:positive,packs:integer,cutsMm:list(positive)},['order','packMm','packs']),
+      ...fields('plan planEconomic actual vat deduction actualVat actualDeduction',decimal)},['name','kind','plan','actual','vat','deduction'])),
+    invoices:list(shape({id,name:string,rows:list(id),...fields('gross vat deduction',decimal)},['id','name','rows','gross','vat','deduction'])),
+    sales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
+    actualSales:list(shape({gross:decimal,vat:decimal},['gross','vat'])),
+    days:list(shape({date:string,hours:decimal,people:decimal,team:list(teamMember),automaticTeam:boolean},['date','hours','people']))},
+    ['id','investorId','rooms','sales','purchases','days']);
+  const vehicleCosts=list(shape({name:string,gross:decimal,vat:decimal,months:list(shape({period:string,gross:decimal,vat:decimal},['period','gross','vat']))},['name','gross','vat','months']));
+  const vehicle=shape({id,name:string,fuel:string,...fields('litres price multiplier km fuelVat deduction',decimal),maintenance:vehicleCosts},['id','name','maintenance']);
   const schemas={
     materials:material,hardware,
     manufacturers:string,categories:string,
@@ -52,10 +91,20 @@
     technicalParams:definition,
     hardwareSettings:shape({defaultSupplierId:id,...fields('defaultVatRate defaultMarkupPercent',number),...fields('defaultQuoteBase defaultPricingMode',string)}),
     labor,workshopServices:labor,
-    stock:shape({id,material:id,width:positive,height:positive,qty:integer},['id','material','width','height','qty']),
-    programDefaults:(v,p)=>{if(v?.version===1){shape({version:choice(1),materials:shape(fields('bodyColor frontMaterial frontColor backMaterial',string)),hardware:shape(fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string))},['version','materials','hardware'])(v,p);return;}shape({version:choice(2),general:shape(fields('finishStandard blendStandard countertopMaterialId',string)),zones:shape({lower:zone,middle:zone,upper:zone},['lower','middle','upper']),hardware:shape({...fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string),drawerPreference:preference})},['version','general','zones','hardware'])(v,p);},
-    company:shape({company:shape(fields('displayName legalName ownerName nip regon addressLine postalCode city country phone email website notes',string)),transport:shape({provider:string,profile:string,billingMode:choice('one_way','round_trip'),roundingKm:nonnegative,minimumBillableKm:nonnegative,...fields('minimumTravelMin roundingTravelMin fuelLitersPer100Km fuelPricePerLiter vehicleCostMultiplier',nonnegative),attribution:string}),meta:updated},['company','transport']),
-    businessCosts:shape({rows:list(shape({id,...fields('category name amountNet paymentDay note',string),vatRate:nonnegative,billingPeriod:choice('monthly'),active:boolean},['id','name'])),meta:updated},['rows'])
+    stock:shape({id,material:id,width:positive,height:positive,qty:integer,thicknessMm:positive,unitEconomic:nonnegative,
+      stockType:choice('sheet','worktop','led','strip','edging','hardware','other'),origin:choice('unknown','warehouse','charged')},['id','material','width','height','qty']),
+    programDefaults:(v,p)=>{if(v?.version===1){shape({version:choice(1),materials:shape(fields('bodyColor frontMaterial frontColor backMaterial',string)),hardware:shape(fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string))},['version','materials','hardware'])(v,p);return;}shape({version:choice(2),kitchenDesigner,general:shape(fields('finishStandard blendStandard countertopMaterialId',string)),zones:shape({lower:zone,middle:zone,upper:zone},['lower','middle','upper']),hardware:shape({...fields('hingesManufacturer drawerSystemManufacturer drawerSystemKey liftManufacturer slidingSystemManufacturer cargoManufacturer accessoriesManufacturer',string),drawerPreference:preference}),studioFurniture:(rows,path)=>{if(!FC.studioFurniture)fail('GLOBAL_DEPENDENCY_UNAVAILABLE',path);FC.studioFurniture.validateLibrary(rows);}},['version','general','zones','hardware'])(v,p);},
+    company:shape({company:shape(fields('displayName legalName ownerName nip regon addressLine postalCode city country phone email website notes',string)),transport:shape({provider:string,profile:string,billingMode:choice('one_way','round_trip'),roundingKm:nonnegative,minimumBillableKm:nonnegative,...fields('minimumTravelMin roundingTravelMin fuelLitersPer100Km fuelPricePerLiter vehicleCostMultiplier',nonnegative),attribution:string,
+      vehicles:list(vehicle),vehicleDefaults:shape(fields('delivery survey',string)),
+      procurement:shape({rates:shape({sheets:nonnegative,accessories:nonnegative},['sheets','accessories']),
+        sources:list(shape({materialId:id,supplierId:id},['materialId','supplierId']))},['rates','sources'])}),meta:updated},['company','transport']),
+    businessCosts:shape({rows:list(shape({id,seriesId:id,...fields('category name amountNet amountGrossBudget paymentDay note month effectiveFrom',string),vatRate:nonnegative,billingPeriod:choice('monthly','quarterly','halfYear','yearly','once'),active:boolean,deductible:decimal,allocation:choice('firm','job','payroll','vehicle'),costType:choice('fixed','variable'),rollup:choice('consumables')},['id','name'])),meta:updated,finance,jobs:list(job),
+      invoiceRegister:list(shape({key:string,supplier:string,number:string,date:string,
+        lines:list(shape({id,sku:string,name:string,unit:string,quantity:positive,gross:nonnegative,vat:nonnegative,
+          receipt:shape({stockId:id,quantity:positive,gross:nonnegative,economic:nonnegative,date:string},['stockId','quantity','gross','economic','date']),
+          assignments:list(shape({jobId:id,purchaseId:id,quantity:positive},['jobId','purchaseId','quantity']))},['id','sku','name','unit','quantity','gross','vat','assignments']))},['key','supplier','number','date','lines'])),
+      equipment:list(shape({id,name:string,group:choice('stationary','portable'),owned:boolean,rateId:string,...fields('years count renewGross resaleGross vat deduction rateHours serviceGross serviceVat',decimal),
+        months:list(shape({period:string,gross:decimal,vat:decimal},['period','gross','vat']))},['id','name','group','owned','years','count','months']))},['rows'])
   };
   const single=new Set(['hardwareSettings','programDefaults','company','businessCosts']);
   const dictionary=new Set(['manufacturers','categories']);
@@ -80,6 +129,31 @@
       if(!Object.hasOwn(schemas,d))fail('GLOBAL_DOMAIN_UNSUPPORTED');
       const rows=single.has(d)?[model[d]]:model[d];if(!Array.isArray(rows))fail('GLOBAL_VALUE_INVALID',d);
       const ids=new Set();for(const row of rows){schemas[d](row,d);const key=single.has(d)?'singleton':dictionary.has(d)?row:row.id;id(key,d);if(ids.has(key))fail('GLOBAL_DUPLICATE_ID',d);ids.add(key);}
+    }
+    if(model.businessCosts?.jobs){
+      const ids=model.businessCosts.jobs.map(x=>x.id);
+      if(new Set(ids).size!==ids.length)fail('GLOBAL_DUPLICATE_ID','businessCosts.jobs');
+      for(const row of model.businessCosts.jobs){
+        const purchases=new Map(),claimed=new Set(),invoiceIds=new Set();
+        for(const item of row.purchases){
+          if(!item.id)continue;
+          if(purchases.has(item.id))fail('GLOBAL_DUPLICATE_ID','businessCosts.purchases');
+          purchases.set(item.id,item);
+        }
+        for(const invoice of row.invoices||[]){
+          if(invoiceIds.has(invoice.id))fail('GLOBAL_DUPLICATE_ID','businessCosts.invoices');
+          invoiceIds.add(invoice.id);
+          if(invoice.gross==='')continue;
+          let kind;
+          if(!invoice.rows.length)fail('GLOBAL_REFERENCE_MISSING','businessCosts.invoices');
+          for(const id of invoice.rows){
+            const item=purchases.get(id);
+            if(!item||item.extra)fail('GLOBAL_REFERENCE_MISSING','businessCosts.invoices');
+            if(claimed.has(id)||item.actual!==''||kind&&kind!==item.kind)fail('GLOBAL_REFERENCE_CONFLICT','businessCosts.invoices');
+            kind=item.kind;claimed.add(id);
+          }
+        }
+      }
     }
     const requireDomain=d=>{if(!Object.hasOwn(model,d))fail('GLOBAL_DEPENDENCY_MISSING',d);return model[d];};
     const reference=(d,key,field='id')=>{if(key&&!requireDomain(d).some(r=>(typeof r==='string'?r:r[field])===key))fail('GLOBAL_REFERENCE_MISSING',d);};
@@ -148,8 +222,11 @@
     id(ownerUid);const diagnostic=validate(model),directory={},records=[];let total=0;
     for(const d of Object.keys(model).sort()){
       directory[d]=[];
-      for(const value of single.has(d)?[model[d]]:model[d]){
-        const recordId=single.has(d)?'singleton':dictionary.has(d)?value:value.id;
+      // Keep old singleton bytes intact. Changed jobs are separate immutable records.
+      const splitJobs=d==='businessCosts' && model[d].jobs?.length;
+      const entries=splitJobs?[{...model[d],jobs:[]},...model[d].jobs]:single.has(d)?[model[d]]:model[d];
+      for(const [index,value] of entries.entries()){
+        const recordId=splitJobs && index>0?'job:'+value.id:single.has(d)?'singleton':dictionary.has(d)?value:value.id;
         const envelope={version:1,ownerUid,domain:d,recordId,value},bytes=encode(envelope);
         if(bytes.length>MAX_RECORD_BYTES)fail('GLOBAL_RECORD_TOO_LARGE',d);total+=bytes.length;
         const hash=await sha(bytes);records.push({ownerUid,version:1,domain:d,recordId,hash,json:canonical(envelope),byteLength:bytes.length});directory[d].push({id:recordId,hash});
@@ -163,7 +240,7 @@
     const model={},byHash=new Map();for(const r of records){if(byHash.has(r.hash))fail('GLOBAL_DUPLICATE_ID');byHash.set(r.hash,r);}
     let count=0,total=0;
     for(const [d,entries]of Object.entries(directory)){
-      if(!Object.hasOwn(schemas,d)||!Array.isArray(entries)||(single.has(d)&&entries.length!==1))fail('GLOBAL_DIRECTORY_INVALID');
+      if(!Object.hasOwn(schemas,d)||!Array.isArray(entries)||(single.has(d)&&d!=='businessCosts'&&entries.length!==1))fail('GLOBAL_DIRECTORY_INVALID');
       const values=[];for(const ref of entries){shape({id,hash:hashValue},['id','hash'])(ref,'directory');const r=byHash.get(ref.hash);if(!r)fail('GLOBAL_RECORD_MISSING');
         shape({ownerUid:id,version:choice(1),domain:string,recordId:id,hash:hashValue,json:(v,p)=>{if(typeof v!=='string')fail('GLOBAL_VALUE_INVALID',p);},byteLength:integer},['ownerUid','version','domain','recordId','hash','json','byteLength'])(r,'record');
         if(r.ownerUid!==ownerUid||r.domain!==d||r.recordId!==ref.id)fail('GLOBAL_OWNER_INVALID');
@@ -173,7 +250,11 @@
         let e;try{e=JSON.parse(r.json);}catch(_){fail('GLOBAL_RECORD_INVALID');}
         shape({version:choice(1),ownerUid:id,domain:string,recordId:id,value:()=>{}},['version','ownerUid','domain','recordId','value'])(e,'record');
         if(canonical(e)!==r.json||e.ownerUid!==ownerUid||e.domain!==d||e.recordId!==ref.id)fail('GLOBAL_OWNER_INVALID');values.push(e.value);count++;
-      }model[d]=single.has(d)?values[0]:values;
+      }
+      if(d==='businessCosts'&&entries.length>1){
+        if(entries[0].id!=='singleton'||!Array.isArray(values[0]?.jobs)||values[0].jobs.length)fail('GLOBAL_DIRECTORY_INVALID');
+        model[d]={...values[0],jobs:values.slice(1)};
+      }else model[d]=single.has(d)?values[0]:values;
     }
     if(count!==records.length||total>MAX_TOTAL_BYTES)fail('GLOBAL_DIRECTORY_INVALID');const diagnostic=validate(model);
     const packed=await pack(ownerUid,model);if(packed.directoryJson!==canonical(directory))fail('GLOBAL_DIRECTORY_INVALID');return {model:clone(model),...diagnostic};

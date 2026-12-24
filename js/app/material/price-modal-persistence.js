@@ -10,13 +10,19 @@
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę materiału, zanim go zapiszesz.'); return false; }
     if(!String(data && data.materialType || '').trim()){ ctx.info('Brak typu', 'Wybierz typ materiału.'); return false; }
     if(!String(data && data.manufacturer || '').trim()){ ctx.info('Brak producenta', 'Wybierz producenta dla materiału.'); return false; }
-    if(data.pricingMode==='markup'&&data.purchasePrice==null){ctx.info('Brak ceny zakupu','Wpisz cenę zakupu dla trybu zakup + narzut. Świadome 0 jest dozwolone.');return false;}
+    if(data.purchasePrice==null||!Number.isFinite(data.purchasePrice)||data.purchasePrice<0){ctx.info('Brak ceny zakupu','Wpisz cenę zakupu brutto. Świadome 0 jest dozwolone.');return false;}
+    if(data.purchaseVat!==undefined&&(!Number.isFinite(data.purchaseVat)||data.purchaseVat<0||data.purchaseVat>100)){ctx.info('Sprawdź VAT','Wpisz stawkę od 0 do 100%.');return false;}
     if(['laminat','hdf','blat','splashback'].includes(data.materialType)&&!['sheetWidthMm','sheetHeightMm','thicknessMm'].every(key=>Number.isFinite(data[key])&&data[key]>0)){ctx.info('Brak formatu','Wpisz szerokość, długość i grubość materiału.');return false;}
     return true;
   }
   function validateAccessoryForm(data){
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę akcesorium, zanim je zapiszesz.'); return false; }
     if(!String(data && data.manufacturer || '').trim()){ ctx.info('Brak producenta', 'Wybierz producenta akcesorium.'); return false; }
+    if(data.vatRate!==''&&(!Number.isFinite(data.vatRate)||data.vatRate<0||data.vatRate>100)){ctx.info('Sprawdź VAT','Wpisz stawkę od 0 do 100%.');return false;}
+    if(!(Number(data.purchasePriceGross)>0||Number(data.catalogPriceGross)>0||Number(data.catalogPriceNet)>0||
+      Number(data.bundleComponentsPurchaseGross)>0)){
+      ctx.info('Brak ceny zakupu','Uzupełnij cenę dostawcy lub koszt składników zestawu.');return false;
+    }
     if(FC.hardwareCatalog && typeof FC.hardwareCatalog.uniqueTypeConflict === 'function'){
       const conflict = FC.hardwareCatalog.uniqueTypeConflict(ctx.currentList(), data, ctx.appUiState() && ctx.appUiState().editingId);
       if(conflict){
@@ -27,12 +33,24 @@
     return true;
   }
   function validateServiceForm(data){
+    if(data.cartridgeCoverageM!==undefined&&!(data.cartridgeCoverageM>0)){
+      ctx.info('Sprawdź wydajność kartusza','Wpisz dodatnią liczbę metrów na kartusz.');return false;
+    }
     if(!String(data && data.name || '').trim()){ ctx.info('Brak nazwy', 'Wprowadź nazwę usługi, zanim ją zapiszesz.'); return false; }
     if(!String(data && data.category || '').trim()){ ctx.info('Brak kategorii', 'Wybierz kategorię usługi.'); return false; }
+    if((data.supplierCutPurchaseGross!==undefined&&data.supplierCutPurchaseGross!==''&&(!Number.isFinite(data.supplierCutPurchaseGross)||data.supplierCutPurchaseGross<0))||
+       (data.supplierCutPurchaseVat!==undefined&&data.supplierCutPurchaseVat!==''&&(!Number.isFinite(data.supplierCutPurchaseVat)||data.supplierCutPurchaseVat<0||data.supplierCutPurchaseVat>100))){
+      ctx.info('Sprawdź koszt zakupu', 'Wpisz nieujemną kwotę oraz VAT od 0 do 100%.');return false;
+    }
     if(ctx.currentListKind && ctx.currentListKind() === 'quoteRates'){
       const labor = FC.laborCatalog || {};
       const isHourly = data && (data.isHourlyRate === true || (labor.isHourlyRateDefinition && labor.isHourlyRateDefinition(data)));
       if(!isHourly){
+        if((data.quantityMode==='tiers'&&!labor.validTiers?.(data.quantityTiers))||
+          (data.volumeTimeMode==='tiers'&&!labor.validTiers?.(data.volumeTimeTiers))){
+          ctx.info('Sprawdź progi','Zacznij od 0 lub 1. Przedziały muszą się stykać, np. 0–0,5 oraz 0,5+. Przy progach sztuk zachowaj kolejne liczby.');
+          return false;
+        }
         const factory=labor.isFactoryAutomaticDefinition?.(ctx.currentEditedItem?.())===true;
         const source=String(data.quantitySource||'').trim();
         if(factory && data.automationMode==='manual'){
@@ -92,7 +110,11 @@
     const editingId = ctx.appUiState().editingId;
     if(editingId){
       const idx = next.findIndex((item)=> String(item && item.id) === String(editingId));
-      if(idx >= 0){next[idx] = Object.assign({}, next[idx], payload, { id:next[idx].id });if(ctx.currentListKind()==='materials'&&!Object.hasOwn(payload,'purchasePrice'))delete next[idx].purchasePrice;}
+      if(idx >= 0){
+        next[idx] = Object.assign({}, next[idx], payload, { id:next[idx].id });
+        if(ctx.currentListKind()==='materials')for(const key of ['purchasePrice','purchaseVat'])if(!Object.hasOwn(payload,key))delete next[idx][key];
+        if(ctx.currentListKind()==='accessories'&&!Object.hasOwn(payload,'manualBaseGross'))delete next[idx].manualBaseGross;
+      }
       else next.push(Object.assign({ id:editingId }, payload));
     }else next.push(Object.assign({ id:FC.utils.uid() }, payload));
     return ctx.saveCurrentList(next) === true;
@@ -101,6 +123,8 @@
   function saveMaterialFromForm(){
     const data = ctx.getCurrentMaterialDraft(); if(!validateMaterialForm(data)) return false;
     const old=ctx.currentEditedItem?.();
+    if(!old||old.purchasePrice!==data.purchasePrice)data.priceUpdatedAt=new Date().toISOString().slice(0,10);
+    if(old?.purchaseEstimated&&old.purchasePrice!==data.purchasePrice)data.purchaseEstimated=false;
     data.aliases=Array.from(new Set([...(old?.aliases||[]),...(old&&old.name!==data.name?[old.name]:[])])).filter(Boolean);
     if(!upsertCurrentList(markPriceAsUserEdited(Object.assign({}, data, { price:Number(data.price) || 0, hasGrain:!!data.hasGrain })))) return false;
     const completed=()=>{try{ctx.doClosePriceItemModal({persist:false});ctx.renderPriceModal();try{renderCabinetModal();}catch(_){}}catch(_){try{ctx.info('Zapisano materiał','Zmiany zapisano, ale odświeżenie widoku nie powiodło się. Otwórz ponownie cennik.');}catch(_){}}};
@@ -110,6 +134,11 @@
   }
   function saveAccessoryFromForm(){
     const data = ctx.getCurrentAccessoryDraft(); if(!validateAccessoryForm(data)) return false;
+    const old=ctx.currentEditedItem?.();
+    if(old&&old.priceUpdatedAt===data.priceUpdatedAt&&Number(old.catalogPriceGross)!==Number(data.catalogPriceGross)){
+      data.priceUpdatedAt=new Date().toISOString().slice(0,10);
+      data.supplierPrices=(data.supplierPrices||[]).map(row=>row.supplierId===data.supplierId?{...row,priceDate:data.priceUpdatedAt}:row);
+    }
     let payload = Object.assign({}, data, { price:Number(data.price) || 0 });
     try{
       if(FC.hardwareCatalog && typeof FC.hardwareCatalog.normalizeAccessory === 'function') payload = FC.hardwareCatalog.normalizeAccessory(payload, FC.utils && FC.utils.uid);

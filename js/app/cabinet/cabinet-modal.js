@@ -200,6 +200,8 @@ function openCabinetModalForEdit(cabId){
   const cab = projectData[room].cabinets.find(c => String(c.id) === cabId);
   if(!cab) return;
 
+  if(ns.studioFurniture?.isCabinet(cab))return ns.studioFurnitureView.edit(cab);
+
   if(cab.setId){
     openSetWizardForEdit(cab.setId);
     return;
@@ -309,7 +311,8 @@ function renderCabinetTypeChoices(){
     { key:'stojąca', title:'Szafka dolna', sub:'Standardowy dół', ico:'⬇️' },
     { key:'wisząca', title:'Szafka wisząca', sub:'Standardowa góra', ico:'⬆️' },
     { key:'moduł', title:'Moduł', sub:'Wkład / segment', ico:'🧱' },
-    { key:'zestaw', title:'Zestaw', sub:'Standardy na ikonkach', ico:'🧩' }
+    { key:'zestaw', title:'Zestaw', sub:'Standardy na ikonkach', ico:'🧩' },
+    ...(cabinetModalState.mode==='add'&&ns.studioFurnitureView?[{key:'studio',title:'Mebel niestandardowy',sub:'Nowy mebel lub z biblioteki',ico:'＋'}]:[])
   ];
 
   choices.forEach(ch => {
@@ -323,6 +326,7 @@ function renderCabinetTypeChoices(){
       </div>
     `;
     tile.addEventListener('click', () => {
+      if(ch.key==='studio'){closeCabinetModal();return ns.studioFurnitureView.add();}
       cabinetModalState.chosen = ch.key;
 
       if(ch.key !== 'zestaw'){
@@ -410,6 +414,8 @@ function populateOpeningOptionsTo(selectEl, typeVal, selected){
   selectEl.innerHTML = '';
 }
 
+const draftPatternKeys=new WeakMap();
+
 function renderCabinetExtraDetailsInto(container, draft){
   container.innerHTML = '';
   try{ container.classList.add('cabinet-extra-details'); }catch(_){ }
@@ -449,10 +455,14 @@ function renderCabinetExtraDetailsInto(container, draft){
       cabinetModalState,
       uiState,
       projectData,
+      refreshCabinetModalButtons,
       ensureFrontCountRulesSafe,
       getFlapFrontCountSafe
     });
     if(handled){
+      fieldsApi?.appendEquipmentDepthField?.(container,draft,ns.cabinetAppearance?.applianceKind(draft),{
+        isNew:cabinetModalState.mode==='add',onChange:refreshCabinetModalButtons
+      });
       const drawers=ns.cabinetDrawerRequirements;
       ns.cabinetInnerDrawers?.render({room:uiState.roomType,draft,container,addSelect,addNumber,rerender:renderCabinetModal,state:cabinetModalState});
       if(ns.cabinetCutlist?.backGeometry?.(draft,uiState.roomType).kind==='board')addSelect('Montaż pleców 18 mm','backPosition',[{v:'',t:'Wybierz montaż'},{v:'internal',t:'Wewnętrzne'},{v:'external',t:'Zewnętrzne — PCV dookoła'}]);
@@ -623,6 +633,14 @@ function renderCabinetModal(){
 
   // Rodzaj z kafelka
   draft.type = cabinetModalState.chosen;
+  const appearance=ns.cabinetAppearance;
+  if(appearance&&cabinetModalState.mode==='add'){
+    const preset=appearance.key(draft);
+    if(draftPatternKeys.get(draft)!==preset){
+      appearance.applyCabinetSize(draft);
+      draftPatternKeys.set(draft,preset);
+    }
+  }
 
   const cmSubType = document.getElementById('cmSubType');
   populateSelect(cmSubType, getSubTypeOptionsForTypeSafe(draft.type), draft.subType);
@@ -634,9 +652,14 @@ function renderCabinetModal(){
     const realizationHost=document.getElementById('cmLaborAddons');
     if(realizationHost)ns.realizationDrawingView?.cabinetForm(realizationHost,draft,uiState.roomType);
   }catch(_){ }
-  writeCabinetDimension(document.getElementById('cmWidth'),draft.width);
-  writeCabinetDimension(document.getElementById('cmHeight'),draft.height);
-  writeCabinetDimension(document.getElementById('cmDepth'),draft.depth);
+  for(const field of ['width','height','depth']){
+    const input=document.getElementById('cm'+field[0].toUpperCase()+field.slice(1));
+    const locked=draft.details?.patternDimensionsLocked?.[field];
+    if(locked!=null)draft[field]=locked;
+    input.readOnly=locked!=null;
+    input.title=locked!=null?'Wymiar zablokowany we wzorcu':'';
+    writeCabinetDimension(input,draft[field]);
+  }
   syncLegHeightUi();
   syncProjectUnusualUi();
 
@@ -693,6 +716,7 @@ function renderCabinetModal(){
   }
 
   cmSubType.onchange = () => {
+    delete draft.details?.patternDimensionsLocked;
     applySubTypeRulesSafe(room, draft, cmSubType.value);
     ensureFrontCountRulesSafe(draft);
     const currentTypeApi = getCabinetModalTypeApi(draft.type);
@@ -705,6 +729,10 @@ function renderCabinetModal(){
   fcSel.onchange = () => {
     draft.frontCount = Number(fcSel.value || 2);
     ensureFrontCountRulesSafe(draft);
+    if(cabinetModalState.mode==='add'&&appearance&&draftPatternKeys.get(draft)!==appearance.key(draft)){
+      renderCabinetModal();
+      return;
+    }
     refreshCabinetHardwareRequirementsPanel();
   };
 

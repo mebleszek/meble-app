@@ -20,6 +20,20 @@
     { id:'schachermayer', name:'Schachermayer Polska', defaultDiscountPercent:0, active:true },
     { id:'stolmet', name:'Stolmet', defaultDiscountPercent:0, active:true },
     { id:'mago', name:'MAGO', defaultDiscountPercent:0, active:true },
+    { id:'meble_pl', name:'Meble.pl', defaultDiscountPercent:0, active:true },
+    { id:'castorama', name:'Castorama', defaultDiscountPercent:0, active:true },
+    { id:'krakow', name:'Okucia Kraków', defaultDiscountPercent:0, active:true },
+    { id:'ntm', name:'NTM', defaultDiscountPercent:0, active:true },
+    { id:'kazi', name:'Kazi-Meb', defaultDiscountPercent:0, active:true },
+    { id:'mexle', name:'Mexle', defaultDiscountPercent:0, active:true },
+    { id:'torun', name:'Fronty Toruń', defaultDiscountPercent:0, active:true },
+    { id:'tiboni', name:'Tiboni', defaultDiscountPercent:0, active:true },
+    { id:'hpl_centrum', name:'HPL Centrum Zgierz', defaultDiscountPercent:0, active:true },
+    { id:'simal', name:'Simal', defaultDiscountPercent:0, active:true },
+    { id:'sas', name:'SAS', defaultDiscountPercent:0, active:true },
+    { id:'dominopack', name:'Dominopack', defaultDiscountPercent:0, active:true },
+    { id:'art_meb', name:'Art-Meb', defaultDiscountPercent:0, active:true },
+    { id:'trawers_hurt', name:'Trawers (Allegro)', defaultDiscountPercent:0, active:true },
     { id:'invoice', name:'Faktura / zakup ręczny', defaultDiscountPercent:0, active:true },
     { id:'local', name:'Hurtownia lokalna', defaultDiscountPercent:0, active:true },
   ];
@@ -369,7 +383,11 @@
     return /^#(REF|VALUE|DIV\/0|NAME\?|N\/A|NUM|NULL)!?$/.test(raw);
   }
   function hasNumericInput(value){ return text(value) !== '' && !isSpreadsheetError(value) && number(value) > 0; }
-  function globalVatRate(settings){ return number(settings && settings.defaultVatRate) || DEFAULT_SETTINGS.defaultVatRate; }
+  function vatRateOr(value,fallback){
+    const n=Number(text(value).replace(',','.'));
+    return text(value)!==''&&Number.isFinite(n)&&n>=0&&n<=100?n:fallback;
+  }
+  function globalVatRate(settings){ return vatRateOr(settings?.defaultVatRate,DEFAULT_SETTINGS.defaultVatRate); }
   function normalizeSupplierPrice(row, suppliers, fallbackSupplierId, settings){
     const src = row && typeof row === 'object' ? row : {};
     const cfg = normalizeSettings(settings || {});
@@ -441,7 +459,7 @@
   function baseGrossFor(src){
     const quoteBase = normalizeQuoteBase(src && src.quoteBase);
     if(quoteBase === 'purchaseGross') return number(src && src.purchasePriceGross);
-    if(quoteBase === 'manualGross') return number(src && src.manualBaseGross);
+    if(quoteBase === 'manualGross') return src?.manualBaseGross??null;
     return number(src && src.catalogPriceGross);
   }
   function resolveQuotePrice(src){
@@ -452,6 +470,8 @@
     }
     const base = baseGrossFor(src);
     const markup = number(src && src.markupPercent);
+    if(normalizeQuoteBase(src?.quoteBase)==='manualGross')return base===null
+      ? round2(number(src?.quotePriceGross??src?.price)) : round2(base*(1+markup/100));
     if(base > 0) return round2(base * (1 + markup / 100));
     const legacyPrice = number(src && src.price);
     if(legacyPrice > 0) return legacyPrice;
@@ -496,7 +516,7 @@
     const src = settings && typeof settings === 'object' ? settings : {};
     return {
       defaultSupplierId:text(src.defaultSupplierId) || DEFAULT_SETTINGS.defaultSupplierId,
-      defaultVatRate:number(src.defaultVatRate) || DEFAULT_SETTINGS.defaultVatRate,
+      defaultVatRate:globalVatRate(src),
       defaultMarkupPercent:number(src.defaultMarkupPercent != null ? src.defaultMarkupPercent : DEFAULT_SETTINGS.defaultMarkupPercent),
       defaultQuoteBase:normalizeQuoteBase(src.defaultQuoteBase),
       defaultPricingMode:normalizePricingMode(src.defaultPricingMode),
@@ -508,11 +528,11 @@
     const supplierList = normalizeSupplierList(Array.isArray(settings && settings.hardwareSuppliers) ? settings.hardwareSuppliers : (Array.isArray(settings && settings.suppliers) ? settings.suppliers : []));
     const uid = typeof uidFn === 'function' ? uidFn : ((prefix)=> `${prefix}_${Date.now()}`);
     const techData = normalizeTechnicalData(Object.assign({}, src, { hardwareTechnicalParams:Array.isArray(src.hardwareTechnicalParams) ? src.hardwareTechnicalParams : (Array.isArray(settings && settings.hardwareTechnicalParams) ? settings.hardwareTechnicalParams : DEFAULT_TECHNICAL_PARAMS) }), Array.isArray(src.hardwareTechnicalParams) ? null : describeTechnical);
-    const supplierPrices = normalizeSupplierPrices(src.supplierPrices, src, supplierList, cfg);
+    const vatRate=vatRateOr(src.vatRate,cfg.defaultVatRate);
+    const supplierPrices = normalizeSupplierPrices(src.supplierPrices, src, supplierList, {...cfg,defaultVatRate:vatRate});
     const quoteSupplierPrice = getQuoteSupplierPrice(supplierPrices) || {};
     const supplierId = text(quoteSupplierPrice.supplierId || src.supplierId) || cfg.defaultSupplierId;
     const supplier = supplierFromList(supplierList, supplierId) || {};
-    const vatRate = globalVatRate(cfg);
     const catalogPriceGross = number(quoteSupplierPrice.catalogPriceGross != null ? quoteSupplierPrice.catalogPriceGross : (src.catalogPriceGross != null ? src.catalogPriceGross : (src.purchaseCatalogGross != null ? src.purchaseCatalogGross : src.catalogPrice)));
     const catalogPriceNet = number(quoteSupplierPrice.catalogPriceNet != null ? quoteSupplierPrice.catalogPriceNet : (src.catalogPriceNet != null ? src.catalogPriceNet : (catalogPriceGross > 0 ? grossToNet(catalogPriceGross, vatRate) : 0)));
     const normalizedCatalogGross = catalogPriceGross > 0 ? catalogPriceGross : (catalogPriceNet > 0 ? netToGross(catalogPriceNet, vatRate) : 0);
@@ -531,13 +551,13 @@
       catalogPriceNet:normalizedCatalogNet,
       purchasePriceGross:purchaseGross,
       purchasePriceNet:purchaseNet,
-      manualBaseGross:number(src.manualBaseGross),
+      ...(text(src.manualBaseGross)!==''?{manualBaseGross:number(src.manualBaseGross)}:{}),
       markupPercent,
       quotePriceGross,
       price:number(src.price),
     };
     const price = resolveQuotePrice(baseDraft);
-    const quotePriceNet = number(src.quotePriceNet != null ? src.quotePriceNet : (price > 0 ? grossToNet(price, vatRate) : 0));
+    const quotePriceNet = grossToNet(price, vatRate);
     return {
       id:text(src.id) || uid('a'),
       manufacturer:text(src.manufacturer),
@@ -569,6 +589,7 @@
       purchasePriceGross:purchaseGross,
       purchasePrice:purchaseGross,
       quoteBase,
+      ...(Object.hasOwn(baseDraft,'manualBaseGross')?{manualBaseGross:baseDraft.manualBaseGross}:{}),
       pricingMode,
       markupPercent,
       quotePriceNet,
@@ -578,6 +599,7 @@
       priceUpdatedAt:text(quoteSupplierPrice.priceDate || src.priceUpdatedAt),
       priceStatus:normalizePriceStatus(quoteSupplierPrice.priceStatus || src.priceStatus || src.status_ceny),
       starterPrice:src.starterPrice === true,
+      ...(src.sharedExpense===true&&!/^hw_realization_/.test(src.id)?{sharedExpense:true}:{}),
       priceUserEditedAt:text(src.priceUserEditedAt || src.userEditedAt),
       status:normalizeStatus(src.status),
       note:text(src.note),

@@ -59,6 +59,10 @@ Nie zgaduj reguł stolarni: WYCENY, materiałów, robocizny, okuć, transportu, 
 
 **Stała decyzja właściciela — 24.10.2026:** diagnostyka dla właściciela ma działać bezpośrednio w Meble-App na telefonie: „Diagnostyka sesji → Kopiuj raport → wklejenie do ChatGPT”. Nie wymagać USB, Chrome DevTools, komputera do debugowania, konsoli, bookmarkletów, dodatkowych aplikacji ani ręcznego wykonywania kodu. Wyjątkowa czynność techniczna wymaga wyraźnej, osobnej zgody właściciela. Diagnostyka musi być anonimowa i tylko do odczytu; dostarczenie nowej wersji nie uzasadnia odświeżenia karty z niezabezpieczonym RAM. Ta zasada nie zmienia procedury wydania ani bramek dostępu.
 
+**Logowanie do Meble-App na Windows — ustalenie właściciela 08.12.2026.** Właściciel udzielił stałej zgody na zwykłe logowanie do Meble-App zapisanym kontem Google w jego dotychczasowym profilu przeglądarki. Użyj zwykłego Chrome lub Edge zgodnie z zadaniem. Najpierw sprawdź otwarte okna, aktywną sesję i możliwości sterowania przeglądarką. Jeśli sesja działa, użyj jej. Gdy aplikacja pokazuje „Zaloguj przez Google”, uruchom logowanie i użyj zapamiętanego konta, jeśli sterowanie pozwala obsłużyć okno Google. Jeśli ten krok wymaga działania właściciela, zostaw otwarte okno Google i poproś tylko o wybór konta lub wykonanie kroku wskazanego przez Google. Po powrocie sprawdź, czy Meble-App się uruchomiła, i kontynuuj zadanie. Zgoda dotyczy istniejącego konta i zwykłego logowania. Zmiana zabezpieczeń, dopuszczanie innego profilu, reset pamięci i włączanie „Zaufany” wymagają osobnej decyzji.
+
+**Potwierdzony przebieg w Chrome przez Computer Use.** Po „Zaloguj przez Google” znajdź osobne okno „Logowanie – Konta Google”. Przenieś je na wierzch akcją `Raise`, pobierz świeży zrzut i wybierz zapisane konto z widocznego wiersza, jeśli okno wskazuje Meble-App. Kliknięcie według współrzędnych ze zrzutu zadziałało, gdy indeks dostępności zgłaszał brak geometrii. Po zamknięciu okna Google poczekaj na listę inwestorów lub Start w karcie aplikacji. Nie proś ponownie o zgodę na ten wybór. Wymaganą przez Google dodatkową weryfikację wykonuje właściciel. W diagnostyce pomijaj pełne adresy przekierowania i parametry logowania.
+
 Szczególnej ostrożności wymagają:
 
 - WYCENA i wszystkie jej źródła danych,
@@ -109,7 +113,7 @@ Przy zmianie schematu danych lub sposobu zapisu:
 
 ## 9. Raport po zadaniu
 
-Raport: zmiany/pliki, obszary nietknięte, kontrole/wykonawca/SHA/linki, aktualne HEAD/BASE i stan PR, braki, ryzyka, następny ruch; osobno implementacja/CI/wydanie/LIVE, bez obcego PASS (§10). [Szczegóły raportu](docs/agents/TESTING.md) i [szablon przekazania](docs/agents/RELEASE.md).
+Właścicielowi podaj krótko, co zmieniono, czy wersja działa publicznie i co wymaga sprawdzenia lub decyzji. Przy blokadzie podaj przyczynę i następny krok. Dowody i czasy zachowaj w dokumentacji lub pod linkiem do CI. [Szczegóły raportu](docs/agents/TESTING.md) i [szablon przekazania](docs/agents/RELEASE.md) służą do przekazania technicznego (§20).
 
 ## 10. Definition of Done i statusy
 
@@ -138,13 +142,13 @@ Bez osobnego planu i komendy „do dzieła” nie należy:
 
 ## 12. PR, CI i scalanie — 15 i 21.10.2026
 
-**Skrót zgody — decyzja właściciela 22.11.2026:** polecenie **„wydaj”** jest pełnoprawną zgodą na jedną próbę wydania przygotowanego, jednoznacznie wskazanego pakietu. Nie wymagaj pełnego zdania ani ponownego potwierdzenia tej samej zgody. Wykonawca sam weryfikuje i zapisuje dokładne HEAD/BASE; właściciel nie musi przepisywać SHA. Niejednoznaczny pakiet albo zmiana HEAD/BASE wymaga rozstrzygnięcia przed próbą. Skrót nie znosi CI/auto-merge/Pages ani osobnych zgód na UI i Firebase LIVE.
+**Decyzja właściciela 05.12.2026 — „wydaj” obejmuje naprawy aż do potwierdzonej publikacji.** Gdy testy nie przechodzą, Codex od razu diagnozuje błąd, naprawia go w zakresie wydawanego pakietu, wykonuje testy celowane i ponawia wydanie. Powtarza to do PASS wymaganych testów, automatycznego scalenia i potwierdzenia plików na Pages. Po własnej poprawce ponownie weryfikuje i zapisuje HEAD/BASE oraz zakres. Zgoda na wydanie tego pakietu obejmuje jego poprawione rewizje i kolejne próby. Nowej decyzji wymagają rozszerzenie zakresu lub zmiana HEAD/BASE przez innego wykonawcę. Nadal obowiązują osobne zgody na UI i Firebase LIVE.
 
-„Do dzieła” nie zezwala na Ready/CI/auto-merge/publikację. Bez osobnej zgody wydaniowej pozostań na gałęzi; Draft tylko potrzebny i chciany, nie domyślnie. Po zgodzie na repo/gałąź/dokładne HEAD/BASE/zakres ChatGPT odczytowo weryfikuje SHA/diff/pokrycie i stan PR, tworzy jeden Ready tylko przy braku istniejącego (istniejący zachowuje; Draft przełącza wyłącznie w zatwierdzonej próbie) i wyłącznie obserwuje CI/auto-merge/Pages. Bez zmian plików/commitów/gałęzi/testów/workflow, ręcznego merge, retry i Firebase LIVE. Zastępstwo Codexa/właściciela wymaga uzgodnienia i tej samej osobnej zgody.
+„Do dzieła” uruchamia uzgodnioną implementację. Po osobnej zgodzie na wydanie wykonawca weryfikuje SHA, diff, pokrycie i stan PR. Używa istniejącego PR, a nowy otwiera jako Ready wyłącznie przy braku istniejącego. Po naprawie ponawia Preflight na poprawionym HEAD, przełączając ten sam PR z Draft na Ready. Zachowuje bramki auto-merge i Pages.
 
-Jedno CI na próbę: `opened` niedraftowego PR albo `ready_for_review`. Zakres `documents` / `tests` / `full` wynika z dokładnego diffu i zamkniętych warunków [TESTING](docs/agents/TESTING.md). Mała poprawka samodzielnego testu lub dopuszczonej dokumentacji nie uruchamia całej aplikacji; runtime, wspólne fixture, polityka/CI i nieznany wpływ wymagają pełnej regresji. Brak dowodu blokuje merge; niewykonanych testów nie raportuj jako PASS. Draft/`synchronize`/push/merge nie ponawiają Preflightu; `workflow_dispatch` nie obchodzi zgody. Auto-merge tylko po PASS wszystkich wymaganych kontroli dla wykazanego zakresu i zgodnych SHA; FAIL/zmiana gałęzi/Draft go blokują. Pages dla dokładnego merge SHA. Zmiana HEAD/BASE, retry po FAIL i nowa próba wymagają nowej zgody; bez ukrytego retry.
+Jedno CI na próbę: `opened` niedraftowego PR albo `ready_for_review`. Zakres `documents` / `tests` / `full` wynika z dokładnego diffu i zamkniętych warunków [TESTING](docs/agents/TESTING.md). Runtime, wspólne fixture, polityka CI i nieznany wpływ wymagają pełnej regresji. Każdy wymagany test musi przejść. Zapisuj pierwszy błąd i wynik prób. Uruchomienie kolejnej próby następuje po usunięciu przyczyny. Auto-merge wymaga zgodnych SHA i PASS całego wymaganego zakresu. Pages potwierdza dokładny merge SHA.
 
-**Naprawy FAIL istniejącego PR — decyzja właściciela 19.11.2026.** Po osobnej zgodzie właściciela na naprawę Codex domyślnie pracuje bezpośrednio na gałęzi tego PR, od zweryfikowanych wejściowych HEAD/BASE: jeden spójny commit/push, bez osobnej gałęzi i późniejszego fast-forward. Przed zmianami i ponownie przed pushem sprawdza GitHub; obca zmiana HEAD lub BASE = STOP i zachowanie pracy, bez nadpisania/force-push. To odrębny tryb naprawczy, nie zmiana odczytowej roli ChatGPT podczas obsługi wydania. Raport zawiera aktualne zdalne HEAD/BASE, faktyczne testy, CLEAN/push i stan istniejącego PR. Naprawa/push nie uruchamiają CI i nie zezwalają na Draft/Ready, retry, merge ani wydanie; każda kolejna próba nadal wymaga osobnej zgody na dokładne nowe SHA i jednego CI o zweryfikowanym zakresie według powyższych bramek.
+**Naprawy FAIL istniejącego PR.** Pracuj bezpośrednio na gałęzi tego PR. Przed zmianami i ponownie przed pushem sprawdź zdalne HEAD/BASE. Przy obcej zmianie zachowaj pracę i zgłoś konflikt. Poprawkę dostarcz zwykłym pushem i potwierdź stan PR. Raport zawiera aktualne HEAD/BASE, faktyczne testy i wynik publikacji.
 
 Przed propozycją/obsługą Ready/merge czytaj [RELEASE.md](docs/agents/RELEASE.md), aktualne AGENTS/CURRENT_STATE, decyzje i [rzeczywisty workflow](.github/workflows/preflight-js.yml). Dawny obowiązkowy Draft nie obowiązuje.
 
@@ -180,7 +184,7 @@ Wydanie obejmuje spójne `?v=`, manifest/integralność i bezpieczną aktualizac
 
 Progi modułów: 250+ ostrożność, 400+ analiza, 600+ uzasadnienie/ryzyko. Kontrola blokuje przyrost nowego modułu ponad 600 lub starego mieszanego 600+; nie mieszaj UI/storage/domeny/recovery/orkiestracji. Wyjątek = uprzednia osobna decyzja i regresje; nie refaktoruj za rozmiar, raportuj też testy.
 
-CI: cel 90 s/grupę, ostrzeżenia po 75/90 s, bez FAIL/przerwania za sam czas. Niezależne długie testy równolegle; pełne rozłączne pokrycie, 425 pinów i historyczna immutability, bez retry/pominięć. Po każdej próbie analizuj czas całego wydania; powyżej 4 minut przedstaw opartą na pomiarach propozycję optymalizacji, bez samodzielnego wdrażania jej poza zgodą. Pomiar i obowiązujące szczegóły grup, kosztów i aktualizacji: [RELEASE.md](docs/agents/RELEASE.md).
+CI: cel 90 s/grupę, ostrzeżenia po 75/90 s, bez FAIL/przerwania za sam czas. Niezależne długie testy równolegle. Każda próba zachowuje pełne rozłączne pokrycie, 425 pinów i historyczną immutability. Kolejne próby po naprawie reguluje §12. Po każdej próbie analizuj czas całego wydania. Powyżej 4 minut przedstaw opartą na pomiarach propozycję optymalizacji do zatwierdzenia. Pomiar i szczegóły grup, kosztów i aktualizacji są w [RELEASE.md](docs/agents/RELEASE.md).
 
 ## 17. FREE-FIRST / PRODUCT-FIRST — 01.11.2026
 
@@ -190,14 +194,14 @@ Cel: potwierdzona zmiana telefonu dostępna na komputerze i powrót bez ręczneg
 
 Minima: wyłącznie właściciel, zachowane cenniki/zamienniki, bez nadpisywania offline, bezstratna zmiana autorytetu, brak ujawnienia. Priorytet nie zezwala na produkcyjne READ/WRITE, Rules/IAM/billing/migrację/PR/CI/wydanie. Jeden spójny testowalny pakiet, krótki raport; bez wymagania wiedzy admina/ręcznych komend właściciela.
 
-## 18. Oszczędna praca i ciągłość — 02 i 09.11.2026
+## 18. Oszczędny tryb pracy i ciągłość — 24.12.2026
 
 1. Wznów faktyczny stan: AGENTS, aktywne CURRENT_STATE 1–5, main/HEAD/BASE i właściwe PR/CI/Pages. GitHub rozstrzyga starą migawkę MD. Bez ponownego czytania archiwum i rekonstruowania znanych ustaleń.
-2. Czytaj tylko potrzebne fragmenty kodu/dokumentów, po wyszukaniu zakresu. Nie powtarzaj audytu ChatGPT ani zakończonej analizy bez konkretnej sprzeczności/ryzyka. Ponowny odczyt tylko po zmianie lub konkretnej potrzebie, np. świeże SHA przekazania.
-3. Logi filtruj od pierwszego błędu, etapu/SHA i istotnych dowodów; pełne tylko dla niewyjaśnionej przyczyny. Bez drukowania całych dokumentów/raportów.
+2. Czytaj tylko fragmenty potrzebne do zadania. Wracaj do nich po zmianie pliku, zakresu lub wykryciu sprzeczności. Weryfikuj aktualny stan Git bez powtarzania audytu.
+3. Postęp wydania monitoruj automatycznie, grupując odczyty i ograniczając je do statusu oraz wymaganych dowodów. Szczegółowe logi pobieraj po błędzie, zaczynając od pierwszej przyczyny.
 4. Jeden wykonawca jednego spójnego pakietu. Drugi uzgodniony Codex dostaje krótki zakres/decyzje, diff i konkretną lukę, bez pełnej historii i ponawiania zadania; bez rozszerzenia roli/zgody.
 5. Nowy wątek: zadanie, decyzje/zgody, gałąź, pełne HEAD/BASE, statusy, rzeczywiste wyniki/linki, blokery i jeden następny ruch. Szczegóły przez odnośniki, szablon w §20.
-6. Codex: kontrole celowane; pełne CI: Actions. Raport oceniaj niezależnie i zlecaj następną konkretną dozwoloną czynność, nie kolejny plan/audyt. Brak dostępu ≠ FAIL ani wykonany Preflight.
+6. Lokalnie sprawdzaj tylko zachowania zagrożone zmianą (§3). Dla samej dokumentacji wystarcza kontrola diffu. Korzystaj z obowiązkowego CI dla właściwego SHA. Chrome na Windows uruchamiaj na prośbę właściciela lub gdy wymagane jest potwierdzenie na urządzeniu. Wykorzystuj już otwartą kartę, jeśli to bezpieczne.
 7. Nie ponawiaj zgody na ten sam zakres/odczyt. Rozróżniaj plan, odczyt, implementację, wydanie HEAD/BASE i LIVE WRITE. Brak dostępu = `BLOCKED` i jedno praktyczne odblokowanie, bez obchodzenia zabezpieczeń.
 
 **Jakość i oszczędność:** Codex weryfikuje model danych, wcześniejsze decyzje i zależności. Nie ponawia analiz ani zaliczonych testów bez nowej przyczyny. Poprawność i bezpieczeństwo mają pierwszeństwo; dodatkowe zmiany wymagają zgody (§1–2).
@@ -212,6 +216,6 @@ Nowy zakres: dowód, wpływ, propozycja Codexa i zatwierdzenie właściciela. Pr
 
 Po implementacji/kontrolach celowanych/dzienniku i raporcie: commit/push gałęzi, potwierdzenie CLEAN i świeżych zdalnych 40-znakowych HEAD/BASE main. Dla dokumentacji wystarcza kontrola diffu, bez testów aplikacji bez nowej przyczyny.
 
-Obowiązkowy [szablon](docs/agents/RELEASE.md): repo/gałąź, HEAD/BASE, statusy, zmiany, faktyczne testy, ograniczenia, CLEAN/push. `CODE_READY / CI_PENDING / RELEASE_BLOCKED` = gotowość do kontroli, bez wydania. Niedokończone zadanie/FAIL wymaganych kontroli = `BLOCKED`, bez pozornej gotowości/CLEAN/push. Zmiana SHA wymaga nowego przekazania i zgody wydaniowej.
+[Szablon techniczny](docs/agents/RELEASE.md) stosuj przy przekazaniu pracy innemu wykonawcy. W odpowiedzi właścicielowi stosuj §9. Przy zmianie SHA aktualizuj dowody i stosuj §12.
 
 Codex przygotowuje kompletny, sprawdzony pakiet. GPT obsługuje wyłącznie wydanie po osobnej zgodzie na dokładne SHA. Bez wymaganej konsultacji lub audytu GPT i bez samodzielnego uruchamiania Actions/merge/Firebase LIVE.

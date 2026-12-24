@@ -124,14 +124,24 @@ const cases = [
   }],
   ['settings tile navigation, icon and help', ()=>{
     const r = runtime(); const scroll = r.element('div'); r.document.body.appendChild(scroll);
+    r.sandbox.FC.projectTakeoverPin={};r.sandbox.FC.sessionDiagnostics={open(){}};
     r.sandbox.FC.dataSettingsMenuView.render(scroll, ()=> { throw new Error('Patterns must navigate directly'); });
+    const tiles=r.all(scroll).filter(node=>node.attributes['data-settings-section']);
+    assert.equal(tiles.length,18);
+    const designer=tiles.find(node=>node.attributes['data-settings-section']==='kitchenDesigner');
+    assert.ok(designer&&r.all(designer).some(node=>node.textContent==='Projektant kuchni'));
+    const names=tiles.map(t=>r.all(t).find(node=>node.tag==='svg').attributes['data-icon']);
+    assert.equal(new Set(names).size,18);
+    for(const name of names)assert.ok(read('js/app/ui/app-icons.js').includes(name+':'),name);
+    assert.ok(tiles.every(t=>r.all(t).some(node=>node.className.includes('info-trigger'))));
     const tile = r.all().find((node)=> node.attributes['data-settings-section'] === 'patterns');
     assert.ok(tile);
     assert.equal(tile.className, 'data-settings-menu-tile');
     assert.equal(tile.attributes.role, 'button');
     assert.ok(r.all(tile).some((node)=> node.textContent === 'Wzorce UI'));
     assert.ok(r.all(tile).some((node)=> node.textContent === 'Wzorcowe modale, przyciski, pola, ikony i elementy interfejsu do kopiowania 1:1.'));
-    assert.ok(r.all(tile).some((node)=> node.tag === 'svg' && node.attributes['data-icon'] === 'settings'));
+    assert.ok(r.all(tile).some((node)=> node.tag === 'svg' && node.attributes['data-icon'] === 'layout'));
+    assert.deepEqual(r.all(scroll).filter(node=>node.tag==='h3').map(node=>node.textContent),['Firma i finanse','Projektowanie i wycena','System i bezpieczeństwo']);
     const helpButton = r.all(tile).find((node)=> node.className.includes('info-trigger'));
     helpButton.fire('click');
     assert.equal(r.sandbox.location.href, 'index.html');

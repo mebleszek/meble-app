@@ -3,10 +3,12 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync('js/app/cloud/offline-update.js','utf8');
 const root='https://synthetic.invalid/meble-app/',hash='a'.repeat(64);
 async function fixture({complete=true,foreign=false,scope=false,offline=false,protocol=1,block='',confirmed=false}={}){
- const nodes=[];let registered=0,reloads=0,activation=0,frozen=false;
+ const nodes=[],samples=[];let registered=0,reloads=0,activation=0,frozen=false;
  const events=new EventTarget(),storage=new Map(confirmed?[['meble-pending-update-v1',hash]]:[]);
  const worker=Object.assign(new EventTarget(),{scriptURL:root+(foreign?'foreign.js':'offline-worker.js'),state:'installed',postMessage(message,[port]){
   if(message.type==='VERIFY_STATIC_SHELL'){
+   assert.equal(message.progress,true);
+   for(const verified of [1,2,3])port.postMessage({type:'STATIC_SHELL_VERIFY_PROGRESS',version:hash,verified,total:3});
    port.postMessage({complete,version:hash,activationProtocol:protocol});port.close();return;
   }
   assert.equal(message.type,'ACTIVATE_STATIC_SHELL');assert.equal(message.version,hash);activation++;
@@ -33,30 +35,42 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
   FC:{applicationStartup:{async prepareClientUpdate(fn){if(block)throw Error(block);frozen=true;try{return await fn(()=>assert.equal(frozen,true));}finally{frozen=false;}}}}};
  Object.defineProperty(window,'localStorage',{get(){throw Error('Updater must not read business storage');}});
  const document={baseURI:root+'index.html',readyState:'loading',addEventListener(){},
-  body:{inert:false,appendChild:n=>nodes.push(n)},createElement:tag=>({tag,hidden:false,children:[],setAttribute(){},removeAttribute(key){delete this[key];},addEventListener(type,fn){this[type]=fn;},append(...args){this.children.push(...args);}})};
+  body:{inert:false,appendChild:n=>nodes.push(n)},createElement:tag=>({tag,hidden:false,children:[],setAttribute(key,label){if(key==='aria-valuetext')samples.push([this.value,this.max,label]);},removeAttribute(key){delete this[key];},addEventListener(type,fn){this[type]=fn;},append(...args){this.children.push(...args);}})};
  vm.runInNewContext(source,{window,navigator,document,URL,MessageChannel,setTimeout,clearTimeout,crypto});
  await window.FC.offlineUpdate.start();
- return {nodes,document,window,navigator,storage,get registered(){return registered;},get activation(){return activation;},get reloads(){return reloads;}};
+ return {nodes,samples,document,window,navigator,storage,get registered(){return registered;},get activation(){return activation;},get reloads(){return reloads;}};
 }
 (async()=>{
  for(const failure of [{complete:false},{foreign:true},{scope:true},{offline:true}]){
   const f=await fixture(failure);assert.equal(f.nodes[0].hidden,true);assert.equal(f.registered,failure.offline?0:1);assert.equal(f.activation,0);
+  const states=[];f.window.FC.offlineUpdate.observeStartupUpdate(value=>states.push(value));assert.deepEqual(states,[false]);
  }
  const postponed=await fixture(),notice=postponed.nodes[0];
+ const states=[];postponed.window.FC.offlineUpdate.observeStartupUpdate(value=>states.push(value));
  assert.equal(notice.hidden,false);notice.children[2].click();
+ assert.deepEqual(states,[true,false]);assert.equal(postponed.reloads,0);
  postponed.window.dispatchEvent(new Event('online'));
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(notice.hidden,true);assert.equal(postponed.activation,0);
  const f=await fixture();
  const [status,update,,progress]=f.nodes[0].children;
+ f.window.FC.offlineUpdate.workspaceChanged(false);
+ assert.equal(f.nodes[0].hidden,true);
+ await update.click();assert.equal(f.activation,0,'Only Start may activate a waiting update');
+ f.window.FC.offlineUpdate.workspaceChanged(true);
+ assert.equal(f.nodes[0].hidden,false,'Returning to Start shows the verified waiting version');
  const applied=update.click();
  assert.equal(progress.hidden,true,'No animated bar before the worker reports a measured total');
  await applied;
- assert.equal(progress.value,1);
+ assert.equal(progress.hidden,true);
+ for(const [stage,counts] of [['Sprawdzanie gotowej aktualizacji',[1,2,3]],['Sprawdzanie pakietu',[0,1,2,3]]]){
+  assert.deepEqual(f.samples.filter(sample=>sample[2].startsWith(stage)),counts.map(i=>[i,3,stage+' · '+Math.floor(100*i/3)+'% · '+i+' / 3 plików']));
+ }
  assert.equal(f.activation,1);assert.equal(f.reloads,1);
  assert.match(status.textContent,/Otwieranie/);assert.equal(f.storage.get('meble-pending-update-v1'),hash);
  const next=await fixture({confirmed:true});await new Promise(resolve=>setImmediate(resolve));
  assert.match(next.nodes[0].children[0].textContent,/zaktualizowana/);assert.equal(next.storage.size,0);
+ assert.deepEqual(next.samples.map(sample=>sample[0]),[1,2,3]);
  for(const block of ['LF_ACTIVE_RAM_PROTECTED','LF_OTHER_APPLICATION_CLIENT','UPDATE_SAVE_PENDING']){
   const refused=await fixture({block});await refused.nodes[0].children[1].click();
   assert.equal(refused.activation,0);assert.equal(refused.reloads,0);assert.equal(refused.document.body.inert,false);

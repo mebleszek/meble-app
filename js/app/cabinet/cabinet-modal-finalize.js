@@ -62,7 +62,9 @@
     if(Array.isArray(room?.drawing2d?.placements)){
       const ids = new Set(room.cabinets.map(cabinet=>cabinet.id));
       const placements = room.drawing2d.placements.filter(placement=>ids.has(placement.cabinetId));
-      const drawing = ns.drawingSurfaces?.prune(room.drawing2d,ids) || room.drawing2d;
+      const surfaces = ns.drawingSurfaces?.prune(room.drawing2d,ids) || room.drawing2d;
+      const owners=new Set([...ids,...room.sets.map(set=>set.id)]);
+      const drawing=ns.cabinetHandles?.prune(surfaces,owners)||surfaces;
       if(drawing!==room.drawing2d || placements.length!==drawing.placements.length){
         next = {...projectData,[roomId]:{...room,drawing2d:{...drawing,placements}}};
       }
@@ -146,6 +148,9 @@
       }
       const room = uiState.roomType;
 
+      const inputs=document.querySelectorAll?.('input[data-equipment-depth]')||[];
+      const invalidDepth=Array.from(inputs).find(input=>!input.validity.valid);
+      if(invalidDepth){invalidDepth.reportValidity();return false;}
       syncDraftFromCabinetModalFormSafe(draft);
       const draftApi = ns.cabinetModalDraft;
       if(!isAddMode() && draftApi && typeof draftApi.isEditDirty === 'function' && !draftApi.isEditDirty()) return false;

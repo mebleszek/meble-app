@@ -154,6 +154,19 @@ self.addEventListener('message',event=>{
     }:undefined;
     event.waitUntil(complete(report).then(()=>port.postMessage({complete:true,version:MANIFEST.version,...(event.data.activation===true?{activationProtocol}:{})}),
       ()=>port.postMessage({complete:false})));
+    return;
+  }
+  if(event.data?.type==='CHECK_ACTIVE_STATIC_SHELL'&&event.ports[0]){
+    const port=event.ports[0];
+    event.waitUntil((async()=>{
+      try{
+        if(self.registration.active?.state!=='activated')throw Error('OFFLINE_SHELL_UNCONFIRMED');
+        const path=new URL('index.html',root),cache=await caches.open(CACHE);
+        await checked(await cache.match(path.href),assets.get(path.pathname));
+        port.postMessage({ready:true,version:MANIFEST.version});
+      }catch(_){port.postMessage({ready:false});}
+      finally{port.close();}
+    })());
   }
 });
 self.addEventListener('fetch',event=>{

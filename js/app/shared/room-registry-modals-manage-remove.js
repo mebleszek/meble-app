@@ -216,7 +216,7 @@
       setTimeout(()=>{
         try{
           const firstInput = body.querySelector('input');
-          firstInput && firstInput.focus();
+          if(firstInput?.isConnected&&!body.contains(document.activeElement))firstInput.focus();
         }catch(_){ }
       }, 20);
     });

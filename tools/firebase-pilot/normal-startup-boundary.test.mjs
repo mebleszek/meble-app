@@ -166,6 +166,28 @@ test('project discovery wakes after startup even if its only initial server noti
  finally{await sync.close();}
 });
 
+test('discovery shares concurrent full reads and batches changed investors without a full reload',async()=>{
+ let wake,finish;
+ const reads=[],hold=new Promise(resolve=>{finish=resolve;});
+ const channel={scope:'globals',kind:'globals',watch:()=>()=>{},async read(){throw Object.assign(Error(),{code:'GLOBAL_NOT_FOUND'});}};
+ const store={exclusive:async fn=>fn(),snapshot:async()=>({replica:null,operations:[]})};
+ const events=new EventTarget();
+ const sync=createApplicationReplication({store,channels:[channel],eventTarget:events,
+  incoming:assert.fail,refresh(){},assertIdle(){},
+  discovery:{watch(callback){wake=callback;return()=>{};},async list(_known,ids){reads.push(ids??'full');await hold;return[];}}});
+ try{
+  const first=sync.discover();
+  await Promise.resolve();
+  assert.equal(first,sync.discover());
+  wake({ids:['investor-a']});wake({ids:['investor-a','investor-b']});
+  finish();await first;
+  assert.deepEqual(reads,['full',['investor-a','investor-b']]);
+  events.dispatchEvent(new Event('online'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(reads,['full',['investor-a','investor-b'],'full']);
+ }finally{finish();await sync.close();}
+});
+
 test('navigation stays reserved until confirmed handover, not merely the local IDB checkpoint',async()=>{
  let finish;const completion=new Promise(resolve=>{finish=resolve;});let calls=0;
  const w={FC:{infoBox:{open(){}}},localStorage:{getItem:()=> 'project'}};

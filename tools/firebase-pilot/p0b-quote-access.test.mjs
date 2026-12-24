@@ -109,8 +109,11 @@ test('P0-B quote access: bad PIN, IDB abort, CAS and changed PIN never produce f
 test('P0-B quote access: header Sync waits for local completion, deduplicates and never turns a refusal green',async()=>{
  const listeners=new Map(),events=new Map(),button={dataset:{},setAttribute(){},addEventListener:(key,fn)=>listeners.set(key,fn),removeEventListener:key=>listeners.delete(key)};
  let local,remote,calls=0,notices=0;const idle=new Promise(resolve=>local=resolve),flush=new Promise(resolve=>remote=resolve);
- const w={document:{getElementById:()=>button},FC:{infoBox:{open(){notices++;}}},addEventListener:(key,fn)=>events.set(key,fn),removeEventListener:key=>events.delete(key)};
- const sync={async flush(){calls++;return flush;}},control=installManualSync({window:w,boundary:{whenIdle:()=>idle},getSync:()=>sync,assertAccess(){}});
+ const status={textContent:''};let online=true;
+ const w={document:{getElementById:id=>id==='main-sync'?button:status},FC:{infoBox:{open(){notices++;}}},addEventListener:(key,fn)=>events.set(key,fn),removeEventListener:key=>events.delete(key)};
+ const sync={async flush(){calls++;return flush;}},control=installManualSync({window:w,boundary:{whenIdle:()=>idle},getSync:()=>sync,assertAccess(){},cloudAvailable:()=>online});
+ assert.equal(status.textContent,'');online=false;events.get('offline')();assert.equal(status.textContent,'LOKALNY');
+ online=true;events.get('online')();assert.equal(status.textContent,'');
  const a=listeners.get('click')(),b=listeners.get('click')();assert.equal(calls,0);assert.equal(button.dataset.syncState,'busy');
  local();await Promise.resolve();assert.equal(calls,1);remote({ok:false,code:'LF_ACTIVE_RAM_PROTECTED'});await Promise.all([a,b]);assert.equal(button.dataset.syncState,'error');assert.equal(notices,1);
  sync.flush=async()=>({ok:true});await listeners.get('click')();assert.equal(button.dataset.syncState,'success');control.reset();assert.equal(button.dataset.syncState,'idle');control.close();assert.equal(button.disabled,true);assert.equal(listeners.size,0);assert.equal(events.size,0);

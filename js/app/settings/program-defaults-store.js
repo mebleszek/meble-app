@@ -49,6 +49,8 @@
     });
     const out = {
       version:2,
+      ...(src.kitchenDesigner?{kitchenDesigner:clone(src.kitchenDesigner)}:{}),
+      ...(Object.hasOwn(src,'studioFurniture')?{studioFurniture:clone(src.studioFurniture)}:{}),
       general:{ finishStandard:text(general.finishStandard), blendStandard:text(general.blendStandard),
         ...(text(general.countertopMaterialId)?{countertopMaterialId:text(general.countertopMaterialId)}:{}) },
       zones,
@@ -86,6 +88,19 @@
 
   function write(next){
     const normalized = normalizeProgramDefaults(next);
+    delete normalized.studioFurniture;
+    const saved=read();
+    delete normalized.kitchenDesigner;
+    if(saved.kitchenDesigner)normalized.kitchenDesigner=saved.kitchenDesigner;
+    if(Object.hasOwn(saved,'studioFurniture'))normalized.studioFurniture=saved.studioFurniture;
+    return writeNormalized(normalized);
+  }
+
+  function writeStudioFurniture(rows){
+    return writeNormalized({...read(),studioFurniture:FC.studioFurniture.validateLibrary(rows)});
+  }
+
+  function writeNormalized(normalized){
     try{
       const storage = FC.storage;
       if(storage && typeof storage.setJSON === 'function'){
@@ -162,6 +177,8 @@
     normalizeProgramDefaults,
     read,
     write,
+    writeStudioFurniture,
+    writeKitchenDesigner:rules=>writeNormalized({...read(),kitchenDesigner:clone(rules)}),
     reset,
     getMaterialDefaults,
     getZoneDefaults,

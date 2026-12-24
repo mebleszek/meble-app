@@ -10,7 +10,8 @@
     return wall.name || defaultWallName(wall.id);
   }
   const wallName = (wall,walls) => 'Ściana '+wallShortName(wall,walls);
-  const obstacleNames = Object.freeze({window:'Okno',door:'Futryna',radiator:'Kaloryfer'});
+  const obstacleNames = Object.freeze({window:'Okno',door:'Futryna',radiator:'Kaloryfer',drain:'Odpływ',socket:'Gniazdko'});
+  const isConnection=o=>o.kind==='drain'||o.kind==='socket';
   const bounds = points => ({
     left:Math.min(...points.map(p=>p.x)), right:Math.max(...points.map(p=>p.x)),
     top:Math.min(...points.map(p=>p.y)), bottom:Math.max(...points.map(p=>p.y))
@@ -230,6 +231,7 @@
       const {o,wall,label} = obstacle;
       const excess = Math.max(o.along+o.width-wall.length,o.elevation+o.height-wall.height);
       if(excess>0) add(o.id,`Poza obrysem ściany o ${excess} mm.`);
+      if(isConnection(o))continue;
       for(const item of items){
         if(!overlapsObstacle(item,obstacle)) continue;
         const blocked = {window:'Zasłonięte okno',door:'Szafka w otworze drzwiowym',radiator:'Kolizja z kaloryferem'}[o.kind];
@@ -240,5 +242,5 @@
     return messages;
   }
 
-  FC.drawingGeometry = {walls,wallName,wallShortName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,planShape,frontLine,elevation,bottom,snap,warnings,overlapBox,obstacles,obstacleNames,isFlipped};
+  FC.drawingGeometry = {walls,wallName,wallShortName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,planShape,frontLine,elevation,bottom,snap,warnings,overlapBox,obstacles,obstacleNames,isConnection,isFlipped};
 })(window);

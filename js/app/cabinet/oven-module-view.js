@@ -86,7 +86,11 @@
       title.onpointercancel = section.cancelOvenDrag;
       const remove=button('Usuń',()=>{config.appliances=config.appliances.filter((_,i)=>i!==index);rerender();});
       remove.setAttribute('aria-label','Usuń: '+A.types[row.kind].label);
-      slot.append(title,heightLabel,move,remove);
+      slot.append(title,heightLabel);
+      FC.cabinetModalFields?.appendEquipmentDepthField(slot,draft,row.kind,{
+        isNew:ctx.cabinetModalState?.mode==='add',onChange:ctx.refreshCabinetModalButtons
+      });
+      slot.append(move,remove);
       list.appendChild(slot);
     });
     const cover=make('label','cabinet-extra-field__label oven-module-cover','Front nad urządzeniami');

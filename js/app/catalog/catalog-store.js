@@ -15,21 +15,37 @@
   const hardwareCatalog = FC.hardwareCatalog || null;
   const hardwareSeeds = FC.hardwareCatalogSeeds || null;
   const storagePolicy = FC.catalogStoragePolicy || null;
-
   const DEFAULT_SHEET_MATERIALS = [
-    { id:'m1', materialType:'laminat', manufacturer:'Egger', symbol:'W1100', name:'Egger W1100 ST9 Biały Alpejski', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18,billingIncrement:'sheet',price:280, priceUnit:'sheet', hasGrain:false, starterPrice:true, note:'Cena startowa — sprawdzić przed realną ofertą.' },
-    { id:'m2', materialType:'akryl', manufacturer:'Rehau', symbol:'A01', name:'Akryl Biały', price:380, priceUnit:'m2', hasGrain:false, starterPrice:true, note:'Cena startowa za m² gotowego frontu.' },
-    { id:'m3', materialType:'lakier', manufacturer:'Start', symbol:'LAK-MAT', name:'Front lakierowany standard', price:450, priceUnit:'m2', hasGrain:false, starterPrice:true, note:'Cena startowa za m² gotowego frontu.' },
-    { id:'m4', materialType:'hdf', manufacturer:'Start', symbol:'HDF-3-BIALY', name:'HDF 3mm biała',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:3,billingIncrement:'m2',price:18, priceUnit:'m2', hasGrain:false, starterPrice:true, note:'Cena startowa za m² pleców.' },
-    { id:'m5', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-STD', edgeWastePercent:10, name:'Obrzeże PCV standard', price:10, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb; zapas według pola Zapas do wyceny (%) tej pozycji.' },
-    { id:'m7', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-FRONT', edgeWastePercent:10, name:'PCV pod kolor frontów', price:20, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb PCV pod kolor frontów; zapas według pola Zapas do wyceny (%) tej pozycji.' },
-    { id:'m6', materialType:'blat', manufacturer:'Start', symbol:'BLAT-4100', name:'Blat roboczy 4100 mm', price:420, priceUnit:'piece', hasGrain:true, starterPrice:true, note:'Cena startowa za całą sztukę blatu 4,1 m.' },
-    { id:'m_worktop_d4225_ov', materialType:'blat', manufacturer:'SWISS KRONO', symbol:'D4225 OV', name:'Dąb Artisan', sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:533,priceUnit:'piece',hasGrain:true,starterPrice:true,note:'Cena startowa brutto za całą sztukę, 130 zł/mb × 4,1 m. Oferta Kosmaz z 02.12.2026. Sprawdź przed wyceną.' },
-    { id:'m_worktop_f800_st9', materialType:'blat', manufacturer:'EGGER', symbol:'F800 ST9', name:'Marmur Crystal', sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,price:666.65,priceUnit:'piece',hasGrain:false,starterPrice:true,note:'Cena startowa brutto za całą sztukę. Oferta Meble.pl z 02.12.2026. Sprawdź przed wyceną.' },
+
+    { id:'m1', materialType:'laminat', manufacturer:'Egger', symbol:'W1100', name:'Egger W1100 ST9 Biały Alpejski', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18,billingIncrement:'sheet',priceUnit:'sheet',hasGrain:false,starterPrice:true,
+      purchasePrice:429.10,purchaseVat:23,markupPercent:100,pricingMode:'markup',price:858.2,note:'Cena referencyjna zakupu brutto. WIP Rumia, arkusz, sprawdzono 13.12.2026. https://wiprumia.pl/produkt/plyta-18-mm-biala-w1100-st9/' },
+    { id:'m2', materialType:'akryl', manufacturer:'Rehau', symbol:'A01', name:'Akryl Biały', priceUnit:'m2',hasGrain:false,starterPrice:true,
+      purchasePrice:257,purchaseVat:23,purchaseEstimated:true,markupPercent:100,pricingMode:'markup',price:514,note:'Szacunek zakupu. Rehau Bianco 5000B jako podstawa dla białego akrylu, cennik Meble z Paczki, str. 3, 2025. https://meblezpaczki.pl/wp-content/uploads/akryle.pdf#page=3' },
+    { id:'m3', materialType:'lakier', manufacturer:'Start', symbol:'LAK-MAT', name:'Front lakierowany standard',priceUnit:'m2',hasGrain:false,starterPrice:true,
+      purchasePrice:420,purchaseVat:23,purchaseEstimated:true,markupPercent:100,pricingMode:'markup',price:840,note:'Szacunek zakupu. Dolna granica cennika gotowych frontów lakierowanych jednostronnie Styl-Meb, od 01.10.2025. https://stylmeb.pl/wp-content/uploads/2022/12/Cennik-fronty-lakierowane-2025.pdf' },
+    { id:'m4', materialType:'hdf', manufacturer:'Swiss Krono', symbol:'HDF-3-BIALY', name:'HDF 3mm biała',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:3,billingIncrement:'m2',purchasePrice:9.65,price:18, priceUnit:'m2', hasGrain:false, starterPrice:true, note:'Zakup referencyjny: 55,94 zł brutto za arkusz 2800 × 2070 mm, 9,65 zł/m². Wszystko do Mebli, 28-3-24-110, 05.12.2026.' },
+    { id:'m5', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-STD', edgeWastePercent:10, name:'Obrzeże PCV standard', purchasePrice:6.20, markupPercent:20, pricingMode:'markup', price:7.44, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb; zapas według pola Zapas do wyceny (%) tej pozycji.' },
+    { id:'m7', materialType:'obrzeże', manufacturer:'Start', symbol:'PCV-FRONT', edgeWastePercent:10, name:'PCV pod kolor frontów', purchasePrice:6.20, markupPercent:20, pricingMode:'markup', price:7.44, priceUnit:'mb', hasGrain:false, starterPrice:true, note:'Cena startowa za mb PCV pod kolor frontów; zapas według pola Zapas do wyceny (%) tej pozycji.' },
+    { id:'m6', materialType:'blat', manufacturer:'Start', symbol:'BLAT-4100', name:'Blat roboczy 4100 mm',priceUnit:'piece',hasGrain:true,starterPrice:true,
+      purchasePrice:465.51,purchaseVat:23,purchaseEstimated:true,markupPercent:100,pricingMode:'markup',price:931.02,note:'Szacunek zakupu. Przykładowy pełny blat Swiss Krono 4100 × 600 × 38 mm, Wszystko do Mebli, sprawdzono 13.12.2026. https://wszystkodomebli.pl/pl/p/Blat-Dab-Artisan-OV-38mm-4100x600mm-Swiss-Krono/2689' },
+    { id:'m_worktop_d4225_ov', materialType:'blat', manufacturer:'SWISS KRONO', symbol:'D4225 OV', name:'Dąb Artisan',sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,priceUnit:'piece',hasGrain:true,starterPrice:true,
+      purchasePrice:465.51,purchaseVat:23,markupPercent:100,pricingMode:'markup',price:931.02,note:'Cena referencyjna zakupu brutto. Wszystko do Mebli, pełny blat, 22-38-24-4225, sprawdzono 13.12.2026. https://wszystkodomebli.pl/pl/p/Blat-Dab-Artisan-OV-38mm-4100x600mm-Swiss-Krono/2689' },
+    { id:'m_worktop_f800_st9', materialType:'blat', manufacturer:'EGGER', symbol:'F800 ST9', name:'Marmur Crystal',sheetWidthMm:4100,sheetHeightMm:600,thicknessMm:38,priceUnit:'piece',hasGrain:false,starterPrice:true,
+      purchasePrice:671.01,purchaseVat:23,markupPercent:100,pricingMode:'markup',price:1342.02,note:'Cena referencyjna zakupu brutto. CDW, pełny blat, sprawdzono 13.12.2026. https://sklep.cdw.net.pl/sklep/page/7/' },
     { id:'m_drawer_bottom_10_white', materialType:'laminat', manufacturer:'Start', symbol:'DNO-10-BIALY', name:'Dno szuflad 10 mm białe', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:10,billingIncrement:'m2',purchasePrice:200,markupPercent:0,pricingMode:'markup',price:200,priceUnit:'sheet',hasGrain:false,starterPrice:true,note:'Cena zakupu startowa właściciela: 200 zł/arkusz. Rozliczenie w m² według wspólnych reguł cennika; format i narzut są edytowalne.' },
     { id:'m_drawer_bottom_10_grey', materialType:'laminat', manufacturer:'Start', symbol:'DNO-10-SZARY', name:'Dno szuflad 10 mm szare', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:10,billingIncrement:'m2',purchasePrice:200,markupPercent:0,pricingMode:'markup',price:200,priceUnit:'sheet',hasGrain:false,starterPrice:true,note:'Cena zakupu startowa właściciela: 200 zł/arkusz. Rozliczenie w m² według wspólnych reguł cennika; format i narzut są edytowalne.' },
     { id:'m_drawer_bottom_16_white', materialType:'laminat', manufacturer:'Start', symbol:'DNO-16-BIALY', name:'Płyta szuflad systemowych 16 mm biała', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:16,billingIncrement:'m2',purchasePrice:200,markupPercent:0,pricingMode:'markup',price:200,priceUnit:'sheet',hasGrain:false,starterPrice:true,note:'Cena zakupu startowa właściciela: 200 zł/arkusz. Rozliczenie w m² według wspólnych reguł cennika; format i narzut są edytowalne.' },
     { id:'m_drawer_bottom_16_grey', materialType:'laminat', manufacturer:'Start', symbol:'DNO-16-SZARY', name:'Płyta szuflad systemowych 16 mm szara', sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:16,billingIncrement:'m2',purchasePrice:200,markupPercent:0,pricingMode:'markup',price:200,priceUnit:'sheet',hasGrain:false,starterPrice:true,note:'Cena zakupu startowa właściciela: 200 zł/arkusz. Rozliczenie w m² według wspólnych reguł cennika; format i narzut są edytowalne.' },
+    {"id":"m_kitchen_alaska","materialType":"laminat","manufacturer":"Swiss Krono","symbol":"U8681 VL","name":"Biały Alaska","sheetWidthMm":2800,"sheetHeightMm":2070,"thicknessMm":18,"billingIncrement":"sheet","priceUnit":"sheet","hasGrain":false,"starterPrice":true,"purchasePrice":232.59,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":465.18,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://kosmaz.pl/pl/sklep/produkty/pyty-laminowane/pl-u8681vl-18-2800x2070%2C4%2C3799"},
+    {"id":"m_kitchen_cash","materialType":"laminat","manufacturer":"Egger","symbol":"U702 ST9","name":"Kaszmir U702 ST9","sheetWidthMm":2800,"sheetHeightMm":2070,"thicknessMm":18,"billingIncrement":"sheet","priceUnit":"sheet","hasGrain":false,"starterPrice":true,"purchasePrice":300.14,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":600.28,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://center-mebel24.pl/pl/p/U702-ST9-Plyta-wiorowa-2800x2070x18-mm-Kaszmir-EGGER/15666"},
+    {"id":"m_kitchen_anth","materialType":"hdf","manufacturer":"Kronospan","symbol":"0164","name":"HDF 3 mm Antracyt","sheetWidthMm":2800,"sheetHeightMm":2070,"thicknessMm":3,"billingIncrement":"m2","priceUnit":"m2","hasGrain":false,"starterPrice":true,"purchasePrice":14.43,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":200,"pricingMode":"markup","price":43.29,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://kronosfera.pl/k/plyta-lakierowa-hdf-antracyt-0164-grubosc-mm-3-wymiary-2800-x-2070-mm%2C3429%2C4972"},
+    {"id":"m_kitchen_acrylic","materialType":"akryl","manufacturer":"Rehau","symbol":"2464L","name":"Akryl Kaszmir mat","priceUnit":"m2","hasGrain":false,"starterPrice":true,"purchasePrice":298.2,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":596.4,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://kosmaz.pl/pl/sklep/produkt/index.php/pl/sklep/produkty/fronty-akrylowe-mat/fronty-mdf-akryl-kremowy-boxcar-blonde-kaszmir-2464l-noble-matt-184-mm%2C71%2C77654"},
+    {"id":"m_kitchen_lacquer","materialType":"lakier","manufacturer":"MDF","symbol":"MAT","name":"Lakier Kaszmir mat","priceUnit":"m2","hasGrain":false,"starterPrice":true,"purchasePrice":467.4,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":934.8,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://frontlakierowany.pl/"},
+    {"id":"m_kitchen_wide","materialType":"blat","manufacturer":"Swiss Krono","symbol":"D4225 OV 1200","name":"Dąb Artisan 1200","sheetWidthMm":4100,"sheetHeightMm":1200,"thicknessMm":38,"priceUnit":"piece","hasGrain":true,"starterPrice":true,"purchasePrice":1189,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":2378,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://kosmaz.pl/pl/sklep/produkty/blaty-laminowane-kuchenne/blat-kuchenny-db-artisan-d4225ov-38x4100x1200-mm%2C13%2C10376"},
+    {"id":"m_kitchen_wide_egger","materialType":"blat","manufacturer":"Egger","symbol":"F800 ST9 920","name":"Marmur Crystal 920","sheetWidthMm":4100,"sheetHeightMm":920,"thicknessMm":38,"priceUnit":"piece","hasGrain":false,"starterPrice":true,"purchasePrice":932.96,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":1865.92,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://plytyposert.pl/produkt/blat-marmur-crystal-f800-st9-92-cm/"},
+    {"id":"m_kitchen_hpl","materialType":"blat","manufacturer":"Egger","symbol":"F311 ST87","name":"HPL Ceramic Antracyt","sheetWidthMm":4100,"sheetHeightMm":650,"thicknessMm":12,"priceUnit":"piece","hasGrain":false,"starterPrice":true,"purchasePrice":2250.44,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":4500.88,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://sklep.cdw.net.pl/sklep/materialy-drewnopochodne/blaty/blaty-egger/blaty-kompaktowe-egger/blat-kompaktowy-egger-12mm-f311-st87-ceramic-antracyt-4100x650/"},
+    {"id":"m_kitchen_panel","materialType":"splashback","manufacturer":"Egger","symbol":"F800 ST9","name":"Panel wnękowy Marmur Crystal","sheetWidthMm":4100,"sheetHeightMm":640,"thicknessMm":8,"priceUnit":"piece","hasGrain":false,"starterPrice":true,"purchasePrice":665.11,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":1330.22,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://centrum.meble.pl/p5880218%2Cpanel-wnekowy-egger-f800-st9-marmur-crystal-640x4100x8mm.html"},
+    {"id":"m_kitchen_panel_hpl","materialType":"splashback","manufacturer":"Egger","symbol":"F311 ST87","name":"Panel HPL Ceramic Antracyt","sheetWidthMm":4100,"sheetHeightMm":650,"thicknessMm":12,"priceUnit":"piece","hasGrain":false,"starterPrice":true,"purchasePrice":2250.44,"purchaseVat":23,"purchaseEstimated":true,"markupPercent":100,"pricingMode":"markup","price":4500.88,"note":"Szacunek brutto, do sprawdzenia. 23.12.2026. https://sklep.cdw.net.pl/sklep/materialy-drewnopochodne/blaty/blaty-egger/blaty-kompaktowe-egger/blat-kompaktowy-egger-12mm-f311-st87-ceramic-antracyt-4100x650/"},
   ];
   const DEFAULT_ACCESSORIES = hardwareSeeds && typeof hardwareSeeds.mergeAccessorySeeds === 'function'
     ? hardwareSeeds.mergeAccessorySeeds([])
@@ -62,6 +78,7 @@
         { id:'labor_rate_workshop', category:'Stawki godzinowe', name:'Stawka warsztatowa', price:150, rateKey:'workshop', rateCode:'workshop', rateType:'workshop', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_rate_assembly', category:'Stawki godzinowe', name:'Stawka montażowa', price:250, rateKey:'assembly', rateCode:'assembly', rateType:'assembly', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_rate_specialist', category:'Stawki godzinowe', name:'Stawka specjalistyczna', price:300, rateKey:'specialist', rateCode:'specialist', rateType:'specialist', active:true, systemRate:true, nonDeletable:true },
+        { id:'labor_rate_specialist_cutting', category:'Stawki godzinowe', name:'Rozkrój we własnym warsztacie', price:300, rateKey:'specialist_cutting', rateCode:'specialist_cutting', rateType:'specialist_cutting', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_rate_helper', category:'Stawki godzinowe', name:'Stawka pomocnika', price:80, rateKey:'helper', rateCode:'helper', rateType:'helper', active:true, systemRate:true, nonDeletable:true },
         { id:'labor_body_h090', category:'Korpusy', name:'Skręcenie korpusu do 90 cm', price:0, usage:'universal', rateType:'workshop', quantitySource:'cabinet.count', conditions:[{ source:'cabinet.body_height_mm', operator:'range', min:null, max:900 }], timeBlockHours:1, quantityMode:'linear', active:true, internalOnly:true, starterPrice:true, note:'Baza skręcenia niskiego korpusu. Wysokość liczona bez nóżek/cokołu.' },
         { id:'labor_body_h150', category:'Korpusy', name:'Skręcenie korpusu do 150 cm', price:0, usage:'universal', rateType:'workshop', quantitySource:'cabinet.count', conditions:[{ source:'cabinet.body_height_mm', operator:'range', min:901, max:1500 }], timeBlockHours:1, quantityMode:'linear', volumeTimeMode:'perM3', volumeTimePerM3:0.25, active:true, internalOnly:true, starterPrice:true, note:'Baza 60 min + gabarytoczas 0.25 h/m³ liczony z cabinet.body_volume_m3.' },
@@ -220,15 +237,20 @@
     return (Array.isArray(rows)?rows:[]).map(source=>{
       const src=Object.assign({},source);
       const seed=DEFAULT_SHEET_MATERIALS.find(x=>['PCV-STD','PCV-FRONT'].includes(x.symbol)&&x.id===src.id);
-      if(seed&&Object.keys(src).every(key=>Object.hasOwn(seed,key)||['priceUserEditedAt','userEditedAt'].includes(key))&&src.starterPrice===true&&!normalizeText(src.priceUserEditedAt||src.userEditedAt)&&src.pricingMode==null&&src.purchasePrice==null&&src.markupPercent==null
+      if(seed&&Object.keys(src).every(key=>Object.hasOwn(seed,key)||['priceUserEditedAt','userEditedAt'].includes(key))&&src.starterPrice===true&&!normalizeText(src.priceUserEditedAt||src.userEditedAt)&&src.pricingMode==null&&src.markupPercent==null
         &&['materialType','manufacturer','symbol','name','priceUnit','hasGrain','note','edgeWastePercent'].every(k=>src[k]===seed[k])
-        &&src.price===(seed.symbol==='PCV-STD'?3:5))src.price=seed.price;
+        &&(src.purchasePrice==null&&src.price===(seed.symbol==='PCV-STD'?3:5)
+          ||src.purchasePrice===seed.purchasePrice&&src.price===(seed.symbol==='PCV-STD'?10:20))){
+        Object.assign(src,{purchasePrice:seed.purchasePrice,markupPercent:seed.markupPercent,pricingMode:seed.pricingMode,price:seed.price});
+      }
       // Exact historical splitLegacyMaterials projection (2930e0d7): no note/edgeWaste survived,
       // then the old normalizer supplied note:'' and priceUserEditedAt:''. No private fields allowed.
       const projectionKeys=['id','materialType','manufacturer','symbol','name','price','priceUnit','hasGrain','starterPrice','priceUserEditedAt','note'];
       if(seed&&Object.keys(src).length===projectionKeys.length&&projectionKeys.every(key=>Object.hasOwn(src,key))
         &&['id','materialType','manufacturer','symbol','name','priceUnit','hasGrain','starterPrice'].every(key=>src[key]===seed[key])
-        &&src.note===''&&src.priceUserEditedAt===''&&src.price===(seed.symbol==='PCV-STD'?3:5))src.price=seed.price;
+        &&src.note===''&&src.priceUserEditedAt===''&&src.price===(seed.symbol==='PCV-STD'?3:5)){
+        Object.assign(src,{purchasePrice:seed.purchasePrice,markupPercent:seed.markupPercent,pricingMode:seed.pricingMode,price:seed.price,edgeWastePercent:seed.edgeWastePercent});
+      }
       if(['laminat','hdf'].includes(String(src.materialType).toLowerCase())&&src.billingIncrement==null)src.billingIncrement=String(src.materialType).toLowerCase()==='hdf'?'m2':'sheet';
       return src;
     });
@@ -252,6 +274,8 @@
       symbol: normalizeText(src.symbol),
       name: normalizeText(src.name),
       price,...(src.purchasePrice==null?{}:{purchasePrice}),...(src.pricingMode==null?{}:{pricingMode}),...(src.markupPercent==null?{}:{markupPercent}),...(src.ownCutMarkupPercent==null?{}:{ownCutMarkupPercent:Math.max(0,Number(src.ownCutMarkupPercent)||0)}),
+      ...(src.purchaseVat==null?{}:{purchaseVat:Math.max(0,Math.min(100,Number(src.purchaseVat)||0))}),
+      ...(src.purchaseEstimated===true?{purchaseEstimated:true}:{}),
       priceUnit:unit,
       ...(src.aliases==null?{}:{aliases:Array.from(new Set((Array.isArray(src.aliases)?src.aliases:[]).map(normalizeText).filter(Boolean)))}),
       ...(sheet?{billingIncrement:['m2','half-sheet','sheet'].includes(src.billingIncrement)?src.billingIncrement:(materialType.toLowerCase()==='hdf'?'m2':'sheet')}:{}),
@@ -262,6 +286,7 @@
       hasGrain: !!src.hasGrain,
       ...(src.edgeWastePercent==null?{}:{edgeWastePercent:Math.max(0,Number(src.edgeWastePercent)||0)}),
       starterPrice: src.starterPrice === true,
+      ...(src.priceUpdatedAt==null?{}:{priceUpdatedAt:normalizeText(src.priceUpdatedAt)}),
       priceUserEditedAt: normalizeText(src.priceUserEditedAt || src.userEditedAt),
       note: normalizeText(src.note),
     };
@@ -290,7 +315,7 @@
   function ensureStarterMaterialSeeds(rows){
     const list = (Array.isArray(rows) ? rows : []).map((row)=> normalizeMaterialRow(row));
     const keys = new Set(list.map(materialSeedKey));
-    for(const seed of DEFAULT_SHEET_MATERIALS.filter(row=>row.id.startsWith('m_drawer_bottom_')||row.id.startsWith('m_worktop_'))){
+    for(const seed of DEFAULT_SHEET_MATERIALS.filter(row=>row.id.startsWith('m_drawer_bottom_')||row.id.startsWith('m_worktop_')||row.id.startsWith('m_kitchen_'))){
       if(!list.some(row=>row.id===seed.id||materialSeedKey(row)===materialSeedKey(seed)))list.push(normalizeMaterialRow(seed));
     }
 
@@ -473,7 +498,9 @@
   function migrateLegacy(options){
     const preferStoredSplit = resolvePreferStoredSplit(options);
     const legacyDefaults = DEFAULT_SHEET_MATERIALS.concat(DEFAULT_ACCESSORIES.map((row)=> Object.assign({ materialType:'akcesoria', hasGrain:false }, row)));
-    const legacyMaterials = normalizeList(readList('materials', legacyDefaults), normalizeMaterialRow, legacyDefaults);
+    const storedLegacyMaterials=readList('materials',null);
+    const storedAccessories=readList('accessories',null);
+    const legacyMaterials = normalizeList(storedLegacyMaterials, normalizeMaterialRow, legacyDefaults);
     const legacyServices = normalizeList(readList('services', DEFAULT_QUOTE_RATES), normalizeServiceRow, DEFAULT_QUOTE_RATES);
 
     const seeds = migration && typeof migration.buildSeeds === 'function'
@@ -482,7 +509,7 @@
           legacyMaterials,
           legacyServices,
           storedSheetMaterials: readList('sheetMaterials', null),
-          storedAccessories: readList('accessories', null),
+          storedAccessories,
           storedQuoteRates: readList('quoteRates', null),
           storedWorkshopServices: readList('workshopServices', null),
           storedServiceOrders: readList('serviceOrders', null),
@@ -534,7 +561,8 @@
     currentHardwareSettings = Object.assign({}, hardwareSettings, { hardwareSuppliers, hardwareCategories, hardwareTypes, hardwareTechnicalParams });
     const sheetMaterials = ensureStarterMaterialSeeds(normalizeList(seeds.sheetMaterials, normalizeMaterialRow, DEFAULT_SHEET_MATERIALS)).filter((row)=> String(row.materialType || '').trim().toLowerCase() !== 'akcesoria');
     const accessorySeedRows = hardwareSeeds && typeof hardwareSeeds.mergeAccessorySeeds === 'function'
-      ? hardwareSeeds.mergeAccessorySeeds(seeds.accessories)
+      ? hardwareSeeds.mergeAccessorySeeds(!Array.isArray(storedLegacyMaterials)&&!(preferStoredSplit&&Array.isArray(storedAccessories))
+        ?DEFAULT_ACCESSORIES:seeds.accessories)
       : seeds.accessories;
     const accessories = normalizeList(accessorySeedRows, normalizeAccessoryRow, DEFAULT_ACCESSORIES);
     const quoteRateSeed = laborCatalog && typeof laborCatalog.ensureDefaultDefinitions === 'function'

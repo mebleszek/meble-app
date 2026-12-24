@@ -155,6 +155,12 @@
     const rooms = projectCalculation ? projectCalculation.rooms : normalizeRoomSelection(Array.isArray(selectedRooms) ? selectedRooms : (typeof cfg.getRooms === 'function' ? cfg.getRooms() : []), cfg);
     if(!proj) return { byMaterial: {}, materials: [], groups: {}, selectedRooms: rooms };
 
+    const preparedParts=new Map();
+    for(const row of projectCalculation?.details||[]){
+      if(!preparedParts.has(row.room))preparedParts.set(row.room,new Map());
+      const byCabinet=preparedParts.get(row.room);
+      if(!byCabinet.has(row.cabinet.id))byCabinet.set(row.cabinet.id,row.parts);
+    }
     const groups = {};
     const ensureGroup = (key)=>{
       if(!groups[key]){
@@ -175,7 +181,7 @@
         if(!projectCalculation && typeof cfg.getCabinetCutList !== 'function') continue;
         const provenance=FC.partProvenance;
         const owner=provenance?provenance.context(cab,room,provenance.projectContext(proj,cfg.projectId)):null;
-        const generated=projectCalculation ? projectCalculation.details.find(row=>row.room===room && row.cabinet.id===cab.id).parts : cfg.getCabinetCutList(cab,room,owner) || [];
+        const generated=projectCalculation ? preparedParts.get(room).get(cab.id) : cfg.getCabinetCutList(cab,room,owner) || [];
         const parts=projectCalculation ? generated : provenance?provenance.bind(generated,owner):generated;
         for(const p of parts){
           const sourceMaterial = String(p.material || '').trim();
@@ -187,13 +193,14 @@
           if(!(w > 0 && h > 0)) continue;
           const qty = resolved.qty;
           if(!(qty > 0)) continue;
-          const isFront = (String(resolved.name || '').trim() === 'Front') || !!(typeof cfg.isFrontMaterialKey === 'function' && cfg.isFrontMaterialKey(sourceMaterial));
+          const isFront = p.studioPartKind?p.studioPartKind==='front':
+            (String(resolved.name || '').trim() === 'Front') || !!(typeof cfg.isFrontMaterialKey === 'function' && cfg.isFrontMaterialKey(sourceMaterial));
           const catalogMaterial=FC.catalogSelectors?.findSheetMaterial(resolved.materialKey);
           const materialKey = catalogMaterial?catalogMaterial.name:resolved.materialKey;
           const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.partLabels):'';
           const name = note?resolved.name+' • '+note:resolved.name;
-          const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:'')
-            +(FC.cutAllowance?.key(allowance)||'');
+          const key = `${resolved.sourceSig}||${resolved.direction}||${w}||${h}`+(resolved.grainLocked?'||grain-locked':'')+(projectCalculation?'||pcv:'+p.effectivePcv.projectId+':'+p.effectivePcv.key:resolved.studioEdges?'||'+JSON.stringify(resolved.studioEdges):'')
+            +(FC.cutAllowance?.key(allowance)||'')+(p.studioProfileKey||'');
           const group = ensureGroup(materialKey);
           group.sourceMaterials.add(sourceMaterial);
           group.rooms.add(room);
@@ -213,6 +220,9 @@
               ...(catalogMaterial?{materialId:catalogMaterial.id,thicknessMm:catalogMaterial.thicknessMm}:{}),
               sourceSig: resolved.sourceSig,
               grainMode: resolved.direction,
+              ...(resolved.grainLocked?{grainLocked:true}:{}),
+              ...(resolved.studioEdges?{studioEdges:resolved.studioEdges}:{}),
+              ...(p.studioProfileKey?{studioProfileKey:p.studioProfileKey}:{}),
               ignoreGrain: !!resolved.ignoreGrain,
             });
           }

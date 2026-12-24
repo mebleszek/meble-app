@@ -7,7 +7,7 @@ function runtime(){
  const rows=new Map(),calls=[];const storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>{calls.push(['set',k]);rows.set(k,String(v));},removeItem:k=>{calls.push(['remove',k]);rows.delete(k);}};
  const s={console,TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,localStorage:storage,FC:{},setTimeout,clearTimeout};s.window=s;vm.createContext(s);
  const load=file=>vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),s,{filename:file});
- for(const file of ['js/app/shared/constants.js','js/app/shared/storage.js','js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/firebase-global-transport.js'])load(file);
+ for(const file of ['js/app/shared/constants.js','js/app/shared/storage.js','js/app/cabinet/studio-furniture.js','js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/firebase-global-transport.js'])load(file);
  return {s,FC:s.FC,rows,calls,storage,load};
 }
 function model(){return {
@@ -19,13 +19,46 @@ function model(){return {
  hardwareSettings:{defaultSupplierId:'s1',defaultVatRate:23,defaultMarkupPercent:20,defaultQuoteBase:'catalogGross',defaultPricingMode:'markup'},
  labor:[{id:'rate',name:'Synthetic workshop',category:'Stawki godzinowe',price:150,rateKey:'workshop',isHourlyRate:true},{id:'assembly',name:'Synthetic assembly',price:0,rateType:'workshop',pricingMode:'time',timeBlockHours:1}],workshopServices:[{id:'cut',name:'Synthetic cut',price:25}],
  stock:[{id:'sh1',material:'Korpus: laminat • Synthetic white',width:2800,height:2070,qty:3}],
- programDefaults:{version:2,general:{finishStandard:'',blendStandard:''},zones:{lower:{bodyColor:'Synthetic white'},middle:{},upper:{}},hardware:{drawerPreference:{kind:'system',systemKey:'test-system'}}},
+ programDefaults:{version:2,general:{finishStandard:'',blendStandard:''},zones:{lower:{bodyColor:'Synthetic white'},middle:{},upper:{}},hardware:{drawerPreference:{kind:'system',systemKey:'test-system'}},
+  studioFurniture:[{id:'desk',name:'Biurko synchronizacji',category:'Biurka',parts:[{id:'desk-top',name:'Blat',x:0,y:0,z:0,a:1200,b:600,thickness:18,
+   plane:'xy',materialId:'m1',grain:'vertical',edges:{w1:true,w2:false,h1:false,h2:false}}],connections:[],operations:[],noWork:true}]},
  company:{company:{displayName:'Synthetic company',legalName:'Synthetic company',ownerName:'Synthetic owner',nip:'0000000000',regon:'000000000',addressLine:'Synthetic street',postalCode:'00-000',city:'Synthetic city',country:'Synthetic country',phone:'000000000',email:'synthetic@example.invalid',website:'example.invalid',notes:''},transport:{provider:'openrouteservice',profile:'driving-car',billingMode:'round_trip',roundingKm:1,minimumBillableKm:0,attribution:'synthetic'},meta:{updatedAt:'2026-10-17T00:00:00.000Z'}},
  businessCosts:{rows:[{id:'cost1',name:'Synthetic rent',amountNet:'1000',vatRate:23,billingPeriod:'monthly',active:true}],meta:{updatedAt:'2026-10-17T00:00:00.000Z'}}
 };}
 const tests=[],test=(n,f)=>tests.push([n,f]),code=c=>e=>e.code===c;
+test('December client upgrade reads old and upgraded catalog revisions without discarding purchases',async()=>{
+ const r=runtime(),c=r.FC.globalDataContract,legacy=model(),newer=clone(legacy);
+ Object.assign(newer.materials[0],{purchasePrice:200,purchaseVat:23,purchaseEstimated:false,priceUpdatedAt:'2026-12-23'});
+ newer.labor[1].workStage='assembly';
+ const before=JSON.stringify(legacy),after=JSON.stringify(newer);
+ for(const catalog of [legacy,newer]){
+  const packed=await c.pack('synthetic-owner',catalog);
+  const decoded=await c.unpack('synthetic-owner',packed.directory,packed.records);
+  c.validateBundle(decoded.model);
+  assert.deepEqual(clone(decoded.model),catalog);
+ }
+ assert.equal(JSON.stringify(legacy),before);assert.equal(JSON.stringify(newer),after);
+ const invalid=clone(newer);invalid.materials[0].privateFutureField='unknown';
+ assert.throws(()=>c.validateBundle(invalid),code('GLOBAL_UNKNOWN_FIELD'));
+ assert.deepEqual(r.calls,[]);
+});
 test('All 14 domains roundtrip exactly; stable identities, order, references and hashes survive',async()=>{
- const r=runtime(),c=r.FC.globalDataContract,m=model(),before=JSON.stringify(m),p=await c.pack('synthetic-owner',m);
+ const r=runtime(),c=r.FC.globalDataContract,m=model();
+ m.businessCosts.jobs=[{id:'job-led',investorId:'buyer',rooms:['r1'],sales:[],days:[],purchases:[
+  {name:'LED',kind:'material',plan:60,actual:'',vat:23,deduction:100,quantity:6,unit:'mb',catalogId:'profile',
+    stockSuggestion:{order:4,packs:2,packMm:2000,cutsMm:[1100,1100,1100]},
+    stockLots:[{id:'old',quantity:1.1,economic:0,estimated:false}]}
+ ]}];
+ m.businessCosts.rows.push({id:'cost2',name:'Synthetic electricity budget',amountGrossBudget:'210'});
+ r.load('js/app/cabinet/studio-furniture-parametric.js');
+ const desk=m.programDefaults.studioFurniture[0],interior=r.FC.studioParametric.defaultInterior(2,2);
+ interior.first.shelves=1;interior.fixedMm=400;
+ const recipe={kind:'bookcase',width:1200,height:2100,depth:350,thickness:18,materialId:'m1',bays:2,shelves:2,fronts:0,gap:0,pedestal:0,back:'none',interior};
+ let index=0;
+ const parts=r.FC.studioFurniture.generate(recipe,()=> 'bookcase-'+(++index));
+ m.programDefaults.studioFurniture.push(clone({...desk,id:'bookcase',category:'Regały',recipe,parts,
+  groups:[{id:'sample-unit',name:'Podzespół',partIds:[parts[0].id]}]}));
+ const before=JSON.stringify(m),p=await c.pack('synthetic-owner',m);
  const out=await c.unpack('synthetic-owner',p.directory,p.records);assert.deepEqual(clone(out.model),m);assert.equal(JSON.stringify(m),before);assert.equal((await c.pack('synthetic-owner',clone(m))).directoryHash,p.directoryHash);
  const other=await c.pack('synthetic-other',m);assert.notEqual(other.directoryHash,p.directoryHash);assert.deepEqual(r.calls,[]);
 });

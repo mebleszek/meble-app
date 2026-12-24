@@ -88,4 +88,16 @@ for(const selector of openToggleSelectors){
 assert.match(css, /\.data-settings-defaults-card \.data-settings-accordion__toggle::before\s*\{[^}]*transform:rotate\(45deg\)/);
 assert.match(css, /\.data-settings-defaults-card \.data-settings-accordion\[open\]\s*>\s*\.data-settings-accordion__summary \.data-settings-accordion__toggle\s*\{[^}]*transform:rotate\(180deg\)/);
 console.log('PASS 6 open CSS is scoped to the owning direct summary');
-console.log('Nested defaults accordions: 6/6 PASS');
+
+
+load('js/app/settings/company-finance.js');
+load('js/app/ui/company-finance-view.js');
+const teamBody = s.FC.financeView.section(panel, 'Zespół');
+const teamPanel = teamBody.closest('details');
+const workers = ['Monter','Pomocnik'].map(title=>s.FC.financeView.section(teamBody,title).closest('details'));
+clickSummary(teamPanel);
+clickSummary(workers[0]);
+assert.ok(teamPanel.open && workers[0].open,'Otwarcie pracownika zachowuje otwarty zespół');
+clickSummary(workers[1]);
+assert.ok(teamPanel.open && workers[1].open && !workers[0].open,'Zmiana pracownika zamyka tylko poprzedniego');
+console.log('Nested settings accordions: 7/7 PASS');

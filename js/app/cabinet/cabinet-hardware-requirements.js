@@ -269,6 +269,7 @@
 
     if(cab.setId) return overlay110('set_fronts_110_overlay', { note:'Zestaw: zawiasy liczone od frontu zestawu.' });
 
+    if(cab.details?.kitchen?.channel&&sub==='standardowa')return noHinge('kitchen_cargo','Cargo z jednym wysuwanym frontem.');
     if(sub === 'szuflady') return noHinge('drawer_cabinet_no_hinges', 'Szafka szufladowa — bez zawiasów, później prowadnice/szuflady.');
     if(sub === 'zmywarkowa') return noHinge('dishwasher_no_furniture_hinges', 'Zmywarka — bez zawiasów meblowych, osobno montaż AGD.');
 
@@ -462,6 +463,16 @@
     return Object.assign({}, req, extra || {});
   }
 
+  function kitchenHinges(cab,row){
+    if(isTipOnOpening(cab))return splitRequirementForTipOn(row);
+    const setting=cab.details?.kitchen?.hinges;
+    if(!setting||row.typeId!==HINGE_TYPES.OVERLAY_110)return [row];
+    const main={...row,kitchenProducer:setting==='gtv'?'GTV':'BLUM'};
+    if(setting!=='mixed'||row.qty<2)return [main];
+    return [{...main,qty:Math.ceil(row.qty/2)},{...main,qty:Math.floor(row.qty/2),
+      typeId:row.typeId+'_plain',label:'Zawias CLIP top 110° bez hamulca',
+      technicalParams:paramCloneSet(row.technicalParams,'hamulec',false)}];
+  }
   function getHingeRequirementsWithQty(room, cab){
     if(FC.ovenModule?.isModule(cab)){
       const cover=FC.ovenModule.coverCabinet(cab);
@@ -483,7 +494,7 @@
         qty = hw && typeof hw.getHingeCountForCabinet === 'function' ? Number(hw.getHingeCountForCabinet(room, cab)) || 0 : 0;
       }catch(_){ qty = 0; }
       const row = Object.assign({}, baseReq, { qty:Math.max(0, Math.round(qty)) });
-      return isTipOnOpening(cab) ? splitRequirementForTipOn(row) : [row];
+      return kitchenHinges(cab,row);
     }
 
     const overrides = getHingeOverrides(cab);
@@ -507,11 +518,8 @@
         frontMaterial:text(panel && panel.material) || text(cab && cab.frontMaterial),
         hasHandle:!!(panel && panel.hasHandle)
       });
-      if(isTipOnOpening(cab)){
-        splitRequirementForTipOn(doorReq).forEach((row)=> rows.push(row));
-      }else{
-        rows.push(doorReq);
-      }
+      if(Object.keys(override).length)rows.push(...(isTipOnOpening(cab)?splitRequirementForTipOn(doorReq):[doorReq]));
+      else rows.push(...kitchenHinges(cab,doorReq));
     });
     try{ clearInvalidDoorOverrides(cab, validKeys); }catch(_){ }
     return rows;
@@ -565,10 +573,9 @@
   }
   function getOpeningInfo(room,cab,frontParts){
     const mode=text(cab && cab.openingSystem).toLowerCase();
-    const hexa=mode==='krawędziowy hexa gtv',handle=mode==='uchwyt klienta'||hexa,tipon=mode==='tip-on';
+    const kind=FC.cabinetHandles?.series(mode),hexa=kind==='hexa',handle=mode==='uchwyt klienta'||!!kind,tipon=mode==='tip-on';
     if(!handle&&!tipon)return {ok:true,handleQty:0,hexaQty:0,tiponQty:0};
     if(!Array.isArray(frontParts)||frontParts.some(p=>!Number.isInteger(Number(p.qty))||Number(p.qty)<0))return {ok:false,code:'OPENING_FRONTS_UNCONFIRMED'};
-    if(hexa&&frontParts.some(p=>Number(p.qty)>0&&!(Number(p.a)*10>=150)))return {ok:false,code:'OPENING_HANDLE_TOO_WIDE'};
     let qty=frontParts.reduce((sum,p)=>sum+Number(p.qty),0);
     if(tipon){
       const rows=FC.cabinetDrawerRequirements?.getDrawerRequirements?.(room,cab);
@@ -582,14 +589,13 @@
     return {ok:true,handleQty:handle?qty:0,hexaQty:hexa?qty:0,tiponQty:tipon?qty:0};
   }
   function getOpeningRequirements(room,cab,frontParts){
-    if(FC.ovenModule?.isModule(cab)){
-      const cover=FC.ovenModule.coverCabinet(cab);
-      return cover ? getOpeningRequirements(room,cover,frontParts) : [];
-    }
-    const info=getOpeningInfo(room,cab,frontParts);
-    if(!info.ok)throw Object.assign(Error(info.code),{code:info.code});const lift=FC.hardwareLiftCatalog.openingRequirements(room,cab,info.tiponQty);if(lift)return lift;
+    const cover=FC.ovenModule?.isModule(cab)?FC.ovenModule.coverCabinet(cab):cab;
+    if(!cover)return [];
+    const info=getOpeningInfo(room,cover,frontParts);
+    if(!info.ok)throw Object.assign(Error(info.code),{code:info.code});
+    if(FC.cabinetHandles?.series(cover.openingSystem))return FC.cabinetHandles.purchaseRows(room,{...cab,openingSystem:cover.openingSystem},frontParts);
+    const lift=FC.hardwareLiftCatalog.openingRequirements(room,cover,info.tiponQty);if(lift)return lift;
     return [
-      {catalogItemId:'hw_seed_gtv_hexa_96_black',expectedManufacturer:'GTV',expectedSymbol:'UA-HEXA-96-20M',label:'Uchwyt GTV HEXA 150 mm czarny mat',qty:info.hexaQty},
       {catalogItemId:'hw_seed_blum_tipon_long_956a1004',expectedManufacturer:'Blum',expectedSymbol:'956A1004 TIP-ON V1R736',label:'TIP-ON długi Blum 956A1004',qty:info.tiponQty}
     ].filter(row=>row.qty>0).map(row=>Object.assign({kind:'opening',hardwareGroup:'accessories',category:'Inne',expectedUnit:'szt.'},row));
   }
@@ -598,7 +604,7 @@
       const cover=FC.ovenModule.coverCabinet(cab);
       return cover ? getChannelInfo(cover) : {ok:true,count:0,edgeMeters:0};
     }
-    if(text(cab && cab.openingSystem).toLowerCase()!=='korytkowy')return {ok:true,count:0,edgeMeters:0};
+    if(cab?.details?.kitchen?.mill||text(cab && cab.openingSystem).toLowerCase()!=='korytkowy')return {ok:true,count:0,edgeMeters:0};
     const orientation=text(details(cab).channelOrientation)||'horizontal';
     if(!['horizontal','vertical'].includes(orientation))return {ok:false,code:'CHANNEL_ORIENTATION_INVALID'};
     const lengthCm=number(cab[orientation==='vertical'?'height':'width']);

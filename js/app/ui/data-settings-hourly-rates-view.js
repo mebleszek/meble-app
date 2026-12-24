@@ -47,7 +47,7 @@
     return { system, own };
   }
 
-  function renderRow(row, draft, actions){
+  function renderRow(row, draft, actions, suggestion){
     const card = h('div', { class:'data-settings-cost-row data-settings-hourly-rate-row' });
     const head = h('div', { class:'data-settings-cost-row__head' });
     const title = h('strong', { text:rateTitle(row) });
@@ -60,7 +60,7 @@
       active.textContent = row.active !== false ? 'Aktywna' : 'Wyłączona';
       if(actions && actions.summary) actions.summary();
     }
-    active.addEventListener('click', ()=>{ row.active = row.active === false; syncHeader(); });
+    active.addEventListener('click', ()=>{ row.active = row.active === false; syncHeader(); actions.redraw(); });
     const rowActions = h('div', { class:'data-settings-cost-row__actions' }, [active]);
     if(row._new){
       const remove = h('button', { type:'button', class:'btn btn-sm btn-danger', text:'Usuń' });
@@ -80,7 +80,19 @@
       row.rateType = clean;
       syncHeader();
     }, { readonly:existing, placeholder:'np. workshop albo painter', hint:existing ? 'Kod już istniejącej stawki jest zablokowany, żeby nie rozpiąć czynności w cenniku.' : 'Małe litery, cyfry i podkreślenia. Po zapisaniu kod zostanie zablokowany.' }));
-    grid.appendChild(makeInput('Kwota PLN/h', row.price, (val)=>{ row.price = val; syncHeader(); }, { inputmode:'decimal' }));
+    const priceField=makeInput('Kwota PLN/h', row.price, (val)=>{ row.price = val; syncHeader(); }, { inputmode:'decimal' });
+    grid.appendChild(priceField);
+    if(suggestion){
+      const {estimate,settings}=suggestion;
+      const current=FC.companyFinance.staffForMonth(settings,FC.businessCosts.currentMonth());
+      const target=FC.companyFinance.profileBudget(current,estimate,codeOf(row)).target;
+      if(target!==null){
+        const suggested=(Math.ceil((target-1e-9)*100)/100).toFixed(2);
+        FC.financeView.button(grid,'Wstaw sugestię '+suggested+' zł brutto/h'+(suggestion.estimated?' · szacunek':''),()=>{
+          const input=priceField.querySelector('input');input.value=suggested;input.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+      }
+    }
     grid.appendChild(makeInput('Notatka', row.note, (val)=>{ row.note = text(val); if(actions && actions.summary) actions.summary(); }, { multiline:true }));
     card.appendChild(grid);
     return card;
@@ -88,7 +100,10 @@
 
   function render(scroll){
     if(!(scroll && h && FC.hourlyRatesSettings)) return;
-    const readDraft=()=>({rows:FC.hourlyRatesSettings.read(),breakRule:FC.hourlyRatesSettings.readBreak()});
+    const costs=FC.businessCosts?.read();
+    const estimate=costs?.finance?FC.companyFinance.rateBudget(costs):null;
+    const suggestion=estimate?{estimate,settings:costs.finance,estimated:estimate.estimated}:null;
+    const readDraft=()=>({rows:FC.hourlyRatesSettings.read(),breakRule:FC.hourlyRatesSettings.readBreak(),replacements:{}});
     const signature=()=>JSON.stringify(FC.catalogStore.getPriceList('quoteRates'));
     let draft=readDraft(),baseline=JSON.stringify(draft),source=signature();
 
@@ -115,13 +130,31 @@
 
       const groups = splitRows(draft.rows);
       const systemBody = h('div', { class:'data-settings-cost-group' });
-      groups.system.forEach((row)=> systemBody.appendChild(renderRow(row, draft, actionsApi)));
+      groups.system.forEach((row)=> systemBody.appendChild(renderRow(row, draft, actionsApi, suggestion)));
       card.appendChild(dom.makeAccordion ? dom.makeAccordion('Stawki systemowe', [systemBody], { open:true, sub:String(groups.system.length), infoMessage:'Systemowe stawki można edytować kwotą i nazwą przyjazną. Kodu technicznego nie zmieniamy.' }) : systemBody);
 
       const ownBody = h('div', { class:'data-settings-cost-group' });
-      groups.own.forEach((row)=> ownBody.appendChild(renderRow(row, draft, actionsApi)));
+      groups.own.forEach((row)=> ownBody.appendChild(renderRow(row, draft, actionsApi, suggestion)));
       if(!groups.own.length) ownBody.appendChild(h('div', { class:'muted', text:'Brak własnych stawek. Dodaj własną, jeśli potrzebujesz np. lakiernika albo programisty CNC.' }));
       card.appendChild(dom.makeAccordion ? dom.makeAccordion('Własne stawki', [ownBody], { open:!!groups.own.length, sub:String(groups.own.length), infoMessage:'Własna stawka po zapisie dostaje stały kod techniczny. Żeby przestała pojawiać się przy nowych czynnościach, ustaw ją jako wyłączoną.' }) : ownBody);
+
+      const dependencies=FC.hourlyRatesSettings.rateDependencies(draft.rows);
+      if(dependencies.length){
+        const panel=FC.financeView.section(card,'Przenieś czynności na aktywne stawki',true);
+        const targets=()=>draft.rows.filter(row=>row.active!==false&&row.rateCode).map(row=>({value:row.rateCode,label:row.name}));
+        const choose=async title=>FC.rozrysChoice.openRozrysChoiceOverlay({title,options:targets(),value:''});
+        FC.financeView.button(panel,'Przypisz jedną stawkę wszystkim poniższym',async()=>{
+          const value=await choose('Nowa stawka dla czynności');
+          if(value){for(const row of dependencies)draft.replacements[row.id]=value;draw();}
+        });
+        for(const row of dependencies){
+          const applied=targets().find(item=>item.value===draft.replacements[row.id])?.label;
+          FC.financeView.button(panel,row.name+' · '+(applied||'wybierz stawkę'),async()=>{
+            const value=await choose(row.name);
+            if(value){draft.replacements[row.id]=value;draw();}
+          });
+        }
+      }
 
       const breakBody=h('div',{class:'data-settings-cost-grid'});
       breakBody.appendChild(makeInput('Czas przerwy (min)',Number(draft.breakRule.timeBlockHours)*60,value=>{draft.breakRule.timeBlockHours=Number(value)/60;},{type:'number',inputmode:'decimal',id:'breakMinutes'}));
@@ -141,7 +174,7 @@
         try{
           const persist=()=>{
             if(signature()!==source)throw Error('Cennik zmienił się podczas edycji. Anuluj i otwórz ustawienia ponownie.');
-            const result=FC.hourlyRatesSettings.write(draft.rows,draft.breakRule);
+            const result=FC.hourlyRatesSettings.write(draft.rows,draft.breakRule,draft.replacements);
             if(!result?.ok)throw Error(result?.message||'Nie potwierdzono zapisu.');
             return result;
           };

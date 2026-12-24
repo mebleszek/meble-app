@@ -13,6 +13,8 @@
   const ident = (v,p)=>{ if(!id(v))fail('EXPORT_INVALID_ID',p);return v; };
   const boolean = (v,p)=>{if(typeof v!=='boolean')bad(p);return v;};
   const number = (v,p)=>{if(typeof v!=='number'||!Number.isFinite(v))bad(p);return v;};
+  const amountUpTo = limit=>(v,p)=>{number(v,p);if(v<0||v>limit)bad(p);return v;};
+  const optionalAmount=limit=>(v,p)=>v===''?'':amountUpTo(limit)(v,p);
   const numeric = (v,p)=>{if(!((typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v))))bad(p);return v;};
   const positive = (v,p)=>{numeric(v,p);if(Number(v)<=0)fail('EXPORT_INVALID_GEOMETRY',p);return v;};
   const count = (v,p)=>{numeric(v,p);if(!Number.isSafeInteger(Number(v))||Number(v)<0)bad(p);return v;};
@@ -52,6 +54,11 @@
       visits:array(shape({id:ident,date:dateInput,start:text,finish:text,description:text,travel:boolean,driveMinutes:number,km:number,settled:boolean})),
       payments:array(shape({id:ident,amount:positive,settled:boolean})),
       cutting:dict(oneOf(['own','supplier'])),
+      expenses:array(shape({id:ident,name:text,gross:amountUpTo(1e8),vat:amountUpTo(100),markup:amountUpTo(10000),settled:boolean},['id','name','gross','vat','markup','settled'])),
+      vehicles:shape(fields('delivery survey',text)),
+      supply:shape(Object.fromEntries(['sheets','accessories'].map(key=>[key,shape({
+        count:optionalAmount(999),gross:optionalAmount(1e8),vat:optionalAmount(100),km:optionalAmount(99999),
+      },['count','gross','vat','km'])]))),
     },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
   const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});
@@ -69,18 +76,29 @@
   };
   const preferences=shape({...fields('finishStandard blendStandard hardwareManufacturer',text),zones:shape({lower:zone,middle:zone,upper:zone}),
     hardwareProducers:shape(fields('hinges drawers lifts sliding cargo accessories',text)),hardwareDrawerSystems:shape({drawers:text}),drawerPreference:drawer,
-    surfaceMaterials:shape({countertop:ident,wall:ident})});
+    ledPanelMaterialZone:oneOf(['lower']),surfaceMaterials:shape({countertop:ident,wall:ident,led:ident})});
   const materialSource=shape({...fields('source material color',text)});
   const sourceLabels={lower:'jak dolna / stojące',middle:'jak środkowa / moduły',upper:'jak górna / wiszące',custom:'własny'};
   const sourceFields={source:oneOf(Object.keys(sourceLabels)),...fields('label material color',text)};
   const setSource=shape(sourceFields,['source','label','material','color']);
   const serializedSource=shape({...sourceFields,part:oneOf(['single','lower','upper'])},['source','label']);
   const led=shape({enabled:boolean,supply:boolean,switch:oneOf(['none','front','integrated','toggle'])});
-  const details=shape({additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
+  const applianceDepthKeys='free-fridge built-in-fridge tall compact microwave dishwasher hood under-hood hood-chimney hood-island washer dryer coffee-machine warming-drawer';
+  const applianceDepth=(v,p)=>{
+    if(!Number.isSafeInteger(v)||v<1||v>3000)bad(p);
+    return v;
+  };
+  const details=shape({kitchen:shape({cutlery:boolean,servo:boolean,glassShelves:boolean,straight:boolean,tier:oneOf([1,2]),hinges:oneOf(['gtv','mixed','soft']),bottomExtension:count,topExtension:count,pantry:boolean,channel:boolean,mill:boolean}),cargoModel:text,layoutExtra:shape({
+    kind:oneOf(['nerka','magic_corner','sorter','rack','glass']),price:positive,item:ident},['kind']),
+    additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
+    carryingBodyKg:amountUpTo(5000),carryingDetachedKg:amountUpTo(5000),
     cornerFlip:(v,p)=>typeof v==='boolean'?v:text(v,p),
     ...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
     hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),hoodDrawerHeightCm:positive,
     ovenModule:shape({cover:oneOf(['door','flap']),appliances:array(shape({kind:oneOf(['tall','compact','microwave']),heightMm:positive},['kind','heightMm']))},['cover','appliances']),
+    equipmentDepthsMm:shape(fields(applianceDepthKeys,applianceDepth)),
+    equipmentDepthLocks:shape(fields(applianceDepthKeys,boolean)),
+    patternDimensionsLocked:shape(fields('width height depth',positive)),
     cabinetLed:shape({left:boolean,right:boolean,top:boolean,bottom:boolean,traverse:count,partitions:array(ident),supply:boolean,switch:oneOf(['none','front','integrated','toggle'])}),
     drawerBottomColor:oneOf(['','white','grey']),drawerLoadKg:positive,innerDrawerLoadKg:positive,
     backPosition:oneOf(['','internal','external']),
@@ -88,10 +106,11 @@
     innerDrawerHeightType:oneOf(['front','inside']),innerDrawerHeightsCm:array(positive),
     channelOrientation:oneOf(['horizontal','vertical']),
     ...fields('shelves sinkExtraCount fridgeFrontCount techDividerCount techShelfCount innerDrawerCount podInnerDrawerCount',count),
-    ...fields('legHeightCm blindPart gl gp st sp ovenHeight fridgeWidth fridgeNicheHeight',numeric),
+    ...fields('legHeightCm blindPart gl gp st sp ovenHeight hplOvenFillerMm fridgeWidth fridgeNicheHeight',numeric),
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
   const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
+    studioFurniture:(value,p)=>{if(!FC.studioFurniture)fail('EXPORT_DEPENDENCY_UNAVAILABLE',p);FC.studioFurniture.validate(value);},
     ...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['body','front']),details,
     setId:nullable(ident),...fields('setPreset setRole setName',text),setNumber:nullable(count),
     laborItems:array(shape({rateId:ident,qty:numeric},['rateId','qty'])),
@@ -118,39 +137,59 @@
   const millimeters=(v,p)=>{if(!Number.isSafeInteger(v))bad(p);return v;};
   const wallMeasure=(v,p)=>{millimeters(v,p);if(v<=0)bad(p);return v;};
   const wallOffset=(v,p)=>{millimeters(v,p);if(v<0)bad(p);return v;};
-  const obstacleFields={id:ident,kind:oneOf(['window','door','radiator']),wallId:wallMeasure,
+  const obstacleFields={id:ident,kind:oneOf(['window','door','radiator','drain','socket']),wallId:wallMeasure,
     along:wallOffset,elevation:wallOffset,width:wallMeasure,height:wallMeasure};
   const obstacle=(v,p)=>{
     const radiator=v?.kind==='radiator';
-    const supported=radiator?{...obstacleFields,depth:wallMeasure}:obstacleFields;
+    const point=v?.kind==='drain'||v?.kind==='socket';
+    const supported=point?{...obstacleFields,width:oneOf([0]),height:oneOf([0])}:radiator?{...obstacleFields,depth:wallMeasure}:obstacleFields;
     const value=shape(supported,Object.keys(supported))(v,p);
     if(value.kind==='door'&&value.elevation!==0)bad(p+'.elevation');
     if(!Number.isSafeInteger(value.along+value.width)||!Number.isSafeInteger(value.elevation+value.height))bad(p);
     return value;
   };
   const surfaceGeometry=fields('along inset elevation length depth height',millimeters);
-  const fixture=shape({along:wallOffset,inset:wallOffset,width:wallMeasure,depth:wallMeasure,confirmed:boolean},
+  const fixture=shape({along:wallOffset,inset:wallOffset,width:wallMeasure,depth:wallMeasure,confirmed:boolean,
+    dimensionLocks:shape({width:boolean,depth:boolean}),cutout:shape({width:wallMeasure,depth:wallMeasure},['width','depth'])},
     ['along','inset','width','depth','confirmed']);
   const surfaceSection=shape({...fields('wallId length depth height',wallMeasure),
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),
-    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance,
-    fixtures:shape({sink:fixture,hob:fixture,'gas-hob':fixture})},
+    offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance,segmentId:ident,
+    fixtures:shape({sink:fixture,hob:fixture,'gas-hob':fixture}),
+    pcv:shape({left:boolean,right:boolean,rear:boolean,front:boolean,joinStart:boolean,joinEnd:boolean}),
+    windowCut:shape({obstacleId:ident,along:wallOffset,width:wallMeasure,depth:wallMeasure},['obstacleId','along','width','depth'])},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
+    kitchenFit:oneOf(['straight','comfort','precise','uneven','wave','corner']),kitchenSide:boolean,kitchenSeal:boolean,kitchenHpl:boolean,
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
-    sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,silicone:numeric,lighting:led,
+    sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,sinkUndermounts:count,hobMounts:count,gasHobMounts:count,silicone:numeric,lighting:led,
     joints:array(shape({depth:positive,work:oneOf(['ready','workshop','site'])},['depth','work'])),
   });
   const surface=shape({id:ident,kind:oneOf(['countertop','led','wall','filler','side','panel','side-filler','top-filler','plinth','closing-side']),plane:oneOf(['horizontal','vertical']),
     sections:array(surfaceSection),work:surfaceWork,materialId:ident,frontClearanceMm:wallOffset,
-    connections:dict(shape({mode:oneOf(['left','right','miter']),work:oneOf(['ready','workshop','site','none'])},['mode','work']))},['id','kind','sections']);
+    connections:dict(shape({mode:oneOf(['left','right','miter','template','miter45','butt','profile']),work:oneOf(['ready','workshop','site','none']),
+      fitted:oneOf(['first','second']),adjustment:wallOffset,target:shape({first:ident,surface:ident,second:ident},['first','surface','second'])},['mode','work']))},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),
     walls:array(shape({...fields('id length height',wallMeasure),name:text},['id','length','height'])),
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3]),mirrored:boolean},
       ['cabinetId','wallId','along','inset','elevation','rotation'])),
     obstacles:array(obstacle),surfaces:array(surface),
+    survey:shape({readings:array(shape({id:ident,wallId:wallMeasure,kind:oneOf(['width','floor','ceiling','offset','side-a','side-b','diagonal','utility']),
+      along:wallOffset,depth:wallOffset,height:wallOffset,value:millimeters,source:oneOf(['manual','laser']),note:text},
+      ['id','wallId','kind','along','depth','height','value','source','note'])),revisions:array(wallMeasure)},['readings','revisions']),
+    handleLayouts:dict(shape({orientation:oneOf(['horizontal','vertical']),hinges:dict(oneOf(['top','bottom','left','right'])),overrides:dict(shape({
+      center:(v,p)=>positive(number(v,p),p),series:oneOf(['hexa','uz']),orientation:oneOf(['horizontal','vertical']),
+      sku:ident,topology:text,edge:oneOf(['top','bottom','left','right','center'])
+    },['center','series','orientation','edge']))})),
     finish:shape({fillerFit:numeric,fillerLength:count,plinth:numeric,plinthCut:count,silicone:numeric})},['version','walls','placements']);
-  const room=shape({cabinets:array(cabinet),fronts:array(front),sets:array(set),settings:shape(fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric)),preferences,production,layout,drawing2d},['cabinets','fronts','sets','settings','preferences']);
+  const planFields={cabinets:array(cabinet),fronts:array(front),sets:array(set),production,layout,drawing2d};
+  const planKeys=['cabinets','fronts','sets','drawing2d'];
+  const variantShape=plan=>shape({
+    id:ident,name:text,createdAt:stamp,total:nullable(amountUpTo(Number.MAX_SAFE_INTEGER)),
+    missing:array(text),plan
+  },['id','name','createdAt','total','missing','plan']);
+  const layoutVariants=array(variantShape(shape(planFields,planKeys)));
+  const room=shape({...planFields,layoutVariants,settings:shape(fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric)),preferences},['cabinets','fronts','sets','settings','preferences']);
   const roomDef=shape({id:ident,...fields('baseType name label projectStatus lastManualProjectStatus',text),legacy:boolean},['id','baseType','name','label']);
   const meta=shape({assignedInvestorId:ident,productionPcvMode:oneOf(['project']),roomOrder:array(ident),roomDefs:dict(roomDef),projectStatus:text},['assignedInvestorId','productionPcvMode','roomOrder','roomDefs']);
   const projectData=(v,p)=>{
@@ -236,7 +275,22 @@
     }
     return false;
   }
-  function validateRoom(value,p,local=false){
+  // Owned records may contain native cabinets outside the selective export subset.
+  // Validate each plan independently, without admitting another nested library.
+  const nativePlan=shape(Object.fromEntries(Object.keys(planFields).map(k=>[k,v=>v])),planKeys);
+  function validateVariants(value,p,local){
+    const rows=array(variantShape(nativePlan))(value.layoutVariants,p);
+    unique(rows.map(row=>row.id),p);
+    for(const row of rows){
+      if(!row.name.trim()||row.name.length>80)bad(p);
+      const plan={...row.plan,settings:value.settings,preferences:value.preferences};
+      if(local)validateOwnedRoom(plan,p+'.plan',true);
+      else validateRoom(plan,p+'.plan',false);
+      validateDrawing(plan.drawing2d,plan.cabinets);
+    }
+  }
+  function validateRoom(value,p,local=false,nativeLibrary=local){
+    if(own(value,'layoutVariants'))validateVariants(value,p+'.layoutVariants',nativeLibrary);
     unique(value.cabinets.map(c=>c.id),p+'.cabinets');unique(value.sets.map(s=>s.id),p+'.sets');unique(value.fronts.map(f=>f.id),p+'.fronts');
     const cabinets=new Map(value.cabinets.map(c=>[c.id,c])),sets=new Map(value.sets.map(s=>[s.id,s]));
     for(const cab of value.cabinets){
@@ -288,7 +342,7 @@
       if(!owner)fail('EXPORT_PCV_OWNER_INVALID',p+'.production.'+space);
       for(const role of Object.keys(value.production[space][ownerId]))if(!(local?native.roleAllowed(space,role,owner):roleAllowed(space,role,owner,value)))fail('EXPORT_PCV_ROLE_INVALID',p+'.production.'+space+'[][]');
     }
-    if(value.drawing2d)checkDrawingReferences(value.drawing2d,cabinets,p+'.drawing2d');
+    if(value.drawing2d)checkDrawingReferences(value.drawing2d,cabinets,p+'.drawing2d',new Set(value.sets.map(set=>set.id)));
     if(value.layout){
       unique(value.layout.segments.map(s=>s.id),p+'.layout.segments');const used=[];
       for(const seg of value.layout.segments)for(const row of Object.values(seg.rows))for(const item of row){
@@ -316,7 +370,7 @@
         // The native schema persists four empty base templates even when only
         // named functional rooms are registered. Preserve them without inventing
         // room definitions or silently losing their stored settings/preferences.
-        if(!def&&(!['kuchnia','szafa','pokoj','lazienka'].includes(k)||r.cabinets.length||r.fronts.length||r.sets.length||r.production||r.layout||r.drawing2d))fail('EXPORT_ROOM_SCOPE_MISMATCH','project.projectData.meta.roomDefs');
+        if(!def&&(!['kuchnia','szafa','pokoj','lazienka'].includes(k)||r.cabinets.length||r.fronts.length||r.sets.length||r.production||r.layout||r.drawing2d||r.layoutVariants))fail('EXPORT_ROOM_SCOPE_MISMATCH','project.projectData.meta.roomDefs');
         if(def&&def.id!==k)fail('EXPORT_INVALID_REFERENCE','project.projectData.meta.roomDefs');
         validateRoom(r,'project.projectData.rooms[]');
       }
@@ -343,14 +397,17 @@
       if(Object.keys(selector).length)add('drawer-hardware',JSON.stringify(selector));
     };
     const materials=value=>{for(const k of ['bodyColor','frontMaterial','frontColor','backMaterial','material','color'])if(value&&value[k])add('material',k==='backMaterial'&&/^(18\s*mm|płyta\s*18\s*mm)\s*pod\s*kolor(?:\s*korpusu)?$/i.test(value[k])?value.bodyColor:value[k]);};
-    for(const [roomId,r] of Object.entries(payload.project.projectData)){
-      if(roomId==='meta'||roomId==='schemaVersion')continue;
+    function collectPlan(r){
       for(const c of r.cabinets){materials(c);drawers(c.details);for(const prefix of ['inner','sinkInner'])drawers({drawerBrand:c.details[prefix+'DrawerBrand'],drawerModel:c.details[prefix+'DrawerModel']});for(const labor of c.laborItems||[])add('rate',labor.rateId);}
       for(const f of r.fronts)materials(f);
       for(const set of r.sets)materials(set);
+      for(const surface of r.drawing2d?.surfaces||[])add('material',surface.materialId);
+    }
+    for(const [roomId,r] of Object.entries(payload.project.projectData)){
+      if(roomId==='meta'||roomId==='schemaVersion')continue;
+      for(const plan of [r,...(r.layoutVariants||[]).map(row=>row.plan)])collectPlan(plan);
       const prefs=r.preferences;
       for(const value of Object.values(prefs.surfaceMaterials||{}))add('material',value);
-      for(const surface of r.drawing2d?.surfaces||[])add('material',surface.materialId);
       for(const zone of Object.values(prefs.zones||{}))materials(zone);
       for(const value of Object.values(prefs.hardwareProducers||{}))add('hardware',value);
       add('hardware',prefs.hardwareManufacturer);
@@ -367,14 +424,22 @@
     for(const c of value.cabinets){ident(c.id,p+'.cabinets[].id');for(const k of ['width','height','depth'])positive(c[k],p+'.cabinets[].'+k);if(!obj(c.details))bad(p+'.cabinets[].details');}
     for(const f of value.fronts){ident(f.id,p+'.fronts[].id');for(const k of ['width','height'])positive(f[k],p+'.fronts[].'+k);}
     for(const set of value.sets)ident(set.id,p+'.sets[].id');
-    validateRoom(value,p,local);return true;
+    validateRoom(value,p,local,true);return true;
   }
   function validateBusinessOwnedRoom(value,p){
     const nativeVariants=Array.isArray(value?.cabinets)&&value.cabinets.some(cab=>!['standardowa','szuflady'].includes(cab?.subType));
     return validateOwnedRoom(value,p,nativeVariants);
   }
-  function checkDrawingReferences(value,cabinets,p){
+  function checkDrawingReferences(value,cabinets,p,sets){
+    for(const key of Object.keys(value.handleLayouts||{}))if(!cabinets.has(key)&&!sets.has(key))fail('EXPORT_INVALID_REFERENCE',p);
     const walls=new Set(value.walls.map(wall=>wall.id));
+    if(value.survey){
+      const {readings,revisions}=value.survey;
+      if(readings.length>160||revisions.length>160||revisions.some((n,i)=>n<=0||n>readings.length||i&&n<=revisions[i-1]))bad(p+'.survey');
+      if(readings.some(r=>!walls.has(r.wallId)||r.note.length>160||[r.along,r.depth,r.height,Math.abs(r.value)].some(n=>n>99999)||r.value===0&&['width','side-a','side-b','diagonal'].includes(r.kind)
+        ||r.kind!=='offset'&&r.value<0))bad(p+'.survey');
+      unique(readings.map(row=>row.id),p+'.survey');
+    }
     if(!walls.size&&value.finish&&!value.placements.length&&!value.obstacles?.length&&!value.surfaces?.length)return;
     if(!walls.has(1)||walls.size!==value.walls.length)fail('EXPORT_INVALID_REFERENCE',p);
     if(!Number.isSafeInteger(value.walls.reduce((length,wall)=>length+wall.length,0)))bad(p);
@@ -395,24 +460,38 @@
         const sections=new Set(surface.sections.map(section=>section.wallId));
         const pairs=new Set(value.walls.slice(1).filter((wall,index)=>sections.has(wall.id)&&sections.has(value.walls[index].id))
           .map(wall=>value.walls[value.walls.indexOf(wall)-1].id+'-'+wall.id));
-        if(surface.kind!=='countertop'||Object.keys(surface.connections).some(key=>!pairs.has(key)))fail('EXPORT_INVALID_REFERENCE',p);
+        const validConnection=([key,row])=>{
+          if(!row.target)return pairs.has(key);
+          const {first,surface:target,second}=row.target;
+          const other=(value.surfaces||[]).find(candidate=>candidate.id===target);
+          return surface.sections.some(section=>section.segmentId===first)&&other?.kind==='countertop'&&other.sections.some(section=>section.segmentId===second)&&
+            (other!==surface||first!==second)&&key==='with:'+first+':'+target+':'+second;
+        };
+        if(surface.kind!=='countertop'||!Object.entries(surface.connections).every(validConnection))fail('EXPORT_INVALID_REFERENCE',p);
       }
       unique(surface.sections.flatMap(section=>section.cabinetIds),p);
+      unique(surface.sections.flatMap(section=>section.segmentId?[section.segmentId]:[]),p);
       for(const section of surface.sections){
         if(!walls.has(section.wallId)||section.cabinetIds.some(id=>!cabinets.has(id))
           ||!!section.offsets!==!!section.cabinetIds.length)fail('EXPORT_INVALID_REFERENCE',p);
         if(surface.kind==='side-filler'&&(section.elevation!==0||section.height!==value.walls.find(row=>row.id===section.wallId).height))bad(p);
         if(![section.along+section.length,section.inset+section.depth,section.elevation+section.height].every(Number.isSafeInteger))bad(p);
+        if((section.pcv||section.windowCut)&&surface.kind!=='countertop')bad(p);
+        if(section.windowCut){
+          const cut=section.windowCut;
+          if(cut.along<=0||cut.along+cut.width>=section.length||cut.depth>=section.depth)bad(p);
+        }
         if(section.fixtures&&(surface.kind!=='countertop'||section.fixtures.hob&&section.fixtures['gas-hob']))bad(p);
         for(const row of Object.values(section.fixtures||{})){
           if(!Number.isSafeInteger(row.along+row.width)||!Number.isSafeInteger(row.inset+row.depth))bad(p);
+          if(row.cutout&&(row.cutout.width>row.width||row.cutout.depth>row.depth))bad(p);
         }
       }
     }
   }
   function validateDrawing(value,cabinets){
     const path='project.projectData.room.drawing2d';
-    checkDrawingReferences(drawing2d(value,path),new Set(cabinets.map(cabinet=>cabinet.id)),path);
+    checkDrawingReferences(drawing2d(value,path),new Set(cabinets.map(cabinet=>cabinet.id)),path,new Set(cabinets.map(cabinet=>cabinet.setId).filter(Boolean)));
   }
   FC.projectExportContract={validate,validateOwnedRoom,validateBusinessOwnedRoom,validateLocalOwnedRoom:(value,p)=>validateOwnedRoom(value,p,true),validateDrawing,canonical,dependencies,isId:id,MAX_BYTES:819200};
 })();

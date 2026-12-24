@@ -121,13 +121,13 @@
     const entries=FC.wycenaCoreLabor?.enumerateSelectedCabinets?.(rooms)||[];
     return entries.some(entry=>FC.wycenaCoreLabor.evaluateConditions(def,entry).matched);
   }
-  function buildTransportRateLine(catalog, selections){
+  function buildTransportRateLine(catalog, selections, context){
     const selectedIds = new Set((Array.isArray(selections) ? selections : []).map((row)=> String(row && row.rateId || '')).filter(Boolean));
     const canonicalRow = (Array.isArray(catalog) ? catalog : []).find(row=>row && row.id === 'transport_distance_km');
     if(canonicalRow && (canonicalRow.active === false || canonicalRow.isHourlyRate === true)) return null;
     const rows = (Array.isArray(catalog) ? catalog : []).filter(row=>row && (row.id === 'transport_distance_km' || row.quantitySource === 'transport.distance_km') && row.active !== false && row.isHourlyRate !== true);
     if(rows.some(row=>selectedIds.has(String(row.id)))) return null; // An explicit assignment owns this work, including its quantity and zero price.
-    const ctx = FC.investorTransport && typeof FC.investorTransport.getCurrentTransportContext === 'function' ? FC.investorTransport.getCurrentTransportContext() : null;
+    const ctx = context??FC.investorTransport?.getCurrentTransportContext?.();
     const qty = Math.max(0, Number(ctx && ctx.billableKm) || 0);
     if(!(qty > 0)) return null;
     const canonical = rows.find(row=>row.id === 'transport_distance_km');
@@ -147,9 +147,11 @@
     const resolved = defRaw;
     const def = FC.laborCatalog && typeof FC.laborCatalog.normalizeDefinition === 'function' ? FC.laborCatalog.normalizeDefinition(resolved) : resolved;
     if(!def || def.active === false || def.isHourlyRate === true || !transportMatches(def)) return null;
-    const calc = FC.laborCatalog && typeof FC.laborCatalog.calculateDefinition === 'function' ? FC.laborCatalog.calculateDefinition(def, { quantity:qty, hourlyRates:buildHourlyRates(catalog) }) : null;
+    const vehicle=ctx?.vehicle;
+    if(vehicle?.error)throw Object.assign(Error(vehicle.error),{code:'VEHICLE_COST_INCOMPLETE',quoteValidation:true,title:'Uzupełnij koszty pojazdu'});
+    const calc = FC.laborCatalog && typeof FC.laborCatalog.calculateDefinition === 'function' ? FC.laborCatalog.calculateDefinition(def, { quantity:qty, hourlyRates:buildHourlyRates(catalog),vehiclePricePerKm:vehicle?.gross }) : null;
     const total = Math.max(0, Number(calc && calc.total) || 0);
-    if(!(total > 0)) return null;
+    if(!(total > 0)&&!vehicle) return null;
     const unitPrice = Math.max(0, Number(calc?.unitPrice) || 0);
     const startPrice = Math.max(0, Number(calc && calc.startPrice != null ? calc.startPrice : def.startPrice) || 0);
     const includedQty = Math.max(0, Number(calc && calc.includedQty != null ? calc.includedQty : def.includedQty) || 0);
@@ -169,7 +171,8 @@
       unitPrice,
       total,
       hours:0,
-      note:'Trasa na jeden kurs: ' + (ctx.billableBreakdown?.label || ctx.displayValue || (qty + ' km')),
+      note:'Trasa na jeden kurs: ' + (ctx.billableBreakdown?.label || ctx.displayValue || (qty + ' km'))+(vehicle?' · '+vehicle.name:''),
+      ...(vehicle?{purchaseGrossTotal:vehicle.gross*ctx.oneWayKm*2,purchaseEconomicTotal:vehicle.expense*ctx.oneWayKm*2}:{}),
       calculation:calcText,
       pricingMode:String(def.pricingMode || ''),
       startPrice,
@@ -242,7 +245,7 @@
   }
 
 
-  function collectQuoteRateLines(){
+  function collectQuoteRateLines(context){
     const draft = getOfferDraft();
     const rawSelections = Array.isArray(draft && draft.rateSelections) ? draft.rateSelections : [];
     const catalogRows = FC.catalogSelectors && typeof FC.catalogSelectors.getQuoteRates === 'function' ? FC.catalogSelectors.getQuoteRates() : [];
@@ -274,9 +277,10 @@
         category: String(def && def.category || ''),
         laborDefinitionId:String(def.id), billingScope:def.billingScope || 'standard', dailyStages:def.dailyStages || 'both',
         rateType:String(def.rateType || ''), hourlyRate:Number(priced.audit && priced.audit.hourlyRate) || 0,
+        ...(def.workStage?{workStage:def.workStage}:{}),
         name: String(def && def.name || 'Czynność'),
         qty,
-        unit:String(def && def.id || '') === 'transport_distance_km' ? 'km' : 'x',
+        unit:({transport_distance_km:'km',realization_manual_remove_kitchen:'h'})[def.id]||'x',
         unitPrice:Number(priced.unitPrice) || 0,
         total:Number(priced.total) || 0,
         hours:Number(priced.hours) || 0,
@@ -290,7 +294,7 @@
         includedQty:Number(def && def.includedQty) || 0,
       }));
     }).filter(Boolean);
-    const transportLine = buildTransportRateLine(catalog, selections);
+    const transportLine = buildTransportRateLine(catalog, selections,context);
     const travelTimeLine = buildTransportTravelTimeLine(catalog, selections);
     return manualLines.concat([transportLine, travelTimeLine].filter(Boolean));
   }

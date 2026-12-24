@@ -125,6 +125,22 @@
     };
   }
 
+  function deliveryScope(selection){
+    return JSON.stringify([[...new Set(selection?.selectedRooms||[])].sort(),normalizeMaterialScope(selection?.materialScope)]);
+  }
+  function validDelivery(value){
+    return value===null||Boolean(value&&FC.businessProjectContract?.validDelivery(value));
+  }
+  function deliveryTrips(draft, selection=draft?.selection){
+    const value=draft?.delivery;
+    return value&&validDelivery(value)&&value.scope===deliveryScope(selection)?value.count:null;
+  }
+  function deliveryPackages(draft,selection){
+    return deliveryTrips(draft,selection)!==null?draft.delivery?.wrapped:null;
+  }
+  function deliveryVehicle(draft,selection){
+    return deliveryTrips(draft,selection)!==null?draft.delivery?.vehicleId:undefined;
+  }
   function normalizeDraft(draft, scope){
     const src = draft && typeof draft === 'object' ? draft : {};
     const srcMeta = src.meta && typeof src.meta === 'object' ? src.meta : {};
@@ -139,6 +155,7 @@
       commercial: normalizeCommercial(src.commercial, { selection }),
       updatedAt: Math.max(0, num(src.updatedAt, Date.now())),
     };
+    if(src.delivery!==undefined&&validDelivery(src.delivery))out.delivery=clone(src.delivery);
     if(src.services && typeof src.services === 'object')out.services=Object.fromEntries(['delivery','carrying','assembly'].map(key=>[key,src.services[key]!==false]));
     if(src.__test === true || srcMeta.__test === true || srcMeta.testData){
       out.__test = true;
@@ -208,6 +225,7 @@
     const list = writer ? readLocalDraftRows() : readAll();
     const idx = writer ? findLocalIndex(list, normalized, writer.localOnly) : findIndex(list, normalized);
     const servicesChanged=JSON.stringify(list[idx]?.services)!==JSON.stringify(normalized.services);
+    const deliveryChanged=JSON.stringify(list[idx]?.delivery)!==JSON.stringify(normalized.delivery);
     const breaksChanged=(list[idx]?.commercial?.billBreaks!==false)!==(normalized.commercial.billBreaks!==false);
     if(writer){
       if(!resolved.projectId || !resolved.investorId || (idx < 0 && findIndexByProject(list, resolved.projectId) >= 0)) return null;
@@ -215,12 +233,12 @@
       if(previous) list[idx] = Object.assign({}, previous, normalized);
       else list.unshift(normalized);
       if(storage.setJSON(DRAFT_KEY, list) !== true) return null;
-      if(breaksChanged || servicesChanged || (previous && JSON.stringify(previous.selection) !== JSON.stringify(normalized.selection)) || num(previous?.helperHours,0) !== normalized.helperHours){
+      if(breaksChanged || servicesChanged || deliveryChanged || (previous && JSON.stringify(previous.selection) !== JSON.stringify(normalized.selection)) || num(previous?.helperHours,0) !== normalized.helperHours){
         writer.afterCommit(()=> FC.sessionNavigation?.invalidateCalculationContext?.());
       }
       return normalized;
     }
-    if(FC.sessionNavigation && typeof FC.sessionNavigation.invalidateCalculationContext==='function' && (breaksChanged||servicesChanged||(idx>=0 && JSON.stringify(list[idx].selection)!==JSON.stringify(normalized.selection))||num(list[idx]?.helperHours,0)!==normalized.helperHours))FC.sessionNavigation.invalidateCalculationContext();
+    if(FC.sessionNavigation && typeof FC.sessionNavigation.invalidateCalculationContext==='function' && (breaksChanged||servicesChanged||deliveryChanged||(idx>=0 && JSON.stringify(list[idx].selection)!==JSON.stringify(normalized.selection))||num(list[idx]?.helperHours,0)!==normalized.helperHours))FC.sessionNavigation.invalidateCalculationContext();
     if(idx >= 0) list[idx] = normalized;
     else list.unshift(normalized);
     if(writeAll(list.slice(0, 50)) === null) return null;
@@ -231,6 +249,7 @@
     const current = getDraft(scope);
     const next = normalizeDraft({
       helperHours: patch && patch.helperHours != null ? patch.helperHours : current.helperHours,
+      delivery:patch&&Object.hasOwn(patch,'delivery')?patch.delivery:current.delivery,
       services: patch && patch.services ? clone(patch.services) : current.services,
       projectId: current.projectId,
       investorId: current.investorId,
@@ -261,6 +280,17 @@
   function saveSettings(scope, patch){
     return commitSettings(scope,()=>patchDraft(patch,scope));
   }
+  function saveDelivery(draft,count,source,wrapped,vehicleId=deliveryVehicle(draft,draft.selection)){
+    const scope=deliveryScope(draft.selection),packages=wrapped??deliveryPackages(draft,draft.selection);
+    const delivery=count===null?null:{count,source,scope,...(Array.isArray(packages)?{wrapped:packages}: {}),...(vehicleId?{vehicleId}:{})};
+    if(!validDelivery(delivery))return false;
+    return commitSettings(draft,()=>{
+      const current=getDraft();
+      if(current.projectId!==draft.projectId||current.investorId!==draft.investorId||deliveryScope(current.selection)!==scope||
+        JSON.stringify(current.delivery)!==JSON.stringify(draft.delivery))return false;
+      return patchDraft({delivery},current);
+    });
+  }
 
   async function prepareGeneration(){
     const scope=makeScope(),writer=FC.applicationWrite;
@@ -284,7 +314,7 @@
 
   FC.quoteOfferStore = {
     DRAFT_KEY,
-    normalizeDraft,
+    normalizeDraft,deliveryScope,deliveryTrips,deliveryPackages,deliveryVehicle,validDelivery,saveDelivery,
     normalizeSelection,
     defaultVersionName,
     normalizeCommercial,

@@ -70,7 +70,13 @@
     }
     function arm(){cancel(timeout);timeout=timer(()=>{if(valid())arm();},Math.max(1,300000-Math.max(now()-wall,mono()-ticks)));}
     return Object.freeze({lock,isValid:valid,mode:()=>mode,identity(){if(!valid())fail('LOCAL_SESSION_LOCKED');return {uid,epoch};},
-      desktop(owner){if(typeof owner!=='string'||!owner)fail('LOCAL_SESSION_OWNER_REQUIRED');cancel(timeout);uid=owner;epoch++;mode='desktop';cap=null;wall=now();ticks=mono();arm();},
+      desktop(owner,lastActivity=now()){
+        if(typeof owner!=='string'||!owner)fail('LOCAL_SESSION_OWNER_REQUIRED');
+        const elapsed=now()-lastActivity;
+        if(!Number.isFinite(elapsed)||elapsed<0||elapsed>=300000)fail('LOCAL_SESSION_IDLE');
+        cancel(timeout);uid=owner;epoch++;mode='desktop';cap=null;wall=lastActivity;ticks=mono()-elapsed;arm();
+      },
+      lastActivity(){if(!valid()||mode!=='desktop')return null;return now()-Math.max(now()-wall,mono()-ticks);},
       trusted(value){if(!caps.has(value))fail('DEVICE_TRUST_INVALID');value.assert();cancel(timeout);uid=value.uid;epoch++;cap=value;mode='trusted';wall=now();},
       activity(event){if(!valid()||mode!=='desktop'||event?.isTrusted!==true)return;wall=now();ticks=mono();arm();},
       assert(owner){if(!valid()||owner!==uid)fail('LOCAL_SESSION_LOCKED');}

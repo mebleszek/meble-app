@@ -6,7 +6,94 @@ const root=path.resolve(__dirname,'..');
 const http=require('node:http');
 const css=fs.readdirSync(path.join(root,'css')).filter(name=>name.endsWith('.css')).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
 const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics',
- 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+ 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion','wycena/wycena-tab-editor',
+ 'settings/company-profile-store','settings/business-costs-store','settings/company-finance','settings/company-capacity','material/magazyn','ui/data-settings-dom','ui/company-finance-view','ui/finance-jobs-view','ui/data-settings-business-costs-view','ui/data-settings-company-view'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
+async function checkInvoicePreview(){
+  const FC=window.FC, host=document.getElementById('component');
+  host.replaceChildren();
+  const sample={id:'synthetic-accept',name:'Kuchnia testowa',investorId:'private-id',rooms:['r'],frozen:true,basisVersion:1,
+    gross:2460,vat:23,labor:40,shared:20,crew:2,workshop:10,assembly:4,helper:0,days:[],sales:[],purchaseDeduction:100,
+    purchases:[{id:'p1',name:'Płyta',catalogId:'white',sku:'W1100',unit:'ark.',quantity:2,kind:'material',plan:246,actual:'',vat:23,deduction:100}]};
+  const storage=FC.storage,selectors=FC.catalogSelectors;
+  let stock={sheets:[{id:'stock-board',material:'white',stockType:'sheet',width:2800,height:2070,origin:'charged',qty:1}]};
+  FC.storage={getJSON:()=>structuredClone(stock),setJSON:(_key,newValue)=>{stock=structuredClone(newValue);return true;}};
+  FC.catalogSelectors={...selectors,getSheetMaterials:()=>[{id:'white',symbol:'W1100',name:'Płyta',
+    materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070}]};
+  const data={jobs:[sample],finance:FC.companyFinance.options(2026)};
+  data.finance.deduction=100;
+  const draw=()=>{host.replaceChildren();FC.financeJobsView.render(host,data,draw);};draw();
+  const button=text=>[...host.querySelectorAll('button')].find(x=>x.textContent===text);
+  const input=host.querySelector('input[type=file]'),transfer=new DataTransfer();
+  const json={schema:'meble-invoices-1',invoices:[{supplier:'Hurtownia',number:'1',date:'2026-03-10',
+    lines:[{id:'1',name:'Płyta',sku:'W1100',unit:'ark.',quantity:2,gross:147.60,vat:23,
+      assignments:[{jobId:sample.id,purchaseId:'p1',quantity:1}]}]}]};
+  transfer.items.add(new File([JSON.stringify(json)],'invoice.json',{type:'application/json'}));input.files=transfer.files;
+  button('Sprawdź i pokaż podgląd').click();
+  for(let i=0;i<100&&!button('Zastosuj do roboczego rozliczenia');i++)await new Promise(resolve=>setTimeout(resolve,10));
+  if(!host.textContent.includes('Nieprzypisane 1 ark.')||data.invoiceRegister)throw Error('Missing local preview or premature write');
+  if(!host.textContent.includes('1 ark. z 2 ark. w planie'))throw Error('Missing allocation details before invoice confirmation');
+  button('Zastosuj do roboczego rozliczenia').click();
+  const result=FC.companyFinance.result(data.jobs[0],true);
+  if(Math.abs(result.materials-160)>0.001||result.plannedPurchases!==1||result.actualPurchases!==1)
+    throw Error('Partial invoice did not replace only the assigned material quantity');
+  button('Przyjmij pozostałość na magazyn przy zapisie').click();
+  if(stock.sheets.length!==1||data.pendingReceipts?.length!==1||data.invoiceRegister[0].lines[0].receipt.economic!==60)
+    throw Error('A warehouse receipt must reserve the untouched invoice quantity and wait for Save');
+  button('Dodaj rozchód do zapisu').click();
+  if(stock.sheets[0].qty!==1||data.pendingStock?.length!==1||Math.abs(FC.companyFinance.result(data.jobs[0],true).materials-60)>0.001)
+    throw Error('Stock must wait for Save and replace only the allocated purchase');
+  if(!host.textContent.includes('magazyn + faktury i wpisy'))throw Error('Missing combined invoice and stock source');
+  data.jobs[0].closed='2026-03-20';data.jobs[0].actualHelper='2';
+  data.finance.months=[{period:'2026-03',payroll:100,overhead:200,paidHours:100,productiveHours:60,complete:true}];
+  draw();
+  if(!host.textContent.includes('60.0%')||!host.textContent.includes('Co zmieniło wynik względem planu')||
+    !host.textContent.includes('Pomoc dorywcza · zmierzony czas'))throw Error('Missing execution and capacity breakdown');
+  FC.magazyn.applyUsage(data.pendingStock,data.pendingReceipts);
+  if(stock.sheets.find(row=>row.id==='stock-board').qty!==0||stock.sheets[0].unitEconomic!==60)
+    throw Error('Confirmed warehouse receipt and issue did not post together');
+  FC.storage=storage;
+  FC.catalogSelectors=selectors;
+}
+async function checkEquipmentAndCapacity(){
+  const FC=window.FC,host=document.getElementById('component');
+  const assert=(yes,message)=>{if(!yes)throw Error(message);};
+  const field=(root,name)=>[...root.querySelectorAll('label')].find(label=>label.textContent.trim()===name)?.querySelector('input');
+  const update=(name,value)=>{const input=field(host,name);assert(input,name);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));};
+  FC.dataSettingsBusinessCostsView.renderEquipment(host);
+  assert(host.querySelectorAll('details[data-equipment]').length===74,'Factory inventory is available');
+  const row=host.querySelector('details[data-equipment]');row.open=true;field(row,'Posiadam').click();
+  update('Wymiana brutto za sztukę (zł)','44280');update('Odsprzedaż brutto za sztukę (zł)','7380');update('Okres eksploatacji (lata)','10');
+  update('Budżet roczny brutto na serwis całej pozycji (zł)','1476');update('Odliczenie VAT (%) · puste dziedziczy firmę','100');
+  assert(host.textContent.includes('350,00'),'Equipment reserve and servicing appear together');
+  [...host.querySelectorAll('button')].find(button=>button.textContent==='Zapisz').click();
+  assert(FC.businessCosts.read().equipment.some(row=>row.owned&&String(row.renewGross)==='44280'),'The equipment budget is saved');
+  FC.businessCosts.write({...FC.businessCosts.read(),finance:FC.companyFinance.options(2026)});
+  const before=localStorage.getItem('fc_business_costs_v1');
+  FC.financeView.renderCapacity(host);
+  field(host,'Użyj ręcznego scenariusza zamówień').click();
+  update('Liczba robót','0');update('Warsztat jednej roboty (osobogodziny)','8');update('Montaż jednej roboty (godziny ekipy)','4');
+  update('Przychód netto jednej roboty (zł)','2500');update('Materiały i bezpośrednie zakupy jednej roboty (zł)','1000');
+  assert(host.textContent.includes('Roboty ukończone / w kolejce  0 / 0'),'No orders, no sales');
+  update('Liczba robót','2');update('Warsztat jednej roboty (osobogodziny)','0');
+  update('Montaż jednej roboty (godziny ekipy)','8');update('Dni pracy w porównywanym miesiącu','1');
+  update('Równoległe ekipy montażowe w wariancie','2');update('Dodatkowe osoby','2');
+  const role=[...host.querySelectorAll('fieldset')].find(x=>x.querySelector('legend')?.textContent==='Zadania nowych osób');
+  field(role,'Montaż').click();
+  assert(host.textContent.includes('Zmiana liczby ukończonych robót  0'),'At 80 percent the new team cannot finish 8 h yet');
+  update('Wydajność nowej osoby (%)','100');
+  assert(host.textContent.includes('Zmiana liczby ukończonych robót  1'),'Second team serves separate orders');
+  update('Montaż jednej roboty (godziny ekipy)','16');
+  assert(host.textContent.includes('Zmiana liczby ukończonych robót  0'),'Two teams cannot both finish the same installation');
+  assert(localStorage.getItem('fc_business_costs_v1')===before,'Simulation is read-only');
+  FC.dataSettingsCompanyView.renderVehicles(host);
+  assert(host.textContent.includes('1,375')&&host.textContent.includes('1,68'),'Show full precision default vehicle budgets');
+  const firstVehicle=[...host.querySelectorAll('fieldset')].find(field=>field.querySelector('legend')?.textContent==='Domyślny do dostaw i montażu');
+  field(firstVehicle,'Dostawczy').click();
+  const save=[...host.querySelectorAll('button')].find(button=>button.textContent==='Zapisz');
+  save.click();
+  for(let i=0;i<100&&save.isConnected;i++)await new Promise(resolve=>setTimeout(resolve,15));
+  assert(!save.isConnected&&FC.companyProfile.read().transport.vehicleDefaults.delivery==='van','Vehicle setting is saved and re-rendered');
+}
 function check(){
   const assert=(yes,message)=>{if(!yes)throw Error(message);};
   const FC=window.FC,draft={id:'synthetic',type:'stojąca',subType:'standardowa',details:{shelves:4}};
@@ -52,7 +139,12 @@ async function checkRealizationControls(){
   }};
   window.h=FC.utils.h;
   const wait=async check=>{for(let i=0;i<100;i++){if(check())return;await new Promise(resolve=>setTimeout(resolve,15));}throw Error('Realization form timed out');};
-  const clickLabel=(scope,label)=>[...scope.querySelectorAll('button')].find(button=>button.textContent===label).click();
+  const clickLabel=(scope,label)=>{
+    const buttons=[...scope.querySelectorAll('button')];
+    const button=buttons.find(item=>item.textContent===label);
+    assert(button,label+' among '+buttons.map(item=>item.textContent).join(', '));
+    button.click();
+  };
   const change=(control,value)=>{control.value=String(value);control.dispatchEvent(new Event('change',{bubbles:true}));};
   host.replaceChildren();FC.realizationVisitView.render(host,FC.utils.h);
   clickLabel(host,'Dodaj wizytę');
@@ -70,6 +162,44 @@ async function checkRealizationControls(){
   await wait(()=>FC.realizationSettings.paid(FC.realizationSettings.read())===0);
   current='second-flat';assert(!FC.realizationSettings.read().visits.length,'New address has no visits');
   current='synthetic-flat';assert(FC.realizationSettings.read().payments[0].settled,'Read confirmed settlement on reopen');
+  FC.realizationVisitView.open(FC.utils.h);
+  clickLabel(document.querySelector('.panel-box'),'Dodaj koszt');
+  form=document.querySelector('.panel-box form');
+  form.querySelector('input[type=text]').value='Parking';
+  form.querySelector('input[type=number]').value='123';
+  form.querySelector('input[type=number]').dispatchEvent(new Event('input',{bubbles:true}));
+  assert(form.textContent.includes('147,60'),'Show customer gross independently from the purchase');
+  clickLabel(form,'Zapisz');await wait(()=>document.querySelector('.panel-box')?.textContent.includes('Parking'));
+  assert(FC.realizationSettings.read().expenses[0].gross===123,'Persist the expense and reopen its list');
+  const panelBox=document.querySelector('.panel-box');
+  const measurements=[...panelBox.querySelectorAll('fieldset')].find(field=>field.querySelector('legend')?.textContent==='Pomiary');
+  [...measurements.querySelectorAll('label')].find(label=>label.textContent==='Osobowy').querySelector('input').click();
+  clickLabel(panelBox,'Zapisz wybór pojazdów');
+  await wait(()=>FC.realizationSettings.read().vehicles?.survey==='car');
+  assert(FC.realizationSettings.read().expenses[0].gross===123,'Changing the vehicle preserves the previously saved purchase');
+  FC.panelBox.close();
+  FC.realizationVisitView.openSupplierDeliveries(FC.utils.h);
+  form=document.querySelector('.panel-box form');
+  const count=[...form.querySelectorAll('input')].find(input=>input.labels[0].textContent==='Liczba transportów płyt');
+  const gross=[...form.querySelectorAll('input')].find(input=>input.labels[0].textContent==='Łączny zakup dostaw brutto (zł)');
+  assert(count.placeholder==='Automatycznie','A blank uses the selected suppliers');
+  count.value='0';gross.value='123';
+  clickLabel(form,'Zapisz dostawy');
+  await wait(()=>!document.querySelector('.panel-box form'));
+  const deliveries=FC.realizationSettings.read().supply;
+  assert(deliveries.sheets.count===0&&deliveries.sheets.gross===123&&deliveries.accessories.count==='',
+    'Explicit zero, gross purchasing cost and automatic accessories can coexist');
+  host.replaceChildren();let saved={discountAmount:0,discountPercent:0},decline=true;
+  FC.quoteOfferStore={async saveSettings(draft,patch){if(decline)return false;Object.assign(saved,patch.commercial);return true;}};
+  FC.wycenaTabEditor.renderOfferEditor(host,{}, {h:FC.utils.h,getOfferDraft:()=>({commercial:saved}),getIsOpen:()=>true});
+  clickLabel(host,'Rabaty');
+  form=document.querySelector('.panel-box form');
+  const discount=[...form.querySelectorAll('input')].find(input=>input.labels[0].textContent==='Rabat kwotowy (zł)');
+  assert(discount,'Amount discount has a usable accessible label');discount.value='25';
+  clickLabel(form,'Zapisz');await wait(()=>form.textContent.includes('Zapis niepotwierdzony'));
+  assert(discount.value==='25'&&saved.discountAmount===0,'Refusal retains the discount form');
+  decline=false;clickLabel(form,'Zapisz');await wait(()=>!document.querySelector('.panel-box form'));
+  assert(saved.discountAmount===25,'Discount is persisted after retry');
   FC.wycenaCoreCatalog={materialPriceLookup:()=>({id:'plyta',materialType:'laminat'})};
   const accordion=FC.rozrysAccordion.createMaterialAccordionSection('Płyta biała',{open:true},{});
   host.append(accordion.wrap);
@@ -147,7 +277,7 @@ try{
   const {openBrowserDevice}=await import('./helpers/local-first-browser.mjs');
   const infoBoxSource=fs.readFileSync(path.join(root,'js/app/ui/info-box.js'),'utf8');
   const diagnosticsOnly=process.argv.includes('--diagnostics-only');
-  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><div id="component"></div><div id="priceListItems"></div><pre id="result"></pre><script>window.FC={infoBox:{open:value=>window.helpPayload=value},priceModalContext:{byId:id=>document.getElementById(id),currentListKind:()=>"quoteRates",filteredPriceList:()=>[{id:"synthetic-help",name:"Synthetic norm",price:0,note:"5 min przygotowania"}],openPriceItemModal:()=>{}}};\n'+js+'\nwindow.lfReady=true;window.runLaborFixture=async()=>{try{'+(diagnosticsOnly?'':'('+check.toString()+')();await ('+checkRealizationControls.toString()+')();')+'('+checkQuotaAndEquations.toString()+')('+JSON.stringify(infoBoxSource)+','+diagnosticsOnly+');document.getElementById("result").textContent="PASS";}catch(error){document.getElementById("result").textContent="FAIL: "+error.stack;}};</script>';
+  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><div id="component"></div><div id="priceListItems"></div><pre id="result"></pre><script>window.FC={infoBox:{open:value=>window.helpPayload=value},priceModalContext:{byId:id=>document.getElementById(id),currentListKind:()=>"quoteRates",filteredPriceList:()=>[{id:"synthetic-help",name:"Synthetic norm",price:0,note:"5 min przygotowania"}],openPriceItemModal:()=>{}}};\n'+js+'\nwindow.lfReady=true;window.runLaborFixture=async()=>{try{'+(diagnosticsOnly?'':'('+check.toString()+')();await ('+checkEquipmentAndCapacity.toString()+')();await ('+checkRealizationControls.toString()+')();await ('+checkInvoicePreview.toString()+')();')+'('+checkQuotaAndEquations.toString()+')('+JSON.stringify(infoBoxSource)+','+diagnosticsOnly+');document.getElementById("result").textContent="PASS";}catch(error){document.getElementById("result").textContent="FAIL: "+error.stack;}};</script>';
   // HTTP is a genuine origin for native storage and works in managed browsers
   // which deliberately disallow file://. No policy or browser security changes.
   server=http.createServer((req,res)=>{if(req.url!=='/fixture.html'){res.writeHead(404);res.end();return;}res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(html);});

@@ -382,7 +382,7 @@
     });
   }
 
-  function getCurrentTransportContext(){
+  function getCurrentTransportContext(deliveryVehicle){
     let investor = null;
     try{ investor = FC.investorPersistence && FC.investorPersistence.getCurrentInvestor && FC.investorPersistence.getCurrentInvestor(); }catch(_){ }
     if(!investor){
@@ -399,6 +399,8 @@
     const durationHours = durationMin > 0 ? durationMin / 60 : 0;
     const companyAddr = companyAddress();
     const clientAddr = investorAddress(investor || {});
+    const profile=companyProfile(),finance=FC.businessCosts?.read()?.finance;
+    const vehicle=FC.companyProfile?.vehicleRate?.(profile,'delivery',deliveryVehicle||investor?.realization?.vehicles?.delivery,finance);
     return {
       investor,
       transport:t,
@@ -408,7 +410,7 @@
       durationMin,
       durationKnown,
       rawDurationMin:rawMinutes,
-      fuelPricePerKm:FC.companyProfile?.fuelPricePerKm?.(companyProfile()),
+      fuelPricePerKm:vehicle?.gross??FC.companyProfile?.fuelPricePerKm?.(profile),vehicle,
       durationHours,
       durationDisplay:formatMin(durationMin),
       isStale:isStale(t, companyAddr, clientAddr),

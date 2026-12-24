@@ -36,6 +36,7 @@
   }
 
   function isPartRotationAllowed(part, grainOn, overrides){
+    if(part?.grainLocked)return false;
     if(!grainOn) return true;
     if(part && part.ignoreGrain) return true;
     const sig = FC.rozrysPrefs && typeof FC.rozrysPrefs.partSignature === 'function'
@@ -57,7 +58,7 @@
     const assertCurrent=options && options.assertCurrent || (()=>{});
     assertCurrent();
     const projectMode=options && options.pcvMode === 'project';
-    const engineOptions=Object.assign({},options,{isPartRotationAllowed,partSignature:FC.rozrysPrefs && FC.rozrysPrefs.partSignature});
+    const engineOptions=Object.assign({},options,{isPartRotationAllowed,partSignature:FC.rozrysPrefs?.partSignature,loadEdgeStore:FC.rozrysPrefs?.loadEdgeStore});
     const unit = String(readRozrysControl('rozUnit', 'cm') || 'cm');
     const st = {
       material,
@@ -68,7 +69,8 @@
       edgeTrim: Number(readRozrysControl('rozTrim', unit === 'mm' ? 10 : 1)) || (unit === 'mm' ? 10 : 1),
       minScrapW: Number(readRozrysControl('rozMinScrapW', 0)) || 0,
       minScrapH: Number(readRozrysControl('rozMinScrapH', 0)) || 0,
-      heur: String(readRozrysControl('rozHeur', 'max') || 'max'),
+      heur: options?.engineMode==='sync'||typeof Worker!=='function'?'max':'optimax',
+      optimaxProfile: String(readRozrysControl('rozHeur', 'max') || 'max'),
       direction: String(readRozrysControl('rozDir', 'start-optimax') || 'start-optimax'),
       edgeSubMm: Math.max(0, Number(readRozrysControl('rozEdgeSub', 0)) || 0),
     };
@@ -79,9 +81,9 @@
     st.grain = !!(FC.rozrysPrefs && typeof FC.rozrysPrefs.getMaterialGrainEnabled === 'function' ? FC.rozrysPrefs.getMaterialGrainEnabled(material, hasGrain) : hasGrain);
     st.grainExceptions = grainExceptions || {};
     const mmToUnit = (unitName, mm)=> unitName === 'mm' ? Math.round(Number(mm)||0) : Math.round((Number(mm)||0)/10*10)/10;
-    const largest = FC.rozrysStock && typeof FC.rozrysStock.getLargestSheetFormatForMaterial === 'function'
-      ? FC.rozrysStock.getLargestSheetFormatForMaterial(material, unit === 'mm' ? 2800 : 2800, unit === 'mm' ? 2070 : 2070)
-      : { width:2800, height:2070 };
+    const format = FC.catalogSelectors?.materialFormat?.(material);
+    const largest = FC.rozrysStock?.getLargestSheetFormatForMaterial?.(material,Math.round(st.boardW*(unit==='mm'?1:10)),Math.round(st.boardH*(unit==='mm'?1:10)))
+      || format || {width:st.boardW*(unit==='mm'?1:10),height:st.boardH*(unit==='mm'?1:10)};
     if(largest && largest.width && largest.height){
       st.boardW = mmToUnit(unit, largest.width);
       st.boardH = mmToUnit(unit, largest.height);
@@ -101,24 +103,35 @@
     st.stockSignature = FC.rozrysStock && typeof FC.rozrysStock.buildStockSignatureForMaterial === 'function'
       ? FC.rozrysStock.buildStockSignatureForMaterial(material)
       : '';
-    if(parts.some(part=>part.drawingSource))FC.drawingCutParts?.useFullFormat(st,material);
-    const cache = !projectMode && FC.rozrysCache && typeof FC.rozrysCache.loadPlanCache === 'function' ? (FC.rozrysCache.loadPlanCache() || {}) : {};
-    const cacheKey = !projectMode && FC.rozrysCache && typeof FC.rozrysCache.makePlanCacheKey === 'function'
+    st.stockPolicy='stock_limit_v4';
+    FC.drawingCutParts?.useFullFormat(st,material);
+    const cache = !projectMode && !options?.onStudioPlan && FC.rozrysCache && typeof FC.rozrysCache.loadPlanCache === 'function' ? (FC.rozrysCache.loadPlanCache() || {}) : {};
+    const cacheKey = !projectMode && !options?.onStudioPlan && FC.rozrysCache && typeof FC.rozrysCache.makePlanCacheKey === 'function'
       ? FC.rozrysCache.makePlanCacheKey(st, parts, { partSignature:FC.rozrysPrefs && FC.rozrysPrefs.partSignature, isPartRotationAllowed, loadEdgeStore:FC.rozrysPrefs && FC.rozrysPrefs.loadEdgeStore })
       : '';
     if(cacheKey && cache[cacheKey] && cache[cacheKey].plan){
       return { plan:cache[cacheKey].plan, source:'cache' };
     }
-    let plan = null;
-    if(FC.rozrysEngine && typeof FC.rozrysEngine.computePlanWithCurrentEngine === 'function'){
-      plan = await FC.rozrysEngine.computePlanWithCurrentEngine(st, parts, {}, {
-        computePlan:projectMode ? (state,rows)=>FC.rozrysEngine.computePlan(state,rows.map(FC.projectPcvResolver.withQuantity),engineOptions) : FC.rozrysEngine.computePlan,
-        computePlanPanelProAsync:projectMode ? (state,rows,progress,control,panel)=>FC.rozrysEngine.computePlanPanelProAsync(state,rows.map(FC.projectPcvResolver.withQuantity),progress,control,panel,engineOptions) : FC.rozrysEngine.computePlanPanelProAsync,
-      });
-    }
+    const engine=FC.rozrysEngine;
+    const optimizerParts=rows=>projectMode?rows.map(FC.projectPcvResolver.withQuantity):rows;
+    // Only the synchronous preparation (including PCV validation) sees the
+    // prospective cabinets. The worker receives ordinary optimizer parts.
+    const launch=fn=>{
+      if(!options?.layoutRoom)return fn();
+      let result;
+      FC.roomQuoteSources.withLayout(options.layoutRoomId,options.layoutRoom,()=>{result=fn();});
+      return result;
+    };
+    const compute=(state,rows)=>engine.computePlanWithCurrentEngine(state,rows,{}, {
+      computePlan:(params,items)=>launch(()=>engine.computePlan(params,optimizerParts(items),engineOptions)),
+      computePlanPanelProAsync:(params,items,progress,control,panel)=>launch(()=>engine.computePlanPanelProAsync(params,optimizerParts(items),progress,control,panel,engineOptions)),
+    });
+    let plan=engine?.computePlanWithCurrentEngine?await compute(st,parts):null;
+    const orderOnlyPlan=plan;
     assertCurrent();
     if(FC.rozrysStock && typeof FC.rozrysStock.applySheetStockLimit === 'function'){
-      plan = await FC.rozrysStock.applySheetStockLimit(material, st, parts, plan, {}, { computePlanWithCurrentEngine:(nextSt, nextParts)=> FC.rozrysEngine.computePlanWithCurrentEngine(nextSt, nextParts, {}, { computePlan:projectMode ? (state,rows)=>FC.rozrysEngine.computePlan(state,rows.map(FC.projectPcvResolver.withQuantity),engineOptions) : FC.rozrysEngine.computePlan, computePlanPanelProAsync:projectMode ? (state,rows,progress,control,panel)=>FC.rozrysEngine.computePlanPanelProAsync(state,rows.map(FC.projectPcvResolver.withQuantity),progress,control,panel,engineOptions) : FC.rozrysEngine.computePlanPanelProAsync }), partSignature:projectMode ? FC.projectPcvResolver.planKey : FC.rozrysPrefs && FC.rozrysPrefs.partSignature, isPartRotationAllowed });
+      plan = await FC.rozrysStock.applySheetStockLimit(material, st, parts, plan, {}, {computePlanWithCurrentEngine:compute,partSignature:projectMode?FC.projectPcvResolver.planKey:FC.rozrysPrefs?.partSignature,isPartRotationAllowed});
+      if(plan?.sheets?.some(sheet=>sheet.stockId)&&orderOnlyPlan)plan={...plan,orderOnlyPlan};
     }
     assertCurrent();
     if(projectMode)plan=FC.projectPcvResolver.attachPlanProvenance(plan,parts,Object.assign({},engineOptions,{complete:true}));
@@ -229,12 +242,16 @@
       type:'material',
       name: edgeItem ? String(edgeItem.name || fallbackName) : missingName,
       qty:quotedMeters,
+      ...(Number.isFinite(edgeItem?.purchasePrice) && edgeItem.priceUnit==='mb'?{purchaseGrossTotal:round(quotedMeters*edgeItem.purchasePrice,2)}:{}),
+      ...(Number.isFinite(edgeItem?.purchaseVat)?{purchaseVat:edgeItem.purchaseVat}:{}),
       unit:'mb',
       unitPrice,
       total:round(quotedMeters * unitPrice, 2),
       priceUnit:'mb',
       pricingMode:'edge',
       edgePricingMode:mode,
+      materialId:String(edgeItem?.id||''),
+      priceUpdatedAt:FC.priceReview?.priceDate(edgeItem,'material')||'',
       starterPrice:!!(edgeItem && edgeItem.starterPrice === true && !String(edgeItem.priceUserEditedAt || '').trim()),
       priceUserEditedAt:String(edgeItem && edgeItem.priceUserEditedAt || ''),
       subsection:'Obrzeża',
@@ -273,10 +290,23 @@
     return 'Cena = ilość × cena jednostkowa z cennika materiałów.';
   }
 
+  function productionArea(material,plan,parts){
+    const sheets=(plan?.sheets||[]).filter(sheet=>sheet.placements?.length);
+    if(!sheets.length||plan.cancelled||plan.workerFailed||plan.unplaced?.length||plan.unsorted?.length||
+      sheets.reduce((sum,sheet)=>sum+sheet.placements.filter(item=>!item.unplaced).length,0)!==parts)return null;
+    const format=FC.catalogSelectors?.materialFormat?.(material);
+    return sheets.reduce((sum,sheet)=>{
+      const width=sheet.fullBoardW||plan.meta?.boardW||format?.width;
+      const height=sheet.fullBoardH||plan.meta?.boardH||format?.height;
+      const fraction=sheet.supplySource==='stock'?1:(sheet.virtualFraction===0.5?0.5:1);
+      return sum+width*height*fraction/1e6;
+    },0);
+  }
+
   function buildMaterialLine(material, selectedParts, priceItem, planInfo, mode){
     const originalUnit = normalizeUnit(priceItem && priceItem.priceUnit, material);
     const drawn=selectedParts.some(part=>part.drawingSource);
-    const whole=drawn&&FC.drawingCutParts?.isFullProduct(priceItem);
+    const whole=FC.drawingCutParts?.isFullProduct(priceItem);
     const priceUnit = whole&&priceItem.materialType==='blat'?'piece':mode==='own'?'m2':mode==='supplier'?'sheet':originalUnit;
     let unitPrice = Number(priceItem && priceItem.price) || 0;
     const drawerPlate=String(priceItem?.id||'').match(/^m_drawer_bottom_(10|16)_(?:white|grey)$/);
@@ -292,12 +322,13 @@
     const billingIncrement=sheetMaterial?(mode==='own'?'m2':mode==='supplier'?(priceItem.billingIncrement==='half-sheet'?'half-sheet':'sheet'):(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))):'exact';
     let billedAreaM2=0,equivalentSheets=0;
     const parts=partCount(selectedParts);
+    const billingPlan=planInfo?.plan?.orderOnlyPlan||planInfo?.plan;
     let sheetCount=0;
     if(partCount(selectedParts)===0){qty=0;note='Brak elementów do rozliczenia.';}else if(whole||(sheetMaterial?billingIncrement!=='m2':priceUnit==='sheet')){
-      const sheets=(Array.isArray(planInfo?.plan?.sheets)?planInfo.plan.sheets:[]).filter(sheet=>sheet?.placements?.length);
+      const sheets=(Array.isArray(billingPlan?.sheets)?billingPlan.sheets:[]).filter(sheet=>sheet?.placements?.length);
       sheetCount=sheets.length;
       const placed=sheets.reduce((sum,sheet)=>sum+sheet.placements.length,0);
-      if(!planInfo?.plan||planInfo.plan.workerFailed||planInfo.plan.unsorted?.length||planInfo.plan.unplaced?.length||sheets.some(sheet=>sheet.placements.some(row=>row.unplaced))||placed!==partCount(selectedParts))throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie potwierdzono kompletnego rozkroju materiału: '+material);
+      if(!billingPlan||billingPlan.workerFailed||billingPlan.unsorted?.length||billingPlan.unplaced?.length||sheets.some(sheet=>sheet.placements.some(row=>row.unplaced))||placed!==partCount(selectedParts))throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie potwierdzono kompletnego rozkroju materiału: '+material);
       if(whole){
         const format={width:Number(priceItem.sheetWidthMm),height:Number(priceItem.sheetHeightMm)};
         equivalentSheets=sheetCount;
@@ -309,7 +340,7 @@
       }else{
         // Fractions are assigned only by the real layout/half-format solver.
         const format=FC.rozrysStock?.getLargestSheetFormatForMaterial(material,2800,2070)||FC.catalogSelectors?.materialFormat(material)||{width:2800,height:2070};
-        equivalentSheets=sheets.reduce((sum,sheet)=>sum+(FC.rozrysSheetModel?.billableSheetFraction(sheet,format,planInfo?.plan?.meta?.trim)|| (sheet.virtualFraction===0.5?0.5:1)),0);
+        equivalentSheets=sheets.reduce((sum,sheet)=>sum+(FC.rozrysSheetModel?.billableSheetFraction(sheet,format,billingPlan.meta?.trim)|| (sheet.virtualFraction===0.5?0.5:1)),0);
         const billedSheets=billingIncrement==='half-sheet'?Math.ceil(equivalentSheets*2)/2:Math.ceil(equivalentSheets);
         billedAreaM2=billedSheets*format.width*format.height/1000000;
         qty=priceUnit==='m2'?billedAreaM2:billedSheets;
@@ -332,6 +363,15 @@
       qty=partCount(selectedParts)>0?1:0;
       note='Zakup całej sztuki według cennika.';
     }else qty=partCount(selectedParts);
+    const area=Number(priceItem?.sheetWidthMm)*Number(priceItem?.sheetHeightMm)/1e6;
+    let purchaseQty=originalUnit===priceUnit?qty:null;
+    if(originalUnit==='m2'&&billedAreaM2>0)purchaseQty=billedAreaM2;
+    if(originalUnit==='sheet'&&priceUnit!=='sheet'&&billedAreaM2>0&&area>0)purchaseQty=billedAreaM2/area;
+    if(whole&&originalUnit==='sheet')purchaseQty=sheetCount;
+    if(whole&&originalUnit==='mb')purchaseQty=sheetCount*Math.max(priceItem.sheetWidthMm,priceItem.sheetHeightMm)/1000;
+    const purchase=priceItem?.purchasePrice;
+    const stockProposal=(planInfo?.plan?.sheets||[]).filter(sheet=>sheet.stockId&&sheet.placements?.length);
+    if(stockProposal.length)note+=' · rozkrój proponuje z magazynu '+stockProposal.length+' szt.';
     return {
       key:utils.slug(material),
       type:'material',
@@ -340,8 +380,17 @@
       unit:unitLabel(priceUnit),
       unitPrice,
       total:round(qty * unitPrice, 2),
+      sku:String(priceItem?.symbol||''),
+      ...(stockProposal.length?{stockIds:stockProposal.map(sheet=>sheet.stockId)}:{}),
+      ...(purchaseQty>0?{purchaseQuantity:purchaseQty,purchaseUnit:unitLabel(originalUnit)}:{}),
+      ...(purchaseQty!==null && purchase!=null && purchase!=='' && Number.isFinite(Number(purchase)) ? {purchaseGrossTotal:round(purchaseQty*Number(purchase),2)} : {}),
+      ...(Number.isFinite(priceItem?.purchaseVat)?{purchaseVat:priceItem.purchaseVat}:{}),
+      ...(priceItem?.purchaseEstimated===true?{purchaseEstimated:true}:{}),
       priceUnit,billingIncrement,materialId:String(priceItem?.id||''),billedAreaM2,equivalentSheets,
-      ...(sheetMaterial && mode ? {realization:{mode,parts,sheets:sheetCount,hdf:priceItem.materialType==='hdf',thickness:Number(priceItem.thicknessMm)||0}} : {}),
+      priceUpdatedAt:FC.priceReview?.priceDate(priceItem,'material')||'',
+      stockOnly:!!(planInfo?.plan?.sheets?.length&&planInfo.plan.sheets.every(sheet=>sheet.supplySource==='stock')),
+      ...(sheetMaterial && mode ? {realization:{mode,parts,sheets:sheetCount,hdf:priceItem.materialType==='hdf',thickness:Number(priceItem.thicknessMm)||0,
+        productionAreaM2:productionArea(material,planInfo?.plan,parts)}} : {}),
       pricingMode:priceUnit,
       starterPrice:!!(priceItem && priceItem.starterPrice === true && !String(priceItem.priceUserEditedAt || '').trim()),
       priceUserEditedAt:String(priceItem && priceItem.priceUserEditedAt || ''),
@@ -350,7 +399,7 @@
       source:planInfo && planInfo.source,
       note:note+' • '+(mode==='own'?'Tniemy u nas • cena zakupu + '+(priceItem.ownCutMarkupPercent??100)+'%':('cena klienta z cennika: '+(priceItem?.pricingMode==='markup'?'zakup + narzut '+(Number(priceItem.markupPercent)||0)+'%':'ręczna'))),
       calculation:whole?note+' • ilość przeliczona na '+unitLabel(priceUnit)+' × cena z cennika.':(sheetMaterial?('Ilość po zaokrągleniu '+({sheet:'do pełnego arkusza','half-sheet':'do pół arkusza według rzeczywistego rozkroju',m2:'do pełnych m² w górę'}[billingIncrement])+': '+qty+' '+unitLabel(priceUnit)+'. Cena klienta z cennika ('+(priceItem.pricingMode==='markup'?'zakup + narzut':'ręczna')+'). Cena = ilość po przeliczeniu jednostki × cena klienta.'):materialCalculationText(priceUnit, planInfo && planInfo.source)),
-      warnings:priceItem ? [] : ['Brak pozycji materiału w cenniku — koszt może być zaniżony.'],
+      warnings:priceItem?.purchaseEstimated===true?['Cena zakupu jest szacunkiem referencyjnym.']:priceItem?[]:['Brak pozycji materiału w cenniku.'],
     };
   }
 
@@ -361,7 +410,7 @@
     const scope = selectionApi.decodeMaterialScope(selectionOverride);
     const materialsOrdered = source.getScopedMaterials(aggregate, selectionOverride);
     const roomsText = (aggregate && Array.isArray(aggregate.selectedRooms) ? aggregate.selectedRooms : []).map(source.roomLabel).join(', ');
-    const edgeBasis = opts.pcvMode === 'project' ? FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope})) : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope);
+    const edgeBasis = opts.studioEdgeBasis || (opts.pcvMode === 'project' ? FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope})) : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope));
     const lines = [];
     let drawingEdgeMeters=0;
     for(const material of materialsOrdered){
@@ -378,9 +427,16 @@
       let planInfo = { plan:null, source:'missing' };
       const sheet=['laminat','hdf'].includes(String(priceItem.materialType).toLowerCase());
       const mode=sheet && opts.realization ? opts.realization.cutting[priceItem.id]||'supplier' : '';
-      const fullProduct=selectedParts.some(part=>part.drawingSource)&&FC.drawingCutParts?.isFullProduct(priceItem);
-      if(fullProduct||(sheet ? mode==='supplier'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet')){
-        try{ planInfo = await computePlanForMaterial(material, selectedParts,opts); }catch(error){ if(opts.pcvMode === 'project')throw error; }
+      const fullProduct=FC.drawingCutParts?.isFullProduct(priceItem);
+      if(opts.onStudioPlan||fullProduct||(sheet ? mode==='supplier'||mode==='own'&&priceItem.materialType==='laminat'||(!mode&&(priceItem.billingIncrement||(priceItem.materialType==='hdf'?'m2':'sheet'))!=='m2') : priceUnit==='sheet')){
+        try{ planInfo = await computePlanForMaterial(material, selectedParts,opts); }catch(error){ if(opts.pcvMode === 'project'||opts.onStudioPlan)throw error; }
+      }
+      if(opts.onStudioPlan){
+        const plan=planInfo.plan,sheets=plan?.sheets||[],placed=sheets.flatMap(sheet=>sheet.placements||[]);
+        if(!plan||plan.workerFailed||plan.unsorted?.length||plan.unplaced?.length||placed.some(row=>row.unplaced)||placed.length!==partCount(selectedParts)){
+          throw selectionApi.createQuoteValidationError('material_layout_incomplete','Niekompletny rozkrój','Nie udało się rozłożyć wszystkich formatek materiału: '+material);
+        }
+        opts.onStudioPlan(material,plan);
       }
       assertCurrent();
       const line = buildMaterialLine(material, selectedParts, priceItem, planInfo, mode);
@@ -393,7 +449,9 @@
     const rawBodyEdgeMeters = round((Number(edgeSplit.body)||0)+drawingEdgeMeters,3);
     const rawFrontEdgeMeters = round(Number(edgeSplit.front) || 0, 3);
     if(rawBodyEdgeMeters > 0){
-      lines.push(buildEdgeLine({ mode:'body', rawMeters:rawBodyEdgeMeters, priceItem:findEdgePriceItem('body'), roomsText }));
+      const priceItem=findEdgePriceItem('body');
+      if(opts.studioEdgeBasis&&!priceItem)throw Error('Brak ceny PCV standard w cenniku materiałów.');
+      lines.push(buildEdgeLine({ mode:'body', rawMeters:rawBodyEdgeMeters, priceItem, roomsText }));
     }
     if(rawFrontEdgeMeters > 0){
       lines.push(buildEdgeLine({ mode:'front', rawMeters:rawFrontEdgeMeters, priceItem:findEdgePriceItem('front'), roomsText }));

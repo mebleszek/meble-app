@@ -208,6 +208,7 @@
   }
 
   function defaultEdgesForPart(part, cabinet){
+    if(part?.studioEdges)return {...part.studioEdges};
     if(part?.drawerConstructionRole==='side')return {w1:true,w2:true,h1:false,h2:false};
     if(part?.drawerConstructionRole==='crosspiece')return {w1:true,w2:false,h1:false,h2:false};
     if(part?.backPosition==='external'&&part?.materialThicknessMm===18)return {w1:true,w2:true,h1:true,h2:true};
@@ -237,6 +238,7 @@
     const a = Number(part && part.a) || 0;
     const b = Number(part && part.b) || 0;
     if(!(qty > 0 && a > 0 && b > 0)) return 0;
+    if(typeof part.studioProfilePcvMm==='number')return qty*part.studioProfilePcvMm/1000;
     const e = edges || {};
     const cm = ((e.w1 ? 1 : 0) + (e.w2 ? 1 : 0)) * a + ((e.h1 ? 1 : 0) + (e.h2 ? 1 : 0)) * b;
     return (cm * qty) / 100;

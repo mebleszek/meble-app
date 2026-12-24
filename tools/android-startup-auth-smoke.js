@@ -20,13 +20,17 @@ function connectionSdk(w,trustedUid='synthetic-phone-owner'){
  };
  return sdk;
 }
-function startup(w,connect){
+function startup(w,connect,{restored=false}={}){
  const calls={connections:0,runtime:0,resumes:0,context:null,authorized:false};w.location.hostname='localhost';
  const source=fs.readFileSync('js/app/cloud/application-bootstrap.js','utf8').replace(/\bimport\(/g,'loadModule(');
  new Function('window','document','localStorage','location','navigator','loadModule',source)(w,w.document,w.localStorage,w.location,w.navigator,async file=>{
-  if(file==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({})};
-  if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async()=>{calls.runtime++;return {status:()=>({state:'active'}),async resume(){calls.resumes++;}};}};
-  if(['./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
+  if(file==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({restored})};
+  if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async options=>{
+   calls.runtime++;calls.localFallback=options.allowQuotaOffline()&&!options.writer;
+   let state=options.writer?'active':'offline';
+   return {status:()=>({state}),close(){state='locked';},async resume(){calls.resumes++;state='active';}};
+  }};
+  if(['../cabinet/studio-furniture.js','./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
   throw Error('UNEXPECTED_STARTUP_MODULE');
  });
  w.FC.applicationStartup.configureEmulator({name:'meble-lf-test-startup-auth',connections:async input=>{
@@ -113,9 +117,12 @@ async function main(){
  console.log('PASS a renewed same-owner lease survives delayed loading without extending policy, second popup or duplicate startup');
  const phone=world();await phone.login();await phone.trust();let release,calls,stagingConnections;
  const trusted=world(phone.shared,null,{realAuth:true,beforeMain(w){w.FC_AUTH_TEST_OPTIONS={firebaseConfig:{apiKey:'demo',projectId:'demo-meble-app',appId:'demo',authDomain:'demo.invalid'},target:'emulator',emulator:{host:'127.0.0.1',port:19099,firestorePort:18080},sdk:w.FC_AUTH_TEST_OPTIONS.sdk};
-  const sdk=connectionSdk(w,'owner');calls=startup(w,async input=>{stagingConnections=await connect({window:w,...input,sdk});return stagingConnections;});w.FC.mainBusinessLoader={create:()=>({start:()=>new Promise(resolve=>{release=resolve;}),abort(){throw Error('TRUSTED_LOADING_ABORTED');}})};
+  const sdk=connectionSdk(w,'owner');calls=startup(w,async input=>{
+   assert.equal(w.document.body.dataset.businessState,'ready','Local UI is ready before the cloud attempt');
+   stagingConnections=await connect({window:w,...input,sdk});return stagingConnections;
+  },{restored:true});w.FC.mainBusinessLoader={create:()=>({start:()=>new Promise(resolve=>{release=resolve;}),abort(){throw Error('TRUSTED_LOADING_ABORTED');}})};
  }});
- try{await until(()=>release);trusted.advance(46000);release();await until(()=>trusted.ready());assert.deepEqual(calls.context,{context:false,identity:false,lease:false,mode:'trusted'});assert.equal(calls.runtime,1);assert.equal(trusted.logins,0);
+ try{await until(()=>release);trusted.advance(46000);release();await until(()=>trusted.ready()&&calls.resumes===1);assert.deepEqual(calls.context,{context:false,identity:false,lease:false,mode:'trusted'});assert.equal(calls.runtime,1);assert.equal(calls.localFallback,true);assert.equal(trusted.logins,0);
   const before=[...trusted.shared.rows],{assertGlobalConnection}=await import('../sync/firebase-activation.mjs');
   const [a,b]=await Promise.all([stagingConnections.writer.createGlobalStagingConnection(),stagingConnections.writer.createGlobalStagingConnection()]);
   assert.equal(a,b,'Concurrent publishers reuse one memory-only staging connection');
@@ -125,10 +132,71 @@ async function main(){
   await stagingConnections.retire();assert.throws(()=>a.assertAccess(),/CLOSED|AUTH_CHANGED|UNCONFIRMED/);
   await assert.rejects(async()=>stagingConnections.writer.createGlobalStagingConnection(),/CLOSED|AUTH_CHANGED|UNCONFIRMED/);
  }finally{trusted.close();}
- let foreignCalls;const foreign=world(phone.shared,null,{realAuth:true,beforeMain(w){const sdk=connectionSdk(w,'foreign-owner');foreignCalls=startup(w,input=>connect({window:w,...input,sdk}));}});
- try{await until(()=>foreign.w.FC.applicationStartup.diagnostics().firstError);assert.equal(foreign.w.FC.applicationStartup.diagnostics().firstError.code,'LF_SYNC_AUTH_OWNER_MISMATCH');assert.equal(foreign.ready(),false);assert.equal(foreignCalls.runtime,0);assert.equal(foreign.logins,0);}
- finally{phone.close();foreign.close();}
- console.log('PASS trusted cold phone has no main Auth/lease, obtains its own current same-owner cloud grant, preserves offline/local policy');
+ for(const [restored,code,allowed]of [[true,'resource-exhausted',true],[false,'resource-exhausted',false],[true,'permission-denied',false]]){
+  let localCalls;
+  const limited=world(phone.shared,null,{realAuth:true,beforeMain(w){
+   localCalls=startup(w,async input=>{if(code==='permission-denied')input.localAccess.deny();throw Object.assign(Error(code),{code});},{restored});
+  }});
+  try{
+   await until(()=>limited.w.FC.applicationStartup.diagnostics().firstError);
+   assert.equal(limited.w.FC.applicationStartup.diagnostics().firstError.code,code);
+   if(allowed){await until(()=>limited.ready());assert.equal(localCalls.localFallback,true);}
+   else{assert.equal(localCalls.runtime,restored?1:0);assert.equal(localCalls.resumes,0);assert.equal(limited.ready(),false);}
+   assert.equal(limited.logins,0);
+  }finally{limited.w.FC.applicationStartup.close();limited.close();}
+ }
+ phone.close();
+ const otherDevice=world();await otherDevice.login();await otherDevice.trust();
+ let foreignCalls;const foreign=world(otherDevice.shared,null,{realAuth:true,beforeMain(w){
+  const sdk=connectionSdk(w,'foreign-owner');foreignCalls=startup(w,input=>connect({window:w,...input,sdk}),{restored:true});
+ }});
+ try{
+  await until(()=>foreign.w.FC.applicationStartup.diagnostics().firstError);
+  assert.equal(foreign.w.FC.applicationStartup.diagnostics().firstError.code,'LF_SYNC_AUTH_OWNER_MISMATCH');
+  assert.equal(foreign.ready(),false);assert.equal(foreignCalls.runtime,1);assert.equal(foreignCalls.resumes,0);assert.equal(foreign.logins,0);
+ }finally{foreign.close();otherDevice.close();}
+ console.log('PASS trusted profile opens locally before cloud; quota stays local, fresh installs and confirmed denial or other account cannot obtain access');
+ const known=desktop(connect);await begin(known);known.release();await until(()=>known.ready());
+ const cached=known.shared;known.close();
+ function withQuota(shared,{restored=true,denied=false}={}){
+  let observed;
+  const session=world(shared,null,{realAuth:true,beforeMain(w){
+   w.FC.cloudAccessVerifier.create=()=>({
+    async verify(){
+     if(denied)return {ok:false,denied:true};
+     throw Object.assign(Error('resource-exhausted'),{name:'FirebaseError',code:'resource-exhausted'});
+    },
+    watch(){return ()=>{};}
+   });
+   observed=startup(w,input=>connect({window:w,...input,sdk:connectionSdk(w)}),{restored});
+  }});
+  return {...session,calls:observed};
+ }
+ const offlineDesktop=withQuota(cached);
+ try{
+  await offlineDesktop.login();
+  assert.equal(offlineDesktop.w.popupCalls,1);
+  assert.equal(offlineDesktop.nodes['main-trust-phone'].checked,false);
+  assert.equal(offlineDesktop.calls.localFallback,true);
+  assert.equal(offlineDesktop.calls.resumes,0);
+  offlineDesktop.advance(300000);assert.equal(offlineDesktop.ready(),false,'Ordinary local admission expires at the existing inactivity boundary');
+ }finally{offlineDesktop.close();}
+ const refused=withQuota(cached,{denied:true});
+ try{
+  await until(()=>refused.nodes['auth-google']?.disabled===false);
+  refused.input('click','auth-google');await until(()=>[...cached.rows.keys()].some(key=>key.startsWith('meble_access_profile_cloud_denial_v1:')));
+  assert.equal(refused.diagnostics().authState,'unapproved');
+  assert.equal(refused.ready(),false);assert.equal(refused.calls.runtime,0);
+ }finally{refused.close();}
+ for(const shared of [cached,{}]){
+  const later=withQuota(shared);
+  try{
+   await until(()=>later.nodes['auth-google']?.disabled===false);later.input('click','auth-google');
+   await until(()=>later.diagnostics().authState==='error');
+   assert.equal(later.ready(),false);assert.equal(later.calls.runtime,0);
+  }finally{later.close();}
+ }
+ console.log('PASS a fresh Google login opens a same-owner saved copy without trust during quota; normal inactivity, durable denial and unprepared profiles still refuse');
 }
 if(require.main===module)main().catch(error=>{console.error(error.stack);process.exitCode=1;});
 module.exports={connectionSdk,main};

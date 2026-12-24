@@ -203,5 +203,104 @@
     scroll.appendChild(card);
   }
 
-  FC.dataSettingsCompanyView = { render };
+  function renderProcurement(parent,procurement,draw){
+    const view=FC.financeView,box=view.section(parent,'Dostawy z hurtowni');
+    view.field(box,'Sprzedaż brutto za transport płyt (zł)',procurement.rates,'sheets');
+    view.field(box,'Sprzedaż brutto za transport akcesoriów (zł)',procurement.rates,'accessories');
+    const materials=(FC.catalogSelectors?.getSheetMaterials?.()||[]).map(row=>({value:row.id,label:row.name}));
+    const suppliers=(FC.catalogStore?.getHardwareSuppliers?.()||[]).filter(row=>row.active!==false).map(row=>({value:row.id,label:row.name}));
+    const pick=(title,options,value)=>FC.rozrysChoice?.openRozrysChoiceOverlay?.({title,options,value,searchable:true});
+    for(const row of procurement.sources){
+      const line=h('div',{class:'data-settings-actions'});box.appendChild(line);
+      const material=materials.find(item=>item.value===row.materialId)?.label||row.materialId;
+      const supplier=suppliers.find(item=>item.value===row.supplierId)?.label||row.supplierId;
+      line.appendChild(h('p',{text:material+' · '+supplier}));
+      view.button(line,'Zmień dostawcę',async()=>{
+        const id=await pick('Dostawca materiału',suppliers,row.supplierId);
+        if(id&&id!==row.supplierId){row.supplierId=id;draw();}
+      });
+      view.button(line,'Usuń powiązanie',()=>{procurement.sources=procurement.sources.filter(item=>item!==row);draw();});
+    }
+    view.button(box,'Powiąż materiał z dostawcą',async()=>{
+      const options=materials.filter(item=>!procurement.sources.some(row=>row.materialId===item.value));
+      const materialId=await pick('Materiał z cennika',options,'');
+      if(!materialId)return;
+      const supplierId=await pick('Dostawca materiału',suppliers,'');
+      if(supplierId){procurement.sources.push({materialId,supplierId});draw();}
+    });
+  }
+
+  function renderVehicles(scroll){
+    const company=FC.companyProfile,view=FC.financeView,profile=company.normalizeProfile(company.read()),source=JSON.stringify(profile);
+    const transport=profile.transport,finance=FC.businessCosts.read().finance;
+    transport.vehicles??=company.defaultVehicles();transport.vehicleDefaults??={delivery:'',survey:''};
+    transport.procurement=company.procurement(transport);
+    const defaultPeriod=FC.businessCosts.consumableMonths()[0];
+    function draw(){
+      const top=scroll.scrollTop;scroll.innerHTML='';
+      const card=h('section',{class:'data-settings-card data-settings-costs-card','data-finance-accordions':'','data-accordion-group':''});
+      card.appendChild(h('h3',{text:'Samochody i transport'}));
+      card.appendChild(h('p',{class:'muted',text:'Paliwo i utrzymanie wyliczają koszt kilometra. Wybierz pojazd do pomiarów i dostaw. Dotychczasową podstawę kosztu można zachować.'}));
+      renderProcurement(card,transport.procurement,draw);
+      for(const [purpose,label] of [['delivery','Domyślny do dostaw i montażu'],['survey','Domyślny do pomiarów']]){
+        view.choices(card,label,transport.vehicleDefaults,purpose,[['','Dotychczasowe ustawienia transportu'],...transport.vehicles.map(row=>[row.id,row.name])]);
+      }
+      for(const vehicle of transport.vehicles){
+        const panel=view.section(card,vehicle.name,true);
+        const title=h('p',{class:'finance-cost-totals'});panel.appendChild(title);
+        const refresh=()=>{
+          const cost=company.vehicleBudget(vehicle,finance);
+          title.textContent=cost.error||'Paliwo '+view.money(cost.fuel)+'/km · utrzymanie '+view.money(cost.upkeep)+
+            '/km · razem brutto '+cost.gross.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:4})+' zł/km · koszt po VAT '+view.money(cost.expense)+'/km';
+        };
+        view.field(panel,'Nazwa pojazdu',vehicle,'name',{type:'text'});
+        view.field(panel,'Rodzaj paliwa',vehicle,'fuel',{type:'text'});
+        for(const [key,label,max] of [['litres','Spalanie (l/100 km)'],['price','Cena paliwa (zł/l)'],['multiplier','Mnożnik paliwa'],
+          ['fuelVat','VAT paliwa (%)',100],['km','Roczny przebieg (km)'],['deduction','Odliczenie VAT (%) · puste dziedziczy firmę',100]]){
+          view.field(panel,label,vehicle,key,{max,change:refresh});
+        }
+        for(const record of vehicle.maintenance){
+          const entry=view.section(panel,record.name);
+          view.field(entry,'Nazwa kosztu',record,'name',{type:'text'});
+          view.field(entry,'Budżet roczny brutto (zł)',record,'gross',{change:refresh});
+          view.field(entry,'VAT (%)',record,'vat',{max:100,change:refresh});
+          for(const row of record.months){
+            const values=h('div',{class:'data-settings-form-grid'});entry.appendChild(values);
+            view.field(values,'Miesiąc wydatku',row,'period',{type:'month',change:refresh});
+            view.field(values,'Kwota dokumentu brutto (zł)',row,'gross',{change:refresh});
+            view.field(values,'VAT dokumentu (%)',row,'vat',{max:100,change:refresh});
+            view.button(values,'Usuń wiersz',()=>{record.months=record.months.filter(item=>item!==row);draw();});
+          }
+          view.button(entry,'Dodaj wydatek miesięczny',()=>{record.months.push({period:defaultPeriod,gross:'',vat:record.vat});draw();});
+          view.button(entry,'Usuń koszt z pojazdu',()=>{vehicle.maintenance=vehicle.maintenance.filter(row=>row!==record);draw();});
+        }
+        view.button(panel,'Dodaj koszt utrzymania',()=>{vehicle.maintenance.push({name:'Koszt utrzymania',gross:'',vat:23,months:[]});draw();});
+        refresh();
+      }
+      view.button(card,'Dodaj pojazd',()=>{transport.vehicles.push({id:crypto.randomUUID(),name:'Nowy pojazd',fuel:'',litres:'',price:'',multiplier:1,km:'',fuelVat:23,deduction:'',maintenance:[]});draw();});
+      const actions=h('div',{class:'data-settings-actions'});card.appendChild(actions);
+      view.button(actions,'Anuluj zmiany',()=>renderVehicles(scroll));
+      const save=view.button(actions,'Zapisz',async()=>{
+        if(![...card.querySelectorAll('input')].every(input=>input.reportValidity?.()!==false))return;
+        const chosen=Object.values(transport.vehicleDefaults).filter(Boolean).map(id=>transport.vehicles.find(row=>row.id===id));
+        const invalid=chosen.some(row=>!row||company.vehicleBudget(row,finance).error)||transport.vehicles.some(row=>!row.name.trim()||
+          row.maintenance.some(cost=>!cost.name.trim()||cost.months.some(entry=>!FC.companyFinance.isMonth(entry.period)||FC.companyFinance.value(entry.gross)===null)));
+        if(invalid){dom.info?.('Sprawdź pojazdy','Uzupełnij wybrane pojazdy, koszty, miesiące i przebieg roczny.');return;}
+        save.disabled=true;
+        try{
+          const commit=()=>{
+            if(JSON.stringify(company.normalizeProfile(company.read()))!==source)throw Error('Ustawienia zmieniły się podczas edycji. Otwórz ponownie aktualne dane.');
+            return Boolean(company.write(profile));
+          };
+          if(!await (FC.applicationWrite?.globals?FC.applicationWrite.globals(commit):commit()))throw Error('Nie potwierdzono zapisu.');
+          renderVehicles(scroll);
+        }catch(error){dom.info?.('Nie zapisano pojazdów',error.message);}
+        finally{save.disabled=false;}
+      });
+      scroll.appendChild(card);scroll.scrollTop=top;
+    }
+    draw();
+  }
+
+  FC.dataSettingsCompanyView = { render,renderVehicles };
 })();

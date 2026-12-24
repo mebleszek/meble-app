@@ -8,6 +8,16 @@ export async function waitForApplicationIdle(page){
  await page.evaluate(()=>window.FC.applicationWrite.whenIdle());
  await page.waitForFunction(applicationIdle);
 }
+export async function saveQuoteDiscount(page,field,value){
+ const launch=page.getByRole('button',{name:'Rabaty',exact:true});
+ if(!await launch.isVisible())await page.locator('.quote-offer-accordion__trigger').click();
+ await launch.click();
+ const dialog=page.locator('.panel-box');
+ await dialog.getByLabel(field,{exact:true}).fill(String(value));
+ await dialog.getByRole('button',{name:'Zapisz',exact:true}).click();
+ await page.waitForFunction(()=>window.FC.quoteOfferStore.settingsSettled());
+ await dialog.waitFor({state:'hidden'});
+}
 export async function confirmQuoteSources(page){
  await page.waitForFunction(()=>{
   const visible=selector=>!!document.querySelector(selector)?.getClientRects().length;

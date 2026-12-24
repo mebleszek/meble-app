@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(__dirname,'../..'),clone=value=>JSON.parse(JSON.stringify(value));
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const files=[
- 'js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/global-data-diagnostics.js',
+ 'js/app/cabinet/studio-furniture.js','js/app/project/project-export-contract.js','js/app/cloud/global-data-contract.js','js/app/cloud/global-data-diagnostics.js',
  'js/app/catalog/hardware-technical-read-snapshot.js','js/app/catalog/hardware-technical-params.js','js/app/catalog/hardware-catalog.js','js/app/catalog/hardware-support-catalog.js','js/app/catalog/hardware-lift-catalog.js','js/app/catalog/hardware-cargo-catalog.js','js/app/catalog/hardware-catalog-seed-data.js','js/app/catalog/hardware-drawer-catalog.js',
  'js/app/pricing/labor-catalog-definitions.js','js/app/pricing/labor-catalog.js','js/app/pricing/work-quantity-sources.js',
  'js/app/settings/program-defaults-store.js','js/app/settings/company-profile-store.js','js/app/settings/business-costs-store.js',
@@ -67,7 +67,7 @@ function validateCodeRuntime(s,model){
  if(!equal(f.programDefaults.normalizeProgramDefaults(model.programDefaults),model.programDefaults))throw Error('CODE_FACTORY_DEFAULTS_UNSTABLE');
  const profile=f.companyProfile.normalizeProfile(model.company);delete profile.transport.apiKey;
  if(!equal(profile,model.company)||Object.values(profile.company).some(Boolean))throw Error('CODE_FACTORY_COMPANY_NOT_NEUTRAL');
- if(!equal(f.businessCosts.normalizeCosts(model.businessCosts),model.businessCosts)||f.businessCosts.monthlyTotals(model.businessCosts).filled!==0)throw Error('CODE_FACTORY_COSTS_NOT_NEUTRAL');
+ if(!equal(f.businessCosts.normalizeCosts(f.businessCosts.DEFAULT_BUSINESS_COSTS),model.businessCosts))throw Error('CODE_FACTORY_COSTS_NOT_DEFAULTS');
  const hourly=model.labor.filter(row=>l.isHourlyRateDefinition(row));
  for(const row of hourly)if(!l.validateRateProfile(row,hourly,{oldCode:row.rateCode}).ok)throw Error('CODE_FACTORY_RATE_INVALID');
  for(const row of [...model.labor,...model.workshopServices])if(!equal(l.normalizeDefinition(row),row))throw Error('CODE_FACTORY_LABOR_UNSTABLE');

@@ -323,10 +323,10 @@ function runMaterialNodeSmoke(sandbox){
       if(!(typeof ctx.hardwarePriceStatus === 'function' && typeof ctx.hardwareItemNeedsPriceCheck === 'function' && typeof ctx.matchesHardwareQuickFilter === 'function' && typeof ctx.renderHardwareAccessoryRow === 'function')) return false;
       const noPrice = ctx.hardwarePriceStatus({ name:'Brak', manufacturer:'Blum', hardwareCategory:'Zawiasy', hardwareUnit:'szt.' });
       const freshImportDate = new Date(Date.now() - (7 * 24 * 60 * 60 * 1000)).toISOString().slice(0,10);
-      const imported = ctx.hardwarePriceStatus({ name:'Import', manufacturer:'Blum', hardwareCategory:'Zawiasy', hardwareUnit:'szt.', price:10, priceSource:'Import Excel', priceUpdatedAt:freshImportDate });
-      const importedCurrent = ctx.hardwarePriceStatus({ name:'Import current', manufacturer:'Blum', hardwareCategory:'Zawiasy', hardwareUnit:'szt.', price:10, priceSource:'Import Excel', priceUpdatedAt:freshImportDate, priceStatus:'current' });
-      const stale = ctx.hardwarePriceStatus({ name:'Stare', manufacturer:'Blum', hardwareCategory:'Zawiasy', hardwareUnit:'szt.', price:10, priceSource:'Bivert', priceUpdatedAt:'2020-01-01' });
-      return noPrice.code === 'noPrice' && imported.code === 'check' && importedCurrent.code === 'current' && stale.code === 'stale'
+      const imported = ctx.hardwarePriceStatus({ name:'Import', manufacturer:'Blum', hardwareCategory:'Zawiasy', hardwareUnit:'szt.', price:10, purchasePriceGross:8, priceSource:'Import Excel', priceUpdatedAt:freshImportDate, priceStatus:'review' });
+      const importedCurrent = ctx.hardwarePriceStatus({ name:'Import current', manufacturer:'Blum', hardwareCategory:'Zawiasy', hardwareUnit:'szt.', price:10, purchasePriceGross:8, priceSource:'Import Excel', priceUpdatedAt:freshImportDate, priceStatus:'current' });
+      const stale = ctx.hardwarePriceStatus({ name:'Stare', manufacturer:'Blum', hardwareCategory:'Zawiasy', hardwareUnit:'szt.', price:10, purchasePriceGross:8, priceSource:'Bivert', priceUpdatedAt:'2020-01-01',priceStatus:'current' });
+      return noPrice.code === 'noPrice' && imported.code === 'current' && importedCurrent.code === 'current' && stale.code === 'stale'
         && html.includes('price-modal-hardware-ux.js')
         && uxSrc.includes('Do sprawdzenia cen') && uxSrc.includes('Składniki:') && uxSrc.includes('Zestawy')
         && listSrc.includes('renderHardwareQuickFilters') && listSrc.includes('renderHardwareAccessoryRow')
@@ -387,7 +387,7 @@ function runMaterialNodeSmoke(sandbox){
         suppliers,
         supplierPriceRows:[
           { __rowIndex:2, okucie_id:existing.id, dostawca:'Bivert', cena_netto:8, cena_brutto:9.84, do_wyceny:'NIE', status_ceny:'current', data_ceny:'2026-05-10' },
-          { __rowIndex:3, okucie_id:existing.id, dostawca:'MAGO', cena_netto:12, cena_brutto:'', do_wyceny:'TAK', status_ceny:'current', data_ceny:'2026-05-10' },
+          { __rowIndex:3, okucie_id:existing.id, dostawca:'MAGO', cena_netto:12, cena_brutto:'', do_wyceny:'TAK', status_ceny:'current', data_ceny:new Date().toISOString().slice(0,10) },
           { __rowIndex:4, okucie_id:existing.id, dostawca:'MAGO', cena_netto:'#REF!', cena_brutto:'#REF!', do_wyceny:'NIE', status_ceny:'current' },
           { __rowIndex:5, okucie_id:existing.id, dostawca:'Hurtownia lokalna', dostawca_id:'mago', cena_netto:9, cena_brutto:'', do_wyceny:'NIE', status_ceny:'current', data_ceny:'2026-05-10' }
         ],
@@ -478,8 +478,8 @@ function runMaterialNodeSmoke(sandbox){
         if(store.saveHardwareManufacturers) store.saveHardwareManufacturers(['Blum']);
         if(store.saveHardwareSuppliers) store.saveHardwareSuppliers([{ id:'mago', name:'MAGO', defaultDiscountPercent:0, active:true }]);
         const parsed = api.parseWorkbook({ Okucia:[
-          ['nazwa','jednostka','producent','kategoria','system_okucia','nazwa_techniczna','symbol','profil_szuflady','dlugosc_mm','nosnosc_kg','wzmocniona','kolor_okucia','zastosowanie'],
-          ['Tandembox M 500','kpl.','Blum','Szuflady / prowadnice','Blum TANDEMBOX','M 500 50kg','TB-500','M',500,50,'TAK','biały','frontowa']
+          ['nazwa','jednostka','producent','kategoria','system_okucia','nazwa_techniczna','symbol','profil_szuflady','dlugosc_mm','nosnosc_kg','wzmocniona','kolor_okucia','zastosowanie','cena_brutto'],
+          ['Tandembox M 500','kpl.','Blum','Szuflady / prowadnice','Blum TANDEMBOX','M 500 50kg','TB-500','M',500,50,'TAK','biały','frontowa',120]
         ], Producenci:[['nazwa'], ['Blum']], Dostawcy:[['id','nazwa','rabat_domyslny_proc','aktywny'], ['mago','MAGO',0,'TAK']] });
         const plan = api.buildImportPlan(parsed, { mode:'merge' });
         const item = plan.next.accessories.find((row)=> String(row && row.symbol || '') === 'TB-500');

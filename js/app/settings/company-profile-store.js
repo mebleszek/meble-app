@@ -52,6 +52,60 @@
   }
   function getStorage(){ try{ return root.localStorage || null; }catch(_){ return null; } }
 
+  const VEHICLE_COSTS=[['Ubezpieczenie',1800,0],['Przeglądy',300,23],['Naprawy',3500,23],['Opony',1200,23],['Rezerwa na wymianę',6000,0],['Pozostałe',700,23]];
+  function defaultVehicles(){
+    return [
+      {id:'van',name:'Dostawczy',fuel:'ON',litres:10,price:7,multiplier:1,km:20000,fuelVat:23,deduction:'',maintenance:VEHICLE_COSTS.map(([name,gross,vat])=>({name,gross,vat,months:[]}))},
+      {id:'car',name:'Osobowy',fuel:'Benzyna',litres:12,price:7,multiplier:2,km:'',fuelVat:23,deduction:'',maintenance:[]},
+    ];
+  }
+  function normalizeVehicle(row){
+    const decimal=value=>value==null||text(value)===''?'':Math.max(0,number(value,0));
+    const percent=value=>value==null||text(value)===''?'':Math.min(100,decimal(value));
+    return {id:text(row.id),name:text(row.name),fuel:text(row.fuel),litres:decimal(row.litres),price:decimal(row.price),multiplier:decimal(row.multiplier),
+      km:decimal(row.km),fuelVat:percent(row.fuelVat),deduction:percent(row.deduction),maintenance:(row.maintenance||[]).map(cost=>({name:text(cost.name),
+        gross:decimal(cost.gross),vat:percent(cost.vat),months:(cost.months||[]).map(entry=>({period:text(entry.period),gross:decimal(entry.gross),vat:percent(entry.vat)}))}))};
+  }
+
+  function vehicleBudget(vehicle,finance,months=FC.businessCosts?.consumableMonths?.()||[]){
+    const numeric=value=>value!==''&&value!=null&&Number.isFinite(Number(value))&&Number(value)>=0;
+    if(![vehicle.litres,vehicle.price,vehicle.multiplier,vehicle.fuelVat].every(numeric))return {error:'Sprawdź dane paliwa i VAT.'};
+    const adjust=(gross,vat)=>{
+      const deductible=vehicle.deduction!==''&&vehicle.deduction!=null?vehicle.deduction:finance?.deduction;
+      const tax=gross-gross/(1+Number(vat||0)/100);
+      return gross-tax*Number(deductible||0)/100;
+    };
+    let maintenanceGross=0,maintenanceNet=0;
+    for(const entry of vehicle.maintenance||[]){
+      const budget=Number(entry.gross||0)/12,costs=(entry.months||[]).filter(cost=>numeric(cost.gross));
+      if((budget>0&&!numeric(entry.vat))||costs.some(row=>!numeric(row.vat)))return {error:'Sprawdź VAT utrzymania pojazdu.'};
+      if(!months.length){maintenanceGross+=budget*12;maintenanceNet+=adjust(budget*12,entry.vat);continue;}
+      for(const period of months){
+        const actual=costs.filter(cost=>cost.period===period);
+        for(const row of actual.length?actual:[{gross:budget,vat:entry.vat}]){
+          maintenanceGross+=Number(row.gross||0);maintenanceNet+=adjust(Number(row.gross||0),row.vat);
+        }
+      }
+    }
+    if(maintenanceGross>0&&!(vehicle.km>0))return {error:'Podaj przebieg roczny dla kosztów utrzymania.'};
+    const fuel=vehicle.litres*vehicle.price*vehicle.multiplier/100;
+    const upkeep=vehicle.km>0?maintenanceGross/vehicle.km:0;
+    return {id:vehicle.id,name:vehicle.name,fuel,upkeep,gross:fuel+upkeep,expense:adjust(fuel,vehicle.fuelVat)+(vehicle.km>0?maintenanceNet/vehicle.km:0)};
+  }
+  function vehicleRate(profile,purpose='delivery',selected,finance){
+    const transport=profile?.transport,id=selected||transport?.vehicleDefaults?.[purpose];
+    if(!id)return null;
+    const vehicle=transport?.vehicles?.find(row=>row.id===id);
+    return vehicle?vehicleBudget(vehicle,finance):{error:'Wybierz dostępny pojazd.'};
+  }
+  function procurement(transport){
+    const saved=transport?.procurement;
+    return {
+      rates:{sheets:Math.max(0,number(saved?.rates?.sheets,200)),accessories:Math.max(0,number(saved?.rates?.accessories,50))},
+      sources:(saved?.sources||[]).map(row=>({materialId:text(row.materialId),supplierId:text(row.supplierId)})),
+    };
+  }
+
   function normalizeCompany(src){
     const source = src && typeof src === 'object' ? src : {};
     const def = DEFAULT_COMPANY_PROFILE.company;
@@ -90,6 +144,9 @@
       fuelLitersPer100Km:Math.max(0, number(source.fuelLitersPer100Km, def.fuelLitersPer100Km)),
       fuelPricePerLiter:Math.max(0, number(source.fuelPricePerLiter, def.fuelPricePerLiter)),
       vehicleCostMultiplier:Math.max(0, number(source.vehicleCostMultiplier, def.vehicleCostMultiplier)),
+      ...(Array.isArray(source.vehicles)?{vehicles:source.vehicles.map(normalizeVehicle),
+        vehicleDefaults:{delivery:text(source.vehicleDefaults?.delivery),survey:text(source.vehicleDefaults?.survey)}}:{}),
+      ...(source.procurement?{procurement:procurement(source)}:{}),
       attribution:text(source.attribution || def.attribution)
     };
   }
@@ -176,7 +233,7 @@
     billingModeLabel,
     billableDistanceKm,
     billableTravelMin,
-    fuelPricePerKm,
+    fuelPricePerKm,defaultVehicles,vehicleBudget,vehicleRate,procurement,
     buildSummary
   };
 })();

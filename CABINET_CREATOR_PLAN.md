@@ -2,7 +2,23 @@
 
 > **Plan przyszłego kreatora, nie dowód jego wdrożenia.** Aktualny stan sprawdź w [CURRENT_STATE.md](CURRENT_STATE.md) i [ROADMAP.md](ROADMAP.md); nie traktuj historycznej listy jako nowego zlecenia.
 
-Status: plan architektoniczny, bez implementacji kreatora w tej paczce.
+## 09.12.2026 — Studio mebli na ekranie Start
+
+Właściciel zatwierdził panel „Studio mebli” na ekranie Start, obowiązkową kategorię mebla, współdzieloną bibliotekę oraz dodawanie mebla niestandardowego obok szafek dolnych, wiszących, modułów i zestawów. Wybrany mebel z biblioteki jest kopiowany do projektu jako niezależna konstrukcja. Jednorazową konstrukcję nadal można utworzyć bezpośrednio w projekcie.
+
+Pierwszy zakres produkcyjny używa osobnych płyt prostokątnych w trzech płaszczyznach. Płyta ma położenie, wymiar, materiał z katalogu, krawędzie PCV i kierunek słojów. Połączenie wskazuje dwie części, a czynność jedną. Użytkownik wybiera pozycję istniejącego cennika i ilość. Brak technologii pozostawia szkic bez potwierdzonego kosztu. Wycena, rozkrój i PCV mają używać dotychczasowych silników i stawek.
+
+Pełny kreator z prezentacji rozwija dalej adaptery istniejących wzorców, komory z więzami, operacje geometryczne, skosy i kształty nieregularne. Potwierdzenie ich technologii pozostaje warunkiem produkcji. Bieżące wyniki i dowody są w CURRENT_STATE.md.
+
+## 10.12.2026 — rozszerzenie Studio bez CNC
+
+11.12.2026 — import zwykłej szufladówki z projektu układa części płytowe potwierdzonych szuflad skrzynkowych i systemowych. Komplet można dobrać także bezpośrednio w komorze Studio z frontami szufladowymi. „Kopiuj z pomieszczenia” obejmuje cały zestaw A, C lub D ze wspólnymi frontami oraz obsługiwane narożniki. Przy konturze narożnym wymagane jest potwierdzenie robocizny docinki i oklejania. Adapter szuflad wewnętrznych pozostaje dalszym zakresem.
+
+Rozszerzenie obejmuje edycję graficzną, wzorce z przeliczaniem formatek, zespoły z biblioteki, kontury i otwory, naddatki oraz dokumentację warsztatową PDF. Właściciel wyłączył CNC. Przy kopiowaniu zwykłej szafki źródłem formatek jest obecny generator. Automatyczne przenoszenie geometrii montażowej i reguł okuć wszystkich typów wymaga potwierdzonych adapterów.
+
+Pierwszy adapter układu obsługuje prostokątne szafki, których fizyczne części potwierdzają generator i wygląd frontów. Przenosi potwierdzone okucia i normy szafki. Narożniki, zestawy ze wspólnymi frontami oraz warianty bez potwierdzonego układu zachowują ścieżkę kopiowania formatek do ręcznego ułożenia. Dowody i ograniczenia są w [CURRENT_STATE.md](CURRENT_STATE.md).
+
+Komory otrzymały podziały w trzech osiach ze stałym wymiarem lub proporcją, niezależne półki i fronty, wybór wieńców i pleców oraz skos z dwóch wpisanych wysokości. Przesuwalne podzespoły przechowują ID formatek, a koszt i materiały korzystają z płaskiej fizycznej listy. Złożone wyposażenie i rozbudowa adapterów wymagają zweryfikowanej geometrii i mapowania założeń na istniejący katalog. Wydruk pozostaje dokumentacją warsztatową bez CNC.
 
 ## Decyzje
 

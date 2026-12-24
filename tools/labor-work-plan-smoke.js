@@ -69,6 +69,17 @@ test('unknown/stale route marks incomplete assembly, never silently assumes zero
 test('manual/automatic suppression stays suppressed; no creation from blocked automatic candidates',()=>{
  const r=setup(),d=r.definition('suppressed'),c=r.collections();c.labor=[r.item(d,'A',2)];c.labor[0].details[0].sourceKind='automatic-suppressed';const p=r.run(c);assert.equal(p.scoped.some(x=>x.id===d.id),false);
 });
+test('a manual room, quote or day rule only runs when selected and retains its explicit quantity',()=>{
+ for(const billingScope of ['room','quote','day']){
+  const r=setup(),d=r.definition('manual-'+billingScope,{billingScope,quantitySource:'',automationMode:'manual'});
+  const empty=r.collections();assert.equal(r.run(empty).scoped.some(row=>row.id===d.id),false);
+  const selected=r.collections();selected.labor=[r.item(d,'A',3)];
+  selected.labor[0].details[0].sourceKind='manual';
+  const plan=r.run(selected);
+  assert.equal(plan.scoped.some(row=>row.id===d.id),false);
+  assert.equal(selected.labor[0].details[0].quantity,3);
+ }
+});
 test('actual carrying uses the two-person assembly rate, NEVER helper rate/person-hours',()=>{
  const r=setup();r.load('js/app/pricing/carrying-logistics.js');r.FC.investorPersistence={getCurrentInvestorId:()=> 'synthetic',getInvestorById:()=>({carrying:{floorNumber:3,elevatorStatus:'no'}})};const c=r.FC.wycenaCoreLabor.collectCarryingLines(['kuchnia']);const rows=c.flatMap(r=>r.details);assert.ok(rows.length);for(const row of rows){assert.equal(row.rateType,'assembly');near(row.hourlyRate,250);near(row.total,row.hours*250);}
 });
@@ -113,8 +124,22 @@ test('shared delivery/carrying/assembly trip is never multiplied by rooms or num
  const noBody=r.collections();noBody.labor=[{laborDefinitionId:'labor_delivery_loading',quantitySource:'cabinet.count',hours:5/60,rateType:'assembly',total:125/6}];const frontOnly=r.run(noBody,['A'],{materialScope:{includeCorpus:false,includeFronts:true}});assert.equal(frontOnly.schedule.assembly.days,0);assert.equal(noBody.labor.length,0);
  const amounts=r.FC.laborWorkPlan.hoursByStage([{details:[{hours:1,rateType:'workshop'},{hours:2,rateType:'assembly'},{hours:3,rateType:'helper'},{hours:0.5,rateType:'workshop',workStage:'assembly'}]}]);assert.deepEqual(clone(amounts),{workshop:1,assembly:2.5});
 });
+test('confirmed furniture trips share installation travel and still apply to delivery alone',()=>{
+ const r=setup();
+ for(const [hours,deliveryTrips,days,trips,extra] of [[15,2,3,3,0],[1,2,1,2,60],[0,3,0,3,180]]){
+  const c=r.collections();c.labor=[{hours,rateType:'assembly'}];c.quoteRates=[{sourceType:'transport',sourceRole:'transport-travel-time',hours:0.5,total:125},
+   {sourceType:'transport',sourceRole:'transport-distance',qty:40,total:60,purchaseGrossTotal:55,purchaseEconomicTotal:51}];
+  const {schedule}=r.run(c,['A'],{deliveryTrips});
+  assert.equal(schedule.assembly.days,days);assert.equal(schedule.trips,trips);near(schedule.extraTravelMinutes,extra);
+  near(c.quoteRates.find(row=>row.sourceRole==='transport-travel-time').total,trips*250);
+  const vehicle=c.quoteRates.find(row=>row.sourceRole==='transport-distance');
+  near(vehicle.total,trips*60);near(vehicle.purchaseGrossTotal,trips*55);near(vehicle.purchaseEconomicTotal,trips*51);
+ }
+ assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,transport:null}).schedule.status,'BLOCKED');
+ assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
+});
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,198);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,234);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -157,11 +182,12 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  const r=setup(),f=r.FC;
  r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
  f.catalogStore={getHardwareSettings:()=>({defaultMarkupPercent:20})};
- f.catalogSelectors.getAccessories=()=>['strip','profile','supply','switch'].map(id=>({id:'hw_realization_'+id,name:id,purchasePriceGross:id==='supply'?60:30,hardwareUnit:'szt.'}));
+ f.catalogSelectors.getAccessories=()=>['strip','profile','supply','switch','silicone'].map(id=>({id:'hw_realization_'+id,name:id,purchasePriceGross:{strip:19.80,profile:8.74,supply:60,switch:30,silicone:54.98}[id],vatRate:23,hardwareUnit:['strip','profile'].includes(id)?'mb':'szt.'}));
  const panel={kind:'led',sections:[{wallId:1,length:1600,height:600,cabinetIds:[]},{wallId:2,length:800,height:600,cabinetIds:[]}],
    work:{lighting:{enabled:true,supply:true,switch:'toggle'}}};
  r.project.kuchnia.drawing2d={surfaces:[panel]};
  const catalog=r.rates(),settings={visits:[{travel:true,start:'09:00',finish:'10:12',driveMinutes:41,km:40},{travel:true,settled:true}],payments:[{amount:500},{amount:200,settled:true}],cutting:{}};
+ Object.assign(catalog.find(d=>d.id==='realization_supplier_hdf'),{supplierCutPurchaseGross:18,supplierCutPurchaseVat:8});
  const extra=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:r.project,settings,stock:catalog,
    materialLines:[{materialId:'white',realization:{mode:'own',parts:31}},{materialId:'hdf',realization:{mode:'supplier',parts:2,sheets:1,hdf:true}}],
    accessoryLines:[{resolvedHardwareItemId:'hinge',qty:2},{resolvedHardwareItemId:'hinge',qty:10}],
@@ -170,11 +196,44 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  near(row('survey').hours*60,75);near(row('survey_travel').hours*60,45);assert.equal(f.realizationSettings.paid(settings),500);
  near(row('order_parts').hours*60,10);near(row('order_boards').hours*60,10);
  assert.equal(row('order_hardware').qty,5);assert.equal(row('own_cut').qty,31);assert.equal(row('supplier_hdf').total,30);assert.equal(row('supplier_cut'),undefined);
+ assert.deepEqual([row('supplier_hdf').purchaseGrossTotal,row('supplier_hdf').purchaseVat],[18,8]);
+ near(row('own_cut').total+row('read_cut').total,310);
+ assert.equal(row('own_cut').rateType,'specialist_cutting');
  near(row('panel_screw').hours*60,36);near(row('led_panel').hours*60,60);near(row('led_route').hours*60,36);
  assert.equal(row('led_panel').qty,2);assert.equal(row('led_profile').qty,2);assert.equal(row('led_prep_panel').qty,2);
  near(row('tools_in').hours*60,40);near(row('tools_out').hours*60,40);
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_strip').qty,2.4);
+ const strip=extra.bought.find(x=>x.key==='hw_realization_strip');
+ assert.deepEqual([strip.purchaseGrossTotal,strip.purchaseVat,strip.total],[47.52,23,57.02]);
+ assert.equal(extra.bought.find(x=>x.key==='hw_realization_profile').purchaseGrossTotal,20.98);
  assert.equal(extra.bought.find(x=>x.key==='hw_realization_supply').total,72);
+ assert.ok(!extra.bought.some(x=>x.key==='hw_realization_silicone'));
+ r.load('js/app/material/magazyn.js');
+ const profileCatalog=['strip','profile'].map(id=>({id:'hw_realization_'+id,name:id,hardwareUnit:'mb',
+   symbol:id==='profile'?'LINEM-OP-2M-W':'R-COB-480-8-40K-02',purchasePriceGross:10}));
+ const profiles=qty=>Array.from({length:qty},(_,index)=>({id:'stock-'+index,stockType:'led',
+   material:'hw_realization_profile',width:900,height:1,qty:1}));
+ const lengths={...panel,work:{lighting:{enabled:true}},sections:Array.from({length:3},()=>({wallId:1,length:1100,height:600}))};
+ const ledProject={kuchnia:{drawing2d:{surfaces:[lengths]}}};
+ const quoteProfiles=()=>f.realizationQuote.collect({selectedRooms:['kuchnia'],project:ledProject,stock:catalog,
+   accessoryCatalog:profileCatalog}).bought;
+ const item=(rows,id)=>rows.find(row=>row.key==='hw_realization_'+id);
+ f.storage={getJSON:()=>({sheets:profiles(2)})};
+ const ordinary=quoteProfiles(),profile=item(ordinary,'profile');
+ near(profile.qty,3.3);assert.equal(profile.purchaseQuantity,6);assert.equal(profile.purchaseGrossTotal,60);assert.equal(profile.stockIds,undefined);
+ assert.equal(item(ordinary,'strip').purchaseQuantity,5);
+ f.storage={getJSON:()=>({sheets:[{...profiles(1)[0],width:1200}]})};
+ const suggested=item(quoteProfiles(),'profile');
+ assert.equal(suggested.total,profile.total);assert.equal(suggested.purchaseGrossTotal,60);
+ assert.equal(Array.from(suggested.stockIds).join(','),'stock-0');
+ assert.deepEqual(clone(suggested.stockSuggestion),{order:4,packMm:2000,packs:2,cutsMm:[1100,1100,1100]});
+ for(const [length,qty] of [[5.05,1],[25,1],[25.01,2]]){
+  const project={a:{drawing2d:{finish:{silicone:2}}},b:{drawing2d:{finish:{silicone:length-2}}}};
+  const quote=f.realizationQuote.collect({selectedRooms:['a','b'],project,stock:catalog});
+  const item=quote.bought.find(x=>x.key==='hw_realization_silicone');
+  assert.equal(item.qty,qty);assert.equal(item.purchaseGrossTotal,54.98*qty);
+  near(quote.work.find(x=>x.id==='realization_silicone').hours*60,15*length);
+ }
  const collections=r.collections();collections.quoteRates=extra.work;
  collections.labor=[{rateType:'assembly',hours:12,total:3000}];
  const result=r.run(collections,['kuchnia'],{catalog,between:extra.between});
@@ -183,6 +242,133 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  const projected=collections.quoteRates.filter(x=>x.rateType==='assembly').reduce((sum,x)=>sum+x.hours*60,720);
  const schedule=result.schedule.assembly;
  near(schedule.totalMinutes,projected+schedule.days*schedule.travelMinutes+(schedule.conditionalOccurrences.labor_daily_break||0)*30);
+});
+test('confirmed cutouts use their measured perimeter and a separate cartridge',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ f.drawingGeometry={walls:()=>[]};f.drawingSurfaces={fitsFixture:()=>true};
+ const accessoryCatalog=['cutout_silicone','silicone'].map(id=>({id:'hw_realization_'+id,name:id,hardwareUnit:'szt.',purchasePriceGross:50}));
+ const surface={kind:'countertop',work:{sinkCuts:2,silicone:4},sections:[{length:1200,fixtures:{sink:{confirmed:true,width:600,depth:520,cutout:{width:560,depth:490}}}}]};
+ const result=f.realizationQuote.collect({selectedRooms:['A'],project:{A:{drawing2d:{surfaces:[surface]}}},accessoryCatalog,stock:r.rates()});
+ const row=id=>result.work.find(x=>x.id==='realization_'+id);
+ assert.equal(row('appliance_cut').qty,2);assert.match(row('appliance_cut').note,/bez podanego obwodu: 1/);
+ near(row('cutout_seal').qty,2.1);near(row('cutout_seal').hours*60,10.5);near(row('silicone').hours*60,60);
+ for(const sku of accessoryCatalog)assert.equal(result.bought.find(x=>x.key===sku.id).qty,1);
+});
+test('drawing sources use room geometry and do not duplicate dedicated cutout work',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ f.drawingGeometry={walls:()=>[]};f.drawingSurfaces={fitsFixture:()=>true};
+ const unique=['worktop.length_m','plinth.length_m','cutout.count','routing.count'];
+ for(const code of unique)r.definition(code,{billingScope:'standard',automationMode:'automatic',pricingMode:'time',timeBlockHours:0.25,quantitySource:code});
+ const counter={kind:'countertop',work:{sinkCuts:1},sections:[{length:2400}]};
+ const plinth={kind:'plinth',sections:[{length:1700},{length:1000}]};
+ const kit={kind:'led',sections:[{length:1600,height:500},{length:1200,height:500}],work:{lighting:{enabled:true}}};
+ const accessoryCatalog=['strip','profile'].map(id=>({id:'hw_realization_'+id,name:id,hardwareUnit:'mb',purchasePriceGross:10}));
+ const project={A:{drawing2d:{surfaces:[counter,plinth,kit],finish:{plinth:3}}}};
+ const get=stock=>f.realizationQuote.collect({selectedRooms:['A'],project,accessoryCatalog,stock}).work;
+ for(const [code,qty] of [['worktop.length_m',2.4],['plinth.length_m',2.7],['cutout.count',1],['routing.count',2]]){
+  const row=get(r.catalog).find(row=>row.sourceRole===code);
+  near(row.qty,qty);near(row.hours,qty*0.25);
+ }
+ const stock=r.catalog.concat(r.rates().find(row=>row.id==='realization_appliance_cut'));
+ const work=get(stock);
+ assert.ok(work.some(row=>row.laborDefinitionId==='realization_appliance_cut'));
+ assert.ok(!work.some(row=>row.sourceRole==='cutout.count'));
+ assert.ok(!f.wycenaCoreLabor.collectCabinetLabor(['kuchnia']).flatMap(row=>row.details).some(row=>unique.includes(row.quantitySource)));
+});
+test('direct purchase carries its actual purchase basis separately from the customer price',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
+ const expense={id:'parking',name:'Parking',gross:123,vat:23,markup:20,settled:false};
+ const settings={visits:[],payments:[{id:'advance',amount:500,settled:false}],cutting:{},expenses:[expense,{...expense,id:'before',settled:true}]};
+ assert.ok(f.realizationSettings.valid(settings));
+ assert.deepEqual(clone(f.realizationSettings.expenseTotals(expense,23)),{net:100,salesNet:120,salesGross:147.6,salesVat:23});
+ const collect=f.realizationQuote.collect({selectedRooms:['A','B'],project:{},settings,stock:r.rates()});
+ assert.equal(collect.bought.length,0);assert.equal(collect.work.length,1);
+ const row=collect.work[0];assert.deepEqual([row.key,row.total,row.purchaseGrossTotal,row.purchaseVat],['expense-parking',147.6,123,23]);
+ assert.equal(f.realizationSettings.paid(settings),500);
+ r.load('js/app/quote/quote-snapshot.js');
+ const saved=f.quoteSnapshot.buildSnapshot({id:'frozen',lines:{quoteRates:[row]}});
+ assert.deepEqual([saved.lines.quoteRates[0].total,saved.lines.quoteRates[0].purchaseGrossTotal,saved.lines.quoteRates[0].purchaseVat],[147.6,123,23]);
+ const forecast=r.run({...r.collections(),quoteRates:[row]},['A']);
+ assert.equal(forecast.schedule.workshop.days,0);
+});
+test('supplier delivery uses paid catalog sources across rooms and an explicit manual zero',()=>{
+ const r=setup(),f=r.FC;
+ r.load('js/app/settings/company-profile-store.js');r.load('js/app/investor/realization-settings.js');r.load('js/app/pricing/realization-quote.js');
+ f.catalogStore={getHardwareSuppliers:()=>['sas','plyty','bivert'].map(id=>({id,name:id}))};
+ const profile=f.companyProfile.normalizeProfile({transport:{procurement:{sources:[
+   {materialId:'white',supplierId:'sas'},{materialId:'oak',supplierId:'plyty'},
+ ]}}});
+ f.companyProfile.read=()=>profile;
+ const materialLines=['white','white','oak'].map(materialId=>({qty:1,materialId}));
+ materialLines.push({qty:1,materialId:'old',stockOnly:true});
+ const accessoryLines=['hinge','drawer'].map(resolvedHardwareItemId=>({qty:1,resolvedHardwareItemId}));
+ const accessoryCatalog=[['hinge','sas'],['drawer','bivert']].map(([id,supplierId])=>({id,supplierPrices:[{supplierId,useForQuote:true}]}));
+ const cost={materialLines,accessoryLines,accessoryCatalog};
+ const lines=f.realizationQuote.procurementLines(cost);
+ assert.equal(lines.reduce((sum,row)=>sum+row.total,0),450);
+ assert.deepEqual(Array.from(lines,row=>row.qty),[2,1]);
+ assert.match(lines[0].note,/sas/);assert.doesNotMatch(lines[1].note,/sas/);
+ const manual=f.realizationQuote.procurementLines({...cost,settings:{supply:{sheets:{count:1,gross:123,vat:23,km:''}}}});
+ assert.equal(manual.reduce((sum,row)=>sum+row.total,0),250);
+ assert.equal(manual[0].purchaseGrossTotal,123);
+ const zero=f.realizationQuote.procurementLines({...cost,settings:{supply:{sheets:{count:0,gross:'',vat:'',km:''}}}});
+ assert.equal(zero.reduce((sum,row)=>sum+row.total,0),50);
+ const unsure=f.realizationQuote.procurementLines({...cost,materialLines:[{qty:1,materialId:'unknown'}]});
+ assert.equal(unsure[0].qty,0);assert.match(unsure[0].warnings[0],/potwierdzonego dostawcy/);
+ assert.equal(f.realizationSettings.supply({count:0,gross:'',vat:'',km:0}),true);
+ assert.equal(f.realizationSettings.supply({count:1,gross:123,vat:23,km:50}),false);
+});
+test('all Simal products share one pickup, with the higher applicable rate and stable ties',()=>{
+ const r=setup(),f=r.FC,{model}=require('./helpers/code-global-catalogs').buildCodeCatalogs();
+ r.load('js/app/settings/company-profile-store.js');r.load('js/app/pricing/realization-quote.js');
+ f.catalogStore={getHardwareSuppliers:()=>model.suppliers,getAccessories:()=>model.hardware};
+ const profile=f.companyProfile.normalizeProfile({transport:{procurement:{sources:[{materialId:'board',supplierId:'simal'}]}}});
+ f.companyProfile.read=()=>profile;
+ const glass=model.hardware.filter(row=>row.supplierId==='simal');
+ f.cabinetHardwareRequirements.getHingeRequirementsWithQty=()=>[];
+ f.cabinetCutlist.getCabinetCutList=()=>glass.map(row=>({material:row.name,qty:0.72}));
+ f.wycenaCoreCatalog.accessoryPriceLookup=name=>glass.find(row=>row.name===name);
+ let accessoryCatalog;
+ const accessoryLines=f.wycenaCoreLines.collectAccessories(['kuchnia'],rows=>{accessoryCatalog=rows;});
+ assert.equal(accessoryLines.length,5);
+ assert.ok(accessoryLines.every(line=>line.unit==='m²'&&line.starterPrice));
+ near(accessoryLines.reduce((sum,line)=>sum+line.total,0),0.72*(375+375+600+1050+1140));
+ const quote=materialLines=>f.realizationQuote.procurementLines({materialLines,accessoryLines,accessoryCatalog});
+ const check=(materialLines,kind,total)=>{
+   const lines=quote(materialLines);
+   assert.equal(lines.length,1);assert.equal(lines[0].key,'supplier-delivery-'+kind);
+   assert.equal(lines[0].qty,1);assert.equal(lines[0].total,total);assert.match(lines[0].note,/Simal/);
+ };
+ check([],'accessories',50);
+ const board=[{qty:1,materialId:'board'}];
+ check(board,'sheets',200);
+ profile.transport.procurement.rates={sheets:80,accessories:135};
+ check(board,'accessories',135);
+ profile.transport.procurement.rates={sheets:75,accessories:75};
+ check(board,'sheets',75);
+});
+test('cleaner uses production sheets, including stock and half formats, with HDF excluded',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ const item={id:'hw_realization_cleaner',name:'Czyścik',purchasePriceGross:25,vatRate:23,hardwareUnit:'szt.',markupPercent:20,
+   technicalParams:{cleaner_ml_per_sheet:{from:80,to:''},cleaner_capacity_ml:{from:1000,to:''}}};
+ const area=2.8*2.07;
+ const out=f.realizationQuote.collect({selectedRooms:['A'],project:{},stock:r.rates(),accessoryCatalog:[item],materialLines:[
+  {materialId:'white',realization:{mode:'own',parts:70,sheets:0,productionAreaM2:area*30.5}},
+  {materialId:'grey',realization:{mode:'supplier',parts:1,sheets:1,productionAreaM2:area/2}},
+  {materialId:'backs',realization:{mode:'supplier',parts:2,hdf:true,sheets:1,productionAreaM2:area}},
+ ]});
+ const cleaner=out.bought.find(row=>row.key===item.id);
+ near(cleaner.qty,2.48);near(cleaner.total,74.4);near(cleaner.purchaseGrossTotal,62);
+ assert.throws(()=>f.realizationQuote.cleanerUnits([{realization:{hdf:false,productionAreaM2:null}}],[item]),{code:'LCM_CLEANER_BASIS_INCOMPLETE'});
+});
+test('stretch film uses actual parcel dimensions and never weighs furniture',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ const item={technicalParams:Object.fromEntries(Object.entries({film_width_cm:50,film_microns:23,film_gross_kg:2.25,film_core_kg:0.25,film_overlap_cm:10,film_extra_turns:1}).map(([key,from])=>[key,{from}]))};
+ const packages=[{w:600,d:560,h:720,qty:1}];
+ const estimate=f.realizationQuote.filmConsumption(packages,item);
+ near(estimate.length,6.96);assert.equal(Number(estimate.roll.toFixed(2)),189.04);
+ item.technicalParams.film_overlap_cm.from=50;
+ assert.throws(()=>f.realizationQuote.filmConsumption(packages,item),{code:'FILM_PARAMETERS_INVALID'});
 });
 test('own cutting bills material to the next 0.1 m²; supplier counts each half-sheet for the cutting fee',()=>{
  const r=setup(),f=r.FC;
@@ -196,6 +382,10 @@ test('own cutting bills material to the next 0.1 m²; supplier counts each half-
  const sheet={virtualFraction:0.5,placements:[{}]};
  const hdf=f.wycenaCoreMaterialPlan.buildMaterialLine('HDF',plates,{id:'m2',materialType:'hdf',priceUnit:'m2',price:18,billingIncrement:'half-sheet'},{plan:{sheets:[sheet]}},'supplier');
  assert.equal(hdf.qty,0.5);assert.equal(hdf.realization.sheets,1);assert.equal(hdf.total,18);
+ const pricedWithStock=f.wycenaCoreMaterialPlan.buildMaterialLine('HDF',plates,
+   {id:'m2',materialType:'hdf',priceUnit:'m2',price:18,billingIncrement:'half-sheet'},
+   {plan:{sheets:[{stockId:'half',virtualFraction:0,placements:[{}]}],orderOnlyPlan:{sheets:[sheet]}}},'supplier');
+ assert.equal(pricedWithStock.total,hdf.total);
 });
 test('right-angle countertop seams independently govern blank sizes and bearing work',()=>{
  const r=setup(),f=r.FC;
@@ -224,6 +414,92 @@ test('right-angle countertop seams independently govern blank sizes and bearing 
   const priced=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:{kuchnia:{drawing2d:{...drawing,surfaces:[candidate]}}},
    stock:r.rates(),settings:{visits:[],payments:[],cutting:{}}});
   assert.equal(priced.work.some(row=>/realization_(countertop_join|joint_|bolt_)/.test(row.id)),false);
+ }
+});
+test('countertop dimensions, connected blanks, PCV and work share the installed geometry',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','project/drawing-cut-parts',
+  'investor/realization-settings','pricing/realization-quote','project/project-export-contract','catalog/hardware-catalog','catalog/hardware-catalog-seed-data'])
+  r.load('js/app/'+file+'.js');
+ const G=f.drawingGeometry,M=f.drawingSurfaces,J=f.drawingCountertopJoints;
+ const walls=[{id:1,length:2400,height:2500},{id:2,length:2200,height:2500}];
+ assert.equal(M.millimeterExpression('386+8+30'),424);
+ assert.equal(M.millimeterExpression('386 mm + 0,8 cm + 3 cm'),424);
+ for(const bad of ['12*4','1.25 mm','Infinity','5 cm + -7'])assert.throws(()=>M.millimeterExpression(bad));
+ assert.equal(M.moveCountertop(1000,2400,'right',600).along,800);
+ assert.throws(()=>M.moveCountertop(1000,2400,'right',1401));
+ const [wall]=G.walls({walls});
+ assert.equal(M.fitCountertopDepth({wall,p:{along:0,inset:30},dimensions:{depth:386}},0,8),424);
+ const section=(wallId,segmentId,along,length,depth=600)=>({wallId,segmentId,along,length,depth,height:38,elevation:900,inset:0,cabinetIds:[]});
+ const first={id:'first',kind:'countertop',sections:[section(1,'alpha',0,2400)]};
+ const second={id:'second',kind:'countertop',sections:[section(2,'beta',600,1600)]};
+ const id=J.externalKey('alpha','second','beta'),target={first:'alpha',surface:'second',second:'beta'};
+ function scenario(mode,adjustment=20){
+   const a={...first,connections:{[id]:{mode,work:'workshop',fitted:'second',adjustment,target}}};
+   const drawing={version:1,walls,placements:[],surfaces:[a,second]};
+   f.projectExportContract.validateDrawing(drawing,[]);
+   const map=J.resolveAll(drawing.surfaces,walls),joint=map.get('first').joints[0],piece=map.get('second').pieces[0];
+   assert.ok(map.get('first').valid&&map.get('second').valid);
+   const stock=r.rates();
+   const definitions=f.laborCatalog.DEFAULT_LABOR_DEFINITIONS;
+   assert.equal(definitions.find(row=>row.id==='realization_sink').timeBlockHours,1);
+   const job=f.realizationQuote.collect({selectedRooms:['kitchen'],project:{kitchen:{drawing2d:drawing}},stock,
+    accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+   return {joint,piece,map,job};
+ }
+ const template=scenario('template'),butt=scenario('butt'),miter=scenario('miter45'),profile=scenario('profile');
+ for(const {job} of [template,butt,miter,profile]){
+  const installation=job.work.find(row=>row.id==='realization_countertop');
+  assert.equal(installation.qty,4);
+  assert.equal(installation.total,250);
+ }
+ assert.equal(template.piece.length,1630);
+ assert.equal(f.drawingCutParts.dimensions(second,template.piece).blank[0],1680);
+ assert.equal(template.joint.length,630);
+ assert.equal(scenario('template',160).joint.length,template.joint.length);
+ assert.equal(f.drawingCutParts.dimensions(second,butt.piece).blank[0],1620);
+ assert.equal(butt.job.work.find(row=>row.id==='realization_joint_butt').hours,0.5);
+ assert.equal(butt.job.work.find(row=>row.id==='realization_bolt_workshop').qty,3);
+ assert.equal(miter.joint.length,Math.hypot(600,600));
+ assert.equal(f.drawingCutParts.dimensions(second,miter.piece).blank[0],2220);
+ assert.equal(f.drawingCutParts.dimensions(first,miter.map.get('first').pieces[0]).blank[0],2420);
+ assert.equal(profile.job.work.find(row=>row.id==='realization_joint_profile').hours,0.5);
+ assert.equal(profile.job.work.some(row=>row.id.startsWith('realization_bolt')),false);
+ assert.equal(profile.job.bought.find(row=>row.resolvedHardwareItemId==='hw_realization_counter_profile_angle').unitPrice,48.71);
+ const raw=a=>Object.entries(a).reduce((sum,[,segments])=>sum+segments.reduce((n,segment)=>n+J.lineLength(segment),0),0);
+ const edges=J.pcvEdges(template.piece,G.walls({walls})[1]), outline=J.edges(template.piece,G.walls({walls})[1]);
+ assert.equal(raw(edges),Object.values(outline).reduce((sum,points)=>sum+J.lineLength(points),0));
+ assert.equal(raw({joinStart:edges.joinStart}),630);
+ const cut={along:500,width:700,depth:20,obstacleId:'window'};
+ const notched={...first,sections:[{...first.sections[0],windowCut:cut,pcv:{rear:true},fixtures:{sink:{along:900,inset:100,width:500,depth:350,confirmed:true}}}],
+  work:{sinkCuts:2,sinks:1,hobMounts:1,gasHobMounts:1}};
+ const drawing={version:1,walls,placements:[],surfaces:[notched]};
+ f.projectExportContract.validateDrawing(drawing,[]);
+ const job=f.realizationQuote.collect({selectedRooms:['kitchen'],project:{kitchen:{drawing2d:drawing}},stock:r.rates(),
+   accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+ const pcv=job.bought.find(row=>row.resolvedHardwareItemId==='hw_realization_counter_pcv');
+ assert.equal(pcv.qty,2.44);assert.equal(pcv.unitPrice,30);assert.equal(pcv.purchaseGrossTotal,12.2);
+ for(const [id,qty,hours] of [['realization_appliance_cut',2,1],['realization_sink',1,1],['hob_mount',1,0.5],['realization_gas_hob_mount',1,1]]){
+   const line=job.work.find(row=>row.id===id);assert.equal(line.qty,qty);assert.equal(line.hours,hours);
+ }
+ const shiftedA={...first,sections:[{...first.sections[0],length:2370,inset:20}]};
+ const shiftedB={...second,sections:[{...second.sections[0],along:620,inset:30}]};
+ const shifted=J.resolveAll([shiftedA,shiftedB],walls);
+ assert.equal(shifted.get('first').joints[0].length,600);
+ assert.equal(shifted.get('second').pieces[0].along,620);
+ const otherLevel={...second,sections:[{...second.sections[0],elevation:800}]};
+ assert.equal(J.resolveAll([first,otherLevel],walls).get('first').joints.length,0);
+ const deep={...first,sections:[{...first.sections[0],depth:630}]};
+ const overlapping={...second,sections:[section(2,'beta',0,2200)]};
+ for(const mode of ['template','miter45','butt','profile']){
+  const firstWithJoint={...deep,connections:{[id]:{mode,work:'workshop',fitted:'first',adjustment:50,target}}};
+  const drawing2d={walls,surfaces:[firstWithJoint,overlapping]};
+  const {work}=f.realizationQuote.collect({selectedRooms:['kitchen'],project:{kitchen:{drawing2d}},stock:r.rates(),
+    accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+  const installation=work.find(row=>row.id==='realization_countertop');
+  const joined=J.resolve(firstWithJoint,walls,drawing2d.surfaces);
+  assert.equal(joined.joints[0].mode,mode);
+  near(installation.qty,3.97);
  }
 });
 test('full-length stock compares both shelf directions without rotating locked cuts',()=>{
@@ -256,7 +532,7 @@ test('a drawing without an explicit countertop inherits a stocked decor through 
  f.catalogSelectors.getSheetMaterials=()=>[stock];f.catalogSelectors.findSheetMaterial=item;
  f.catalogSelectors.materialFormat=()=>({width:4100,height:600});
  const section={wallId:1,length:1100,depth:600,height:38};
- f.drawingCountertopJoints={resolve:()=>({valid:true,pieces:[section]})};f.drawingGeometry={wallName:()=> 'A'};
+ f.drawingCountertopJoints={resolveAll:()=>new Map([['top',{valid:true,pieces:[section]}]])};f.drawingGeometry={wallName:()=> 'A'};
  const room={drawing2d:{walls:[],surfaces:[{id:'top',kind:'countertop',materialId:''}]}};
  const parts=f.drawingCutParts.parts({kuchnia:room},['kuchnia']);
  assert.deepEqual(parts.map(({materialId,w,h})=>[materialId,w,h])[0],[stock.id,1100,600]);
@@ -277,6 +553,32 @@ test('a drawing without an explicit countertop inherits a stocked decor through 
  assert.match(html,/Blat — Dąb Artisan • 38 mm/);
  assert.doesNotMatch(html,/Dekor do potwierdzenia/);
  f.catalogSelectors.getSheetMaterials=()=>[];
+ assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
+});
+test('the LED panel decor reaches physical stock, PCV and purchasing',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-materials','project/drawing-cut-parts'])r.load('js/app/'+file+'.js');
+ const sheet={id:'decor',name:'Egger Decor',materialType:'laminat',sheetWidthMm:2800,sheetHeightMm:2070,thicknessMm:18};
+ f.catalogSelectors.findSheetMaterial=query=>[sheet.id,sheet.name].includes(query?.materialId||query)?sheet:null;
+ const section={wallId:1,length:1100,depth:300,height:18};
+ f.drawingCountertopJoints={resolveAll:()=>new Map([['led',{valid:true,pieces:[section]}]])};f.drawingGeometry={wallName:()=> 'A'};
+ const room={preferences:{surfaceMaterials:{led:sheet.id}},drawing2d:{walls:[],surfaces:[{id:'led',kind:'led'}]}};
+ const part=f.drawingCutParts.parts({kuchnia:room},['kuchnia'])[0];
+ assert.deepEqual([part.materialId,part.w,part.h],[sheet.id,1100,300]);
+ assert.equal(part.drawingEdges.w2,true);
+ assert.equal(f.drawingCutParts.edgeMeters([part]),1.1);
+ r.project.kuchnia=room;
+ f.projectPcvOverrides={withCalculationRead:read=>read()};
+ r.load('js/app/project/project-pcv-resolver.js');
+ for(const rotated of [false,true]){
+  const placement={key:f.drawingCutParts.signature(part),rotated,edgeW1:false,edgeW2:!rotated,edgeH1:false,edgeH2:rotated};
+  const attach=()=>f.projectPcvResolver.attachPlanProvenance({sheets:[{placements:[placement]}]},[part],{complete:true});
+  assert.deepEqual(clone(attach().sheets[0].placements[0].drawingSource),clone(part.drawingSource));
+  placement.edgeW2=rotated;placement.edgeH2=!rotated;
+  assert.throws(attach,{code:'PROJECT_PCV_PLACEMENT_EDGES_MISMATCH'});
+ }
+ assert.equal(f.drawingCutParts.edgeMeters([part]),1.1);
+ delete room.preferences.surfaceMaterials.led;
  assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
 });
 test('cut-to-fit uses edge allowances in the stock count and keeps the installed dimensions',()=>{
@@ -349,6 +651,27 @@ test('an appliance sketch is not a cut; a confirmed cut is added once even if al
  surface.work={sinkCuts:1};assert.equal(quantity(),1);
  surface.sections[0].fixtures.hob={...fixture,along:900};
  assert.equal(quantity(),2);
+});
+test('HPL mounting and outsourced processing use distinct quantities, and only undermount sinks take extra time',()=>{
+ const r=setup(),f=r.FC;
+ for(const file of ['ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','investor/realization-settings','pricing/realization-quote','catalog/hardware-catalog','catalog/hardware-catalog-seed-data'])r.load('js/app/'+file+'.js');
+ const section={wallId:1,length:1600,depth:600,height:12,inset:0,elevation:820,along:0,cabinetIds:[]};
+ const surface={id:'hpl',kind:'countertop',sections:[section],work:{kitchenHpl:true,templates:['pomiar'],sinks:1,sinkUndermounts:1,hobMounts:1,gasHobMounts:1,silicone:1}};
+ const drawing2d={walls:[{id:1,length:1600,height:2500}],surfaces:[surface]};
+ const job=f.realizationQuote.collect({selectedRooms:['kuchnia'],project:{kuchnia:{drawing2d}},stock:r.rates(),
+   accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
+ const work=id=>job.work.find(row=>row.id===id);
+ near(work('realization_hpl_countertop').hours,0.8);
+ near(work('realization_hpl_template').hours,1);
+ near(work('realization_sink').hours,1);
+ near(work('realization_sink_under').hours,2);
+ near(work('realization_gas_hob_mount').hours,1);
+ near(work('hob_mount').hours,0.5);
+ near(work('realization_silicone').hours,0.25);
+ assert.equal(work('realization_countertop'),undefined);
+ assert.equal(work('realization_appliance_cut'),undefined);
+ const machining=job.bought.find(row=>row.key==='hw_realization_kitchen_hpl');
+ assert.equal(machining.qty,1);near(machining.purchaseGrossTotal,1000);near(machining.total,1200);
 });
 async function main(){const selected=process.argv.includes('--services-only')?tests.filter(([name])=>/^(approved loading|service selection|service flags|shared delivery)/.test(name)):tests;for(const [name,fn]of selected){await fn();console.log('PASS '+name);}console.log('PASS work-plan '+selected.length+' targeted groups');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main,setup};

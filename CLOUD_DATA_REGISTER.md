@@ -1,5 +1,26 @@
 # CLOUD-1A — kanoniczny rejestr danych Meble-App
 
+## 23.12.2026 — reguły kuchni
+
+Opcjonalne kitchenDesigner w ustawieniach programu obejmuje cztery profile, liczby graniczne i kolejność oszczędności. Projekt przechowuje zastosowane pola details.kitchen oraz parametry obróbki w work powierzchni. Starszy projekt bez tych pól pozostaje czytelny. Katalog startowy dopisuje brakujące identyfikatory przez mechanizm pricing-factory-additions. Bez nowej kolekcji, zmiany reguł dostępu i ręcznego zapisu na produkcji.
+
+
+### RYSUNEK • zapisane warianty • 15.12.2026
+
+Opcjonalne layoutVariants w pomieszczeniu należy do danych projektu. Wiersz ma id, name, createdAt, total (brutto lub null), missing (braki ceny) oraz plan. Plan zawiera cabinets, fronts, sets, drawing2d i opcjonalnie production i layout. Identyfikatory właścicieli są lokalne dla planu. Kopia geometrii pozwala wykryć zmianę pomiaru. Przy zastosowaniu obowiązuje bieżący pomiar i historia odczytów. Brak pola oznacza pustą listę. Zapis i anulowanie sesji, uprawnienia, kolejka i limit rozmiaru projektu obowiązują jak dotąd. Walidacja odrzuca zagnieżdżone biblioteki i błędne powiązania. Kopia odzyskiwanego pomieszczenia przenosi również odwołania w wariantach.
+
+### RYSUNEK • warianty i wyposażenie • 14.12.2026
+
+Formularz, budżet klienta, kalkulacje i podglądy istnieją w pamięci otwartego okna. Dopiero zastosowanie przenosi wariant do edytowanego pomieszczenia. W istniejącym obiekcie cabinet.details pole cargoModel zawiera kod systemu z katalogu. Opcjonalne layoutExtra opisuje wyposażenie jednej szafki przez kind (nerka, magic_corner, sorter, rack lub glass) oraz item (id akcesorium) albo price (własna dopłata brutto w zł za komplet). Korzysta z dotychczasowego zapisu, cofania, eksportu i synchronizacji projektu. Brak pól w starszych danych niczego nie dodaje. Bez migracji, nowego magazynu danych lub zapisów do katalogów i ofert.
+
+### RYSUNEK • 14.12.2026
+
+W istniejącym rysunku pomieszczenia pole drawing2d.obstacles dopuszcza dwa rodzaje punktów instalacji. drain oznacza odpływ, socket gniazdko. Współrzędne along i elevation określają środek w mm na ścianie wallId. Oba wymiary width i height wynoszą zero. Punkty nie zajmują objętości. Obowiązuje ten sam zapis projektu, eksport i kolejka synchronizacji. Brak nowych kluczy, migracji i odrębnych żądań. Do otwarcia projektu zawierającego nowe rodzaje punktów wymagana jest wersja obsługująca ich walidację na każdym urządzeniu.
+
+### Koszty firmy • 14.12.2026
+
+W istniejącej domenie businessCosts pole jobs[].purchases[].stockSuggestion.cutsMm jest opcjonalną listą długości wymaganych odcinków LED w mm. Pochodzi z oferty i służy wyłącznie do przeliczenia pozostałych zakupów. Starsze wpisy bez tej listy są poprawne. Bez nowej domeny, ścieżek, uprawnień, automatycznego zapisu lub migracji.
+
 > **Jedyny kanoniczny rejestr własności domen danych.** Historyczne wdrożenia nie stanowią zgody na Firebase LIVE. Aktualne etapy i blokery: [CURRENT_STATE.md](CURRENT_STATE.md).
 
 ## LOCAL-FIRST SYNC — dopisek magazynowy, 28.10.2026
@@ -133,7 +154,7 @@ Wszystkie odwzorowania niżej są **PROPOZYCJAMI DOMENOWYMI**, nie zatwierdzonym
 | Klucz / magazyn | Domena, rola | Właściciel | Odczyt / zapis / dowód | Okres życia i aktualizacja/usuwanie | Ochrona | Cel | Odwzorowanie / granica |
 |---|---|---|---|---|---|---|---|
 | `fc_accessories_v1` | Autorytatywny katalog okuć, technical params, bundleItems, supplierPrices | użytkownik globalnie | catalog/catalog-store.js; catalog/hardware-catalog.js | CRUD/import/init; ceny dostawców są wewnątrz pozycji, nie osobnym kluczem. Część legacy materials może być źródłem migracji. | G | PÓŹNIEJ | Katalog okuć; podział produktu/cen dopiero po decyzji. |
-| `fc_business_costs_v1` | Koszty firmy i ich ustawienia | użytkownik globalnie | settings/business-costs-store.js | Świadomy write/read-back; nie wyliczony cache WYCENY. | G | PÓŹNIEJ | Ustawienia/koszty użytkownika; nie w pilotażu P. |
+| `fc_business_costs_v1` | Koszty firmy i ich ustawienia | użytkownik globalnie | settings/business-costs-store.js | Świadomy write/read-back; nie wyliczony cache WYCENY. | G | PÓŹNIEJ | Ustawienia i koszty, składy stawek, wydatki jednorazowe oraz utrwalona podstawa i wykonanie rozliczeń. Brak zmian w pilotażu P. |
 | `fc_company_profile_v1` | Profil firmy, zasady transportu, możliwy sekret ORS transport.apiKey | użytkownik/firma globalnie | settings/company-profile-store.js; investor/investor-transport.js | Read/świadomy write z potwierdzeniem; brak automatycznego TTL. Nie ujawniać wartości apiKey. | G,S | PÓŹNIEJ | Dane firmy/konfiguracja po sanitacji; SEKRET wykluczyć, bez decyzji o docelowym magazynie sekretów. |
 | `fc_current_investor_v1` | Wskaźnik aktywnego inwestora | lokalne urządzenie/kontekst użytkownika | investor/investors-local-repository.js; investor/session.js | Set/remove przy wyborze/wyjściu; sesja chroni przełączenia. | T | LOKALNIE | Nie migrować. |
 | `fc_current_project_id_v1` | Wskaźnik aktywnego rekordu, nie zawartość projektu | lokalne urządzenie/kontekst użytkownika | project/project-store.js; ui/session-navigation.js | Zmiana kontekstu przez guard sesji; nie identyfikuje użytkownika chmury. | T | LOKALNIE | Nie migrować jako dokument projektu. |

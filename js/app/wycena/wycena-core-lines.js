@@ -378,9 +378,17 @@
     }).sort((a, b)=> (Number(a && a.price) || 0) - (Number(b && b.price) || 0));
     return rows.length ? { item:rows[0] } : { item:null, warning:'Nie znaleziono osobnego prowadnika zgodnego z producentem, systemem, typem i formą prowadnika.' };
   }
+  function setPurchaseCost(row,item){
+    if(item.symbol)row.sku=String(item.symbol);
+    const gross=item.purchasePriceGross;
+    if(gross==null || gross==='' || !Number.isFinite(Number(gross)))return;
+    row.purchaseGrossTotal=row.qty*Number(gross);
+    if(Number.isFinite(item.vatRate))row.purchaseVat=item.vatRate;
+  }
+
   function addAccessoryMapRow(rows, cfg){
     const item = cfg && cfg.item;
-    if(!item) return null;
+    if(!item||item.sharedExpense===true)return null;
     const qty = Math.max(0, Number(cfg.qty == null ? 1 : cfg.qty) || 0);
     if(!(qty > 0)) return null;
     const req = cfg.req || null;
@@ -403,11 +411,13 @@
     };
     prev.qty += qty;
     prev.rooms.add(rl);
+    setPurchaseCost(prev,item);
     prev.name = hardwareItemLabel(item);
     prev.unit = text(item.hardwareUnit) || prev.unit || 'szt.';
     prev.unitPrice = Number(item.price) || prev.unitPrice || 0;
     prev.starterPrice = !!(item.starterPrice === true && !String(item.priceUserEditedAt || '').trim());
     prev.priceUserEditedAt = String(item.priceUserEditedAt || '');
+    prev.priceUpdatedAt = String(item.priceUpdatedAt || '');
     const src = moneySource(item);
     if(src) prev.noteParts.add(src);
     if(req) prev.noteParts.add('Wymaganie: ' + requirementText(req));
@@ -448,7 +458,7 @@
   function resolveHardwareRequirement(req, roomId, rawMaterial, catalogRows){
     const r = req && typeof req === 'object' ? req : null;
     const group = r && text(r.hardwareGroup) ? text(r.hardwareGroup) : hardwareGroupFromMaterial(rawMaterial);
-    const preferredProducer = resolvePreferredHardwareProducer(roomId, group, group === 'hinges' ? 'BLUM' : '');
+    const preferredProducer = r?.kitchenProducer||resolvePreferredHardwareProducer(roomId, group, group === 'hinges' ? 'BLUM' : '');
     if(r?.drawerFit){
       const fit=r.drawerFit,book=FC.hardwareDrawerCatalog,all=catalogRows||getAccessoryCatalogRows().map(normalizeCandidateItem);
       const candidates=book?.candidates(all).filter(row=>row.productKind===fit.productKind&&row.family===fit.family&&row.motion===fit.motion)||[];
@@ -466,8 +476,11 @@
       if(!selected)throw selectionApi.createQuoteValidationError('drawer_hardware_unresolved','Sprawdź dobór szuflady','Nie potwierdzono kompletnego zestawu dla wymiarów i sposobu otwierania: '+text(r.label));
       return resolveHardwareRequirement({...r,drawerFit:null,catalogItemId:selected.id,expectedManufacturer:selected.manufacturer,expectedSymbol:selected.sku,expectedUnit:'kpl.'},roomId,rawMaterial,all);
     }
-    if(r && r.catalogItemId){
-      const rows=(catalogRows || getAccessoryCatalogRows().map(normalizeCandidateItem)).filter(item=>item && text(item.id)===text(r.catalogItemId));
+    if(r && (r.catalogItemId||r.exactSymbol)){
+      const rows=(catalogRows || getAccessoryCatalogRows().map(normalizeCandidateItem)).filter(item=>item && (r.catalogItemId
+        ?text(item.id)===text(r.catalogItemId)
+        :norm(item.manufacturer)===norm(r.expectedManufacturer)&&text(item.symbol)===text(r.expectedSymbol)
+          &&item.active!==false&&!['inactive','hidden','archived'].includes(text(item.status))));
       if(r.sourceIssue||rows.length!==1||['inactive','hidden','archived'].includes(text(rows[0].status))||rows[0].active===false||norm(rows[0].manufacturer)!==norm(r.expectedManufacturer)||text(rows[0].symbol)!==text(r.expectedSymbol)||text(rows[0].hardwareUnit)!==text(r.expectedUnit)||!Number.isFinite(Number(rows[0].price))||Number(rows[0].price)<0||(Number(rows[0].price)===0&&!text(rows[0].priceUserEditedAt)))throw selectionApi.createQuoteValidationError('opening_hardware_unresolved','Sprawdź cennik okuć','Nie potwierdzono konkretnego okucia: '+text(r.label));
       return {item:rows[0],preferredProducer,requirement:r,directSourceId:true};
     }
@@ -568,6 +581,18 @@
     return parts;
   }
 
+  function addStudioEquipment(rows,model,catalogRows,roomLabel){
+    for(const {row,item} of FC.studioFurniture.hardwareRows(model,catalogRows)){
+      addAccessoryMapRow(rows,{item,qty:row.qty,roomLabel,note:model.name});
+    }
+  }
+
+  function studioEquipment(model){
+    const rows=new Map();
+    addStudioEquipment(rows,model,getAccessoryCatalogRows().map(row=>normalizeCandidateItem(row)),model.name);
+    return Array.from(rows.values());
+  }
+
   function findRequirementSourceCandidates(req, rows, preferredProducer){
     const ids = Array.isArray(req && req.catalogOptionSourceItemIds)
       ? req.catalogOptionSourceItemIds.map(text).filter(Boolean)
@@ -598,20 +623,40 @@
     });
   }
 
-  function collectAccessories(selectedRooms,onCatalogRead){
+  function collectAccessories(selectedRooms,onCatalogRead,cabinetId){
     const parent=technicalRead,definitions=getHardwareTechnicalDefinitions();
     technicalRead=FC.hardwareTechnicalParams?.createReadSnapshot?.(definitions)||null;
-    try{ return collectAccessoriesCurrent(selectedRooms,onCatalogRead); }
+    try{ return collectAccessoriesCurrent(selectedRooms,onCatalogRead,cabinetId); }
     finally{ technicalRead=parent; }
   }
-  function collectAccessoriesCurrent(selectedRooms,onCatalogRead){
+  function collectAccessoriesCurrent(selectedRooms,onCatalogRead,cabinetId){
     const rows = new Map();
     const definitions=getHardwareTechnicalDefinitions(),context={hardwareTechnicalParams:definitions,hardwareSuppliers:[],describeTechnical:FC.hardwareTechnicalParams?.createLegacyDescriber?.(definitions)}; // One synchronous snapshot, never retained across edits/await.
     const sourceCatalog = getAccessoryCatalogRows();
     onCatalogRead?.(sourceCatalog);
     const catalogRows = sourceCatalog.map(row=>normalizeCandidateItem(row,context));
-    const cabs = source.selectedCabinets(selectedRooms);
+    const cabs = source.selectedCabinets(selectedRooms).filter(row=>!cabinetId||row.cabinet.id===cabinetId);
     cabs.forEach(({ roomId, roomLabel:rl, cabinet })=>{
+      const extra=cabinet.details?.layoutExtra;
+      if(extra){
+        const names={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
+        const selected=extra.item&&catalogRows.find(row=>row.id===extra.item&&row.status!=='inactive'&&!row.sharedExpense);
+        const price=extra.item?0:Number(extra.price)||0;
+        const simal=extra.item==='hw_simal_f1_optiwhite';
+        const k=cabinet.details.kitchen;
+        if(simal&&k?.glassShelves){
+          const shelf=catalogRows.find(row=>row.id==='hw_simal_shelf_6'&&row.status!=='inactive');
+          const area=(cabinet.width-3.6)*(cabinet.depth-2.3)*Number(cabinet.details.shelves)/10000;
+          if(area>0)addAccessoryMapRow(rows,{roomLabel:rl,keyPrefix:'accessory',item:shelf||{name:'Półka szklana 6 mm',price:0,hardwareUnit:'m²'},qty:area,note:'Półki witryny'});
+        }
+        addAccessoryMapRow(rows,{roomLabel:rl,keyPrefix:selected?'accessory':'layout_'+price,
+          item:selected||{name:names[extra.kind]+' · dopłata',price,hardwareUnit:'kpl.'},qty:simal?cabinet.width*(cabinet.height+((k?.topExtension||0)+(k?.bottomExtension||0))/10)/10000:1,
+          note:'Wyposażenie · '+names[extra.kind],calculation:selected?undefined:'Liczba kompletów × dopłata brutto z projektu.'});
+      }
+      if(FC.studioFurniture?.isCabinet(cabinet)){
+        addStudioEquipment(rows,cabinet.studioFurniture,catalogRows,rl);
+        return;
+      }
       const parts = collectAccessoryPartsForCabinet(roomId, cabinet);
       parts.forEach((part)=>{
         const a = Number(part && part.a) || 0;
@@ -620,6 +665,11 @@
         if(a > 0 && b > 0) return;
         if(!mat) return;
         const req = part && part.hardwareRequirement && typeof part.hardwareRequirement === 'object' ? part.hardwareRequirement : null;
+        if(req?.fitIssue){
+          const cabinetLabel = [cabinet.type,cabinet.subType,`${cabinet.width} × ${cabinet.height} cm`].filter(Boolean).join(' · ');
+          throw selectionApi.createQuoteValidationError(req.fitIssue,'Sprawdź dopasowanie uchwytu',
+            `${rl} · ${cabinetLabel} · ${req.label}. ${FC.cabinetHandles.message(req.fitIssue)}`);
+        }
         const resolved = resolveHardwareRequirement(req, roomId, mat, catalogRows);
         const supportRequirement = req && ['leg','hanger'].includes(req.kind);
         const priceItem = resolved.item || (supportRequirement ? null : (catalog.accessoryPriceLookup(mat) || catalog.accessoryPriceLookup(displayHardwareNameFromPreferences(mat, roomId)))) || null;
@@ -649,11 +699,14 @@
         prev.qty += qty;
         prev.rooms.add(rl);
         if(priceItem){
+          if(priceItem.sharedExpense===true)prev.sharedExpense=true;
+          setPurchaseCost(prev,priceItem);
           prev.name = hardwareItemLabel(priceItem);
           prev.unit = text(priceItem.hardwareUnit) || prev.unit || 'szt.';
           prev.unitPrice = Number(priceItem.price) || prev.unitPrice || 0;
           prev.starterPrice = !!(priceItem.starterPrice === true && !String(priceItem.priceUserEditedAt || '').trim());
           prev.priceUserEditedAt = String(priceItem.priceUserEditedAt || '');
+          prev.priceUpdatedAt = String(priceItem.priceUpdatedAt || '');
           const src = moneySource(priceItem);
           if(src) prev.noteParts.add(src);
         }else{
@@ -690,7 +743,7 @@
         }
       });
     });
-    return Array.from(rows.values()).map((row)=> Object.assign({}, row, {
+    return Array.from(rows.values()).filter(row=>!row.sharedExpense).map((row)=> Object.assign({}, row, {
       rooms:Array.from(row.rooms).join(', '),
       note:Array.from(row.noteParts || []).join(' • '),
       warnings:Array.from(new Set(row.warnings || [])),
@@ -721,7 +774,7 @@
       if(FC.laborCatalog && typeof FC.laborCatalog.calculateDefinition === 'function'){
         return FC.laborCatalog.calculateDefinition(def, { quantity:Math.max(0, Number(quantity) || 0), volumeM3:0, hourlyRates:rates || {} });
       }
-    }catch(_){ }
+    }catch(error){if(error?.code==='LABOR_TIER_RANGE_INVALID')throw error;}
     return null;
   }
   function rateLabel(rateType){
@@ -832,7 +885,7 @@
       const all=FC.catalogSelectors?.getQuoteRates?.() || [];
       if(replacements.some(id=>all.some(row=>text(row?.id)===id))){
         const stages=FC.wycenaCoreLabor.collectApplianceLabor({roomId,roomLabel,cabinet,number});
-        rows.push(...stages);return;
+        rows.push(...stages.filter(row=>replacements.includes(row.laborDefinitionId||row.laborCode)));return;
       }
       if(all.some(row=>text(row?.id)===text(appliance?.laborCode)&&row.active===false))return;
       const def = findLaborDefinitionById(defs, appliance && appliance.laborCode);
@@ -848,8 +901,11 @@
       const api = FC.laborApplianceRules;
       if(api && typeof api.isMountingEnabled === 'function' && typeof api.getApplianceForCabinet === 'function'){
         if(!api.isMountingEnabled(cabinet)) return;
-        const appliance = api.getApplianceForCabinet(cabinet);
-        if(appliance && appliance.serviceName) addAppliance(appliance, rl, roomId, cabinet, number);
+        const appliances=api.getAppliancesForCabinet?.(cabinet)||[api.getApplianceForCabinet(cabinet)];
+        for(const appliance of appliances){
+          if(!appliance?.serviceName||appliance.code==='hob'&&FC.realizationQuote?.gasReplacesCabinet(source.project?.()?.[roomId],cabinet))continue;
+          addAppliance(appliance,rl,roomId,cabinet,number);
+        }
         return;
       }
       const cab = cabinet || {};
@@ -936,6 +992,13 @@
 
   FC.wycenaCoreLines = {
     collectAccessories,
+    studioSourceHardware:(roomId,cabinetId)=>collectAccessories([roomId],null,cabinetId),
+    studioDrawerHardware:parts=>parts.map(({hardwareRequirement:req,material,qty})=>{
+      const {item}=resolveHardwareRequirement(req,'',material);
+      if(!item?.id)throw Error('Brak potwierdzonego kompletu okuć dla szuflady.');
+      return {id:item.id,qty};
+    }),
+    studioEquipment,
     collectBuiltInAppliances,
     collectElementLines,
     collectClientPdfDetails,

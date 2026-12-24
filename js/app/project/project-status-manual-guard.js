@@ -127,24 +127,27 @@
 
   function analyzeRoomQuoteState(investorId, roomId){
     const investor = getInvestorById(investorId);
-    const project = getProjectByInvestorId(investorId);
     const resolvedRoomId = String(roomId || '');
+    const project = FC.roomProjectModel?.enabled()
+      ? FC.projectStore.getById(resolvedRoomId)
+      : getProjectByInvestorId(investorId);
+    const ownedProject = project && String(project.investorId) === String(investorId) ? project : null;
     const currentStatus = normalizeStatus(getRoom(investor, resolvedRoomId) && getRoom(investor, resolvedRoomId).projectStatus || '');
     const roomLabel = getRoomLabel(investor, resolvedRoomId);
     const investorRoomCount = investor && Array.isArray(investor.rooms) ? investor.rooms.length : 0;
-    const quoteRows = splitQuoteRows(getScopedRowsForRoom(project && project.id, [resolvedRoomId], {
+    const quoteRows = splitQuoteRows(getScopedRowsForRoom(ownedProject && ownedProject.id, [resolvedRoomId], {
       matchMode:'includes',
       allowProjectWideExact: investorRoomCount === 1,
     }));
     return {
       investorId:String(investorId || ''),
-      projectId:String(project && project.id || ''),
+      projectId:String(ownedProject && ownedProject.id || ''),
       roomId:resolvedRoomId,
       roomLabel,
       currentStatus,
       room:getRoom(investor, resolvedRoomId),
       investor,
-      project,
+      project:ownedProject,
       rows: quoteRows.rows,
       preliminaryRows: quoteRows.preliminaryRows,
       finalRows: quoteRows.finalRows,

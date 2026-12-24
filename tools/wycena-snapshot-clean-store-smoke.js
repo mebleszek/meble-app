@@ -180,6 +180,10 @@ async function runForeignHistoryPreservation(){
     try{strict.throws(()=>store.save({...structuredClone(candidate),id:'bad-new',pcvMode:'project'}),{code:'PROJECT_PCV_READ_CONFLICT'});}
     finally{sandbox.FC.projectPcvResolver=resolver;}
     strict.equal(sandbox.localStorage.getItem('fc_quote_snapshots_v1'),protectedRaw,'New candidates still require proof before any write');
+    strict.equal(store.remove('new'),true);
+    strict.deepEqual(JSON.parse(sandbox.localStorage.getItem('fc_quote_snapshots_v1')),later.filter(row=>row.id!=='new'),
+      'Deleting one variant must preserve the exact stored fields and order of all other offers');
+    strict.equal(store.remove('new'),false);
   }
 }
 

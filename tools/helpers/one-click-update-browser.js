@@ -87,7 +87,7 @@ async function oneClickUpdate(){
   assert.equal(await evaluate(`document.querySelector('${button}').getClientRects().length`),0,
    'Chrome must stop offering the intermediate package while the newer one installs');
   assert.equal((await verify('active')).version,older.version);
-  await until(`${meter}?.max===${2*files.length}&&${meter}.value<${meter}.max&&!${meter}.hidden`);
+  await until(`${meter}?.max===${files.length}&&${meter}.value<${meter}.max&&!${meter}.hidden`);
   await until(status+'.textContent==="Nowa wersja gotowa."');
   assert.equal((await verify('waiting')).version,newer);
   await click(button);await until(status+'.textContent.includes("Zakończ edycję")');
@@ -142,7 +142,8 @@ async function oneClickUpdate(){
   assert.equal(await evaluate("sessionStorage.getItem('fixture-load-count')"),'2','The browser reloads the application exactly once');
   const progress=await evaluate("JSON.parse(sessionStorage.getItem('fixture-update-progress')||'[]')");
   assert.equal(progress.some(row=>row.value===null),false,'The update meter must never be indeterminate');
-  assert.ok(progress.some(row=>row.text.includes('Sprawdzanie pakietu')&&Number(row.value)>0&&row.max===files.length),
+  assert.ok(progress.some(row=>row.text.includes('Sprawdzanie pakietu')&&Number(row.value)>0&&Number(row.value)<row.max&&row.max===files.length
+   &&row.text.includes(Math.floor(100*Number(row.value)/row.max)+'%')&&row.text.includes(row.value+' / '+row.max)),
    'Chrome must render measured verification progress after the click');
   assert.equal(await evaluate('localStorage.getItem("one-click-source")'),'EXACT SOURCE');
   assert.deepEqual(await evaluate(`new Promise(resolve=>{const q=indexedDB.open('one-click-data',1);q.onsuccess=()=>{const db=q.result,tx=db.transaction('rows'),req=tx.objectStore('rows').get('project');tx.oncomplete=()=>{db.close();resolve(req.result);};};})`),{id:'cabinet',width:61,raw:' preserved '});

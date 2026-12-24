@@ -261,6 +261,8 @@
     addText(out, 'category', src.category);
     addText(out, 'subsection', src.subsection);
     addText(out, 'name', src.name || cfg.defaultName);
+    addText(out, 'catalogId', src.catalogId || src.materialId || src.resolvedHardwareItemId);
+    addText(out, 'priceUpdatedAt', src.priceUpdatedAt);
     // m² billed as a fraction of a sheet is not a four-decimal quantity.
     // Preserve the calculated material values; fingerprint rounding remains
     // separate and cannot change an immutable line or its PCV proof.
@@ -275,6 +277,8 @@
       addBool(out, 'starterPrice', src.starterPrice === true);
       addText(out, 'priceUserEditedAt', src.priceUserEditedAt || src.userEditedAt);
     }
+    if(Number.isFinite(src.purchaseGrossTotal))out.purchaseGrossTotal=src.purchaseGrossTotal;
+    if(Number.isFinite(src.purchaseVat))out.purchaseVat=src.purchaseVat;
     addText(out, 'rooms', src.rooms);
     addText(out, 'note', src.note);
     addText(out, 'source', src.source);
@@ -521,6 +525,8 @@
       materialLabel:compactText(src.materialLabel || ''),
     };
     Object.assign(out,workPlanMeta(src));
+    if(Number.isFinite(src.purchaseGrossTotal))out.purchaseGrossTotal=src.purchaseGrossTotal;
+    if(Number.isFinite(src.purchaseVat))out.purchaseVat=src.purchaseVat;
     if(src.cabinetNumber != null) out.cabinetNumber = roundFingerprintNumber(src.cabinetNumber);
     if(src.cabinetId != null) out.cabinetId = compactText(src.cabinetId || '');
     if(src.roomId != null) out.roomId = compactText(src.roomId || '');
@@ -556,6 +562,7 @@
     const totals = snap.totals && typeof snap.totals === 'object' ? snap.totals : {};
     const lines = snap.lines && typeof snap.lines === 'object' ? snap.lines : {};
     return {
+      ...(snap.financeBasis ? {financeBasis:stableCanonical(snap.financeBasis)} : {}),
       ...(snap.schedule ? {schedule:stableCanonical(snap.schedule)} : {}),
       projectId: compactText(snap.project && snap.project.id || ''),
       investorId: compactText(snap.investor && snap.investor.id || snap.project && snap.project.investorId || ''),
@@ -644,6 +651,7 @@
     const calculationRegister = compactCalculationRegister(src.calculationRegister || rawLines.calculationRegister, rawLines, commercial);
     const out = {
       version: SNAPSHOT_STORAGE_VERSION,
+      ...(src.financeBasis ? {financeBasis:clone(src.financeBasis)} : {}),
       ...(src.schedule ? {schedule:clone(src.schedule)} : {}),
       id: String(src.id || uid()),
       generatedAt: Number(src.generatedAt) > 0 ? Number(src.generatedAt) : Date.now(),
@@ -878,8 +886,10 @@
     const key = String(id || '');
     if(!key) return false;
     const beforeRaw = rawSnapshotStorage();
-    const list = readAll();
-    const next = list.filter((row)=> String(row && row.id || '') !== key);
+    const roomLedger = FC.applicationWrite?.registry === 'p0b-rooms-v1';
+    const list = roomLedger ? JSON.parse(beforeRaw ?? '[]') : readAll();
+    if(!Array.isArray(list)) throw Object.assign(Error('LF_QUOTE_HISTORY_INVALID'),{code:'LF_QUOTE_HISTORY_INVALID'});
+    const next = list.filter((row)=> snapshotId(row) !== key);
     recordStoreEvent('remove:before', {
       id:key,
       beforeBytes:bytes(beforeRaw),
@@ -891,7 +901,9 @@
       recordStoreEvent('remove:noop', { id:key, count:list.length });
       return false;
     }
-    writeAll(next);
+    // The room ledger commits a single removal and protects the stored order of other owners.
+    if(roomLedger) writeSnapshotRowsStrict(next, 'remove');
+    else writeAll(next);
     cleanupRemovedSnapshotReferences(key);
     const afterRaw = rawSnapshotStorage();
     const afterRows = readAll();

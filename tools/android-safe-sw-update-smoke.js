@@ -29,12 +29,16 @@ function expectedMaterialUpgrade(before,candidate){
    }
    const billing=!Object.hasOwn(row,'billingIncrement')?({laminat:'sheet',hdf:'m2'}[row.materialType]):null;
    const next={};for(const [field,value]of Object.entries(row)){
-    next[field]=factory&&field==='price'?(row.id==='m5'?10:20):value;
+    next[field]=factory&&field==='price'?7.44:value;
+    if(factory&&Object.hasOwn(row,'priceUnit')&&field==='price'){
+      Object.assign(next,{purchasePrice:6.2,pricingMode:'markup',markupPercent:20});
+    }
     if(field==='priceUnit'&&billing)next.billingIncrement=billing;
+    if(factory&&field==='hasGrain'&&Object.hasOwn(row,'priceUnit'))next.edgeWastePercent=10;
    }
    return next;
   });
-  if(candidate)for(const row of candidate.materials.filter(row=>/^m_(?:drawer_bottom_(?:10|16)_(?:white|grey)|worktop_(?:d4225_ov|f800_st9))$/.test(row.id))){
+  if(candidate)for(const row of candidate.materials.filter(row=>/^m_(?:drawer_bottom_(?:10|16)_(?:white|grey)|worktop_(?:d4225_ov|f800_st9)|kitchen_(?:alaska|cash|anth|acrylic|lacquer|wide|wide_egger|hpl|panel|panel_hpl))$/.test(row.id))){
    if(!old.some(previous=>previous.id===row.id))upgraded.push(key==='fc_materials_v1'
     ?Object.fromEntries(['id','materialType','manufacturer','symbol','name','price','hasGrain'].map(field=>[field,row[field]]))
     :{...structuredClone(row),priceUserEditedAt:''});
@@ -47,13 +51,13 @@ function expectedPricingUpgrade(before,candidate){
  const expected=expectedMaterialUpgrade(before,candidate),image=Object.fromEntries(JSON.parse(before));
  if(Object.hasOwn(image,'fc_hardware_manufacturers_v1')){
   const old=JSON.parse(image.fc_hardware_manufacturers_v1);
-  expected.fc_hardware_manufacturers_v1=JSON.stringify(old.includes('Camar')?old:old.concat('Camar'));
+  expected.fc_hardware_manufacturers_v1=JSON.stringify(old.concat(['LcM','Bez marki','Folmag','Mapei','Kazi-Meb','MDF','HPL Centrum','Simal','Camar','Design Light'].filter(name=>!old.includes(name))));
  }
  if(Object.hasOwn(image,'fc_accessories_v1')){
   const old=JSON.parse(image.fc_accessories_v1),seen=new Set(old.map(row=>row.id));
   const missing=candidate.hardware.filter(row=>!seen.has(row.id));
-  assert.equal(missing.length,480,'The historical16 hardware records receive473 earlier +7 realization hardware entries');
-  for(const [pattern,count]of [[/^hw_bivert_axilo_/,7],[/^hw_bivert_camar806_/,4],[/^hw_schach_camar816_/,3],[/^hw_bivert_blum_/,7],[/^hw_bivert_lift_/,56],[/^hw_(?:gral|stolmet)_lift_duo_/,2],[/^hw_bivert_cargo_/,2],[/^hw_realization_/,7]])assert.equal(missing.filter(row=>pattern.test(row.id)).length,count,'Exact approved hardware family '+pattern);
+  assert.equal(missing.length,522,'The historical hardware records receive exactly 522 approved additions');
+  for(const [pattern,count]of [[/^hw_bivert_axilo_/,7],[/^hw_bivert_camar806_/,4],[/^hw_schach_camar816_/,3],[/^hw_bivert_blum_/,7],[/^hw_bivert_lift_/,56],[/^hw_(?:gral|stolmet)_lift_duo_/,2],[/^hw_bivert_cargo_/,2],[/^hw_realization_(?!kitchen_)/,14],[/^hw_realization_kitchen_/,13],[/^hw_simal_/,5],[/^hw_gtv_/,17]])assert.equal(missing.filter(row=>pattern.test(row.id)).length,count,'Exact approved hardware family '+pattern);
   expected.fc_accessories_v1=JSON.stringify(old.concat(missing));
  }
  const required=new Set(candidate.hardware.flatMap(row=>Object.keys(row.technicalParams||{}).map(key=>row.hardwareCategory+'\0'+key)));
@@ -89,8 +93,11 @@ function assertStarterAppend(before,after,templates,corrections={},materialExpec
   const expected=key==='fc_services_v1'?templates.map(legacyService):templates;
   const missing=expected.filter(row=>!ids.has(row.id));
   assert.equal(next.length,old.length+missing.length,'Exactly the missing factory rows, no extra or removed records');
-  for(let i=0;i<old.length;i++){const approved=corrections[old[i].id];const expectedRow=approved?(key==='fc_services_v1'?legacyService(approved):approved):old[i];assert.equal(JSON.stringify(next[i]),JSON.stringify(expectedRow),'Exact original or explicitly approved factory correction: '+key+'/'+i);}
-  assert.deepEqual(next.slice(old.length),missing,'Every appended field must match the approved code definitions');
+  const cutting='labor_rate_specialist_cutting',addsCutting=missing.some(row=>row.id===cutting);
+  if(addsCutting)assert.equal(next.findIndex(row=>row.id===cutting),old.filter(row=>row.category==='Stawki godzinowe').length);
+  const ordinary=addsCutting?next.filter(row=>row.id!==cutting):next;
+  for(let i=0;i<old.length;i++){const approved=corrections[old[i].id];const expectedRow=approved?(key==='fc_services_v1'?legacyService(approved):approved):old[i];assert.equal(JSON.stringify(ordinary[i]),JSON.stringify(expectedRow),'Exact original or explicitly approved factory correction: '+key+'/'+i);}
+  assert.deepEqual(next.filter(row=>!ids.has(row.id)),missing,'Every appended field must match the approved code definitions');
   assert.equal(new Set(next.map(row=>row.id)).size,next.length,'No duplicated IDs');
   assert.equal(b[key],JSON.stringify(next),'Exact compact RAW encoding: '+key);
  }
@@ -116,7 +123,7 @@ function verifyUpgradeAssertions(){
  const materialBefore=JSON.stringify(Object.entries({...Object.fromEntries(JSON.parse(before)),fc_sheet_materials_v1:JSON.stringify(materials),fc_materials_v1:JSON.stringify(materials),fc_quote_snapshots_v1:'EXACT_FROZEN',fc_private:'EXACT_PRIVATE'}));
  const approved=expectedMaterialUpgrade(materialBefore),image={...Object.fromEntries(JSON.parse(after)),fc_sheet_materials_v1:approved.fc_sheet_materials_v1,fc_materials_v1:approved.fc_materials_v1,fc_quote_snapshots_v1:'EXACT_FROZEN',fc_private:'EXACT_PRIVATE'},materialAfter=JSON.stringify(Object.entries(image));
  assertStarterAppend(materialBefore,materialAfter,templates,{},approved);
- assert.equal(JSON.parse(approved.fc_sheet_materials_v1)[1].price,10);assert.deepEqual(JSON.parse(approved.fc_sheet_materials_v1).slice(2),custom);
+ assert.equal(JSON.parse(approved.fc_sheet_materials_v1)[1].price,7.44);assert.deepEqual(JSON.parse(approved.fc_sheet_materials_v1).slice(2),custom);
  for(const mutate of [rows=>{rows[0].price=1;},rows=>{rows[0].billingIncrement='m2';},rows=>{rows[1].price=11;},rows=>{rows[2].price=10;},rows=>{rows[3].priceUserEditedAt='';},rows=>{delete rows[4].aliases;},rows=>{rows[5].sheetWidthMm=2800;},rows=>{rows.push({id:'extra'});}]){
   const changed=structuredClone(image),rows=JSON.parse(changed.fc_sheet_materials_v1);mutate(rows);changed.fc_sheet_materials_v1=JSON.stringify(rows);assert.throws(()=>assertStarterAppend(materialBefore,JSON.stringify(Object.entries(changed)),templates,{},approved),{code:'ERR_ASSERTION'});
  }
@@ -305,8 +312,14 @@ async function main(){
  one=await browser(profile,base+'/index.html',{offline:true});try{await one.until('document.body.dataset.businessState==="ready"');}catch(error){console.log('DIAG cold trust '+JSON.stringify(await one.evaluate('('+require('./helpers/trusted-cold-start').inspectTrustStorage.toString()+')()')));throw error;}
  await one.evaluate('window.FC.views.openInvestorsList();true');assert.equal(await one.evaluate('!!document.querySelector("[data-action=remove-investor-from-list]")'),true);
  const missing=codeCandidate.model.labor.filter(row=>!JSON.parse(Object.fromEntries(JSON.parse(before)).fc_quote_rates_v1).some(old=>old.id===row.id));
- assert.equal(missing.length,141,'Legacy update adds all88 previous norms and53 realization norms');
- assert.equal(missing.filter(row=>row.id.startsWith('realization_')).length,53);
+ assert.equal(missing.length,177,'Legacy update adds 88 previous norms, 88 realization norms and the workshop cutting rate');
+ assert.equal(missing.filter(row=>row.id.startsWith('realization_')).length,88);
+ for(const id of ['hpl_countertop','hpl_join','hpl_template','hpl_oven_filler','sink_under'])
+   assert.ok(missing.some(row=>row.id==='realization_'+id),'Missing HPL norm '+id);
+ for(const id of ["tight_ceiling","straight_adjust","straight_trial","edge_straight","edge_mark","edge_bevel","edge_sand","edge_sand_more","edge_check","edge_check_more","side_handling","corner_prepare","corner_rip","corner_edge","corner_join","corner_fix"])assert.ok(missing.some(row=>row.id==='realization_'+id),'Missing kitchen norm '+id);
+ const demolition=missing.find(row=>row.id==='realization_manual_remove_kitchen');
+ assert.equal(demolition.automationMode,'manual');
+ assert.equal(demolition.timeBlockHours,1);
  for(const id of ['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate'])assert.ok(missing.some(row=>row.id===id),'Missing approved new norm '+id);
  for(const id of ['pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms','pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust','pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount'])assert.ok(missing.some(row=>row.id===id),'Missing approved lift/Cargo norm '+id);
  // This fixture deliberately exercises the legacy validator (LOCAL-FIRST

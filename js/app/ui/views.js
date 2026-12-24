@@ -16,6 +16,7 @@
       if(!el) return;
       el.style.display = ids.includes(id) ? 'block' : 'none';
     });
+    FC.offlineUpdate?.workspaceChanged?.(ids.includes('homeView'));
   }
 
   function setTopBarVisible(on){ const tb = $('topBar'); if(tb) tb.style.display = on ? 'flex' : 'none'; }

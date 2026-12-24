@@ -8,6 +8,7 @@
     { key:'workshop', label:'Warsztatowa', system:true, price:150 },
     { key:'assembly', label:'Montażowa', system:true, price:250 },
     { key:'specialist', label:'Specjalistyczna', system:true, price:300 },
+    { key:'specialist_cutting', label:'Rozkrój we własnym warsztacie', system:true, price:300 },
     { key:'helper', label:'Pomocnika', system:true, price:80 },
   ];
 
@@ -42,6 +43,7 @@
     { id:'labor_rate_workshop', category:'Stawki godzinowe', name:'Stawka warsztatowa', price:150, rateKey:'workshop', rateCode:'workshop', rateType:'workshop', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
     { id:'labor_rate_assembly', category:'Stawki godzinowe', name:'Stawka montażowa', price:250, rateKey:'assembly', rateCode:'assembly', rateType:'assembly', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
     { id:'labor_rate_specialist', category:'Stawki godzinowe', name:'Stawka specjalistyczna', price:300, rateKey:'specialist', rateCode:'specialist', rateType:'specialist', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
+    { id:'labor_rate_specialist_cutting', category:'Stawki godzinowe', name:'Rozkrój we własnym warsztacie', price:300, rateKey:'specialist_cutting', rateCode:'specialist_cutting', rateType:'specialist_cutting', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Stawka brutto za godzinę ekipy rozkroju. Domyślnie dwie osoby.' },
     { id:'labor_rate_helper', category:'Stawki godzinowe', name:'Stawka pomocnika', price:80, rateKey:'helper', rateCode:'helper', rateType:'helper', usage:'universal', active:true, systemRate:true, nonDeletable:true, starterPrice:true, note:'Systemowa stawka godzinowa — można zmienić nazwę przyjazną i kwotę, ale nie usuwać ani zmieniać kodu technicznego.' },
   ];
 
@@ -232,6 +234,17 @@
   LABOR_REPLACEMENTS.labor_mount_lift=['pdf_lift_hkxs_mount','pdf_lift_hk_prepare','pdf_lift_hk_mount','pdf_lift_other_mount'];
   DEFAULT_LABOR_DEFINITIONS.push({id:'labor_daily_break', breakAfterHours:4, workdayHours:8,category:'Organizacja pracy',name:'Przerwa',price:0,usage:'universal',rateType:'workshop',billingScope:'day',dailyStages:'both',quantitySource:'',pricingMode:'time',quantityMode:'linear',timeBlockHours:0.5,active:true,internalOnly:true,starterPrice:true,note:'Przerwa po przekroczeniu progu czasu pracy, według stawki wybranej w regule. Czas, próg i długość dnia są wspólne z ustawieniami „Stawki i przerwy”. Przejazdy wchodzą do progu, sama przerwa nie. Krótki ostatni dzień może być bez przerwy.'});
   DEFAULT_LABOR_DEFINITIONS.push({id:'labor_delivery_loading',category:'Transport i logistyka',name:'Załadunek i rozładunek korpusów',price:0,usage:'universal',rateType:'assembly',billingScope:'room',quantitySource:'cabinet.count',pricingMode:'time',quantityMode:'linear',timeBlockHours:5/60,active:true,internalOnly:true,starterPrice:true,note:'Łącznie 5 minut na korpus za załadunek i rozładunek. Jednorazowo dla dostarczanych szafek; stawka montażowa obejmuje całą ekipę dwóch osób. Bez wnoszenia i czasu przejazdu, które mają osobne pozycje.'});
+  for(const [kind,label] of [['utility_hole','Otwór pod rury lub przepust kablowy'],['vent_hole','Otwór pod kratkę wentylacyjną']]){
+    for(const [rateType,place] of [['workshop','w warsztacie'],['assembly','u klienta']]){
+      DEFAULT_LABOR_DEFINITIONS.push({id:`realization_manual_${kind}_${rateType}`,category:'Dopasowanie na montażu',
+        name:label+' '+place,price:0,usage:'universal',rateType,automationMode:'manual',pricingMode:'time',quantityMode:'linear',
+        timeBlockHours:0.25,active:true,starterPrice:true,note:'Wybierane ręcznie, 15 min na otwór.'});
+    }
+  }
+  DEFAULT_LABOR_DEFINITIONS.push({id:'realization_manual_remove_kitchen',category:'Dopasowanie na montażu',
+    name:'Demontaż i wynoszenie starych mebli (godziny ekipy)',price:0,usage:'universal',rateType:'assembly',
+    automationMode:'manual',pricingMode:'time',quantityMode:'linear',timeBlockHours:1,active:true,starterPrice:true,
+    note:'Podaj przewidywany czas całej ekipy w godzinach. Wycena stosuje obowiązującą stawkę montażową.'});
   function realization(id, name, unit, minutes, rateType, category, options={}){
     DEFAULT_LABOR_DEFINITIONS.push({
       id:'realization_'+id, name, category, rateType, usage:'project', price:0,
@@ -252,8 +265,8 @@
     realization('order_hardware','Zamówienie i kompletowanie akcesoriów','artykuł',0,'workshop','Zamówienia',orderStep(0,1,1)),
     realization('order_parts','Przygotowanie zamówienia formatek','szt.',0,'workshop','Zamówienia',orderStep(30,30,5)),
     realization('order_boards','Rozpisanie zamówienia według płyt','rodzaj',5,'workshop','Zamówienia'),
-    realization('read_cut','Odczyt wymiaru formatki','szt.',1,'specialist','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
-    realization('own_cut','Wycięcie formatki','szt.',1,'specialist','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
+    realization('read_cut','Odczyt wymiaru formatki','szt.',1,'specialist_cutting','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
+    realization('own_cut','Wycięcie formatki','szt.',1,'specialist_cutting','Cięcie płyt',{note:'Tniemy u nas. Stawka obejmuje pracę dwóch osób.'}),
     realization('supplier_cut','Cięcie płyty od 10 mm w hurtowni','ark.',0,'workshop','Cięcie płyt',{pricingMode:'perUnit',price:50,note:'Tniemy w hurtowni. Pełna cena również za półarkusz.'}),
     realization('supplier_hdf','Cięcie płyty HDF w hurtowni','ark.',0,'workshop','Cięcie płyt',{pricingMode:'perUnit',price:30,note:'Tniemy w hurtowni. Pełna cena również za półarkusz.'}),
     realization('wrap','Pakowanie korpusów','szt.',5,'workshop','Przygotowanie do dostawy'),
@@ -262,11 +275,31 @@
     realization('tools_out','Zniesienie narzędzi','piętro',0,'assembly','Organizacja montażu',{...orderStep(1,1,5),startHours:0.5}),
     realization('tools_store','Uporządkowanie narzędzi między dniami','przerwa',15,'assembly','Organizacja montażu'),
     realization('tools_open','Rozłożenie narzędzi po przerwie','przerwa',5,'assembly','Organizacja montażu'),
+    realization('tight_ceiling','Zawieszenie korpusu przy luzie poniżej 30 mm','szt.',15,'assembly','Dopasowanie na montażu'),
+    realization('straight_adjust','Dodatkowa regulacja prostego prowadnika u klienta','front',5,'assembly','Dopasowanie na montażu'),
+    realization('straight_trial','Wstępna regulacja prostego prowadnika','front',5,'workshop','Przygotowanie do dostawy'),
+    realization('edge_straight','Proste lub ukośne cięcie przy ścianie','mb',5,'assembly','Dopasowanie na montażu'),
+    realization('edge_mark','Trasowanie przy ścianie','mb',5,'assembly','Dopasowanie na montażu'),
+    realization('edge_bevel','Podcięcie 15°','mb',5,'assembly','Dopasowanie na montażu'),
+    realization('edge_sand','Szlifowanie','mb',5,'assembly','Dopasowanie na montażu'),
+    realization('edge_sand_more','Szlifowanie większej nierówności','mb',15,'assembly','Dopasowanie na montażu'),
+    realization('edge_check','Precyzyjne pasowanie','mb',5,'assembly','Dopasowanie na montażu'),
+    realization('edge_check_more','Pasowanie mocno pofalowanej krawędzi','mb',15,'assembly','Dopasowanie na montażu'),
+    realization('side_handling','Operowanie bokiem dekoracyjnym','szt.',15,'assembly','Dopasowanie na montażu'),
+    realization('corner_prepare','Przygotowanie blendy narożnej','szt.',5,'workshop','Blendy'),
+    realization('corner_rip','Rozcięcie na trzy paski','szt.',5,'workshop','Blendy'),
+    realization('corner_edge','Dodatkowe oklejenie paska','krawędź',5,'workshop','Blendy'),
+    realization('corner_join','Skręcenie blendy narożnej','szt.',15,'workshop','Blendy'),
+    realization('corner_fix','Montaż blendy narożnej','szt.',15,'assembly','Blendy'),
     realization('filler_fit','Dopasowanie blendy do ściany','mb',15,'assembly','Dopasowanie na montażu'),
     realization('filler_length','Skrócenie blendy','szt.',5,'assembly','Dopasowanie na montażu'),
     realization('plinth','Montaż cokołu','mb',5,'assembly','Dopasowanie na montażu'),
     realization('plinth_cut','Skrócenie cokołu','szt.',5,'assembly','Dopasowanie na montażu'),
     realization('countertop','Montaż gotowego blatu','mb',15,'assembly','Blaty'),
+    realization('hpl_countertop','Montaż gotowego blatu kompaktowego HPL','mb',30,'assembly','Blaty'),
+    realization('hpl_join','Dopasowanie i połączenie odcinków HPL','szt.',60,'assembly','Blaty'),
+    realization('hpl_template','Wykonanie szablonu pod blat HPL','szt.',60,'assembly','Blaty'),
+    realization('hpl_oven_filler','Przygotowanie i montaż blendy 35 mm nad piekarnikiem','szt.',30,'workshop','Blaty'),
     realization('countertop_join','Uszczelnienie i skręcenie blatów','szt.',30,'assembly','Blaty'),
     realization('joint_prep_workshop','Przygotowanie wcinki w warsztacie','szt.',30,'workshop','Blaty'),
     realization('joint_workshop','Wykonanie wcinki w warsztacie','szt.',60,'workshop','Blaty'),
@@ -274,12 +307,22 @@
     realization('joint_prep_site','Przygotowanie wcinki u klienta','szt.',30,'assembly','Blaty'),
     realization('joint_site','Wykonanie wcinki u klienta','szt.',60,'assembly','Blaty'),
     realization('bolt_site','Gniazdo pod śrubę łączącą u klienta','szt.',15,'assembly','Blaty'),
+    realization('joint_butt','Połączenie blatów na styk z uszczelnieniem i skręceniem','szt.',30,'assembly','Blaty'),
+    realization('joint_profile','Docięcie, montaż i uszczelnienie listwy aluminiowej','szt.',30,'assembly','Blaty'),
+    realization('joint_miter','Uszczelnienie i skręcenie połączenia 45°','szt.',30,'assembly','Blaty'),
+    realization('miter_prep_workshop','Przygotowanie połączenia 45° w warsztacie','szt.',30,'workshop','Blaty'),
+    realization('miter_workshop','Cięcie połączenia 45° w warsztacie','szt.',60,'workshop','Blaty'),
+    realization('miter_prep_site','Przygotowanie połączenia 45° u klienta','szt.',30,'assembly','Blaty'),
+    realization('miter_site','Cięcie połączenia 45° u klienta','szt.',60,'assembly','Blaty'),
+    realization('gas_hob_mount','Osadzenie płyty gazowej w blacie','szt.',60,'assembly','Blaty'),
     realization('template','Wykonanie szablonu','szt.',30,'assembly','Dopasowanie na montażu'),
     realization('countertop_fit_prep','Przygotowanie blatu do obróbki z szablonu','odcinek',15,'assembly','Blaty'),
     realization('countertop_fit','Obróbka blatu według szablonu','szt.',30,'assembly','Blaty'),
     realization('appliance_cut','Wycięcie pod zlew lub płytę u klienta','szt.',30,'assembly','Blaty'),
-    realization('sink','Osadzenie i uszczelnienie zlewu','szt.',30,'assembly','Blaty'),
-    realization('silicone','Silikonowanie wykończeniowe','mb',30,'assembly','Odbiór montażu'),
+    realization('sink','Osadzenie i uszczelnienie zlewu','szt.',60,'assembly','Blaty'),
+    realization('sink_under','Osadzenie i uszczelnienie zlewu podwieszanego','szt.',60,'assembly','Blaty',{defaultMultiplier:2}),
+    realization('silicone','Silikonowanie wykończeniowe','mb',15,'assembly','Odbiór montażu'),
+    realization('cutout_seal','Zabezpieczenie surowej krawędzi wycięcia w blacie','mb',5,'assembly','Blaty'),
     realization('cleanup','Sprzątanie końcowe','pomieszczenie',30,'assembly','Odbiór montażu'),
     realization('handover','Odbiór zabudowy z klientem','odbiór',15,'assembly','Odbiór montażu'),
     realization('panel_glue_prep','Przygotowanie panelu do wklejenia','szt.',15,'assembly','Panele'),
