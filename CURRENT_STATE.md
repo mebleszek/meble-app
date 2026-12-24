@@ -1,5 +1,9 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 24.12.2026 — oszczędne monitorowanie
+
+Po scaleniu [#194](https://github.com/mebleszek/meble-app/pull/194) właściciel polecił doprecyzować §18 AGENTS.md. Jeden proces monitoruje wydanie w tle. Do rozmowy trafia wynik, błąd albo blokada. Zmiana dotyczy instrukcji pracy.
+
 ## 24.12.2026 — logistyka i dokumenty WYCENY, PR #194
 
 - **USTALONE** — jeden dział „Logistyka” pokazuje przebieg, czas dojazdu, załadunek z rozładunkiem i wnoszenie. Projekt i przygotowanie są osobno. PDF dla klienta zawiera zakres, materiały, usługi i cenę. Szczegóły operacyjne są dostępne w „Kosztorysie roboczym”.

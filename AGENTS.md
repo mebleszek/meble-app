@@ -198,7 +198,9 @@ Minima: wyłącznie właściciel, zachowane cenniki/zamienniki, bez nadpisywania
 
 1. Wznów faktyczny stan: AGENTS, aktywne CURRENT_STATE 1–5, main/HEAD/BASE i właściwe PR/CI/Pages. GitHub rozstrzyga starą migawkę MD. Bez ponownego czytania archiwum i rekonstruowania znanych ustaleń.
 2. Czytaj tylko fragmenty potrzebne do zadania. Wracaj do nich po zmianie pliku, zakresu lub wykryciu sprzeczności. Weryfikuj aktualny stan Git bez powtarzania audytu.
-3. Postęp wydania monitoruj automatycznie, grupując odczyty i ograniczając je do statusu oraz wymaganych dowodów. Szczegółowe logi pobieraj po błędzie, zaczynając od pierwszej przyczyny.
+3. Przy wydaniu uruchom jedno automatyczne monitorowanie CI, scalenia i Pages. Zwróć do modelu dopiero wynik końcowy, pierwszy błąd lub blokadę. Preferuj powiadomienie o zakończeniu. Jeśli potrzebne jest odpytywanie, rób je w tle, zwykle co 60–120 s. Przy limicie czasu narzędzia wznów oczekiwanie na ten sam proces. Zachowaj wymagane kontrole wersji i publikacji.
+   - Przy sukcesie wystarczy status, identyfikator wersji, wynik weryfikacji plików i link. Przy błędzie pobierz tylko fragment logu z przyczyną. Rozszerzaj go według potrzeb.
+   - Pomiń komunikaty o samym czekaniu i liczbie zaliczonych zadań. Informuj o istotnym wyniku, blokadzie, potrzebnej decyzji lub na prośbę właściciela.
 4. Jeden wykonawca jednego spójnego pakietu. Drugi uzgodniony Codex dostaje krótki zakres/decyzje, diff i konkretną lukę, bez pełnej historii i ponawiania zadania; bez rozszerzenia roli/zgody.
 5. Nowy wątek: zadanie, decyzje/zgody, gałąź, pełne HEAD/BASE, statusy, rzeczywiste wyniki/linki, blokery i jeden następny ruch. Szczegóły przez odnośniki, szablon w §20.
 6. Lokalnie sprawdzaj tylko zachowania zagrożone zmianą (§3). Dla samej dokumentacji wystarcza kontrola diffu. Korzystaj z obowiązkowego CI dla właściwego SHA. Chrome na Windows uruchamiaj na prośbę właściciela lub gdy wymagane jest potwierdzenie na urządzeniu. Wykorzystuj już otwartą kartę, jeśli to bezpieczne.
