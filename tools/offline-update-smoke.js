@@ -43,9 +43,12 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
 (async()=>{
  for(const failure of [{complete:false},{foreign:true},{scope:true},{offline:true}]){
   const f=await fixture(failure);assert.equal(f.nodes[0].hidden,true);assert.equal(f.registered,failure.offline?0:1);assert.equal(f.activation,0);
+  const states=[];f.window.FC.offlineUpdate.observeStartupUpdate(value=>states.push(value));assert.deepEqual(states,[false]);
  }
  const postponed=await fixture(),notice=postponed.nodes[0];
+ const states=[];postponed.window.FC.offlineUpdate.observeStartupUpdate(value=>states.push(value));
  assert.equal(notice.hidden,false);notice.children[2].click();
+ assert.deepEqual(states,[true,false]);assert.equal(postponed.reloads,0);
  postponed.window.dispatchEvent(new Event('online'));
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(notice.hidden,true);assert.equal(postponed.activation,0);

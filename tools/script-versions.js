@@ -153,7 +153,7 @@ const versions = Object.freeze({
   "js/app/ui/data-settings-company-view.js":"dostawy_zrodla",
   "js/app/ui/data-settings-defaults-view.js":"20261202_countertop_defaults_v1",
   "js/core/actions.js":"20261118_room_quote_v1",
- "js/app/cloud/offline-update.js":"20261206_local_exit_update_v1",
+ "js/app/cloud/offline-update.js":"20261224_catalog_release_hint_v1",
   "js/app/shared/data-backup-snapshot-apply.js":"20261031_investor_delete_v2",
   "js/app/investor/investor-actions.js": "20261118_room_quote_v1",
   "js/app/investor/investor-ui.js": "20261122_device_names_v1",
@@ -221,7 +221,7 @@ const authVersions=Object.freeze({
   "js/app/cloud/offline-shell.js": "20261224_catalog_start_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
   "js/app/cloud/application-bootstrap.js":"20261209_studio_m01_v1",
-  "js/main-login.js":"20261210_design_tools_v1"
+  "js/main-login.js":"20261224_catalog_release_hint_v1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

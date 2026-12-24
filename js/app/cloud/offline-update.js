@@ -4,6 +4,10 @@
  const FC=window.FC=window.FC||{},marker='meble-pending-update-v1',protocol=1;
  const validVersion=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
  let started=false,onStart=true,restoreCandidate=()=>{};
+ let startupListener=null,verifiedWaiting=()=>false;
+ function notifyStartup(){
+  try{startupListener?.(verifiedWaiting());}catch(_){/* Login hints must not interrupt update checks. */}
+ }
  const rpc=(worker,message,onProgress)=>new Promise(resolve=>{
   const c=new MessageChannel();
   const finish=value=>{clearTimeout(timer);c.port1.close();resolve(value);};
@@ -76,6 +80,8 @@
   started=true;
   const root=new URL('./',document.baseURI),script=new URL('offline-worker.js',root);
   let registration,checking=false,checkAgain=false,installing=false,candidate=null,dismissed=null,confirmed=false,hideTimer;
+  verifiedWaiting=()=>!!candidate&&!installing&&!registration.installing&&registration.waiting===candidate.worker&&
+   candidate.worker.state==='installed'&&service.controller?.scriptURL===script.href&&service.controller!==candidate.worker&&candidate.version!==dismissed;
   const watched=new WeakSet(),inspecting=new WeakSet();
   const notice=document.createElement('aside');notice.id='offline-update-notice';notice.hidden=true;
   const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
@@ -109,7 +115,7 @@
    if(!onStart&&!update.hidden)notice.hidden=true;
    else if(onStart&&notice.hidden)show('Nowa wersja gotowa.');
   };
-  later.addEventListener('click',()=>{dismissed=candidate?.version;notice.hidden=true;});
+  later.addEventListener('click',()=>{dismissed=candidate?.version;notice.hidden=true;notifyStartup();});
   update.addEventListener('click',async()=>{
    if(!onStart||installing||!candidate)return;
    if(navigator.onLine===false){show(messages.OFFLINE);return;}
@@ -161,6 +167,8 @@
    if(installing||registration.installing||result?.complete!==true||!validVersion(result.version)||registration.waiting!==worker)return;
    const previous=candidate?.version;
    candidate={worker,version:result.version,protocol:result.activationProtocol};
+   worker.addEventListener('statechange',()=>{if(candidate?.worker===worker)notifyStartup();},{once:true});
+   notifyStartup();
    if(previous!==result.version&&dismissed!==result.version){
     show('Nowa wersja gotowa.');
    }
@@ -191,6 +199,7 @@
    if(!worker||watched.has(worker)||worker.scriptURL!==script.href)return;
    watched.add(worker);
    candidate=null;
+   notifyStartup();
    if(!installing)notice.hidden=true;
    const channel=new MessageChannel();
    let previous,shown=false;
@@ -240,6 +249,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void check();});
   await Promise.all([confirmInstalled(),check()]);
  }
- FC.offlineUpdate={start,workspaceChanged(atStart){if(onStart!==atStart){onStart=atStart;restoreCandidate();}}};
+ FC.offlineUpdate={start,observeStartupUpdate(listener){startupListener=listener;notifyStartup();},
+  workspaceChanged(atStart){if(onStart!==atStart){onStart=atStart;restoreCandidate();}}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void start(),{once:true});else void start();
 })();
