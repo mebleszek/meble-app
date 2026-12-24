@@ -1,5 +1,9 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 24.12.2026 — oszczędny tryb pracy
+
+Po wydaniu [#246](https://github.com/mebleszek/meble-app/pull/246) właściciel zatwierdził zmianę zasad w AGENTS.md (§9, §18, §20) i powiązanych instrukcjach. Krótkie odpowiedzi, celowane kontrole, oszczędne monitorowanie CI i Chrome według potrzeb. Szczegółowe pomiary wydania pozostają w dokumentacji. Zakres wyłącznie dokumentacyjny.
+
 ## 24.12.2026 — gotowa aktualizacja przy błędzie katalogu
 
 [#245](https://github.com/mebleszek/meble-app/pull/245) wydano na main `3a5c69fe4d0030bc6216b7c332942a6ef7605fb3`. [CI i Pages](https://github.com/mebleszek/meble-app/actions/runs/51547578699) zakończone sukcesem. Od startu CI do weryfikacji plików 08:39:52–08:50:23 UTC, w tym 12 s safety, kolejka części testów do ok. 5 min, ostatni signed-quote 08:45:03–08:48:26, podsumowania do 08:48:53, scalenie 4 s, Pages 62 s i kontrola 12 s.

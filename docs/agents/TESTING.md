@@ -39,7 +39,7 @@ Niemożliwa wymagana kontrola = luka, przyczyna i metoda sprawdzenia, np. fizycz
 
 ## 9. Raport po wykonaniu zadania
 
-Po zmianie podaj krótko:
+W odpowiedzi właścicielowi stosuj AGENTS.md §9. Przy przekazaniu technicznym uwzględnij:
 
 - co zostało zmienione,
 - które pliki zostały zmienione,
