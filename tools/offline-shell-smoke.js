@@ -1,6 +1,32 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{webcrypto,createHash}=require('node:crypto');
 async function main(){
+ // An obsolete schema may stop startup before the authenticated update module
+ // loads. Prepare the upgrade from the public shell without forcing activation.
+ const shell=fs.readFileSync('js/app/cloud/offline-shell.js','utf8');
+ for(const scenario of ['normal','offline','uncontrolled','foreign','scope','installing','waiting','changed','network-error']){
+  const base='https://synthetic.invalid/meble-app/',active={scriptURL:base+'offline-worker.js',state:'activated'};
+  const calls=[],registration={scope:base,active,async update(){
+   calls.push('update');if(scenario==='network-error')throw Error('offline');
+  }};
+  const service={controller:active,async getRegistration(scope){
+   assert.equal(scope,base);calls.push('lookup');
+   if(scenario==='changed')service.controller=null;
+   return registration;
+  }};
+  if(scenario==='foreign')active.scriptURL=base+'other.js';
+  if(scenario==='scope')registration.scope=base+'other/';
+  if(scenario==='uncontrolled')service.controller=null;
+  if(['installing','waiting'].includes(scenario))registration[scenario]={postMessage(){assert.fail('No startup activation');}};
+  const w={isSecureContext:true},nav={serviceWorker:service,onLine:scenario!=='offline'};
+  const doc={baseURI:base+'index.html'};
+  new Function('window','navigator','document',shell)(w,nav,doc);
+  assert.equal(typeof w.FC.offlineShell.prepare,'function');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,['normal','network-error'].includes(scenario)?['lookup','update']:
+   ['offline','uncontrolled','foreign'].includes(scenario)?[]:['lookup'],scenario);
+ }
+ console.log('PASS login shell: scoped background upgrade before catalog sync, no activation or reload');
  require('./helpers/offline-git-manifest-checks').run();
  assert.equal(fs.readFileSync('offline-assets.js','utf8'),require('./offline-assets').source(),'Static manifest must match every real byte');
  const source=fs.readFileSync('offline-worker.js','utf8'),handlers={},root='https://synthetic.invalid/meble-app/';

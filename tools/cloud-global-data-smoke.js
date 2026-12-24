@@ -26,6 +26,22 @@ function model(){return {
  businessCosts:{rows:[{id:'cost1',name:'Synthetic rent',amountNet:'1000',vatRate:23,billingPeriod:'monthly',active:true}],meta:{updatedAt:'2026-10-17T00:00:00.000Z'}}
 };}
 const tests=[],test=(n,f)=>tests.push([n,f]),code=c=>e=>e.code===c;
+test('December client upgrade reads old and upgraded catalog revisions without discarding purchases',async()=>{
+ const r=runtime(),c=r.FC.globalDataContract,legacy=model(),newer=clone(legacy);
+ Object.assign(newer.materials[0],{purchasePrice:200,purchaseVat:23,purchaseEstimated:false,priceUpdatedAt:'2026-12-23'});
+ newer.labor[1].workStage='assembly';
+ const before=JSON.stringify(legacy),after=JSON.stringify(newer);
+ for(const catalog of [legacy,newer]){
+  const packed=await c.pack('synthetic-owner',catalog);
+  const decoded=await c.unpack('synthetic-owner',packed.directory,packed.records);
+  c.validateBundle(decoded.model);
+  assert.deepEqual(clone(decoded.model),catalog);
+ }
+ assert.equal(JSON.stringify(legacy),before);assert.equal(JSON.stringify(newer),after);
+ const invalid=clone(newer);invalid.materials[0].privateFutureField='unknown';
+ assert.throws(()=>c.validateBundle(invalid),code('GLOBAL_UNKNOWN_FIELD'));
+ assert.deepEqual(r.calls,[]);
+});
 test('All 14 domains roundtrip exactly; stable identities, order, references and hashes survive',async()=>{
  const r=runtime(),c=r.FC.globalDataContract,m=model();
  m.businessCosts.jobs=[{id:'job-led',investorId:'buyer',rooms:['r1'],sales:[],days:[],purchases:[

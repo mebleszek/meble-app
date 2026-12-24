@@ -2,6 +2,21 @@
 (function(){
   'use strict';
   const FC=window.FC=window.FC||{};
+  // A newer catalog can prevent an older client from reaching the business
+  // updater. Stage the public package while the login screen is still usable.
+  // Never take over an open tab, even on a failed or incomplete startup.
+  async function checkInstalledRelease(){
+    const service=navigator.serviceWorker,worker=service?.controller;
+    if(!worker||!window.isSecureContext||navigator.onLine===false)return;
+    const scope=new URL('./',document.baseURI);
+    if(worker.scriptURL!==new URL('offline-worker.js',scope).href)return;
+    const registration=await service.getRegistration(scope.href);
+    if(registration?.scope!==scope.href||registration.active!==worker||service.controller!==worker||
+       registration.installing||registration.waiting||navigator.onLine===false)return;
+    await registration.update();
+  }
+  // Network failures must never delay local access or invalidate a good shell.
+  void checkInstalledRelease().catch(()=>{});
   function firstActivation(registration,script){
     return new Promise((resolve,reject)=>{
       let installing;
