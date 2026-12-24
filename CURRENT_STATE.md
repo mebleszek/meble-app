@@ -1,5 +1,11 @@
 # CURRENT_STATE — kanoniczny dziennik stanu Meble-App
 
+## 24.12.2026 — gotowa aktualizacja przy błędzie katalogu
+
+[#245](https://github.com/mebleszek/meble-app/pull/245) wydano na main `3a5c69fe4d0030bc6216b7c332942a6ef7605fb3`. [CI i Pages](https://github.com/mebleszek/meble-app/actions/runs/51547578699) zakończone sukcesem. Od startu CI do weryfikacji plików 08:39:52–08:50:23 UTC, w tym 12 s safety, kolejka części testów do ok. 5 min, ostatni signed-quote 08:45:03–08:48:26, podsumowania do 08:48:53, scalenie 4 s, Pages 62 s i kontrola 12 s.
+
+Właściciel zatwierdził informację na ekranie błędu i wydanie. Gałąź `fix/catalog-startup-release-hint` z powyższej bazy. Przy zablokowanym starcie initial-global-revision / GLOBAL_UNKNOWN_FIELD ekran logowania podaje sposób bezpiecznego przełączenia po potwierdzeniu kompletności oczekującej wersji. Po utracie gotowości wraca oryginalny opis. Diagnostyka pozostaje widoczna. Komunikat nie przełącza wersji, nie odświeża karty ani nie odblokowuje dostępu. Kontrole celowane: offline-update, global-consistency-startup 7/7 i startup-assets PASS. Odbiór na koncie właściciela nadal wymaga zalogowania.
+
 ## 24.12.2026 — zgodność katalogu podczas uruchomienia
 
 Zgoda właściciela na naprawę i wydanie. Gałąź `fix/global-startup-compat`, BASE `28f16a4aa5badd9cc74f58e2814a917bbfc67f24` po [#244](https://github.com/mebleszek/meble-app/pull/244), [CI i Pages 598/598](https://github.com/mebleszek/meble-app/actions/runs/51453278266). W Windows raport sw-update pokazał aktywną wersję z 11.12 (`db05187e`, 588 plików) i pełną oczekującą #244 (596 plików). Po opuszczeniu jedynej karty na ekranie logowania i ponownym wejściu raport potwierdził aktywny manifest `680044b5cdeab40c19b34ef1e3ef6d35e5b1a46e96a7492407306cfa18e2c694`. Odbiór po zalogowaniu czeka na wybór konta właściciela.

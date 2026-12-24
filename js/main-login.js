@@ -147,6 +147,14 @@
       +(access.httpStatus!==undefined?'; HTTP='+access.httpStatus:'')
       +(access.grpcStatus!==undefined?'; gRPC='+access.grpcStatus:''):'';
     el('auth-error').hidden=state.status!=='error';el('auth-error').textContent=state.status==='error'?'Nie zmieniono danych. ('+detail+')'+(globals?'\n'+globals:'')+accessText:'';
+    const catalogBlocked=fatal&&!started&&state.status==='error'&&first?.stage==='initial-global-revision'&&first.code==='GLOBAL_UNKNOWN_FIELD';
+    const originalStatus=el('auth-status').textContent;
+    FC.offlineUpdate?.observeStartupUpdate?.(catalogBlocked?ready=>{
+      if(displayed!==state||!fatal||started||shell.hidden)return;
+      el('auth-status').textContent=ready
+        ?'Nowa wersja gotowa. Zapisz pracę w pozostałych kartach. Zamknij wszystkie karty Meble-App i otwórz aplikację ponownie. Nie usuwaj danych przeglądarki.'
+        :originalStatus;
+    }:null);
     if(el('auth-recovery'))el('auth-recovery').hidden=!recoveryBinding||state.status!=='error';
     const cloudRestore=el(cloudRestoreAction);
     if(cloudRestore)cloudRestore.hidden=!cloudRestoreOwner||state.status!=='error';
