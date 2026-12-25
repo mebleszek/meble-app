@@ -1,0 +1,16 @@
+# Kuchnia — reguły projektowania
+
+[Plan główny](../../ROADMAP.md) · [Stan i granice zgody](../../CURRENT_STATE.md). Czytaj właściwe kryteria i zależności. Datowane statusy dotyczą dnia ustalenia. Kolejność bieżąca z planu głównego, reguły pracy z AGENTS.
+
+## Projektant kuchni — zasady właściciela z grudnia 2026
+
+Uzupełnienie 23.12.2026: cennik ma jedną regułę aktualności ceny zakupu (90 dni włącznie, bez ustawienia progu). Każda nowa pozycja kupowana ma konkretną cenę zakupu, jednostkę, źródło i datę. Brak lub stara cena trafia do listy do pobrania z aktualnej wyceny lub całego cennika. Aktualizacja cen jest świadoma i zachowuje narzuty, ręczne ceny sprzedaży oraz historię. Ostrzeżenie pozwala zaakceptować ofertę z zapisaną ceną. Przy zmianie statusu realizacji sprawdzamy ofertę właściwego pomieszczenia. HPL: materiał według cennika blatów, obróbka 1000 zł brutto za odcinek + 20%, montaż gotowego blatu 30 min/mb; zlew podwieszany 2 × 60 min, zwykły 60 min, gaz 60 min, indukcja 30 min, silikonowanie bez zwiększenia normy. Przy piekarniku bezpośrednio pod płytą grzewczą z cienkim blatem stosujemy blendę 35 mm z materiału frontów, obniżony piekarnik, klapkę na dole i dodatkowe 30 min na blendę.
+
+Porównanie po pomiarze korzysta z czterech konfigurowalnych profili. Domyślne pary zmywarka / ociekarka to brak / dwa poziomy, 45 cm / jeden, 60 cm / brak, 60 cm / brak. Wymagania użytkownika mają pierwszeństwo. Podział zabudowy Premium zależy od miejsca i kolizji. Początek nadstawek od 2000 mm, wysokość 300–550 mm, preferowany podział równy, próba klapy przy proporcji co najmniej 1,5. Zachować niezależną edycję poprzez zapis wariantu, ręczny dobór i porównanie cen z kalkulatora. Dalsza weryfikacja warsztatowa obejmuje kompletację okuć, wybór dekoru i rzeczywiste oferty dostawców.
+
+
+## Automatyczny układ kuchni • 14.12.2026
+
+Przy połączeniu wybranych ścian projektant ma uwzględniać rzeczywistą szafkę narożną i dostęp do frontu. Punkty instalacji podajemy do środka od początku ściany i podłogi. Przy wybranym zlewie odpływy na projektowanych ścianach muszą zmieścić się w szafce zlewowej. Gniazdka wpływają na dobór miejsca urządzeń. Układ wymaga zatwierdzenia przez użytkownika.
+
+W „Zaproponuj układ” standard, wyposażenie, liczba szafek szufladowych, zabudowa górna i limit brutto klienta sterują propozycjami. Budżet służy do porównania, bez zmiany cen ani rezygnowania z wybranych wymagań dla obniżenia kwoty. Tylko kompletnie wycenione propozycje spełniające wymagania mogą otrzymać wyróżnienie. Podgląd obejmuje rzut, ściany i 3D.

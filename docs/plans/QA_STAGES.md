@@ -1,0 +1,93 @@
+# Etapy QA, warunki przejścia i wyłączenia
+
+[Indeks tematu](test-strategy-playwright-20261115.md) · [Stan i dowody](../../CURRENT_STATE.md). Wymagania i kryteria planu. Zapis z datą wyznacza granice danej decyzji. Dawne etykiety wykonania nie rozstrzygają aktualnego statusu.
+
+## 3. Etapy wdrożenia
+
+### E0 — bezpieczne wyważenie istniejącego CI (mały zakres, wykonuje ChatGPT)
+
+- Zmienić **wyłącznie wartości wag** w tools/ci-smoke-shards.js na podstawie czasu testów z #43651112609; bez zmiany algorytmu, liczby grup, listy izolowanych, testów, asercji i workflow.
+- Nie modyfikować produkcji, UI, runnera, zależności ani Firebase.
+- Sprawdzić deterministyczną symulacją, że **221/221 plików** ma jeden przydział i że ciężkie testy nie zbierają się w jednym shardzie; odnotować, że pomiar realny wymaga CI.
+- Przed kolejną zmianą wag używać mediany z 3–5 wykonań zamiast jednego pomiaru. Jednorazowe E0 to dopuszczona ostrożna korekta organizacyjna; wyniki symulowane, nie gwarantowane.
+
+**Odbiór E0:** niezmienione pokrycie i struktura zabezpieczeń; brak PR/merge bez osobnej zgody na dokładny HEAD/BASE.
+
+### E1 — rzeczywista regresja użytkowa w Playwright (Codex; najważniejsza praca)
+
+Uruchomić Playwright z istniejącego, przypiętego tools/firebase-pilot/playwright-core, działając na rzeczywistym HTML, produkcyjnych skryptach, IndexedDB i zatwierdzonym, izolowanym Firebase Emulator DEMO (bez LIVE). W obu trybach: localOnly i synchronized z autentycznym bootstrapem, nie za pomocą sztucznego przełączenia flagi po starcie.
+
+**Scenariusze P0 (najpierw RED na rzeczywistym problemie, dopiero potem GREEN):**
+
+1. **Inwestor:** uruchomienie, dodanie A i B, edycja A (nazwa, adres, źródło), potwierdzenie modalne, komunikat, odczyt A i B z kanonicznego IndexedDB, zimny restart, ponowny odczyt; A po zmianie, B i nieznane pola dokładnie zachowane.
+2. **Pomieszczenie/szafki:** dodanie pomieszczenia, parametry, typowe szafki + jeden problematyczny wariant, edycja, główne Zapisz, restart, porównanie ID, frontów, materiałów i geometrii. Szkic przed Zapisz nie powoduje outboxa; Anuluj przywraca baseline.
+3. **Ustawienia nowej oferty:** wybór pomieszczeń, nazwa wersji, koszt przerw, usługi, godziny pomocnika oraz narzut/ręczne pozycje. Zatwierdzenie i readback. Każdy przycisk przechodzi poprawną granicę transakcji.
+4. **Wyceń i historia:** naciśnij prawdziwy przycisk Wyceń, zweryfikuj wynik niezależnie od UI, snapshot w IndexedDB, trwały identyfikator, odświeżenie i historię; podczas świadomie wymuszonego abortu historyczny snapshot nie może być pozornie zapisany. Nie uznawać wyniku w RAM za sukces.
+5. **Dwa urządzenia i utrata sieci:** dwa odrębne profile Playwright, blokada drugiego edytora, potwierdzony lokalny commit, kontrola kolejki i ACK, zimny start odbiorcy, wyłączenie i przywrócenie połączenia, brak nadpisywania niezwiązanych rekordów i brak duplikatów po niepewnym ACK.
+
+**Niezbędne negatywy:** odmowa scope, abort prawdziwej transakcji IDB, błąd owner/CAS, zamknięcie i utrata renderera, odrzucenie dostępu Auth, opóźniony reconnect, próba zapisu po zmianie kontekstu, zachowanie ofert zaakceptowanych i globalnych katalogów. Każdy taki scenariusz ma potwierdzać brak fałszywego sukcesu i zachowanie niepotwierdzonego formularza.
+
+**Warunki implementacji:** testy mają symulować realne akcje UI; dopuszczalne są tylko read-only sondy do asercji IDB i jawnie kontrolowane fault injection; nie tworzyć fikcyjnego PASS przez bezpośrednie wywołania modelu zamiast przycisku. Syntetyczne dane wyłącznie w izolowanych profilach. Trace, screenshot, video i sanetyzowane kody wyjątków przy FAIL, nie logować prywatnych danych ani tokenów. Uporządkowane cleanup procesów przeglądarki i emulatorów, brak bezwarunkowych sleep, oczekiwanie na rzeczywisty stan.
+
+**Uwaga:** E1 to pakiet QA, nie ukryta zgoda na masowy refaktor aplikacji. Jeśli testy odtworzą obecny błąd produkcyjny, zgłosić RED z dokładną ścieżką i minimalnym zakresem poprawki; nie osłabiać testu. Naprawa domeny według zaakceptowanego zakresu i oddzielnego pakietu.
+
+### E2 — optymalizacja kosztownych testów bez utraty kontraktów
+
+- Najpierw rozdzielić koszt stałego tworzenia fixture od samego zestawu asercji w: quote-exact-calculations-smoke, wycena-labor-pdf-smoke, wycena-labor-norms-smoke, quote-final-corrections-smoke.
+- Przejrzeć powtarzane inicjalizacje kontekstu VM, kompilacje, generowanie katalogów i koszt startu Chromium; buforować **tylko niezmienne** obiekty i izolować stan testów. Nie używać współdzielonej mutowalnej fixture pomiędzy przypadkami.
+- Zostawić dokładne oczekiwane wartości, porównania z niezależną arytmetyką, zera, ujemne przypadki, normy i zamrożone oferty. Testy porównawcze baseline SHA i hashe muszą pozostać wiarygodne.
+- Mierzyć każdy test osobno i przechowywać raport duration (mediana/p95) jako artefakt. Żadnego sztucznego PASS po upływie 90 sekund; obecny ci-budget-watch ma jedynie ostrzegać.
+
+### E3 — kontrolowana redukcja zestawu (dopiero po E1 i E2)
+
+Dla każdego testu przygotować macierz: nazwa → scenariusze → pozytywne/negatywne asercje → domeny/ryzyko → czas → nowy test przejmujący kontrakt → decyzja. Kategorie:
+
+- **KEEP ALWAYS:** autoryzacja, bezpieczny commit/recovery/CAS, obcy właściciel, outbox ACK, kalkulator norm i kwot, historia zaakceptowanych ofert, integralność katalogów, granica produkcja/DEMO.
+- **MERGE:** funkcjonalnie pokrywające się testy i powtarzane setupy; scalić kontrakty, nie osłabiać ani usuwać ich.
+- **CONDITIONAL/EXTENDED:** historyczne migracje i stare ścieżki tylko po dowodzie, że nie są częścią aktywnego wdrożenia. W release nie wolno pomijać przypadków, od których nadal zależą bieżące formaty danych.
+- **RETIRE:** wyłącznie dokładne duplikaty zastąpione równoważną kontrolą z dowodem RED→GREEN, nie tylko podobną nazwą testu.
+
+Niedopuszczalne: zmniejszanie asercji dla zielonego paska, filtrowanie FAIL, modyfikacja autoryzacji, obchodzenie scope guard, kasowanie katalogów lub outboxa i „testowanie” przez zwykły DOM bez potwierdzenia IDB.
+
+### E4 — docelowe CI
+
+- **Szybki pakiet developerski** przed review: składnia, weryfikacja źródła, tanie testy domen dotkniętych zmianą. Nie zastępuje bramki wydania.
+- **Release gate** po zgodzie na Ready: krytyczne Playwright E2E + konieczne jednostkowe kontrakty danych/kwot + Firebase DEMO + nienaruszalność 14 domen + statyczne kontrole SHA/manifest/Pages. Pełna lista wynika z macierzy E3 i dopiero wtedy może zastąpić obecny workflow.
+- Wynik **RELEASE_READY** tylko po wymaganych PASS dla zatwierdzonego exact HEAD/BASE; automatyczny merge istniejącą ścieżką, bez ręcznego merge, retry i Firebase LIVE.
+- Raport zagregowany: INVESTOR, ROOM/CABINET, QUOTE, STORAGE/RECOVERY, CLOUD, GLOBALS, SW/UPDATE, SECURITY, RELEASE.
+- Czas grup mierzony oddzielnie od setupu runnera, instalacji SDK, merge i Pages. Utrzymać budżet 75/90 sekund jako ostrzeżenie. Docelowy pre-release około 5–7 minut **jest celem do zweryfikowania**, nie obietnicą; nowy zestaw Playwright może go wydłużyć, dopóki nie zostanie zoptymalizowany.
+
+## 4. Bramy przejścia i kryteria ukończenia
+
+| Przejście | Wymagany dowód | STOP |
+| --- | --- | --- |
+| E0 → E1 | 221 testów w 7 rozłącznych grupach, zmodyfikowane tylko wagi i plan | brak przydziału, ukryty skip, zmiana produkcji |
+| E1 RED | Wskazany gest, kod błędu, trace i stan IDB; brak sztucznego sukcesu | test nie odtwarza prawdziwego UX |
+| E1 GREEN | Rzeczywista sekwencja UI i readback po cold start w obu trybach, negatywy zachowane | zapis widoczny tylko w RAM |
+| E2 → E3 | Równe lub silniejsze asercje, ten sam wynik liczbowy, mierzony spadek kosztu | utrata kontraktu lub niezależnej weryfikacji |
+| E3 → E4 | Macierz pokrycia bez luk i bezpieczny release gate w CI | brak dowodu, zachowane błędy użytkownika |
+| Wydanie | Osobna zgoda właściciela na konkretną próbę: repo, gałąź, HEAD SHA, BASE SHA, zakres | niepełna zgoda, zmiana SHA, FAIL |
+
+## 5. Wyłączenia i zależności
+
+- Nie dotykać trwającego PR #140 (Service Worker) ani PR #133 (usuwanie inwestora). Wszelkie konflikty zmian w CI ocenić po zakończeniu ich ścieżek; nie uznawać wyników z obcego HEAD za PASS.
+- Bez resetu Pixela, czyszczenia IndexedDB/RAW, konta Google, danych klientów, katalogów, cenników i stawek.
+- Nie wykonywać operacji Firebase LIVE, publikacji Rules, migracji i usuwania danych.
+- E0 nie modyfikuje żadnego API produkcyjnego ani sposobu synchronizacji. E1/E2/E3 wymagają osobnych etapów kontroli jakości; nie wrzucać całej przebudowy do jednego ryzykownego wydania.
+- Zgoda „do dzieła” na analizę i implementację nie zastępuje osobnego zatwierdzenia **dokładnych** HEAD i BASE do PR Ready/merge.
+
+## 6. Prompt dla Codexa — kolejny etap, wyłącznie E1
+
+**Cel:** Dodać brakującą prawdziwą regresję Playwright dla dwóch trybów LOCAL-FIRST, nie usuwać starych testów.
+
+Polecenie do skopiowania:
+
+~~~text
+MEBLE-APP — do dzieła. Zrealizuj TYLKO etap E1 z docs/plans/test-strategy-playwright-20261115.md, korzystając z planu na gałęzi chore/qa-playwright-ci-balance-20261115; utwórz gałąź E1 od tej gałęzi (przed pracą sprawdź aktualne main i konflikty). Przeczytaj AGENTS.md i TESTING.md. Przed kodem sprawdź obecny PR #140 i wybierz brak konfliktu. Użyj istniejącego playwright-core z tools/firebase-pilot (bez nowych, nieuzasadnionych zależności), rzeczywistego UI i dwóch izolowanych profili Chromium + Firebase Emulator DEMO. Zaimplementuj scenariusze klików INVESTOR → ROOM/CABINET → QUOTE → SAVE → restart → drugi profil/ACK w localOnly i synchronized oraz negatywy abort IDB, scope/CAS i zachowanie obcych danych. Najpierw odtwórz znane błędy (RED), zbierz trace/screenshot/sanitized code i RAW-hash/readback wyłącznie testowych danych. Nie osłabiaj walidacji; nie zmieniaj logiki produkcyjnej, cen, UI, Firebase LIVE, danych Pixela ani release workflow. Po RED podaj przyczynę i proponowany minimalny zakres osobnej naprawy; jeśli testy wymagają zmiany produkcji, zgłoś BLOCKED zamiast ukrywać FAIL. Dostosuj routing testów i manifest tylko jeżeli to wymagane przez E1. Wykonaj wyłącznie celowane sprawdzenia i statyczny diff, bez pełnego CI. Jeden commit + push, CLEAN, oddaj pełne HEAD/BASE SHA, listę plików, wyniki RED/PASS i ryzyka. Bez PR, merge, Pages, CI release ani LIVE.
+~~~
+
+## 7. Odczyt wyników pracy
+
+- **E0:** wykonany odczytowo i organizacyjnie na gałęzi chore/qa-playwright-ci-balance-20261115; zmodyfikowane jedynie wagi w tools/ci-smoke-shards.js. Symulacja na rzeczywistych 221 czasach z CI: 221/221 unikalnych testów, siedem grup, szacowany najdłuższy shard 311 s zamiast historycznych 523 s. To NIE jest nowy CI PASS ani dowód realnego czasu.
+- **E1–E4:** zaplanowane, nieuznane za wdrożone ani przetestowane.
+- **CI / Pages / fizyczny Pixel:** brak nowego dowodu dla gałęzi E0 do czasu osobnego, zatwierdzonego przebiegu.

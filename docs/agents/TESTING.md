@@ -11,8 +11,27 @@ Celem jest wiarygodny dowód poprawności, nie liczba testów. Ta decyzja zastę
 1. Ustal zmieniane zachowanie, jego ryzyko i zależności. Sprawdź istniejące pokrycie tego obszaru; nie czytaj całej aplikacji i historii dla drobnej poprawki.
 2. Najpierw wykorzystaj istniejący test. Rozszerz go, gdy brakuje przypadku; nowy plik/zadanie CI tylko dla odrębnej izolacji lub dowodu. Komentarz, nazwa techniczna lub korekta bez zmiany zachowania nie wymaga automatycznie nowego testu.
 3. Każdy nowy przypadek uzasadnij wymaganiem, błędem albo niepokrytym ryzykiem. Preferuj szybki test funkcji/domeny; integrację dla granicy magazynów/protokołów; prawdziwe UI dla ważnego przepływu użytkownika. Nie powtarzaj w Chromium wszystkich wariantów kalkulatora sprawdzonych domenowo. Zachowaj reprezentatywne UI oraz negatywy integracji.
-4. Dla błędu pokaż właściwy RED→GREEN i potrzebne sąsiednie regresje. Nie ponawiaj PASS bez nowej zmiany, awarii lub luki. Lokalnie tylko celowane kontrole; pełna regresja należy do GitHub Actions.
+4. Dla błędu pokaż najpierw odmowę na wadliwej wersji i poprawny wynik po naprawie oraz potrzebne sąsiednie regresje. Zasady ponowień są poniżej.
 5. Dostosuj powiązane istniejące fixture, kontrole statyczne, serwery testowe, wersje, manifesty i przydział CI do zatwierdzonego kontraktu. Nie zmieniaj guardów ani biznesu dla PASS.
+
+### Dobór kontroli i logi — 25.12.2026
+
+Przed pierwszym uruchomieniem wskaż zagrożone zachowanie, zależność oraz dowód, którego brakuje. Wybierz najtańszą wiarygodną ścieżkę z istniejącego pokrycia. Obowiązują też kontrole wymagane przez daną domenę. Przy mieszanym zakresie połącz wymagania bez dublowania przypadków.
+
+| Ryzyko | Cel lokalny przed przekazaniem |
+|---|---|
+| Tylko dokumenty | Zakres diffu, odsyłacze, zachowanie ustaleń i [limity](COLLABORATION.md#kontrola-rozrostu). |
+| Tekst, styl, pojedynczy ekran | Zmieniony stan i właściwy rozmiar urządzenia, gdy istotne. |
+| Geometria, normy, wycena | Przypadek typowy, granica, odmowa i zależni odbiorcy wyniku. Przykład szuflad: formatki, okucia, ilości, koszt, zapis i ponowne otwarcie. |
+| Dane, autorytet, rozruch, offline, synchronizacja, bezpieczeństwo | Właściwe pełne negatywy i integracje, stare dane, przerwanie i wznowienie, odmowa zapisu, konflikt, odzyskanie oraz wymagany dowód rzeczywistej przeglądarki/urządzenia. |
+
+Przy niejasnym wpływie rozszerz kontrolę. Powyższa tabela dotyczy lokalnej pracy. Nie zastępuje klasyfikatora ani wymaganych grup GitHub Actions. Zakaz lokalnego testu uszanuj i pokaż lukę, jeśli właściwe CI nie dostarcza równoważnego dowodu.
+
+**Przed ponowieniem** porównaj zakres, parametry, rewizję i lokalny diff zależności, dane, profil oraz środowisko. Wykorzystaj dowód z kontekstu dla niezmienionego zachowania. Powód ponowienia to np. zmiana wejść, zależności lub środowiska, niezależna weryfikacja trwałości, awaria, luka w dowodzie albo obowiązkowa bramka nowego SHA. Podaj powód w jednym zdaniu. Samo upływanie czasu, nowy czat czy pytanie o status nie wystarczą. Zmiana SHA wymaga własnego wyniku CI. Warunkowych prób RED → GREEN nie mieszaj z awariami.
+
+**Limit zwrotu do kontekstu.** Przechowuj kompletne logi jako dowód w chronionych logach zadania lub artefaktach CI, poza danymi użytkownika i publiczną aplikacją. Chroń dane i sekrety już przy zbieraniu. Zachowaj prawdziwy kod wyjścia niezależnie od filtrowania. Dla grupy zwróć wspólne podsumowanie PASS do **300 znaków** (zakres, wynik, rewizja, czas, odnośnik). Przy FAIL najpierw maks. **2 000 znaków** z pierwszą przyczyną, oczekiwanym i faktycznym wynikiem oraz miejscem błędu. Dalszy wycinek tylko dla nazwanej luki, np. brak źródła wyjątku, drugi niezależny błąd lub ryzyko danych. Nie pobieraj całego logu po to, żeby go potem skrócić. Nie raportuj PASS z samego końca uciętego logu.
+
+Chrome na Windows uruchamiaj na prośbę właściciela lub gdy wymagane jest potwierdzenie na urządzeniu. Wykorzystuj już otwartą kartę, jeśli to bezpieczne.
 
 ### Automatyczny zakres zatwierdzonego CI
 
