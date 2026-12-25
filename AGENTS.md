@@ -204,6 +204,13 @@ Minima: wyłącznie właściciel, zachowane cenniki/zamienniki, bez nadpisywania
 6. Lokalnie sprawdzaj tylko zachowania zagrożone zmianą (§3). Dla samej dokumentacji wystarcza kontrola diffu. Korzystaj z obowiązkowego CI dla właściwego SHA. Chrome na Windows uruchamiaj na prośbę właściciela lub gdy wymagane jest potwierdzenie na urządzeniu. Wykorzystuj już otwartą kartę, jeśli to bezpieczne.
 7. Nie ponawiaj zgody na ten sam zakres/odczyt. Rozróżniaj plan, odczyt, implementację, wydanie HEAD/BASE i LIVE WRITE. Brak dostępu = `BLOCKED` i jedno praktyczne odblokowanie, bez obchodzenia zabezpieczeń.
 
+### Budżet kontekstu — decyzja właściciela 25.12.2026
+
+- Start: AGENTS i aktywny stan; odczyt tematyczny według zakresu, zależności i ryzyka. Nie czytaj wszystkich MD ani archiwów domyślnie. W ramach zadania wykorzystuj dostępny kontekst; ponowny odczyt po zmianie wersji, utracie kontekstu, zmianie zakresu lub konkretnej luce/sprzeczności.
+- Logi lokalne: po PASS nazwa, wynik, czas; po FAIL pierwsza przyczyna i początkowo maks. 2000 znaków istotnego fragmentu. Rozszerzaj celowo, gdy diagnoza tego wymaga. Pełne logi zachowuj poza kontekstem. CI: status zbiorczy, grupowane odczyty, szczegóły tylko dla błędu lub wymaganych dowodów.
+- Przed zakończeniem zadania sprawdź liczbę znaków zmienionych MD (ostrzeżenie/próg porządkowania): AGENTS 8000/12000; CURRENT_STATE 12000/20000; ROADMAP 15000/25000; procedury 12000/20000; aktywne plany 20000/30000; rejestry techniczne 30000/50000. Archiwa i dowody bez limitu. Przekroczenie wymaga uporządkowania w zatwierdzonym zakresie albo zgłoszenia wyjątku z uzasadnieniem; nie usuwaj obowiązujących decyzji, dowodów ani zabezpieczeń. Nie rozszerzaj zgody na refaktor dokumentacji przy okazji innego zadania.
+- Każda aktywna reguła ma jedno kanoniczne miejsce i odnośniki; historia wykonania może trafić do archiwum, ale aktywne decyzje pozostają dostępne tematycznie. Pełny Preflight dla zmian aplikacji, istniejące bramki i zakresy CI bez zmian. Nie dodawaj testów ani workflow tylko dla kontroli rozmiaru MD.
+
 **Jakość i oszczędność:** Codex weryfikuje model danych, wcześniejsze decyzje i zależności. Nie ponawia analiz ani zaliczonych testów bez nowej przyczyny. Poprawność i bezpieczeństwo mają pierwszeństwo; dodatkowe zmiany wymagają zgody (§1–2).
 
 Najpierw sprawdź istniejące metody; Firebase Codexa nie jest automatycznie narzędziem ChatGPT ani wymogiem produktu. Bez próśb o sekrety/tokeny/klucze. Dalej: [COLLABORATION.md](docs/agents/COLLABORATION.md).
