@@ -139,11 +139,13 @@
     slab(0,edge,low+t,high-t,rear,0,tint);
     slab(1-edge,1,low+t,high-t,rear,0,tint);
     slab(edge,1-edge,low+t,high-t,insideRear-board,insideRear,tint);
-    const shelves=drawerOnly?0:Math.min(12,FC.cabinetCutlist.shelfCount(cab));
-    const gap=(high-low-2*t-shelves*t)/(shelves+1);
+    const shelves=drawerOnly?0:FC.cabinetCutlist.shelfCount(cab);
+    const zone=FC.ovenModule?.isModule(cab)?FC.cabinetCutlist.ovenShelfZone(cab):null;
+    const base=zone?high-zone.height:low;
+    const gap=(high-base-2*t-shelves*t)/(shelves+1);
     if(gap>0)for(let i=1;i<=shelves;i++){
-      const z=low+i*(t+gap);
-      slab(edge,1-edge,z,z+t,insideRear+5,0,tint);
+      const z=base+i*(t+gap);
+      slab(edge,1-edge,z,z+t,insideRear+(zone?.rearGapMm??5),0,tint);
     }
   }
 

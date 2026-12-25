@@ -262,6 +262,7 @@ function getCabinetFrontPartsForLocalDraft(room, cab, sourceContext){
   }
   const pairRole=(family,count,index)=>count===1?family+'.single':count===2?(index===0?family+'.left':family+'.right'):null;
 
+  if(ns.cabinetFronts?.isOpenStandard?.(cab))return [];
   if(ns.ovenModule?.isModule(cab)){
     const layout=ns.ovenModule.layout(cab);
     if(!layout)throw Object.assign(Error('Piekarnikowa: urządzenia nie mieszczą się w module.'),{code:'EXPORT_INVALID_GEOMETRY'});

@@ -106,7 +106,7 @@
     innerDrawerHeightType:oneOf(['front','inside']),innerDrawerHeightsCm:array(positive),
     channelOrientation:oneOf(['horizontal','vertical']),
     ...fields('shelves sinkExtraCount fridgeFrontCount techDividerCount techShelfCount innerDrawerCount podInnerDrawerCount',count),
-    ...fields('legHeightCm blindPart gl gp st sp ovenHeight hplOvenFillerMm fridgeWidth fridgeNicheHeight',numeric),
+    ...fields('legHeightCm blindPart gl gp st sp ovenHeight ovenShelfVentMm hplOvenFillerMm fridgeWidth fridgeNicheHeight',numeric),
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
   const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,

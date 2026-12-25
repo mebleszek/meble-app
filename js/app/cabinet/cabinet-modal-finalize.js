@@ -172,7 +172,7 @@
       }
 
       if((draft.type==='stojąca'||draft.type==='moduł') && draft.subType==='szuflady'){
-        const geometry=ns.cabinetCutlist.resolveDrawerFrontGeometry(draft,room);
+        const geometry=ns.cabinetCutlist.validateDrawerFit(draft,room);
         if(!geometry.ok){
           if(typeof showInfo==='function') showInfo('Nieprawidłowe fronty szuflad',geometry.message);
           return false;
@@ -187,6 +187,14 @@
         }
         applyAventosValidationUISafe(room, draft);
         return false;
+      }
+      if(ns.ovenModule?.isModule(draft)){
+        const zone=ns.cabinetCutlist.ovenShelfZone(draft);
+        const back=ns.cabinetCutlist.backGeometry(draft,room);
+        if(!zone.ok||(Number(draft.details.shelves)>0&&back.ok&&zone.rearGapMm>=back.usableDepthMm)){
+          showInfo?.('Sprawdź półki nad AGD','Podaj liczbę półek mieszczących się nad AGD i wymagany odstęp z instrukcji urządzenia w mm.');
+          return false;
+        }
       }
       if(!validateBottomColor(room,draft,showInfo))return false;
       for(const group of ns.cabinetDrawerSelection?.capacityGroups(room,draft)||[]){

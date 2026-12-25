@@ -442,6 +442,7 @@ function renderCabinetExtraDetailsInto(container, draft){
     return null;
   }
 
+  if(ns.cabinetCutlist?.backMaterialInfo?.(draft).kind==='board')addSelect('Montaż pleców 18 mm','backPosition',[{v:'',t:'Wybierz montaż'},{v:'internal',t:'Wewnętrzne'},{v:'external',t:'Zewnętrzne — PCV dookoła'}]);
   const typeApi = getCabinetModalTypeApi(t, st);
   if(typeApi && typeof typeApi.renderExtraDetails === 'function'){
     const handled = typeApi.renderExtraDetails({
@@ -465,7 +466,6 @@ function renderCabinetExtraDetailsInto(container, draft){
       });
       const drawers=ns.cabinetDrawerRequirements;
       ns.cabinetInnerDrawers?.render({room:uiState.roomType,draft,container,addSelect,addNumber,rerender:renderCabinetModal,state:cabinetModalState});
-      if(ns.cabinetCutlist?.backGeometry?.(draft,uiState.roomType).kind==='board')addSelect('Montaż pleców 18 mm','backPosition',[{v:'',t:'Wybierz montaż'},{v:'internal',t:'Wewnętrzne'},{v:'external',t:'Zewnętrzne — PCV dookoła'}]);
       if(drawers?.needsBottomColor(uiState.roomType,draft))addSelect(drawers.getDrawerRequirements(uiState.roomType,draft).some(r=>r.technical?.drawerKind==='system')?'Kolor dna i tyłu szuflad 16 mm':'Kolor dna szuflad 10 mm','drawerBottomColor',[{v:'',t:'Wybierz kolor'},...drawers.BOTTOM_COLORS]);
       for(const group of ns.cabinetDrawerSelection?.capacityGroups(uiState.roomType,draft)||[]){
         const options=group.options.map(n=>({v:String(n),t:n+' kg'})),saved=draft.details?.[group.key];
@@ -715,6 +715,10 @@ function renderCabinetModal(){
     });
   }
 
+  for(const id of ['cmFrontMaterial','cmFrontColor','cmOpeningSystem']){
+    const field=document.getElementById(id);
+    if(field)field.disabled=!!ns.cabinetFronts?.isOpenStandard?.(draft);
+  }
   cmSubType.onchange = () => {
     delete draft.details?.patternDimensionsLocked;
     applySubTypeRulesSafe(room, draft, cmSubType.value);
@@ -727,7 +731,10 @@ function renderCabinetModal(){
   };
 
   fcSel.onchange = () => {
-    draft.frontCount = Number(fcSel.value || 2);
+    if(fcSel.value==='')return;
+    const wasOpen=draft.frontCount===0;
+    draft.frontCount = Number(fcSel.value);
+    if(draft.subType==='standardowa'&&(wasOpen||draft.frontCount===0)){renderCabinetModal();return;}
     ensureFrontCountRulesSafe(draft);
     if(cabinetModalState.mode==='add'&&appearance&&draftPatternKeys.get(draft)!==appearance.key(draft)){
       renderCabinetModal();
@@ -777,6 +784,7 @@ function renderCabinetModal(){
       syncDraftFromCabinetModalFormSafe(draft);
       ensureFrontCountRulesSafe(draft);
       ns.ovenModuleView?.refresh(draft);
+      ns.cabinetModalFields.refreshDrawerEditor();
 
       // Szuflady systemowe GTV/Rejs nie są już blokowane w formularzu.
       // Szafka zapisuje wymaganie techniczne, a WYCENA dobiera konkretny wpis z katalogu albo pokazuje brak ceny.
@@ -825,7 +833,7 @@ function renderCabinetModal(){
   };
   document.getElementById('cmFrontColor').onchange = e => { draft.frontColor = e.target.value; };
   document.getElementById('cmBackMaterial').onchange = e => { draft.backMaterial = e.target.value; renderCabinetModal(); };
-  document.getElementById('cmBodyColor').onchange = e => { draft.bodyColor = e.target.value; };
+  document.getElementById('cmBodyColor').onchange = e => { draft.bodyColor = e.target.value; renderCabinetModal(); };
   document.getElementById('cmOpeningSystem').onchange = e => { draft.openingSystem = e.target.value; renderCabinetModal(); };
   const _cmBodyPcvMode = document.getElementById('cmBodyPcvMode');
   if(_cmBodyPcvMode) _cmBodyPcvMode.onchange = e => { draft.bodyPcvMode = String(e.target.value || '') === 'front' ? 'front' : 'body'; };

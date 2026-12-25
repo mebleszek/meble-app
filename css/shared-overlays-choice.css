@@ -402,3 +402,29 @@ button.info-trigger::before,
   margin-top:0;
   padding:0 22px 22px;
 }
+
+.cabinet-choice-sync .drawer-editor{
+  display:grid;
+  min-width:0;
+  gap:10px;
+  grid-column:1/-1;
+}
+.drawer-editor__grid{
+  display:grid;
+  grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);
+  gap:12px;
+}
+.drawer-editor [data-weights] label{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:3px 6px;
+  margin-bottom:8px;
+}
+.drawer-editor [data-weights] span{grid-column:1/-1;}
+.drawer-editor output{font-size:13px;font-weight:600;white-space:nowrap;}
+.drawer-editor [data-preview]{align-self:start;position:sticky;top:6px;min-width:0;}
+.drawer-editor svg{display:block;width:100%;height:auto;max-height:34vh;background:#536169;}
+.drawer-editor rect{fill:#ead9bd;stroke:#536169;stroke-width:1;vector-effect:non-scaling-stroke;}
+.drawer-editor small{overflow-wrap:anywhere;color:#475569;}
+.cabinet-choice-sync .drawer-editor input{min-width:0;min-height:40px;font-size:16px;}

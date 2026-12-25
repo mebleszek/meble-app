@@ -88,7 +88,12 @@
       if(!selection.zones[zoneKey]) return;
       const defaults = resolveZoneDefaults(room, zoneKey, cab);
       if(selection.fields.body) counters.body += setIfDifferent(cab, 'bodyColor', defaults.bodyColor);
-      if(selection.fields.back) counters.back += setIfDifferent(cab, 'backMaterial', defaults.backMaterial);
+      const back=getPlanner().backChange(cab,defaults,selection);
+      if(back?.changed){
+        cab.backMaterial=defaults.backMaterial;
+        if(back.position)cab.details={...cab.details,backPosition:back.position};
+        counters.back++;
+      }
       if(selection.fields.opening) counters.opening += setIfDifferent(cab, 'openingSystem', defaults.openingSystem);
       if(selection.fields.pcv) counters.pcv += setIfDifferent(cab, 'bodyPcvMode', defaults.bodyPcvMode || 'body');
     });
@@ -165,7 +170,11 @@
       if(!set || typeof set !== 'object') return;
       const defaults = resolveZoneDefaults(room, 'lower', set);
       if(selection.fields.body) setIfDifferent(set, 'bodyColor', defaults.bodyColor);
-      if(selection.fields.back) setIfDifferent(set, 'backMaterial', defaults.backMaterial);
+      if(selection.fields.back){
+        setIfDifferent(set, 'backMaterial', defaults.backMaterial);
+        const child=(roomData.cabinets||[]).find(c=>c.setId===set.id&&c.details?.backPosition);
+        if(!set.backPosition&&child) set.backPosition=child.details.backPosition;
+      }
       if(selection.fields.opening) setIfDifferent(set, 'openingSystem', defaults.openingSystem);
       if(selection.fields.pcv) setIfDifferent(set, 'bodyPcvMode', defaults.bodyPcvMode || 'body');
     });

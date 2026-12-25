@@ -95,11 +95,16 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
    assert.deepEqual(await evaluate('Array.from(document.getElementById("cmExtraSelectDrawerLoadKg").options,o=>o.value)'),['40','70']);
    assert.equal(await evaluate('document.getElementById("cmExtraSelectDrawerLoadKg").value'),'40','The lowest OEM capacity is displayed by default');
    const loadBefore=await evaluate('cabinetModalState.draft.details.drawerLoadKg??null');
-   await fill('#cmExtraSelectDrawerLayout','1_big');
+   await fill('#cmDrawerCount','4');
+   for(const i of [2,3,4])await fill('.drawer-editor [data-weights] label:nth-child('+i+') input','2');
+   assert.equal(await evaluate('cabinetModalState.draft.details.drawerLayout'),'ratio:1:2:2:2');
+   assert.equal(await evaluate('document.querySelectorAll(".drawer-editor svg rect").length'),4);
+   assert.equal(await evaluate('document.querySelector(".drawer-editor svg").getAttribute("preserveAspectRatio")'),'xMidYMid meet');
+   await fill('#cmDrawerCount','1');
    assert.deepEqual(await evaluate('Array.from(document.getElementById("cmExtraSelectDrawerLoadKg").options).filter(o=>!o.disabled).map(o=>o.value)'),['70'],'A full-height single drawer forces the strongest OEM class');
    assert.equal(await evaluate('document.getElementById("cmExtraSelectDrawerLoadKg").value'),'70');
    assert.equal(await evaluate('cabinetModalState.draft.details.drawerLoadKg??null'),loadBefore,'Displaying the automatic stronger class does not rewrite the saved choice');
-   await fill('#cmExtraSelectDrawerLayout','3_equal');
+   await fill('#cmDrawerCount','3');
    assert.equal(await evaluate('document.getElementById("cmExtraSelectDrawerLoadKg").value'),'40','Ordinary smaller drawers retain the low default');
    await fill('#cmExtraSelectDrawerLoadKg','70');
    assert.equal(await evaluate('cabinetModalState.draft.details.drawerLoadKg'),'70');
@@ -111,6 +116,12 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
    assert.equal(await evaluate('window.FC.cabinetDrawerRequirements.getDrawerRequirements(uiState.roomType,cabinetModalState.draft)[0].technical.drawerSystemKey'),'rejs_comfort_box_plus');
    await fill('#cmExtraSelectDrawerModel','ultra_box');
    await fill('#cmExtraSelectDrawerLoadKg','40');
+  }
+  if(variant==='standardowa'){
+   await fill('#cmFrontCount','0');
+   assert.equal(await evaluate('cabinetModalState.draft.frontCount'),0);
+   await fill('#cmFrontCount','1');
+   await fill('#cmFrontCount','2');
   }
   const before=await evaluate('projectData[uiState.roomType].cabinets.map(c=>c.id)');
   const needsBottom=await evaluate('window.FC.cabinetDrawerRequirements.needsBottomColor(uiState.roomType,cabinetModalState.draft)');
@@ -176,7 +187,7 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   if(await evaluate('document.getElementById("cmHeightIncludesLegs").checked'))await tap('#cmHeightIncludesLegs');
   await fill('#cmWidth','60');await fill('#cmHeight','72');await fill('#cmDepth','51');await fill('#cmBackMaterial','HDF 3mm biała');
   await fill('#cmExtraSelectDrawerSystem','systemowe');await fill('#cmExtraSelectDrawerBrand','blum');await fill('#cmExtraSelectDrawerModel',model);
-  await fill('#cmExtraSelectDrawerLayout','1_big');await fill('#cmExtraSelectDrawerBottomColor','white');await fill('#cmOpeningSystem','TIP-ON');
+  await fill('#cmDrawerCount','1');await fill('#cmExtraSelectDrawerBottomColor','white');await fill('#cmOpeningSystem','TIP-ON');
   if(await evaluate('!!document.getElementById("cmExtraSelectInnerDrawerType")'))await fill('#cmExtraSelectInnerDrawerType','brak');
   assert.equal(await evaluate('window.FC.cabinetCutlist.resolveDrawerFrontGeometry(cabinetModalState.draft,uiState.roomType).bodyHeightMm'),720);
   assert.equal(await evaluate('document.getElementById("cmExtraSelectDrawerLoadKg").value'),'70');

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="css/data-settings.css?v=20261206_finance_from_quote_v1">
   <link rel="stylesheet" href="css/drawing-home-confirm.css?v=20260605_hinge_tipon_dynamic_features_v1">
   <link rel="stylesheet" href="css/drawing-editor.css?v=kuchnie_1">
-  <link rel="stylesheet" href="css/shared-overlays-choice.css?v=20260605_hinge_tipon_dynamic_features_v1">
+  <link rel="stylesheet" href="css/shared-overlays-choice.css?v=20261226_korpusy_szuflady_v1">
   <link rel="stylesheet" href="css/rozrys-main.css?v=PAKIET-09">
   <link rel="stylesheet" href="css/investor-table-sync.css?v=20260605_hinge_tipon_dynamic_features_v1">
   <link rel="stylesheet" href="css/wycena.css?v=20260605_hinge_tipon_dynamic_features_v1">
@@ -418,9 +418,22 @@
         </div>
       </article>
     </section>
+      <article class="pattern-card">
+        <h2>Proporcje frontów szuflad</h2>
+        <div class="cabinet-choice-sync"><div class="cabinet-extra-details"><section class="drawer-editor">
+          <label class="cabinet-extra-field cabinet-extra-field--number"><span class="cabinet-extra-field__label">Liczba szuflad</span><input value="4" readonly class="cabinet-extra-field__control" type="number" inputmode="numeric" min="1" step="1" required></label>
+          <div class="drawer-editor__grid"><div data-weights>
+            <label><span class="cabinet-extra-field__label">Szuflada 1 (górna)</span><input class="cabinet-extra-field__control" type="number" readonly value="1"><output>100 mm</output></label>
+            <label><span class="cabinet-extra-field__label">Szuflada 2</span><input class="cabinet-extra-field__control" type="number" readonly value="2"><output>200 mm</output></label>
+            <label><span class="cabinet-extra-field__label">Szuflada 3</span><input class="cabinet-extra-field__control" type="number" readonly value="2"><output>200 mm</output></label>
+            <label><span class="cabinet-extra-field__label">Szuflada 4</span><input class="cabinet-extra-field__control" type="number" readonly value="2"><output>200 mm</output></label>
+          </div><div data-preview><svg viewBox="0 0 600 719" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Cztery fronty"><rect y="3.5" width="600" height="100"/><rect y="107.5" width="600" height="200"/><rect y="311.5" width="600" height="200"/><rect y="515.5" width="600" height="200"/></svg></div></div>
+          <small>Proporcje od góry: 1 : 2 : 2 : 2 · Szczelina 4 mm</small>
+        </section></div></div>
+      </article>
   </main>
   <script src="js/app/cabinet/oven-module.js?v=20261201_cabinet_patterns_v1"></script>
-  <script src="js/app/cabinet/cabinet-fronts.js?v=kuchnie_1"></script>
+  <script src="js/app/cabinet/cabinet-fronts.js?v=20261226_korpusy_szuflady_v1"></script>
   <script src="js/app/ui/app-icons.js?v=kuchnie_3"></script>
   <script>
     for (const name of ['people','chart','databaseBackup']) {
@@ -428,8 +441,8 @@
     }
   </script>
   <script src="js/app/cabinet/cabinet-handles.js?v=20261211_wnetrza_ar_v1"></script>
-  <script src="js/app/cabinet/cabinet-appearance.js?v=20261208_hexa_uz819_v1"></script>
-  <script src="js/app/ui/cabinet-appearance-svg.js?v=budzet_uklad_v1"></script>
+  <script src="js/app/cabinet/cabinet-appearance.js?v=20261226_korpusy_szuflady_v1"></script>
+  <script src="js/app/ui/cabinet-appearance-svg.js?v=20261226_korpusy_szuflady_v1"></script>
   <script src="js/app/ui/drawing-mobile.js?v=20261207_countertop_workflow_v1"></script>
   <script>
     (() => {

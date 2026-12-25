@@ -134,13 +134,13 @@
     if(!direction||Math.min(w,h)<25)return;
     const minX=x+3,maxX=x+w-3,minY=y+3,maxY=y+h-3,midX=x+w/2,midY=y+h/2;
     const paths={
-      left:[[maxX,minY],[minX,midY],[maxX,maxY]],right:[[minX,minY],[maxX,midY],[minX,maxY]],
-      up:[[minX,maxY],[midX,minY],[maxX,maxY]],down:[[minX,minY],[midX,maxY],[maxX,minY]],
+      right:[[maxX,minY],[minX,midY],[maxX,maxY]],left:[[minX,minY],[maxX,midY],[minX,maxY]],
+      down:[[minX,maxY],[midX,minY],[maxX,maxY]],up:[[minX,minY],[midX,maxY],[maxX,minY]],
       drawer:[[minX,maxY],[maxX,minY]]
     };
     node(group,'path',{d:'M'+paths[direction.mark].map(point=>point.join(' ')).join('L'),
-      fill:'none',stroke:'#293e49','stroke-width':1.6,'stroke-linecap':'round','stroke-linejoin':'round',
-      'vector-effect':'non-scaling-stroke','stroke-dasharray':'7 4',
+      fill:'none',stroke:'#627780','stroke-width':0.75,'stroke-linecap':'round','stroke-linejoin':'round',
+      'vector-effect':'non-scaling-stroke','stroke-dasharray':'4 3',
       'data-drawing-layer':'opening','data-opening-direction':direction.mark,'pointer-events':'none'});
   }
 
@@ -183,7 +183,7 @@
         if(part.kind!=='built-in-fridge'){
           const door=part.kind==='free-fridge'?(panels.length===1?'single':part.y>0?'freezer':'upper'):undefined;
           appliance(piece,part.kind,{x,y,w,h,door,mirrored},preferred||'technical');
-          if(showDirection)direction(mark,H?.movement(cab,part,room,part.displayMirrored??mirrored),x,y,w,h);
+    if(showDirection)direction(mark,H?.movement(cab,part,room,part.displayMirrored??mirrored),x,y,w,h);
           continue;
         }
         if(part.ghost)continue;
@@ -191,6 +191,14 @@
       const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
       if(cab.details?.layoutExtra?.kind==='glass')rect(x+w*.1,y+h*.06,w*.8,h*.88,'#aacbd8',stroke);
+      if(part.kind==='open'){
+        const count=FC.cabinetCutlist?.shelfCount?.(cab)||0;
+        for(let i=1;i<=count;i++){
+          const level=y+h*i/(count+1);
+          node(mark,'line',{x1:x,x2:x+w,y1:level,y2:level,...stroke,'data-open-shelf':i});
+        }
+        continue;
+      }
       if(showDirection)direction(mark,H?.movement(cab,part,room,part.displayMirrored??mirrored),x,y,w,h);
       const kind=A.opening(cab);
       if(H?.series(H.openingCabinet(cab).openingSystem))handle(mark,cab,part,{x,y,w,h,mirrored:part.displayMirrored??mirrored},settings);

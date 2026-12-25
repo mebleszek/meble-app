@@ -3,10 +3,10 @@ Stan roboczy na 25.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 
 ## 1. USTALONE
 - Właściciel zatwierdził 25.12 jeden pakiet oszczędniejszej pracy z dokumentacją i wynikami. Zgoda obejmuje dokumentację. Decyzja o wydaniu pozostaje osobna.
-- Osobny pakiet korpusów, półek, frontów i szuflad wstrzymany przez właściciela na czas audytu. Zachować niezatwierdzone zmiany na gałęzi fix/korpusy-szuflady-2d w osobnym katalogu. Zlecenie obejmowało wydanie i pominięcie prób na komputerze Windows. Przed powrotem ustalić faktyczny stan prac, różnice względem main i aktualny zakres odbioru.
+- 26.12.2026 właściciel wznowił pakiet szafek z poleceniem wydania. Obowiązuje pominięcie prób na Windowsie. W zakresie są pola i podgląd szuflad wskazane w zleceniu, bez zmiany mechanizmu otwierania 3D.
 
 ## 2. WDROŻONE
-- Pakiet dokumentacji na docs/agent-efficiency-20261225, pełna baza main f7dc5850eecf2bf2a11ff781b42645b463a145a8. Gałąź przed pracą identyczna z main. Rozdzielono stan, plan, instrukcje i źródła techniczne. Obowiązujące zasady oszczędności są w AGENTS §7 i §18 oraz wskazanych tam procedurach. Audyt 12–25.12 jest punktem odniesienia w COLLABORATION. Zmiany tylko MD, bez wydania.
+- [Dokumentacja #247](https://github.com/mebleszek/meble-app/pull/247) po zgodzie na wydanie. [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/51861446140) potwierdziły publiczne pliki dla 921b84dc3704c8fad4bddcf381c153591350ebf1. Zasady oszczędności w AGENTS §7 i §18 oraz wskazanych procedurach. Audyt 12–25.12 w COLLABORATION.
 - W bazie jest [logistyka i podział wydruków](https://github.com/mebleszek/meble-app/commit/f7dc5850eecf2bf2a11ff781b42645b463a145a8). Wydruk klienta i kosztorys roboczy korzystają z zapisanych kalkulacji. Stan oferty jest zamrożony. Wcześniejsze pakiety obejmują ceny i realizacje ([#244](https://github.com/mebleszek/meble-app/pull/244)), cztery standardy kuchni ([#243](https://github.com/mebleszek/meble-app/pull/243)), zapis wariantów pomieszczenia oraz obsługę montażu, magazynu i kosztów firmy.
 - Wydano obsługę zgodności katalogów i komunikatu aktualizacji podczas błędu startu. Stan potwierdzonego wcześniej wydania [#245](https://github.com/mebleszek/meble-app/pull/245) obejmuje SHA 3a5c69fe4d0030bc6216b7c332942a6ef7605fb3. Po #246 zakres dokumentacyjny zmienił zasady pracy. Każde następne wydanie ma własny dowód.
 
@@ -17,10 +17,10 @@ Stan roboczy na 25.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 - **Odbiór urządzeń.** Traktuj restart, wyłączność edycji tego samego pomieszczenia i offline → reconnect bez duplikatów jako odrębne scenariusze. Przed zaliczeniem wymagaj dowodu dla właściwego profilu i wersji. Status „Zwolnione” nie dowodzi przejęcia kopii. Fizyczny telefon i emulator mają oddzielne wyniki. Chronić także lokalne szkice, niepotwierdzone offline i dane w RAM.
 - **Ochrona.** Nadal potrzebny niezależny dowód kopii, natywnego wyboru pliku, odszyfrowania i weryfikacji przed operacją wymagającą BACKUP_PASS. Zgoda na wskazane dane testowe z 03.11 jest historyczna. Bez domniemanej zgody na naprawę globali, czyszczenie starych magazynów, zmianę autorytetu lub rozszerzenie pilota. Szczegóły w [bezpieczeństwie](docs/agents/DATA.md), [odzyskiwaniu](BACKUP.md) i [kontrakcie danych](CLOUD_MIGRATION.md).
 - **Odbiór wyceny.** Punkt odniesienia przed zmianą z 24.12 wynosił 33 296,83 zł na zapisanej wersji kuchni. Porównać tę samą wersję po publikacji dopiero w zatwierdzonej próbie. W notatce o starcie katalogu pozostało potwierdzenie na koncie właściciela. Nie przypisuj późniejszemu SHA starego odbioru. Ceny orientacyjne, okucia i dopasowanie potwierdzić przed zamówieniem.
-- **Dokumentacja.** Przegląd różnic, długości, zachowania źródeł i odnośników. Odbiór lokalny obejmuje wyłącznie dokumenty. Brak zgody na wydanie. CI wydaniowe nieuruchomione.
+- **Korpusy i szuflady.** Gałąź fix/korpusy-szuflady-2d od wydania #247. Zmiany opisane w [planie szafek](CABINET_CREATOR_PLAN.md). Przegląd różnic i uzupełnione przypadki regresji. Weryfikacja funkcjonalna i publikacja tej gałęzi oczekują na pełny Preflight.
 
 ## 4. NASTĘPNY RUCH
-Przekazać właścicielowi różnicę rozmiarów i granice zmiany. Wydanie dokumentacji wymaga osobnej decyzji. Kolejność rozwoju sprawdzaj w [ROADMAP](ROADMAP.md). Po zmianie zakresu sprawdź zależności i stan odpowiedniej gałęzi.
+Sprawdzić wynik Preflightu dla właściwej rewizji, po scaleniu potwierdzić pliki Pages. Do czasu potwierdzenia traktować pakiet szafek jako roboczy. Pozostałe priorytety w [ROADMAP](ROADMAP.md).
 
 ## 5. WZNOWIENIE I DOWODY
 

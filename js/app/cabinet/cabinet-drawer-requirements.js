@@ -26,6 +26,7 @@
   }
   function drawerLayoutQty(layout){
     const key = text(layout) || '3_1_2_2';
+    if(key.startsWith('ratio:'))return FC.cabinetCutlist.drawerRatios(key)?.length||0;
     if(key === '1_big') return 1;
     if(key === '2_equal') return 2;
     if(key === '3_equal') return 3;
@@ -35,6 +36,7 @@
   }
   function drawerLayoutLabel(layout){
     const key = text(layout) || '3_1_2_2';
+    if(key.startsWith('ratio:'))return key.slice(6);
     if(key === '1_big') return '1 duża';
     if(key === '2_equal') return '2 równe';
     if(key === '3_equal') return '3 równe';

@@ -59,22 +59,7 @@
     if(!d.drawerSystem) d.drawerSystem = 'skrzynkowe';
     if(!('innerDrawerType' in d)) d.innerDrawerType = 'brak';
     if(!('innerDrawerCount' in d) || d.innerDrawerCount == null) d.innerDrawerCount = '0';
-    addSelect('Układ szuflad (fronty)', 'drawerLayout', [
-      {v:'1_big', t:'1 duża (1:1)'},
-      {v:'3_1_2_2', t:'1 mała + 2 duże (1:2:2)'},
-      {v:'2_equal', t:'2 równe (1:1)'},
-      {v:'3_equal', t:'3 równe (1:1:1)'},
-      {v:'5_equal', t:'5 równych (1:1:1:1:1)'}
-    ], () => {
-      const lay = String(draft.details?.drawerLayout || '3_1_2_2');
-      if(lay === '5_equal') draft.details = Object.assign({}, draft.details || {}, { innerDrawerType: 'brak', innerDrawerCount: '0' });
-      else if(lay === '3_equal'){
-        if(String(draft.details?.innerDrawerCount || '') === '0' || !draft.details?.innerDrawerCount) draft.details = Object.assign({}, draft.details || {}, { innerDrawerCount: '3' });
-      } else {
-        if(String(draft.details?.innerDrawerCount || '') === '0' || !draft.details?.innerDrawerCount) draft.details = Object.assign({}, draft.details || {}, { innerDrawerCount: '2' });
-      }
-      renderCabinetModal();
-    });
+    ns.cabinetModalFields.appendDrawerEditor(ctx);
 
     draft.details = Object.assign({}, draft.details || {});
     if(!draft.details.drawerSystem || !['skrzynkowe','systemowe'].includes(String(draft.details.drawerSystem))) draft.details.drawerSystem = 'skrzynkowe';
@@ -139,7 +124,25 @@
 
   function renderExtraDetails(ctx){
     const st = ctx.subType;
-    if(st==='piekarnikowa') return ns.ovenModuleView.render(ctx) || true;
+    if(st==='standardowa')ctx.addNumber('Ilość półek','shelves',2);
+    if(st==='piekarnikowa'){
+      ns.ovenModuleView.render(ctx);
+      const count=ctx.addNumber('Ilość półek nad AGD','shelves',0)?.querySelector('input');
+      const vent=ctx.addNumber('Kanał za półkami wg instrukcji AGD (mm)','ovenShelfVentMm','');
+      if(count && vent){
+        const syncVent=()=>{
+          vent.hidden=!(Number(count.value)>0);
+          if(vent.hidden){
+            delete ctx.draft.details.ovenShelfVentMm;
+            vent.querySelector('input').value='';
+          }
+        };
+        count.addEventListener('input',syncVent);
+        count.addEventListener('change',syncVent);
+        syncVent();
+      }
+      return true;
+    }
     if(st==='cargo')return ns.cabinetModalCargo.render(ctx);
     const d=ctx.draft.details||{};
     if(st==='uchylne'&&(d.flapVendor||'blum')==='blum'&&(d.flapKind||'HKI')==='HKI')
@@ -234,7 +237,7 @@
     const setFcOptions = (arr) => { fcSel.innerHTML = arr.map(n => `<option value="${n}">${n}</option>`).join(''); };
 
     if(ctx.fcLabelEl) ctx.fcLabelEl.textContent = 'Ilość frontów';
-    setFcOptions([1,2]);
+    setFcOptions(draft.subType==='standardowa'&&!draft.setId?[0,1,2]:[1,2]);
     ctx.ensureFrontCountRulesSafe(draft);
     const flapActive = configureFlapUi(ctx);
 
