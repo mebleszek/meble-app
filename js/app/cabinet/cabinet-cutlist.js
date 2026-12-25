@@ -80,7 +80,6 @@
     const weights=layout.slice(6).split(':').map(Number);
     return weights.every(value=>Number.isFinite(value)&&value>0)?weights:null;
   }
-  window.FC.cabinetCutlist.drawerRatios=drawerRatios;
 
   function resolveDrawerFrontGeometry(cab, room){
     const layout=String(cab && cab.details && cab.details.drawerLayout || '3_1_2_2');
@@ -290,7 +289,6 @@
     if(!board||Number(row?.thicknessMm)>0&&Number(row.thicknessMm)!==18)return {material,kind:'unknown'};
     return {material,kind:'board'};
   }
-  window.FC.cabinetCutlist.backMaterialInfo=backMaterialInfo;
 
   function backGeometry(cab,room){
     const under=cab?.type==='wisząca'&&cab?.subType==='dolna_podblatowa';
@@ -529,6 +527,8 @@
   }
 
   window.FC.cabinetCutlist = window.FC.cabinetCutlist || {};
+  window.FC.cabinetCutlist.drawerRatios=drawerRatios;
+  window.FC.cabinetCutlist.backMaterialInfo=backMaterialInfo;
   window.FC.cabinetCutlist.getCabinetCutList = getCabinetCutList;
   function validateDrawerFit(cab,room){
     const result=resolveDrawerFrontGeometry(cab,room);
