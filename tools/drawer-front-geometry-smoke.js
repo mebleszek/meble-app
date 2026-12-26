@@ -45,16 +45,21 @@ test('Custom stacks share production dimensions, quantities and legacy reopen be
 });
 test('Open cabinets keep their bodies and eliminate old doors, hinges and handle material',()=>{
  const r=setup();
+ function doorCount(){
+  const cabinet=r.cab();
+  r.FC.cabinetFronts.generateFrontsForCabinet('room',cabinet);
+  return r.s.projectData.room.fronts.filter(front=>front.cabId===cabinet.id).length;
+ }
  for(const type of ['stojąca','wisząca','moduł']){
   Object.assign(r.cab(),{type,subType:'standardowa',details:{shelves:2},frontCount:2});
-  assert.equal(generate(r).length,2);
+  assert.equal(doorCount(),2);
   r.cab().frontCount=0;
   r.FC.cabinetFronts.ensureFrontCountRules(r.cab());
-  assert.equal(generate(r).length,0);
+  assert.equal(doorCount(),0);
   assert.equal(frontRows(r.parts()).length,0);
   assert.equal(r.parts().find(p=>p.name==='Półka').qty,2);
   r.cab().frontCount=1;
-  assert.equal(generate(r).length,1);
+  assert.equal(doorCount(),1);
  }
 });
 test('Oven shelves require a free bay and a rear ventilation channel',()=>{
