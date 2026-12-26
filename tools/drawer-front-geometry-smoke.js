@@ -23,7 +23,7 @@ function generate(r){assert.equal(r.FC.cabinetFronts.generateFrontsForCabinet('r
 test('Custom stacks share production dimensions, quantities and legacy reopen behavior',()=>{
  const r=setup();
  for(const type of ['stojąca','moduł']){
-  Object.assign(r.cab(),{type,height:type==='stojąca'?82:72});
+  Object.assign(r.cab(),{type,width:45,depth:61,height:type==='stojąca'?82:72});
   for(const ratio of ['1:1:1:1','1:2:2','1:2:2:2','1:1:2:3','1:1:1:1:1:1']){
    r.cab().details.drawerLayout='ratio:'+ratio;
    const stored=generate(r),copy=clone(r.cab());

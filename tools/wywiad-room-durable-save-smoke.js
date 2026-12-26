@@ -11,7 +11,7 @@ const SESSION = 'fc_edit_session_v1';
 const clone = value => JSON.parse(JSON.stringify(value));
 const raw = value => JSON.stringify(value);
 const centralRaw = value => raw([{ id:'A', projectData:value }]);
-const selection = { zones:{ lower:true }, fields:{ body:true, front:true, back:true, opening:true, pcv:true } };
+const selection = { backPosition:'external', zones:{ lower:true }, fields:{ body:true, front:true, back:true, opening:true, pcv:true } };
 function project(){
   const old = { bodyColor:'Old body', frontMaterial:'laminat', frontColor:'Old front', backMaterial:'HDF', openingSystem:'Uchwyt', bodyPcvMode:'body' };
   return { schemaVersion:12, kuchnia:{
@@ -185,6 +185,13 @@ test('11 BULK BEGIN FAIL: no mutations or regeneration', ()=>{
   const r = runtime(); const original = r.s.projectData; const before = raw(original); r.storage.fail.add(SESSION);
   assert.equal(r.apply().ok,false);
   preserved(r,before,before); assert.equal(r.s.projectData,original); assert.equal(r.ui.generated,0); assert.equal(r.ui.saves,0);
+});
+test('18 mm backs require an explicit choice before applying other fields',()=>{
+  const r=runtime(),before=raw(r.s.projectData);
+  assert.equal(r.apply({...selection,backPosition:''}).ok,false);
+  assert.equal(raw(r.s.projectData),before);
+  assert.equal(r.ui.generated,0);
+  assert.equal(r.ui.saves,0);
 });
 test('12 BULK CENTRAL FAIL restores full project, including thrown save', ()=>{
   for(const mode of ['fail','throw']){

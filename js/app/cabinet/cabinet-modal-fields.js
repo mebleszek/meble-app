@@ -241,9 +241,9 @@
     function redraw(){
       const result=cut.resolveDrawerFrontGeometry(draft,ctx.uiState.roomType);
       const fields=inputs();
-      preview.replaceChildren();
+      preview.textContent='';
       fields.forEach((field,i)=>{
-        field.nextElementSibling.textContent=result.ok?number.format(result.panels[i].heightMm)+' mm':'—';
+        field.parentNode.querySelector('output').textContent=result.ok?number.format(result.panels[i].heightMm)+' mm':'—';
       });
       if(!result.ok){status.textContent=result.message;return;}
       const {panels,bodyHeightMm,gapMm,totalClearanceMm}=result;
@@ -273,7 +273,7 @@
       ctx.refreshCabinetModalButtons?.();
     }
     function renderRows(weights){
-      rows.replaceChildren();
+      rows.textContent='';
       weights.forEach((weight,index)=>{
         const row=document.createElement('label');
         row.innerHTML='<span class="cabinet-extra-field__label">Szuflada '+(index+1)+(index?'':' (górna)')+'</span>'+
@@ -293,8 +293,8 @@
       if(!Number.isSafeInteger(n)||n<1||n*allowance>=body||!Number.isFinite(body)){
         draft.details.drawerLayout='ratio:';
         ctx.refreshCabinetModalButtons?.();
-        rows.replaceChildren();
-        preview.replaceChildren();
+        rows.textContent='';
+        preview.textContent='';
         status.textContent='Wpisz liczbę szuflad mieszczących się w korpusie.';
         return;
       }

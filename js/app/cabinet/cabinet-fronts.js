@@ -715,7 +715,7 @@ function generateFrontsForCabinet(room, cab, preview, options){
   // tylko jeśli ma sens
   if(!(cab.type === 'stojąca' || cab.type === 'wisząca' || cab.type === 'moduł')) return;
 
-  if(isOpenStandard(cab)) return;
+  if(isOpenStandard(cab)) return true;
   const legacyHeight=!!options?.legacyHeight||cab.subType==='zmywarkowa';
   const legacyLeg=Number(roomData?.settings?.legHeight)||0;
   function getFrontHeightForCab(){

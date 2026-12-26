@@ -35,7 +35,7 @@ function runtime(seed){
   };
   vm.createContext(s);
   for(const file of ['js/app/catalog/hardware-technical-read-snapshot.js','js/app/catalog/hardware-technical-params.js','js/app/settings/program-defaults-store.js','js/app/room-preferences/room-preferences-model.js',
-    'js/app/cabinet/cabinet-drawer-requirements.js','js/app/cabinet/cabinet-modal-module.js','js/app/cabinet/cabinet-modal-standing-specials.js','js/app/ui/data-settings-dom.js','js/app/ui/data-settings-defaults-view.js',
+    'js/app/cabinet/cabinet-drawer-requirements.js','js/app/cabinet/cabinet-cutlist.js','js/app/cabinet/cabinet-modal-fields.js','js/app/cabinet/cabinet-modal-module.js','js/app/cabinet/cabinet-modal-standing-specials.js','js/app/ui/data-settings-dom.js','js/app/ui/data-settings-defaults-view.js',
     'js/app/ui/wywiad-room-accordion-actions.js','js/app/ui/wywiad-room-preferences.js','js/app/ui/wywiad-room-hardware-producers.js']){
     vm.runInContext(fs.readFileSync(path.join(ROOT,file),'utf8'),s,{filename:file});
   }
@@ -93,7 +93,7 @@ test('22 Box mapping and technical requirements',()=>{
 test('23 Real new-cabinet modal paths carry box metadata',()=>{
   const r=runtime();r.s.projectData.kuchnia.preferences={drawerPreference:{kind:'box',runnerType:'ball',manufacturer:'GTV',runnerSeries:'GTV family'}};
   for(const type of ['stojąca','moduł']){
-    const draft={type,subType:'szuflady',details:{drawerLayout:'5_equal'}};
+    const draft={type,subType:'szuflady',width:45,depth:61,height:82,details:{drawerLayout:'5_equal'}};
     const ctx={draft,details:draft.details,subType:'szuflady',uiState:{roomType:'kuchnia'},container:r.s.document.createElement('div'),addSelect(){},renderCabinetModal(){}};
     if(type==='stojąca')r.s.FC.cabinetModalStandingSpecials.renderDrawerExtras(ctx);else r.s.FC.cabinetModalModule.renderExtraDetails(ctx);
     assert.equal(draft.details.drawerSystem,'skrzynkowe');assert.equal(draft.details.drawerBrand,'gtv');
@@ -169,7 +169,7 @@ test('33 SYSTEM CLEANS BOX METADATA in public and modal application paths',()=>{
   r.api.applyDrawerSystemPreferenceToDetails('kuchnia',d,{force:true});
   assert.equal(d.drawerSystem,'systemowe');assert.ok(!Object.hasOwn(d,'drawerRunnerType'));assert.ok(!Object.hasOwn(d,'drawerRunnerSeries'));
   for(const type of ['stojąca','moduł']){
-    const draft={type,subType:'szuflady',details:{drawerSystem:'skrzynkowe',drawerRunnerType:'undermount',drawerRunnerSeries:'MOVENTO',drawerLayout:'5_equal'}};
+    const draft={type,subType:'szuflady',width:45,depth:61,height:82,details:{drawerSystem:'skrzynkowe',drawerRunnerType:'undermount',drawerRunnerSeries:'MOVENTO',drawerLayout:'5_equal'}};
     const ctx={draft,details:draft.details,subType:'szuflady',uiState:{roomType:'kuchnia'},container:r.s.document.createElement('div'),addSelect(){},renderCabinetModal(){}};
     if(type==='stojąca')r.s.FC.cabinetModalStandingSpecials.renderDrawerExtras(ctx);else r.s.FC.cabinetModalModule.renderExtraDetails(ctx);
     assert.equal(draft.details.drawerSystem,'systemowe');assert.ok(!Object.hasOwn(draft.details,'drawerRunnerType'));assert.ok(!Object.hasOwn(draft.details,'drawerRunnerSeries'));
