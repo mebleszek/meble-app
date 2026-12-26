@@ -349,7 +349,7 @@
       for(const node of [...fragment.children]){businessNodes.add(node);node.inert=true;}
       document.body.appendChild(fragment);
       enterStage('loading-business-scripts');
-      loader=FC.mainBusinessLoader.create(assert,failure);await loader.start(manifest,reportFiles);assert();
+      loader=FC.mainBusinessLoader.create(assert,failure,reportFiles);await loader.start(manifest);assert();
       // All former deferred scripts are now registered. Replay their startup
       // barrier once; no script was present for the browser's initial DOM event.
       el('auth-theme').disabled=true;for(const style of styles)style.disabled=false;

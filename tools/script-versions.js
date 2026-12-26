@@ -214,7 +214,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-tab-shell.js":"20261203_drawing_install_docs_v1"
 });
 const authVersions=Object.freeze({
-  "js/app/cloud/main-business-loader.js":"20261226_start_progress_v1",
+  "js/app/cloud/main-business-loader.js":"20261226_start_progress_v2",
   "js/app/cloud/application-release.js":"20261121_p0b_signed_release_v1",
   "js/app/cloud/application-sync-actions.js":"20261118_room_quote_v1",
   "js/app/cloud/auth-access-gate.js": "20261113_incremental_access_v3",
@@ -222,7 +222,7 @@ const authVersions=Object.freeze({
   "js/app/cloud/offline-shell.js": "20261224_catalog_start_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
   "js/app/cloud/application-bootstrap.js":"20261226_start_progress_v1",
-  "js/main-login.js":"20261226_start_progress_v1"
+  "js/main-login.js":"20261226_start_progress_v2"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

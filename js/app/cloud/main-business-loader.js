@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   const FC=window.FC=window.FC||{};
-  function create(assertAccess,onFailure){
+  function create(assertAccess,onFailure,onStartProgress=()=>{}){
     const append=Node.prototype.appendChild,insert=Node.prototype.insertBefore;
     const tasks=new WeakMap(),cache=new Map();let aborted=false;
     const controller=new AbortController();
@@ -96,7 +96,7 @@
       return {prepare,warm:()=>{setTimeout(()=>{if(!aborted)void prepare(false)?.catch(onFailure);},0);}};
     }
     return {
-      async start(manifest,report=()=>{}){
+      async start(manifest,report=onStartProgress){
         let view,restored;try{
           view=JSON.parse(window.localStorage.getItem('fc_ui_v1')||'null');
           const restoreKey=FC.applicationRegistry?.id==='p0b-rooms-v1'?'fc_p0b_rooms_reload_restore_v1':'fc_reload_restore_v1';

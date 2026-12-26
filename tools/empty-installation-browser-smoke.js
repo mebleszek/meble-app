@@ -149,6 +149,10 @@ async function main(){
     await until('window.FC.investors.readAll().length===2&&projectData.meta.assignedInvestorId===window.FC.investors.getCurrentId()','second project RAM owner');
     assert.equal(await evaluate('JSON.stringify(window.FC.projectStore.getByInvestorId(window.__firstInvestor))===window.__firstProject'),true,'Creating second investor must preserve first project');
     const ownerIds=await evaluate('window.FC.investors.readAll().map(x=>x.id)');
+    // The full-document reload below must also cover the deferred drawing modules.
+    // Wait with access still active, before logout can suspend their fetches.
+    await evaluate('Promise.all([FC.businessFeatures.prepare(),FC.presentationFeatures.prepare()]).then(()=>true)');
+    await settle();
     await tap('#main-signout');await until('!__FC_MAIN_ACCESS__.isValid()','manual logout');assert.equal(await evaluate('window.__testLogoutCalls'),1,'Exactly one deliberate logout');await login();await until('__FC_MAIN_ACCESS__.isValid()','same document reauthentication');
     await evaluate('window.FC.views.openInvestorsList()');
     for(const id of ownerIds){
