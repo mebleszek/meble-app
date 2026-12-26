@@ -64,7 +64,7 @@ async function main({delayMs=46000,roomStartup=false}={}){
   await browser.evaluate(`window.fullRamBefore=JSON.stringify(projectData);const input=document.createElement('input');input.id='full-unsaved';input.value='SYNTHETIC_FULL_FORM';document.getElementById('main-login').append(input);true`);
   const before=await browser.evaluate('fullSnapshot()');phase='EXPIRED_INITIAL_GRANT';
   const end=Date.now()+delayMs;while(Date.now()<end)await pause(Math.min(1000,end-Date.now()));
-  if(delayMs>=30000)assert.equal(await browser.evaluate('document.getElementById("auth-status").textContent'),'Uruchamianie Meble-App… Etap: authorizing-cloud.');
+  if(delayMs>=30000)assert.equal(await browser.evaluate('document.getElementById("auth-status").textContent'),'Sprawdzam dostęp do synchronizacji… To trwa dłużej niż zwykle.');
   if(delayMs>=45000){assert.equal(await browser.evaluate('fullCloudState.code'), 'AUTH_ACCESS_EXPIRED');assert.equal(await browser.evaluate('__FC_MAIN_ACCESS__.isValid()'),true);}
   phase='FRESH_PROOF_AND_REAL_RUNTIME';await browser.evaluate('fullRelease();true');await until('document.body.dataset.businessState==="ready"');
   assert.equal(await browser.evaluate('document.getElementById("main-login").hidden'),true);

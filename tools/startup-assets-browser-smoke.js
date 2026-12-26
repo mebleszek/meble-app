@@ -4,6 +4,12 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {androidGlobalsFixture}=require('./helpers/android-globals-browser-fixture'),{injection}=require('./trusted-session-browser-smoke');
 const {waitForGesturePoint}=require('./helpers/browser-test-readiness');
+// The authentication fixture has only buttons. Include the real compact launch header
+// and its critical styles, without requesting an external image or the business UI.
+const page=fs.readFileSync('index.html','utf8');
+const logo=page.match(/<div class="auth-logo-frame">[\s\S]*?<\/div>/)[0].replace(/ src="[^"]+"/,'');
+const info=page.match(/<div id="auth-start-info"[\s\S]*?<\/div>/)[0];
+const startupStyles=page.match(/<style>([\s\S]*?)<\/style>/)[1];
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function main(){
  const {openBrowserDevice}=await import('./helpers/local-first-browser.mjs'),server=await androidGlobalsFixture();
@@ -26,6 +32,9 @@ async function main(){
     window.assetSnapshot=async()=>{const q=indexedDB.open(${JSON.stringify(server.name)},1),db=await new Promise(resolve=>q.onsuccess=()=>resolve(q.result));try{const data=await new Promise(resolve=>{const data={},tx=db.transaction(['control','replicas','protected','outbox'],'readonly');for(const name of ['control','replicas','protected','outbox']){const q=tx.objectStore(name).getAll();q.onsuccess=()=>data[name]=q.result;}tx.oncomplete=()=>resolve(data);});return {data,raw:Object.keys(localStorage).filter(k=>k.startsWith('fc_')||k.startsWith('hardware')||k==='meble_application_authority_v1').sort().map(k=>[k,get.call(localStorage,k)])};}finally{db.close();}};
     window.projectData={unsent:'SYNTHETIC_UNSENT_RAM',price:12.125};window.assetStarts=0;window.assetExecuted=0;window.assetUnhandled=[];
     addEventListener('unhandledrejection',e=>assetUnhandled.push(e.reason?.code||e.reason?.message||'unknown'));
+    const style=document.createElement('style');style.textContent=${JSON.stringify(startupStyles)};document.head.appendChild(style);
+    document.getElementById('main-login').insertAdjacentHTML('afterbegin',${JSON.stringify(logo)});
+    document.getElementById('auth-status').insertAdjacentHTML('afterend',${JSON.stringify(info)});
     const input=document.createElement('input');input.id='asset-form';input.value='SYNTHETIC_UNSENT_FORM';document.getElementById('main-login').append(input);
     document.getElementById('business-styles').innerHTML=${JSON.stringify(kind==='style'?'<link id="held-style" href="/startup-held.css" rel="stylesheet">':'')};
     document.getElementById('business-template').innerHTML='<script src="/js/startup-held.js" data-load-group="startup-foundation"></script>';
@@ -45,7 +54,8 @@ async function main(){
    if(kind==='runtime'){
     await device.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/javascript'}],body:Buffer.from('window.__APP_STARTED__=true;window.assetExecuted++;').toString('base64')});
     await until(()=>device.evaluate('typeof assetRuntimeRelease==="function"'));
-    await until(()=>device.evaluate('document.getElementById("auth-status").textContent==="Uruchamianie Meble-App… Etap: initial-project-revisions."'));
+    assert.equal(await device.evaluate('(()=>{const img=document.querySelector("#main-login img"),bar=document.querySelector("#auth-start-progress");return img.clientWidth>0&&img.clientWidth<=240&&bar.offsetWidth>0&&!bar.hasAttribute("value")&&document.documentElement.scrollWidth<=innerWidth})()'),true,'Compact branded login stays visible while runtime is held');
+    await until(()=>device.evaluate('document.getElementById("auth-status").textContent==="Sprawdzam zapisane projekty… To trwa dłużej niż zwykle."'));
     assert.equal(await device.evaluate('assetStarts===1&&assetExecuted===1&&document.body.dataset.authState==="authorized"&&document.body.dataset.businessState!=="ready"'),true,'Observation never aborts or confirms a pending backend');
     assert.deepEqual(await device.evaluate('assetSnapshot()'),before);
     assert.deepEqual(await device.evaluate('projectData'),{unsent:'SYNTHETIC_UNSENT_RAM',price:12.125});assert.equal(await device.evaluate('document.getElementById("asset-form").value'),'SYNTHETIC_UNSENT_FORM');

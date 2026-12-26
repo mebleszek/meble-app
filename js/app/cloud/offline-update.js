@@ -89,11 +89,20 @@
   const later=document.createElement('button');later.type='button';later.className='btn';later.textContent='Później';
   const progress=document.createElement('progress');progress.className='offline-update-progress';progress.setAttribute('aria-label','Postęp aktualizacji');
   notice.append(status,update,later,progress);document.body.appendChild(notice);
+  let waitingTimer;
   const show=(message,actions=true)=>{
-   clearTimeout(hideTimer);progress.hidden=true;
+   clearTimeout(waitingTimer);clearTimeout(hideTimer);progress.hidden=true;
    status.textContent=message;notice.hidden=actions&&!onStart;update.hidden=later.hidden=!actions;
   };
+  function waiting(title,since){
+   show(title+' · '+Math.floor((Date.now()-since)/1000)+' s',false);
+   progress.removeAttribute('value');
+   progress.removeAttribute('aria-valuetext');
+   progress.hidden=false;
+   waitingTimer=setTimeout(()=>waiting(title,since),1000);
+  }
   const showFiles=(title,done,total)=>{
+   clearTimeout(waitingTimer);
    clearTimeout(hideTimer);
    const label=title+' · '+Math.floor(100*done/total)+'% · '+done+' / '+total+' plików';
    status.textContent=label;progress.max=total;progress.value=done;
@@ -127,23 +136,25 @@
    installing=true;
    const body=document.body,wasInert=body.inert;
    body.inert=true;
-   show('Sprawdzanie gotowości do aktualizacji…',false);
+   const since=Date.now();
+   waiting('Sprawdzam zapis i synchronizację',since);
    let reloading=false,marked=false;
    try{
     await FC.applicationStartup.prepareClientUpdate(async assertReady=>{
      assertReady();
      if(registration.installing||target.worker!==registration.waiting||service.controller?.scriptURL!==script.href)throw Error('CANDIDATE_CHANGED');
      window.sessionStorage.setItem(marker,target.version);marked=true;
+     waiting('Czekam na potwierdzenie instalatora',since);
      await activate({...target,registration,service},assertReady,
       (done,total)=>showFiles('Sprawdzanie pakietu',done,total),
-      message=>show(message,false));
+      message=>waiting(message,since));
      show('Otwieranie nowej wersji…',false);
      const leaving=new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}));
      reloading=true;
      try{window.location.reload();}
      catch(_){show('Nowa wersja jest gotowa. Odśwież tę kartę Meble-App, aby ją otworzyć.',false);}
      await leaving;
-    });
+    },()=>waiting('Sprawdzam pozostałe karty aplikacji',since));
    }catch(error){
     if(marked&&!reloading)try{window.sessionStorage.removeItem(marker);}catch(_){}
     show(messages[error?.code||error?.message]||'Nie udało się przełączyć wersji. Sprawdź aktualizację ponownie.');

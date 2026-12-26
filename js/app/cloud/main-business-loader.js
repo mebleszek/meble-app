@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   const FC=window.FC=window.FC||{};
-  function create(assertAccess,onFailure){
+  function create(assertAccess,onFailure,onStartProgress=()=>{}){
     const append=Node.prototype.appendChild,insert=Node.prototype.insertBefore;
     const tasks=new WeakMap(),cache=new Map();let aborted=false;
     const controller=new AbortController();
@@ -61,10 +61,10 @@
     }
     Node.prototype.appendChild=function(node){return intercepted(this,node,null);};
     Node.prototype.insertBefore=function(node,before){return intercepted(this,node,before);};
-    async function batch(manifest,width=8,onExecuted=()=>{}){
+    async function batch(manifest,width=8,onExecuted=()=>{},onRead=()=>{}){
       // Bounded parallel fetch; evaluation stays in manifest order.
       let cursor=0;
-      await Promise.all(Array.from({length:width},async()=>{while(cursor<manifest.length){const entry=manifest[cursor++];await code(entry.src);}}));
+      await Promise.all(Array.from({length:width},async()=>{while(cursor<manifest.length){const entry=manifest[cursor++];await code(entry.src);onRead();}}));
       for(const entry of manifest){
         assertAccess();const script=document.createElement('script');script.src=entry.src;script.async=false;
         script.setAttribute('data-load-group',entry.group);document.head.appendChild(script);await tasks.get(script);
@@ -96,7 +96,7 @@
       return {prepare,warm:()=>{setTimeout(()=>{if(!aborted)void prepare(false)?.catch(onFailure);},0);}};
     }
     return {
-      async start(manifest){
+      async start(manifest,report=onStartProgress){
         let view,restored;try{
           view=JSON.parse(window.localStorage.getItem('fc_ui_v1')||'null');
           const restoreKey=FC.applicationRegistry?.id==='p0b-rooms-v1'?'fc_p0b_rooms_reload_restore_v1':'fc_reload_restore_v1';
@@ -104,11 +104,16 @@
         }catch(_){}
         const needsFeatures=[restored,view].some(state=>['magazyn','rozrys','wycena'].includes(state?.activeTab)||state?.workMode==='workshopServices');
         const path=entry=>entry.src.split('?')[0];
-        const supplemental=entry=>!needsFeatures&&(entry.group==='optimizer-and-stock'||path(entry)==='js/app/rozrys/rozrys-print-layout.js');
+        // Presentation of sheet layouts is only consumed after businessFeatures.prepare().
+        const drawings=/^js\/app\/rozrys\/rozrys-(sheet-model|sheet-helpers|sheet-draw|lists|render|summary|print-layout)\.js$/;
+        const supplemental=entry=>!needsFeatures&&(entry.group==='optimizer-and-stock'||drawings.test(path(entry)));
         const three=entry=>/^js\/app\/ui\/drawing-3d-(equipment|scene|preview)\.js$/.test(path(entry));
         FC.businessFeatures=background(manifest.filter(supplemental));
         FC.presentationFeatures=background(manifest.filter(three));
-        await batch(manifest.filter(entry=>!supplemental(entry)&&!three(entry)));
+        const essential=manifest.filter(entry=>!supplemental(entry)&&!three(entry));
+        let read=0,executed=0;
+        report('read',0,essential.length);
+        await batch(essential,8,()=>report('execute',++executed,essential.length),()=>report('read',++read,essential.length));
       },
       abort(){aborted=true;controller.abort();}
     };

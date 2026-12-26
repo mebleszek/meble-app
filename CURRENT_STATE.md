@@ -3,12 +3,12 @@ Stan roboczy na 25.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 
 ## 1. USTALONE
 - Właściciel zatwierdził 25.12 jeden pakiet oszczędniejszej pracy z dokumentacją i wynikami. Zgoda obejmuje dokumentację. Decyzja o wydaniu pozostaje osobna.
-- 26.12.2026 właściciel wznowił pakiet szafek z poleceniem wydania. Obowiązuje pominięcie prób na Windowsie. W zakresie są pola i podgląd szuflad wskazane w zleceniu, bez zmiany mechanizmu otwierania 3D.
+- 26.12.2026 zgoda na mniejsze logo, postęp startu i aktualizacji, pomiar etapów i odroczenie funkcji niepotrzebnych na Start wraz z wydaniem. Dostęp, potwierdzanie zapisu i ochrona przed aktualizacją w trakcie pracy pozostają obowiązkowe. W poprzednim pakiecie szafek właściciel wyłączył próby na Windowsie.
 
 ## 2. WDROŻONE
 - [Dokumentacja #247](https://github.com/mebleszek/meble-app/pull/247) po zgodzie na wydanie. [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/51861446140) potwierdziły publiczne pliki dla 921b84dc3704c8fad4bddcf381c153591350ebf1. Zasady oszczędności w AGENTS §7 i §18 oraz wskazanych procedurach. Audyt 12–25.12 w COLLABORATION.
 - W bazie jest [logistyka i podział wydruków](https://github.com/mebleszek/meble-app/commit/f7dc5850eecf2bf2a11ff781b42645b463a145a8). Wydruk klienta i kosztorys roboczy korzystają z zapisanych kalkulacji. Stan oferty jest zamrożony. Wcześniejsze pakiety obejmują ceny i realizacje ([#244](https://github.com/mebleszek/meble-app/pull/244)), cztery standardy kuchni ([#243](https://github.com/mebleszek/meble-app/pull/243)), zapis wariantów pomieszczenia oraz obsługę montażu, magazynu i kosztów firmy.
-- Wydano obsługę zgodności katalogów i komunikatu aktualizacji podczas błędu startu. Stan potwierdzonego wcześniej wydania [#245](https://github.com/mebleszek/meble-app/pull/245) obejmuje SHA 3a5c69fe4d0030bc6216b7c332942a6ef7605fb3. Po #246 zakres dokumentacyjny zmienił zasady pracy. Każde następne wydanie ma własny dowód.
+- [Szafki i szuflady #248](https://github.com/mebleszek/meble-app/pull/248) po zmianach dokumentacji #247. [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/51960868600) potwierdziły pliki dla 071bc1d3705fd2729d008ff1d0508a6087d706c7. Zakres w [planie szafek](CABINET_CREATOR_PLAN.md). Wcześniejsze wydanie obsługi katalogów i komunikatu aktualizacji przy błędzie startu w [#245](https://github.com/mebleszek/meble-app/pull/245), po #246 obowiązują nowe zasady dokumentacji.
 
 ## 3. SPRAWDZONE I OTWARTE
 <a id="local-first"></a>
@@ -17,10 +17,10 @@ Stan roboczy na 25.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 - **Odbiór urządzeń.** Traktuj restart, wyłączność edycji tego samego pomieszczenia i offline → reconnect bez duplikatów jako odrębne scenariusze. Przed zaliczeniem wymagaj dowodu dla właściwego profilu i wersji. Status „Zwolnione” nie dowodzi przejęcia kopii. Fizyczny telefon i emulator mają oddzielne wyniki. Chronić także lokalne szkice, niepotwierdzone offline i dane w RAM.
 - **Ochrona.** Nadal potrzebny niezależny dowód kopii, natywnego wyboru pliku, odszyfrowania i weryfikacji przed operacją wymagającą BACKUP_PASS. Zgoda na wskazane dane testowe z 03.11 jest historyczna. Bez domniemanej zgody na naprawę globali, czyszczenie starych magazynów, zmianę autorytetu lub rozszerzenie pilota. Szczegóły w [bezpieczeństwie](docs/agents/DATA.md), [odzyskiwaniu](BACKUP.md) i [kontrakcie danych](CLOUD_MIGRATION.md).
 - **Odbiór wyceny.** Punkt odniesienia przed zmianą z 24.12 wynosił 33 296,83 zł na zapisanej wersji kuchni. Porównać tę samą wersję po publikacji dopiero w zatwierdzonej próbie. W notatce o starcie katalogu pozostało potwierdzenie na koncie właściciela. Nie przypisuj późniejszemu SHA starego odbioru. Ceny orientacyjne, okucia i dopasowanie potwierdzić przed zamówieniem.
-- **Korpusy i szuflady.** Gałąź fix/korpusy-szuflady-2d od wydania #247. Zmiany opisane w [planie szafek](CABINET_CREATOR_PLAN.md). Przegląd różnic i uzupełnione przypadki regresji. Weryfikacja funkcjonalna i publikacja tej gałęzi oczekują na pełny Preflight.
+- **Rozruch.** Gałąź fix/start-postep-20261226 od #248. Liczniki pobrania i wykonania skryptów osobno, podczas oczekiwania na dostęp lub dane tylko czas i nazwa etapu. Pomiary Performance „Meble-App /” zawierają wyłącznie określone z góry etapy i czasy w pamięci karty. Sześć modułów prezentacji ROZRYSU przechodzi do istniejącej kolejki. Przy wznowieniu właściwej zakładki obowiązuje dotychczasowe ładowanie wstępne. Podczas aktualizacji oczekiwanie na zapis i pozostałe karty nie ma sztucznego procentu. Odbiór w pełnym Preflight i na Pages przed potwierdzeniem wydania.
 
 ## 4. NASTĘPNY RUCH
-Sprawdzić wynik Preflightu dla właściwej rewizji, po scaleniu potwierdzić pliki Pages. Do czasu potwierdzenia traktować pakiet szafek jako roboczy. Pozostałe priorytety w [ROADMAP](ROADMAP.md).
+Potwierdzić publikację dokładnej rewizji, po czym porównać pierwszy i kolejny start na docelowym telefonie. Kolejność pozostałych prac w [ROADMAP](ROADMAP.md).
 
 ## 5. WZNOWIENIE I DOWODY
 

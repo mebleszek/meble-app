@@ -3,7 +3,11 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync('js/app/cloud/offline-update.js','utf8');
 const root='https://synthetic.invalid/meble-app/',hash='a'.repeat(64);
 async function fixture({complete=true,foreign=false,scope=false,offline=false,protocol=1,block='',confirmed=false}={}){
- const nodes=[],samples=[];let registered=0,reloads=0,activation=0,frozen=false;
+ const nodes=[],samples=[],waitingStates=[];
+ function snapshotWaiting(){
+  const [message,,,meter]=nodes[0].children;
+  waitingStates.push({text:message.textContent,hidden:meter.hidden,value:meter.value});
+ }let registered=0,reloads=0,activation=0,frozen=false;
  const events=new EventTarget(),storage=new Map(confirmed?[['meble-pending-update-v1',hash]]:[]);
  const worker=Object.assign(new EventTarget(),{scriptURL:root+(foreign?'foreign.js':'offline-worker.js'),state:'installed',postMessage(message,[port]){
   if(message.type==='VERIFY_STATIC_SHELL'){
@@ -32,13 +36,18 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
  const window={navigator,isSecureContext:true,addEventListener:(...args)=>events.addEventListener(...args),dispatchEvent:event=>events.dispatchEvent(event),
   sessionStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
   location:{reload(){reloads++;events.dispatchEvent(new Event('pagehide'));}},
-  FC:{applicationStartup:{async prepareClientUpdate(fn){if(block)throw Error(block);frozen=true;try{return await fn(()=>assert.equal(frozen,true));}finally{frozen=false;}}}}};
+  FC:{applicationStartup:{async prepareClientUpdate(fn,report){
+    if(block)throw Error(block);
+    snapshotWaiting();
+    report();
+    snapshotWaiting();
+    frozen=true;try{return await fn(()=>assert.equal(frozen,true));}finally{frozen=false;}}}}};
  Object.defineProperty(window,'localStorage',{get(){throw Error('Updater must not read business storage');}});
  const document={baseURI:root+'index.html',readyState:'loading',addEventListener(){},
   body:{inert:false,appendChild:n=>nodes.push(n)},createElement:tag=>({tag,hidden:false,children:[],setAttribute(key,label){if(key==='aria-valuetext')samples.push([this.value,this.max,label]);},removeAttribute(key){delete this[key];},addEventListener(type,fn){this[type]=fn;},append(...args){this.children.push(...args);}})};
  vm.runInNewContext(source,{window,navigator,document,URL,MessageChannel,setTimeout,clearTimeout,crypto});
  await window.FC.offlineUpdate.start();
- return {nodes,samples,document,window,navigator,storage,get registered(){return registered;},get activation(){return activation;},get reloads(){return reloads;}};
+ return {nodes,samples,waitingStates,document,window,navigator,storage,get registered(){return registered;},get activation(){return activation;},get reloads(){return reloads;}};
 }
 (async()=>{
  for(const failure of [{complete:false},{foreign:true},{scope:true},{offline:true}]){
@@ -60,7 +69,14 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
  f.window.FC.offlineUpdate.workspaceChanged(true);
  assert.equal(f.nodes[0].hidden,false,'Returning to Start shows the verified waiting version');
  const applied=update.click();
- assert.equal(progress.hidden,true,'No animated bar before the worker reports a measured total');
+ assert.equal(f.waitingStates.length,2);
+ for(const state of f.waitingStates){
+  assert.equal(state.hidden,false,'Waiting is visible before a measured count exists');
+  assert.equal(state.value,undefined,'Before the installer responds there is no invented percentage');
+ }
+ assert.match(f.waitingStates[0].text,/Sprawdzam zapis i synchronizację/);
+ assert.match(f.waitingStates[1].text,/Sprawdzam pozostałe karty aplikacji/);
+ assert.match(status.textContent,/Czekam na potwierdzenie instalatora/);
  await applied;
  assert.equal(progress.hidden,true);
  for(const [stage,counts] of [['Sprawdzanie gotowej aktualizacji',[1,2,3]],['Sprawdzanie pakietu',[0,1,2,3]]]){
