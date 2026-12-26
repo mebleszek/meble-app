@@ -80,6 +80,7 @@
   background: #e0e9ed;
   accent-color: #08706c;
 }
+#offline-update-notice progress:indeterminate { appearance: auto; }
 .offline-update-progress::-webkit-progress-bar { background: #e0e9ed; }
 .offline-update-progress::-webkit-progress-value { background: #08706c; }
 .offline-update-progress::-moz-progress-bar { background: #08706c; }

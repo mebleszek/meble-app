@@ -5,12 +5,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>MebLeszek</title>
-<link id="auth-theme" rel="stylesheet" href="css/auth-test.css?v=20261102_global_diagnostics_v1">
+<link id="auth-theme" rel="stylesheet" href="css/auth-test.css?v=20261226_start_progress_v1">
 <style>
 html.auth-blocked>:not(head):not(body){display:none!important}
 body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style){display:none!important}
 #main-login[hidden],#main-auth-bar[hidden]{display:none!important}
 #main-login{width:100%;display:grid;place-items:center}
+/* The login is still on screen when business styles take over. */
+#main-login .auth-card{width:min(100%,24rem);text-align:center;min-width:0}
+#main-login .auth-logo-frame{width:min(100%,15rem,34svh);margin:auto}
+#main-login .auth-logo{display:block;width:100%;height:auto}
+#main-login #auth-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]){position:fixed;inset:0;overflow:auto;box-sizing:border-box;padding:16px;background:#080807;color:#f4eee7;align-items:safe center}
+#main-login .auth-controls{width:min(100%,22rem);margin:0 auto}
+#main-login #auth-start-info[hidden],#main-login #auth-start-info :is(progress,span)[hidden]{display:none!important}
+#auth-start-info{color:#e6c5a5;font:14px/1.5 system-ui,sans-serif;margin:8px 0 16px}
+#auth-start-progress{display:block;width:100%;height:10px;accent-color:#c9976e;margin:8px auto;border:0;border-radius:6px;overflow:hidden}
+#auth-start-progress::-webkit-progress-bar{background:#47382d}
+#auth-start-progress::-webkit-progress-value{background:#d7ac81}
+#auth-start-progress::-moz-progress-bar{background:#d7ac81}
+#auth-start-progress:indeterminate{appearance:auto}
+#auth-start-detail{display:block;font-variant-numeric:tabular-nums}
 #main-auth-bar{display:flex;align-items:center;flex-wrap:nowrap;gap:clamp(6px,2vw,16px);justify-content:flex-end;padding:4px 12px;background:#111;color:#e6c5a5;white-space:nowrap}
 #main-auth-bar button{font:inherit;min-height:36px;padding:4px 10px;line-height:1.2}
 #main-auth-bar label{font:inherit;min-height:36px;line-height:1.2;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
@@ -27,12 +42,12 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="auth-shell" defer src="js/app/cloud/auth-access-gate.js?v=20261113_incremental_access_v3"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/cloud-access-verifier.js?v=20261114_access_rpc_diagnostics_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/local-access-profile.js?v=20261206_ordinary_local_session_v1"></script>
-<script data-load-group="auth-shell" defer src="js/app/cloud/main-business-loader.js?v=20261210_design_tools_v1"></script>
+<script data-load-group="auth-shell" defer src="js/app/cloud/main-business-loader.js?v=20261226_start_progress_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/local-device-access.js?v=20261205_startup_workspace_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/offline-shell.js?v=20261224_catalog_start_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/application-release.js?v=20261121_p0b_signed_release_v1"></script>
-<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261209_studio_m01_v1"></script>
-<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261224_catalog_release_hint_v1"></script>
+<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261226_start_progress_v1"></script>
+<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261226_start_progress_v1"></script>
 </head>
 <body>
 <div id="main-login"><main class="auth-card" aria-labelledby="auth-title">
@@ -43,6 +58,10 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <div class="auth-controls">
 <button id="auth-google" class="auth-primary" type="button" disabled><span aria-hidden="true">G</span> Zaloguj przez Google</button>
 <p id="auth-status" role="status" aria-live="polite">Sprawdzanie sesji…</p>
+<div id="auth-start-info" hidden>
+<progress id="auth-start-progress" class="offline-update-progress" aria-label="Postęp uruchamiania" aria-describedby="auth-start-detail"></progress>
+<span id="auth-start-detail"></span>
+</div>
 <p id="auth-error" role="alert" hidden></p>
 <button id="auth-recovery" class="auth-secondary" type="button" hidden>Tryb ratunkowy — kopia LOCAL-FIRST</button>
 <button id="auth-cloud-restore" class="auth-secondary" type="button" hidden>Odbuduj dane z Firebase</button>
@@ -70,7 +89,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <span id="main-trust-status" role="status" aria-live="polite"></span>
 <template id="business-styles">
 <link href="css/base-ui.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
-<link href="css/app-runtime.css?v=20261203_update_progress_v2" rel="stylesheet"/>
+<link href="css/app-runtime.css?v=20261226_start_progress_v1" rel="stylesheet"/>
 <link href="css/cabinet-common.css?v=20261201_cabinet_patterns_v1" rel="stylesheet"/>
 <link href="css/drawing-home-confirm.css?v=20261126_drawing_2d_v1" rel="stylesheet"/>
 <link href="css/drawing-editor.css?v=kuchnie_1" rel="stylesheet"/>
@@ -1101,7 +1120,7 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/core-failsafe.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/dom-guard.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/constants.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="startup-foundation" defer src="js/app/cloud/offline-update.js?v=20261224_catalog_release_hint_v1"></script>
+<script data-load-group="startup-foundation" defer src="js/app/cloud/offline-update.js?v=20261226_start_progress_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/utils.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/help-registry.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/migrate.js?v=20260628_drawer_systems_materials_v1"></script>

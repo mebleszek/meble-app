@@ -255,10 +255,11 @@
   errorCode,
   recordFailure(error,at){recordFailure(error,at==='starting-local-first'?stage:at);},
   inspectGlobalConsistency,
+  progressStage:()=>diagnosticStage(stage),
   diagnostics:()=>Object.freeze({status:'READ_ONLY',stage:diagnosticStage(stage),code:lastError?errorCode(lastError):null,firstError:firstError&&{...firstError},
    ...(firstReceiveFailure?{firstReceiveFailure:{...firstReceiveFailure}}:{}),transferStatus,projectTransferBlocked:projectTransferBlocked&&{...projectTransferBlocked},aliasConflict:aliasConflict&&{...aliasConflict,keys:[...aliasConflict.keys]},...(globalConsistency?{globalConsistency:JSON.parse(JSON.stringify(globalConsistency))}:{})}),
   inspect:()=>({...runtime?.status(),state:runtime?.status().state||'not-activated',stage,code:lastError,location:lastLocation}),
-  async prepareClientUpdate(operation){
+  async prepareClientUpdate(operation,report){
    if(!runtime||document.body.dataset.businessState!=='ready')throw Error('UPDATE_LOGIN_REQUIRED');
    if(starting||refreshing||clientUpdating)throw Error('UPDATE_APP_BUSY');
    const current=runtime;
@@ -266,6 +267,7 @@
    try{
     const {applicationWriterFence}=await import('../../../sync/application-writer-fence.mjs');
     return await current.withUpdateReady(async assertIdle=>{
+     try{report?.();}catch(_){/* Presentation cannot change the writer fence. */}
      await applicationWriterFence(window);
      const check=()=>{
       if(current!==runtime||starting||refreshing||document.body.dataset.businessState!=='ready')throw Error('UPDATE_APP_BUSY');

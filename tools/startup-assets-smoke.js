@@ -52,17 +52,20 @@ async function scriptCases(){
  console.log('PASS eight fetches maximum and exact manifest execution order');
  const requests=[];
  const warmed=fixture(async url=>{const name=new URL(url).pathname.split('/').at(-1);requests.push(name);return new Response('window.evalLog.push('+JSON.stringify(name)+')');});
+ const steps=[];
  await warmed.loader.start([...manifest,
   {src:'js/one.js',group:'optimizer-and-stock'},{src:'js/two.js',group:'optimizer-and-stock'},
-  {src:'js/app/rozrys/rozrys-print-layout.js',group:'rozrys-shared'},{src:'js/three.js',group:'optimizer-and-stock'}]);
+  {src:'js/app/rozrys/rozrys-print-layout.js',group:'rozrys-shared'},{src:'js/three.js',group:'optimizer-and-stock'},
+  {src:'js/app/rozrys/rozrys-sheet-draw.js',group:'rozrys-shared'}],(...values)=>steps.push(values));
+ assert.deepEqual(steps,[['read',0,1],['read',1,1],['execute',1,1]],'File counters reflect completed reads and actual execution');
  assert.deepEqual(requests,['held.js'],'No optional scripts compete with Start');
  warmed.w.FC.businessFeatures.warm();
  await warmed.advance(0);await warmed.advance(0);
  const firstEntry=warmed.w.FC.businessFeatures.prepare();
  assert.equal(warmed.w.FC.businessFeatures.prepare(),firstEntry,'First entry shares the running background load');
- await warmed.advance(0);await firstEntry;
- assert.deepEqual(warmed.w.evalLog,['held.js','one.js','two.js','rozrys-print-layout.js','three.js']);
- assert.equal(requests.length,5,'No duplicate supplemental fetch');
+ await warmed.advance(0);await warmed.advance(0);await firstEntry;
+ assert.deepEqual(warmed.w.evalLog,['held.js','one.js','two.js','rozrys-print-layout.js','three.js','rozrys-sheet-draw.js']);
+ assert.equal(requests.length,6,'No duplicate supplemental fetch');
  console.log('PASS background warm-up starts without a click and early navigation shares the same ordered load');
  const fetched=[],graphics=fixture(async url=>{
   const file=new URL(url).pathname.split('/').at(-1);fetched.push(file);return new Response('window.evalLog.push('+JSON.stringify(file)+')');
@@ -100,12 +103,14 @@ async function diagnosticCases(){
   r.shared.rows.set('fc_synthetic_unsent','PRESERVED');r.w.projectData={unsent:'PRESERVED_RAM'};
   const before=JSON.stringify([...r.shared.rows]),initialReads=reads;
   assert.equal(r.nodes['auth-status'].textContent,'Uruchamianie Meble-App…');
+  assert.equal(r.nodes['auth-start-info'].hidden,false);
+  assert.match(r.nodes['auth-start-detail'].textContent,/· \d+ s/);
   r.advance(29999);await flush();assert.equal(reads,initialReads);assert.ok(!r.nodes['auth-status'].textContent.includes('Etap:'));
-  r.advance(1);await flush();assert.equal(r.nodes['auth-status'].textContent,'Uruchamianie Meble-App… Etap: initial-project-revisions.');
-  assert.equal(r.ready(),false);phase='PRIVATE_OWNER_MUST_NOT_APPEAR';r.advance(1000);await flush();assert.equal(r.nodes['auth-status'].textContent,'Uruchamianie Meble-App… Etap: unknown.');
-  phase='opening-idb';r.advance(1000);await flush();assert.match(r.nodes['auth-status'].textContent,/Etap: opening-idb/);
+  r.advance(1);await flush();assert.equal(r.nodes['auth-status'].textContent,'Sprawdzam zapisane projekty… To trwa dłużej niż zwykle.');
+  assert.equal(r.ready(),false);phase='PRIVATE_OWNER_MUST_NOT_APPEAR';r.advance(1000);await flush();assert.equal(r.nodes['auth-status'].textContent,'Przygotowuję aplikację… To trwa dłużej niż zwykle.');
+  phase='opening-idb';r.advance(1000);await flush();assert.match(r.nodes['auth-status'].textContent,/Otwieram bazę na urządzeniu/);
   assert.equal(JSON.stringify([...r.shared.rows]),before);assert.deepEqual(r.w.projectData,{unsent:'PRESERVED_RAM'});
-  release();await flush();assert.equal(r.ready(),true);const doneReads=reads;phase='initial-project-revisions';r.advance(1000);await flush();assert.equal(reads,doneReads,'The observer stops once business opens');
+  release();await flush();assert.equal(r.ready(),true);assert.equal(r.nodes['auth-start-info'].hidden,true);const doneReads=reads;phase='initial-project-revisions';r.advance(1000);await flush();assert.equal(reads,doneReads,'The observer stops once business opens');
   assert.equal(JSON.stringify([...r.shared.rows]),before);
  }finally{r.close();}
  console.log('PASS approved delayed stage: exactly 30 seconds, closed anonymous codes, backend remains pending, no writes/grants, stop on ready');

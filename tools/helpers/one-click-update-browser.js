@@ -141,7 +141,8 @@ async function oneClickUpdate(){
   assert.deepEqual(await verify('active'),{complete:true,version:newer});
   assert.equal(await evaluate("sessionStorage.getItem('fixture-load-count')"),'2','The browser reloads the application exactly once');
   const progress=await evaluate("JSON.parse(sessionStorage.getItem('fixture-update-progress')||'[]')");
-  assert.equal(progress.some(row=>row.value===null),false,'The update meter must never be indeterminate');
+  assert.ok(progress.every(row=>row.value!==null||(!row.text.includes('%')&&!row.text.includes(' / '))),
+   'Waiting without a measured total must never claim a percentage or a file count');
   assert.ok(progress.some(row=>row.text.includes('Sprawdzanie pakietu')&&Number(row.value)>0&&Number(row.value)<row.max&&row.max===files.length
    &&row.text.includes(Math.floor(100*Number(row.value)/row.max)+'%')&&row.text.includes(row.value+' / '+row.max)),
    'Chrome must render measured verification progress after the click');

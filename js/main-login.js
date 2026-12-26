@@ -12,15 +12,89 @@
   let interaction=null,startupStage='login-startup',startupCloudReady=false;
   let startupObservation=null;
   const visibleStartupStages=new Set(('login-startup checking-local-access preparing-source source-ready loading-business-styles loading-business-scripts starting-business starting-local-first opening-runtime authorizing-cloud binding-runtime checking-installation opening-idb installing-authority initial-global-revision initial-project-revisions reconnect-auth reconnect-runtime ready').split(' '));
-  function stopStartupObservation(){clearTimeout(startupObservation);startupObservation=null;}
+  const stageNames={
+    'login-startup':'Sprawdzam sesję',
+    'checking-local-access':'Sprawdzam dostęp na urządzeniu',
+    'preparing-source':'Przygotowuję dane',
+    'source-ready':'Dane są gotowe',
+    'loading-business-styles':'Wczytuję wygląd aplikacji',
+    'loading-business-scripts':'Wczytuję pliki',
+    'starting-business':'Przygotowuję ekran Start',
+    'opening-runtime':'Uruchamiam obsługę danych',
+    'authorizing-cloud':'Sprawdzam dostęp do synchronizacji',
+    'binding-runtime':'Łączę aplikację z danymi',
+    'checking-installation':'Sprawdzam wersję aplikacji',
+    'opening-idb':'Otwieram bazę na urządzeniu',
+    'installing-authority':'Przygotowuję bezpieczny zapis',
+    'initial-global-revision':'Sprawdzam ustawienia i cenniki',
+    'initial-project-revisions':'Sprawdzam zapisane projekty',
+    'reconnect-auth':'Ponawiam sprawdzanie dostępu',
+    'reconnect-runtime':'Wznawiam połączenie',
+    ready:'Otwieram ekran Start'
+  };
+  const startupLabel=stage=>stageNames[stage]||'Przygotowuję aplikację';
+  let timerTick=null,beginAt=0,phaseAt=0,currentPhase='',fileCount=null;
+  function timedPhase(key){
+    const now=Date.now();
+    if(currentPhase && currentPhase!==key){
+      try{window.performance?.measure?.('Meble-App / '+currentPhase,{start:phaseAt-beginAt+originTime,duration:Math.max(0,now-phaseAt)});}catch(_){}
+    }
+    if(currentPhase!==key){phaseAt=now;currentPhase=key;}
+  }
+  let originTime=0,observingData=false;
+  function stopStartupObservation(){
+    clearTimeout(startupObservation);startupObservation=null;
+    clearTimeout(timerTick);timerTick=null;
+    if(currentPhase)timedPhase('');
+    fileCount=null;observingData=false;
+    const info=el('auth-start-info');if(info)info.hidden=true;
+  }
+  function reportFiles(part,done,total){
+    fileCount={part,done,total};
+    if(done===0||done===total||done%8===0)paintStartup();
+  }
+  function paintStartup(){
+    const info=el('auth-start-info'),bar=el('auth-start-progress'),note=el('auth-start-detail');
+    if(!info||!bar||!note||blocked||fatal||shell.hidden||!currentPhase)return;
+    let key=startupStage;
+    if(observingData){
+      try{key=FC.applicationStartup?.progressStage?.()||key;}catch(_){key='unknown';}
+    }
+    if(key==='idle'||key==='ready')key=startupStage;
+    if(!visibleStartupStages.has(key))key='unknown';
+    const files=key==='loading-business-scripts'&&fileCount?.total?fileCount:null;
+    const phase=files?.part==='execute'?'execute':key;
+    timedPhase(phase);
+    let label=startupLabel(key);
+    if(files){
+      bar.max=files.total;bar.value=files.done;
+      label=(phase==='execute'?'Uruchamiam moduły':'Wczytuję pliki')+' · '+files.done+' z '+files.total;
+    }else bar.removeAttribute?.('value');
+    const seconds=Math.max(0,Math.floor((Date.now()-beginAt)/1000));
+    note.textContent=label+' · '+seconds+' s';
+    info.hidden=false;
+  }
+  function enterStage(next,observeData=false){
+    observingData=observeData;
+    startupStage=next;
+    paintStartup();
+  }
   function observeStartup(){
     stopStartupObservation();
+    beginAt=Date.now();originTime=window.performance?.now?.()||0;
+    currentPhase=startupStage;phaseAt=beginAt;
+    const tick=()=>{
+      if(blocked||fatal||shell.hidden)return;
+      paintStartup();
+      timerTick=setTimeout(tick,1000);
+    };
+    tick();
     const update=()=>{
       startupObservation=null;if(blocked||fatal||shell.hidden)return;
       let stage=startupStage;
       try{if(['preparing-source','starting-local-first'].includes(stage))stage=FC.applicationStartup?.diagnostics?.()?.stage||stage;}catch(_){stage='unknown';}
       if(!visibleStartupStages.has(stage))stage='unknown';
-      const message='Uruchamianie Meble-App… Etap: '+stage+'.';
+      const message=startupLabel(stage)+'… To trwa dłużej niż zwykle.';
       if(el('auth-status').textContent!==message)el('auth-status').textContent=message;
       startupObservation=setTimeout(update,1000);
     };
@@ -109,7 +183,13 @@
   }
   Storage.prototype.clear=function(){throw Error('LOCAL_ACCESS_PROTECTED');};
   function showBusiness(visible){
-    if(visible)stopStartupObservation();
+    if(visible){
+      if(currentPhase){
+        const duration=Math.max(0,Date.now()-beginAt);
+        try{window.performance?.measure?.('Meble-App / Start',{start:originTime,duration});}catch(_){}
+      }
+      stopStartupObservation();
+    }
     document.body.classList.toggle('app-authorized',visible);
     document.documentElement.classList.toggle('auth-blocked',!visible);
     shell.hidden=visible;el('main-auth-bar').hidden=!visible;trustControls();
@@ -251,14 +331,14 @@
     const localEpoch=localSession.identity().epoch;
     if(!started){starting=true;startupCloudReady=false;}
     try{
-      startupStage='preparing-source';
+      enterStage('preparing-source',true);
       await FC.applicationStartup?.beforeBusiness({...syncContext(undefined,existingCopyOnly),restoreCloudCopy:!!restoreOwner});
       if(started){await FC.applicationStartup?.start(syncContext(undefined,existingCopyOnly));showBusiness(true);FC.businessFeatures?.warm();FC.designTools?.warm();FC.applicationStartup?.connectAfterLocalStart?.();return;}
       const template=el('business-template'),fragment=template.content.cloneNode(true);
       const manifest=Array.from(fragment.querySelectorAll('script[src]'),node=>({src:node.getAttribute('src'),group:node.getAttribute('data-load-group')}));
       fragment.querySelectorAll('script').forEach(node=>node.remove());
       const links=Array.from(el('business-styles').content.cloneNode(true).querySelectorAll('link'));
-      startupStage='loading-business-styles';
+      enterStage('loading-business-styles');
       await Promise.all(links.map(link=>new Promise((resolve,reject)=>{
         let settled=false;
         const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);link.onload=null;link.onerror=null;if(error){link.disabled=true;reject(error);}else resolve();};
@@ -268,15 +348,15 @@
       assert();
       for(const node of [...fragment.children]){businessNodes.add(node);node.inert=true;}
       document.body.appendChild(fragment);
-      startupStage='loading-business-scripts';
-      loader=FC.mainBusinessLoader.create(assert,failure);await loader.start(manifest);assert();
+      enterStage('loading-business-scripts');
+      loader=FC.mainBusinessLoader.create(assert,failure);await loader.start(manifest,reportFiles);assert();
       // All former deferred scripts are now registered. Replay their startup
       // barrier once; no script was present for the browser's initial DOM event.
       el('auth-theme').disabled=true;for(const style of styles)style.disabled=false;
-      startupStage='starting-business';
+      enterStage('starting-business');
       document.dispatchEvent(new Event('DOMContentLoaded'));
       assert();if(window.__APP_STARTED__!==true)throw Error('AUTH_STARTUP_UNCONFIRMED');
-      startupStage='starting-local-first';
+      startupStage='starting-local-first';observingData=true;paintStartup();
       await FC.applicationStartup?.start(syncContext(initialIdentity&&!existingCopyOnly?()=>renewStartupLease(initialIdentity,localEpoch):null,existingCopyOnly));
       assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);FC.businessFeatures?.warm();FC.designTools?.warm();
       FC.applicationStartup?.connectAfterLocalStart?.();

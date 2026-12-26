@@ -60,7 +60,9 @@ async function fixture({complete=true,foreign=false,scope=false,offline=false,pr
  f.window.FC.offlineUpdate.workspaceChanged(true);
  assert.equal(f.nodes[0].hidden,false,'Returning to Start shows the verified waiting version');
  const applied=update.click();
- assert.equal(progress.hidden,true,'No animated bar before the worker reports a measured total');
+ assert.equal(progress.hidden,false,'Waiting for the local write fence has its own progress indicator');
+ assert.equal(progress.value,undefined,'The app does not estimate a file count before the worker reports one');
+ assert.match(status.textContent,/Sprawdzam zapis i synchronizację/);
  await applied;
  assert.equal(progress.hidden,true);
  for(const [stage,counts] of [['Sprawdzanie gotowej aktualizacji',[1,2,3]],['Sprawdzanie pakietu',[0,1,2,3]]]){

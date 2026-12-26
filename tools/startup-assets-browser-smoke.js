@@ -45,7 +45,8 @@ async function main(){
    if(kind==='runtime'){
     await device.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/javascript'}],body:Buffer.from('window.__APP_STARTED__=true;window.assetExecuted++;').toString('base64')});
     await until(()=>device.evaluate('typeof assetRuntimeRelease==="function"'));
-    await until(()=>device.evaluate('document.getElementById("auth-status").textContent==="Uruchamianie Meble-App… Etap: initial-project-revisions."'));
+    assert.equal(await device.evaluate('(()=>{const img=document.querySelector("#main-login img"),bar=document.querySelector("#auth-start-progress");return img.clientWidth>0&&img.clientWidth<=240&&bar.offsetWidth>0&&!bar.hasAttribute("value")&&document.documentElement.scrollWidth<=innerWidth})()'),true,'Compact branded login stays visible while runtime is held');
+    await until(()=>device.evaluate('document.getElementById("auth-status").textContent==="Sprawdzam zapisane projekty… To trwa dłużej niż zwykle."'));
     assert.equal(await device.evaluate('assetStarts===1&&assetExecuted===1&&document.body.dataset.authState==="authorized"&&document.body.dataset.businessState!=="ready"'),true,'Observation never aborts or confirms a pending backend');
     assert.deepEqual(await device.evaluate('assetSnapshot()'),before);
     assert.deepEqual(await device.evaluate('projectData'),{unsent:'SYNTHETIC_UNSENT_RAM',price:12.125});assert.equal(await device.evaluate('document.getElementById("asset-form").value'),'SYNTHETIC_UNSENT_FORM');
