@@ -54,7 +54,7 @@
     const fields = {};
     ZONE_KEYS.forEach((key)=>{ zones[key] = !!zonesRaw[key]; });
     FIELD_KEYS.forEach((key)=>{ fields[key] = !!fieldsRaw[key]; });
-    return { zones, fields };
+    return { zones, fields, backPosition:['internal','external'].includes(src.backPosition)?src.backPosition:'' };
   }
 
   function hasAnySelected(map, keys){ return keys.some((key)=> !!(map && map[key])); }
@@ -168,6 +168,17 @@
     }
   }
 
+  function backChange(cab,defaults,selection){
+    if(!selection.fields.back)return null;
+    const target={...cab,backMaterial:defaults.backMaterial};
+    if(selection.fields.body)target.bodyColor=defaults.bodyColor;
+    const board=ns.cabinetCutlist?.backMaterialInfo?.(target).kind==='board';
+    const current=cab.details?.backPosition||cab.backPosition;
+    const position=board?(['internal','external'].includes(current)?current:selection.backPosition):'';
+    const changed=different(cab.backMaterial,defaults.backMaterial)||board&&current!==position;
+    return {changed,position,needsChoice:board&&!['internal','external'].includes(current)};
+  }
+
   function buildPlan(room, selection){
     const normalized = normalizeSelection(selection);
     const plan = {
@@ -202,7 +213,9 @@
       if(!normalized.zones[zoneKey]) return;
       const defaults = resolveZoneDefaults(room, zoneKey, cab);
       if(normalized.fields.body && different(cab.bodyColor, defaults.bodyColor)) addCount(plan, zoneKey, 'body', 1);
-      if(normalized.fields.back && different(cab.backMaterial, defaults.backMaterial)) addCount(plan, zoneKey, 'back', 1);
+      const back=backChange(cab,defaults,normalized);
+      if(back?.needsChoice)plan.needsBackPosition=true;
+      if(back?.changed)addCount(plan,zoneKey,'back',1);
       if(normalized.fields.opening && different(cab.openingSystem, defaults.openingSystem)) addCount(plan, zoneKey, 'opening', 1);
       if(normalized.fields.pcv && different(cab.bodyPcvMode || 'body', defaults.bodyPcvMode || 'body')) addCount(plan, zoneKey, 'pcv', 1);
     });
@@ -234,6 +247,10 @@
     if(sets.length && normalized.zones.lower && (normalized.fields.body || normalized.fields.back || normalized.fields.opening || normalized.fields.pcv)){
       plan.notes.push('Zestawy: korpusy, plecy i otwieranie są traktowane jak strefa dolna / stojące.');
     }
+    if(plan.needsBackPosition&&!normalized.backPosition){
+      plan.ready=false;
+      plan.notes.push('Wybierz montaż nowych pleców 18 mm. Szafki z ustalonym montażem zachowają swój wybór.');
+    }
     plan.hasChanges = plan.total > 0;
     if(!plan.hasChanges) plan.notes.push('Brak realnych różnic do zastosowania dla wybranego zakresu.');
     return plan;
@@ -258,7 +275,7 @@
     FIELD_KEYS: FIELD_KEYS.slice(),
     ZONE_LABELS: clone(ZONE_LABELS),
     FIELD_LABELS: clone(FIELD_LABELS),
-    normalizeSelection,
+    backChange,normalizeSelection,
     zoneForCabinet,
     resolveZoneDefaults,
     resolveZoneFront,

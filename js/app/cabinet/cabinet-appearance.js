@@ -247,7 +247,7 @@
     }
     if(type==='szuflady'){
       const actual = FC.cabinetCutlist?.resolveDrawerFrontGeometry(cab,room || {settings:{legHeight:10}});
-      return actual?.ok ? fittedFronts(cab,room,'drawer',{stack:true,gap:actual.gapMm}) : horizontal('drawer',drawers[selected]);
+      return actual?.ok ? fittedFronts(cab,room,'drawer',{stack:true,gap:actual.gapMm,y:actual.totalClearanceMm/2/actual.bodyHeightMm}) : horizontal('drawer',drawers[selected]);
     }
     if(type==='dolna_podblatowa' && selected==='szuflady') return fittedFronts(cab,room,'drawer',{stack:true});
     if(type==='dolna_podblatowa' && selected==='brak') return open();

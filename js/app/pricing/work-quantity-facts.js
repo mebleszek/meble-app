@@ -196,6 +196,7 @@
   }
 
   function shelfCount(cabinet){
+    if(FC.cabinetCutlist?.shelfCount)return FC.cabinetCutlist.shelfCount(cabinet);
     if(['stojąca','moduł'].includes(text(cabinet && cabinet.type)) && text(cabinet && cabinet.subType) === 'szuflady') return 0;
     const d = details(cabinet);
     const candidates = [d.shelves, d.shelfCount, cabinet && cabinet.shelves, cabinet && cabinet.shelfCount];

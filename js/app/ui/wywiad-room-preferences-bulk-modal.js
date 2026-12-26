@@ -129,6 +129,15 @@
     const renderPreview = ()=>{
       state.plan = buildPlan(room, state.selection);
       previewHost.innerHTML = '';
+      if(state.plan.needsBackPosition){
+        const position=h('select',{class:'cabinet-extra-field__control','aria-label':'Montaż nowych pleców 18 mm'},[
+          h('option',{value:'',text:'Wybierz montaż'}),h('option',{value:'internal',text:'Wewnętrzne'}),
+          h('option',{value:'external',text:'Zewnętrzne — PCV dookoła'})
+        ]);
+        position.value=state.selection.backPosition;
+        position.onchange=()=>{state.selection.backPosition=position.value;renderPreview();};
+        previewHost.appendChild(h('label',{class:'cabinet-extra-field',text:'Montaż nowych pleców 18 mm'},[position]));
+      }
       previewHost.appendChild(buildPlanPreview(state.plan));
       applyBtn.disabled = !(state.plan && state.plan.ready && state.plan.hasChanges);
       applyBtn.classList.toggle('is-disabled', !!applyBtn.disabled);

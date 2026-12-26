@@ -398,14 +398,14 @@
           const [a,b]=edgePoints[edge].map(i=>points[i]);
           const marker=dimension(line(group,a.x,a.y,b.x,b.y,'drawing2d-cut-allowance-edge'));
           marker.setAttribute('data-cut-allowance-edge',edge);
-          svg('title',{},marker,FC.cutAllowance.note({[edge]:mm},FC.cutAllowance.drawingLabels(flat)));
         }
       }
-      if(allowance&&surface.id===options.selectedSurface)
-        dimension(label(group,(left+right)/2,(top+bottom)/2,`${size} · ${allowance}`));
       const templates=surface.work?.templates?.join(' • ');
-      if(templates&&surface.id===options.selectedSurface)label(group,(left+right)/2,(top+bottom)/2,'Szablony: '+templates);
-      svg('title',{},group,[nameAndWall,size,allowance,templates].filter(Boolean).join(' · '));
+      if(surface.id===options.selectedSurface){
+        dimension(label(group,(left+right)/2,(top+bottom)/2,size));
+        if(templates)label(group,(left+right)/2,(top+bottom)/2+48,'Szablony: '+templates);
+      }
+      svg('title',{},group,[nameAndWall,size,templates].filter(Boolean).join(' · '));
     }
     if(!options.wall){
       for(const row of options.surfaces||[]){
@@ -585,7 +585,7 @@
       section+section{break-before:page}h1{font-size:17pt;margin:0 0 6pt}h2{font-size:13pt;margin:0}
       svg.drawing2d-canvas{display:block;width:100%;height:105mm;--drawing2d-label-size:85px}
       svg text{font:bold var(--drawing2d-label-size) Arial;fill:#162f38}svg line{stroke:#31434d;stroke-width:2;vector-effect:non-scaling-stroke}
-      .drawing2d-wall{stroke-width:3}[data-opening-direction]{stroke:#182b34;stroke-width:1.75}.drawing2d-elevation-wall,.drawing2d-cabinet-face{fill:#fff;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
+      .drawing2d-wall{stroke-width:3}[data-opening-direction]{stroke:#627780;stroke-width:.75}.drawing2d-elevation-wall,.drawing2d-cabinet-face{fill:#fff;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
       .drawing2d-obstacle-face{fill:#e9f1f3;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
       .drawing2d-surface-face{fill:#7771;stroke:#39515c;stroke-width:2;vector-effect:non-scaling-stroke}
       .drawing2d-cut-allowance-edge,.has-warning .drawing2d-surface-face{stroke:#873d27;stroke-dasharray:6 4}

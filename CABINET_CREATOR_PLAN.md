@@ -20,6 +20,12 @@ Pierwszy adapter układu obsługuje prostokątne szafki, których fizyczne czę�
 
 Komory otrzymały podziały w trzech osiach ze stałym wymiarem lub proporcją, niezależne półki i fronty, wybór wieńców i pleców oraz skos z dwóch wpisanych wysokości. Przesuwalne podzespoły przechowują ID formatek, a koszt i materiały korzystają z płaskiej fizycznej listy. Złożone wyposażenie i rozbudowa adapterów wymagają zweryfikowanej geometrii i mapowania założeń na istniejący katalog. Wydruk pozostaje dokumentacją warsztatową bez CNC.
 
+## 26.12.2026 — zwykłe szafki, zakres zatwierdzony do wydania
+
+- Standardowa stojąca, wisząca i moduł poza zestawem mają 0, 1 lub 2 fronty. Jawne zero oznacza otwartą wnękę. Przy plecach 18 mm wymagany montaż wewnętrzny lub zewnętrzny. Zmiana grupowa zachowuje wcześniejszy wybór, brakujący wymaga decyzji.
+- Liczbę półek dla produkcji, kosztów i podglądu określa cabinetCutlist.shelfCount. W module piekarnikowym półki zajmują wyłącznie wolną strefę nad AGD. Wymiar kanału z instrukcji urządzenia jest wymagany przy półkach, projektant nie zakłada uniwersalnej wentylacji.
+- Szuflady stojące i modułowe używają drawerLayout w postaci ratio:1:2:2:2 od góry. Geometria resolveDrawerFrontGeometry jest wspólna dla widoków, formatek i doboru okuć. Dawne identyfikatory zachowują własne wymiary, także dwa fronty 283 mm. Rzut pokazuje wymiar montażowy, kierunek otwarcia wierzchołkiem do uchwytu. Naddatki pozostają w danych produkcji i właściwościach.
+
 ## Decyzje
 
 1. Kreator nietypowego korpusu ma być dostępny w WYWIADZIE przy dodawaniu szafki, obok obecnych wyborów typu dolna, górna, moduł i zestaw.

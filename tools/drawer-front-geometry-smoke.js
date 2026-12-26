@@ -6,7 +6,7 @@ const clone=value=>JSON.parse(JSON.stringify(value)),tests=[];
 const test=(name,fn)=>tests.push([name,fn]);
 function setup(){
  const r=fixture();let uid=0;r.FC.utils.uid=()=>`test-front-${++uid}`;
- for(const file of ['js/app/cabinet/cabinet-fronts.js','js/app/cabinet/cabinet-drawer-requirements.js','js/app/cabinet/cabinet-modal-finalize.js']){
+ for(const file of ['js/app/cabinet/oven-module.js','js/app/cabinet/cabinet-fronts.js','js/app/cabinet/cabinet-drawer-requirements.js','js/app/cabinet/cabinet-modal-finalize.js']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),r.s,{filename:file});
  }
  r.cab().subType='szuflady';r.cab().height=82;r.cab().details={drawerLayout:'3_1_2_2',drawerSystem:'skrzynkowe',innerDrawerType:'brak',drawerBottomColor:'white'};
@@ -20,6 +20,73 @@ const aggregateFronts=agg=>Array.from(agg.materials).flatMap(material=>Array.fro
 const expandedMm=parts=>parts.flatMap(p=>Array(p.qty).fill([p.w,p.h])).sort((a,b)=>a[1]-b[1]);
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<0.000001,`${actual} != ${expected}`);
 function generate(r){assert.equal(r.FC.cabinetFronts.generateFrontsForCabinet('room',r.cab()),true);return Array.from(r.s.projectData.room.fronts).filter(f=>f.cabId==='one');}
+test('Custom stacks share production dimensions, quantities and legacy reopen behavior',()=>{
+ const r=setup();
+ for(const type of ['stojąca','moduł']){
+  Object.assign(r.cab(),{type,width:45,depth:61,height:type==='stojąca'?82:72});
+  for(const ratio of ['1:1:1:1','1:2:2','1:2:2:2','1:1:2:3','1:1:1:1:1:1']){
+   r.cab().details.drawerLayout='ratio:'+ratio;
+   const stored=generate(r),copy=clone(r.cab());
+   const geometry=r.FC.cabinetCutlist.resolveDrawerFrontGeometry(copy,'room');
+   assert.equal(geometry.ok,true);
+   const mm=clone(geometry.panels.map(f=>f.heightMm));
+   assert.deepEqual(stored.map(p=>Math.round(p.height*10)),mm.map(Math.round));
+   assert.deepEqual(heights(r.parts()),mm.map(Math.round).sort((a,b)=>a-b));
+   near(mm.reduce((a,b)=>a+b,0)+(mm.length-1)*geometry.gapMm+geometry.totalClearanceMm,720);
+   if(ratio==='1:2:2:2')for(const h of mm.slice(1))near(h,2*mm[0]);
+   assert.equal(r.FC.cabinetDrawerRequirements.getDrawerRequirements('room',copy)[0].qty,mm.length);
+   assert.equal(copy.frontCount,mm.length);
+  }
+  for(const invalid of ['ratio:0:1','ratio:','ratio:-1:2','ratio:1:999','ratio:1:x']){
+   r.cab().details.drawerLayout=invalid;
+   assert.equal(r.FC.cabinetCutlist.resolveDrawerFrontGeometry(r.cab(),'room').ok,false);
+  }
+ }
+});
+test('Open cabinets keep their bodies and eliminate old doors, hinges and handle material',()=>{
+ const r=setup();
+ function doorCount(){
+  const cabinet=r.cab();
+  r.FC.cabinetFronts.generateFrontsForCabinet('room',cabinet);
+  return r.s.projectData.room.fronts.filter(front=>front.cabId===cabinet.id).length;
+ }
+ for(const type of ['stojąca','wisząca','moduł']){
+  Object.assign(r.cab(),{type,subType:'standardowa',details:{shelves:2},frontCount:2});
+  assert.equal(doorCount(),2);
+  r.cab().frontCount=0;
+  r.FC.cabinetFronts.ensureFrontCountRules(r.cab());
+  assert.equal(doorCount(),0);
+  assert.equal(frontRows(r.parts()).length,0);
+  assert.equal(r.parts().find(p=>p.name==='Półka').qty,2);
+  r.cab().frontCount=1;
+  assert.equal(doorCount(),1);
+ }
+});
+test('Oven shelves require a free bay and a rear ventilation channel',()=>{
+ const r=setup(),cut=r.FC.cabinetCutlist,cab=r.cab();
+ Object.assign(cab,{type:'moduł',subType:'piekarnikowa',height:140,frontCount:2,details:{ovenModule:{cover:'door',appliances:[{kind:'microwave',heightMm:380},{kind:'tall',heightMm:600}]}}});
+ assert.equal(cut.shelfCount(cab),0);
+ cab.details.shelves=2;
+ assert.equal(cut.ovenShelfZone(cab).ok,false);
+ cab.details.ovenShelfVentMm=50;
+ assert.equal(cut.ovenShelfZone(cab).ok,true);
+ const shelf=r.parts().find(p=>p.name==='Półka');
+ assert.equal(shelf.qty,2);near(shelf.b,cut.backGeometry(cab,'room').usableDepthMm/10-5);
+ cab.height=98;
+ assert.equal(cut.ovenShelfZone(cab).ok,false);
+});
+test('Only real shelf bays contribute shelf quantities and 18 mm backs need a position',()=>{
+ const r=setup(),cut=r.FC.cabinetCutlist,cab=r.cab();
+ Object.assign(cab,{type:'moduł',subType:'standardowa',details:{shelves:3},backMaterial:'18 mm pod kolor korpusu'});
+ assert.equal(cut.backMaterialInfo({...cab,width:0}).kind,'board');
+ assert.equal(cut.backGeometry(cab,'room').code,'BACK_POSITION_REQUIRED');
+ cab.details.backPosition='internal';
+ assert.equal(cut.backGeometry(cab,'room').usableDepthMm,cab.depth*10-18);
+ cab.details.backPosition='external';
+ assert.equal(cut.backGeometry(cab,'room').overallDepthMm,cab.depth*10+18);
+ assert.equal(cut.shelfCount(cab),3);
+ for(const subType of ['szuflady','cargo','zmywarkowa'])assert.equal(cut.shelfCount({...cab,subType}),0);
+});
 test('720 mm body produces 139/283/283 mm and exactly 713 mm with the two gaps',()=>{
  const r=setup(),result=r.FC.cabinetCutlist.resolveDrawerFrontGeometry(r.cab(),'room');
  assert.equal(result.ok,true);assert.equal(result.bodyHeightMm,720);assert.deepEqual(clone(result.panels.map(p=>p.heightMm)),[139,283,283]);

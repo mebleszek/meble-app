@@ -224,7 +224,93 @@
       ctx.renderCabinetModal();
     });
   }
+  function appendDrawerEditor(ctx){
+    const {container,draft,renderCabinetModal}=ctx;
+    const cut=ns.cabinetCutlist;
+    const section=document.createElement('section');
+    section.className='drawer-editor';
+    section.innerHTML='<label class="cabinet-extra-field cabinet-extra-field--number"><span class="cabinet-extra-field__label">Liczba szuflad</span><input id="cmDrawerCount" class="cabinet-extra-field__control" type="number" inputmode="numeric" min="1" step="1" required></label>'+
+      '<div class="drawer-editor__grid"><div data-weights></div><div data-preview></div></div><small role="status"></small>';
+    container.appendChild(section);
+    const count=section.querySelector('input'),rows=section.querySelector('[data-weights]');
+    const preview=section.querySelector('[data-preview]'),status=section.querySelector('small');
+    const saved=cut.drawerRatios(draft.details.drawerLayout);
+    count.value=String(saved?.length||'');
+    const inputs=()=>Array.from(rows.querySelectorAll('input'));
+    const number=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:2});
+    function redraw(){
+      const result=cut.resolveDrawerFrontGeometry(draft,ctx.uiState.roomType);
+      const fields=inputs();
+      preview.textContent='';
+      fields.forEach((field,i)=>{
+        field.parentNode.querySelector('output').textContent=result.ok?number.format(result.panels[i].heightMm)+' mm':'—';
+      });
+      if(!result.ok){status.textContent=result.message;return;}
+      const {panels,bodyHeightMm,gapMm,totalClearanceMm}=result;
+      const width=panels[0].widthMm;
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 '+width+' '+bodyHeightMm);
+      svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+      svg.setAttribute('role','img');
+      svg.setAttribute('aria-label','Widok z przodu, szerokość '+width+' mm, wysokość korpusu '+bodyHeightMm+' mm');
+      let top=totalClearanceMm/2;
+      for(const panel of panels){
+        const rect=document.createElementNS(svg.namespaceURI,'rect');
+        rect.setAttribute('width',String(width));
+        rect.setAttribute('height',String(panel.heightMm));
+        rect.setAttribute('y',String(top));
+        svg.appendChild(rect);
+        top+=panel.heightMm+gapMm;
+      }
+      preview.appendChild(svg);
+      status.textContent='Proporcje od góry: '+fields.map(input=>input.value).join(' : ')+
+        (panels.length>1?' · Szczelina '+gapMm+' mm':'')+
+        (result.layout==='3_1_2_2'?' · Zapisany układ ze stałymi frontami 283 mm. Zmiana proporcji przeliczy fronty.':'');
+    }
+    function update(){
+      draft.details.drawerLayout='ratio:'+inputs().map(input=>input.value).join(':');
+      redraw();
+      ctx.refreshCabinetModalButtons?.();
+    }
+    function renderRows(weights){
+      rows.textContent='';
+      weights.forEach((weight,index)=>{
+        const row=document.createElement('label');
+        row.innerHTML='<span class="cabinet-extra-field__label">Szuflada '+(index+1)+(index?'':' (górna)')+'</span>'+
+          '<input class="cabinet-extra-field__control" type="number" inputmode="decimal" step="any" required><output></output>';
+        const input=row.querySelector('input');
+        input.value=String(weight);
+        input.oninput=update;
+        input.onchange=update;
+        rows.appendChild(row);
+      });
+    }
+    renderRows(saved||[]);
+    count.oninput=()=>{
+      const n=count.valueAsNumber;
+      const body=ns.cabinetCutlist.bodyHeightCm(draft,ctx.uiState.roomType)*10;
+      const allowance=ns.cabinetDrawerSelection.FRONT_ALLOWANCE_MM;
+      if(!Number.isSafeInteger(n)||n<1||n*allowance>=body||!Number.isFinite(body)){
+        draft.details.drawerLayout='ratio:';
+        ctx.refreshCabinetModalButtons?.();
+        rows.textContent='';
+        preview.textContent='';
+        status.textContent='Wpisz liczbę szuflad mieszczących się w korpusie.';
+        return;
+      }
+      if(inputs().length!==n)renderRows(Array(n).fill(1));
+      update();
+    };
+    count.onchange=()=>{if(inputs().length)renderCabinetModal();};
+    section.refreshGeometry=redraw;
+    redraw();
+  }
+  function refreshDrawerEditor(){
+    document.getElementById('cmDrawerCount')?.closest('.drawer-editor')?.refreshGeometry?.();
+  }
+
   ns.cabinetModalFields = {
+    appendDrawerEditor,refreshDrawerEditor,
     appendHplOvenFiller,
     populateSelect,
     populateFrontColorsTo,

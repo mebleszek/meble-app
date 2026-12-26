@@ -200,6 +200,7 @@
             if(lay === '1_big') fc = 1;
             else if(lay === '2_equal') fc = 2;
             else if(lay === '5_equal') fc = 5;
+            if(lay.startsWith('ratio:'))fc=window.FC.cabinetCutlist?.drawerRatios?.(lay)?.length??cab.frontCount;
             cab.frontCount = fc;
           }
 

@@ -33,7 +33,7 @@ function getCabinetExtraSummary(room, cab){
       } else if(inside === 'szuflady_wew' || inside === 'szuflady_wewn'){
         parts.push(`Szuflady wew.: ${getInnerCount()}`);
       } else if(inside === 'mieszane'){
-        if(((d.shelves ?? 0) > 0)) parts.push(`Półki: ${d.shelves}`);
+        if(ns.cabinetCutlist?.shelfCount(cab)>0) parts.push('Półki: '+ns.cabinetCutlist.shelfCount(cab));
         parts.push(`Szuflady wew.: ${getInnerCount()}`);
       }
     }
@@ -72,7 +72,7 @@ function getCabinetExtraSummary(room, cab){
 
       parts.push(`Podnośniki: ${vendorLabel} • ${kindLabel}`);
     }
-    if(((d.shelves ?? 0) > 0)) parts.push(`Półki: ${d.shelves}`);
+    if(ns.cabinetCutlist?.shelfCount(cab)>0) parts.push('Półki: '+ns.cabinetCutlist.shelfCount(cab));
     if(cab.frontCount) parts.push(`Fronty: ${cab.frontCount}`);
     return parts.join(' • ');
   }
@@ -84,7 +84,7 @@ function getCabinetExtraSummary(room, cab){
       if(!layout)return 'Sprawdź wymiary urządzeń';
       const stack=layout.rows.map(row=>row.label).join(' → ');
       const front=layout.cover==='flap'?'Klapa':'Liczba drzwi: '+layout.fronts.length;
-      return layout.fronts.length ? stack+' • '+front : stack;
+      return (layout.fronts.length ? stack+' • '+front : stack)+(Number(d.shelves)>0?' • Półki nad AGD: '+d.shelves:'');
     }
     // standardowa: wnętrze (półki / szuflady wewnętrzne)
     if(cab.subType === 'standardowa'){
@@ -131,6 +131,7 @@ function getCabinetExtraSummary(room, cab){
       else if(lay === '2_equal') label = '2 równe';
       else if(lay === '3_equal') label = '3 równe';
       else if(lay === '5_equal') label = '5 równych';
+      else if(lay.startsWith('ratio:')) label = lay.slice(6);
       else if(lay === '3_1_2_2') label = '1 mała + 2 duże (1:2:2)';
       else {
         const lc = String(d.drawerCount || '3');
@@ -160,7 +161,8 @@ function getCabinetExtraSummary(room, cab){
         parts.push(`Szuflady wew.: ${innerCnt}${innerType === 'blum' ? ' (BLUM)' : ''}`);
       }
     }
-    if(((d.shelves ?? 0) > 0)) parts.push(`Półki: ${d.shelves}`);
+    if(ns.cabinetCutlist?.shelfCount(cab)>0) parts.push('Półki: '+ns.cabinetCutlist.shelfCount(cab));
+    if(cab.subType==='standardowa'&&cab.frontCount===0)parts.push('Bez frontów');
     if(cab.subType !== 'szuflady' && cab.frontCount) parts.push(`Fronty: ${cab.frontCount}`);
     return parts.join(' • ');
   }
@@ -174,6 +176,7 @@ function getCabinetExtraSummary(room, cab){
       else if(lay === '2_equal') label = '2 równe';
       else if(lay === '3_equal') label = '3 równe';
       else if(lay === '5_equal') label = '5 równych';
+      else if(lay.startsWith('ratio:')) label = lay.slice(6);
       else if(lay === '3_1_2_2') label = '1 mała + 2 duże (1:2:2)';
       else {
         // kompatybilność wstecz
@@ -351,7 +354,7 @@ if(cab.subType === 'zmywarkowa'){
         parts.push(`Szuflady wew.: ${cnt}${it === 'blum' ? ' (BLUM)' : ''}`);
       }
     }
-    if(((d.shelves ?? 0) > 0)) parts.push(`Półki: ${d.shelves}`);
+    if(ns.cabinetCutlist?.shelfCount(cab)>0) parts.push('Półki: '+ns.cabinetCutlist.shelfCount(cab));
     if(cab.frontCount) parts.push(`Fronty: ${cab.frontCount}`);
     return parts.join(' • ');
   }

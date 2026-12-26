@@ -75,7 +75,7 @@ function applyTypeRules(room, updated, typeVal){
       updated.openingSystem = 'uchwyt klienta';
     }
     // Moduł standardowy domyślnie jak drzwi (1/2 do wyboru)
-    if(typeof updated.frontCount !== 'number' || ![1,2].includes(Number(updated.frontCount))) updated.frontCount = 2;
+    if(![0,1,2].includes(updated.frontCount)) updated.frontCount = 2;
   }
   updated.type = typeVal;
   cleanDrawerTrash(updated);
@@ -117,7 +117,7 @@ function applySubTypeRules(room, updated, subTypeVal){
       const cur = (updated.details || {});
       // ustaw domyślne wartości szuflad (jak w stojącej)
       updated.details = Object.assign({}, cur, {
-        drawerLayout: (cur.drawerLayout || '3_1_2_2'),
+        drawerLayout: (cur.drawerLayout || 'ratio:1:1:1'),
         drawerSystem: (cur.drawerSystem || 'skrzynkowe'),
         innerDrawerType: (cur.innerDrawerType || 'brak'),
         innerDrawerCount: (cur.innerDrawerCount != null ? cur.innerDrawerCount : 0),
@@ -152,7 +152,7 @@ function applySubTypeRules(room, updated, subTypeVal){
       // standardowa
       const cur = (updated.details || {});
       updated.details = Object.assign({}, cur, { shelves: (cur.shelves != null ? cur.shelves : 2) });
-      if(![1,2].includes(Number(updated.frontCount))) updated.frontCount = 2;
+      if(![0,1,2].includes(updated.frontCount)) updated.frontCount = 2;
     }
   }
 
@@ -179,7 +179,7 @@ function applySubTypeRules(room, updated, subTypeVal){
     const cur = FC.utils.isPlainObject(updated.details) ? updated.details : {};
     let lay = cur.drawerLayout;
     if(!lay){
-      lay = '3_1_2_2';
+      lay = 'ratio:1:1:1';
     }
     const innerDef = (lay === '3_equal') ? '3' : '2';
     updated.details = Object.assign({}, cur, {
@@ -280,8 +280,8 @@ if(updated.type === 'stojąca' && subTypeVal === 'zmywarkowa'){
       else if(lay === '3_equal') n = 3;
       else if(lay === '5_equal') n = 5;
       else if(lay === '3_1_2_2') n = 3;
-      updated.frontCount = n;
-    } else if(typeof updated.frontCount !== 'number' || updated.frontCount === 0){
+      updated.frontCount = ns.cabinetCutlist?.drawerRatios?.(lay)?.length||n;
+    } else if(typeof updated.frontCount !== 'number' || (updated.frontCount === 0 && subTypeVal!=='standardowa')){
       updated.frontCount = 2;
     }
     if(subTypeVal === 'lodowkowa'){
@@ -326,11 +326,11 @@ if(updated.type === 'stojąca' && subTypeVal === 'zmywarkowa'){
 
       // frontCount na kabinie nie używane dla lodówkowej (obsługa jest przez fridgeFrontCount),
       // ale zostawiamy niezerowe aby nie psuć UI w innych miejscach.
-      if(typeof updated.frontCount !== 'number' || updated.frontCount === 0) updated.frontCount = 2;
+      if(typeof updated.frontCount !== 'number' || (updated.frontCount===0&&subTypeVal!=='standardowa')) updated.frontCount = 2;
     }
   }
   if(updated.type === 'wisząca'){
-    if(typeof updated.frontCount !== 'number' || updated.frontCount === 0) updated.frontCount = 2;
+    if(typeof updated.frontCount !== 'number' || (updated.frontCount === 0 && subTypeVal!=='standardowa')) updated.frontCount = 2;
   }
 
   cleanDrawerTrash(updated);
@@ -394,7 +394,16 @@ function getFlapFrontCountFromDetails(details){
 }
 
 
+function isOpenStandard(cab){
+  return cab?.subType==='standardowa' && cab.frontCount===0 && !cab.setId
+    && ['stojąca','wisząca','moduł'].includes(cab.type);
+}
 function ensureFrontCountRules(cab){
+  if(isOpenStandard(cab))return;
+  if(cab.subType==='szuflady'&&cab.details?.drawerLayout?.startsWith('ratio:')){
+    cab.frontCount=ns.cabinetCutlist.drawerRatios(cab.details.drawerLayout)?.length||0;
+    return;
+  }
   if(ns.ovenModule?.isModule(cab)) return;
   if(cab.subType==='cargo'){cab.frontCount=1;return;}
   if(cab.subType === 'narozna_l'){
@@ -706,6 +715,7 @@ function generateFrontsForCabinet(room, cab, preview, options){
   // tylko jeśli ma sens
   if(!(cab.type === 'stojąca' || cab.type === 'wisząca' || cab.type === 'moduł')) return;
 
+  if(isOpenStandard(cab)) return true;
   const legacyHeight=!!options?.legacyHeight||cab.subType==='zmywarkowa';
   const legacyLeg=Number(roomData?.settings?.legHeight)||0;
   function getFrontHeightForCab(){
@@ -894,7 +904,7 @@ if((cab.type === 'wisząca' || cab.type === 'moduł') && cab.subType === 'uchyln
     cabinetAllowsFrontCount,
     getFlapFrontCount,
     getFlapFrontCountFromDetails,
-    ensureFrontCountRules,
+    ensureFrontCountRules,isOpenStandard,
     validateAventosForDraft,
     applyAventosValidationUI,
     syncDraftFromCabinetModalForm,

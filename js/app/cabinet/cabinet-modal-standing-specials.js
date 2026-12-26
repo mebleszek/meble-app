@@ -227,23 +227,7 @@
     if(!('innerDrawerType' in d)) d.innerDrawerType = 'brak';
     if(!('innerDrawerCount' in d) || d.innerDrawerCount == null) d.innerDrawerCount = '0';
 
-    addSelect('Układ szuflad (fronty)', 'drawerLayout', [
-      {v:'1_big', t:'1 duża (1:1)'},
-      {v:'3_1_2_2', t:'1 mała + 2 duże (1:2:2)'},
-      {v:'2_equal', t:'2 równe (1:1)'},
-      {v:'3_equal', t:'3 równe (1:1:1)'},
-      {v:'5_equal', t:'5 równych (1:1:1:1:1)'}
-    ], () => {
-      const lay = String(draft.details?.drawerLayout || '3_1_2_2');
-      if(lay === '5_equal'){
-        draft.details = Object.assign({}, draft.details || {}, { innerDrawerType: 'brak', innerDrawerCount: '0' });
-      } else if(lay === '3_equal'){
-        if(String(draft.details?.innerDrawerCount || '') === '0' || !draft.details?.innerDrawerCount) draft.details = Object.assign({}, draft.details || {}, { innerDrawerCount: '3' });
-      } else {
-        if(String(draft.details?.innerDrawerCount || '') === '0' || !draft.details?.innerDrawerCount) draft.details = Object.assign({}, draft.details || {}, { innerDrawerCount: '2' });
-      }
-      renderCabinetModal();
-    });
+    ns.cabinetModalFields.appendDrawerEditor(ctx);
 
     draft.details = Object.assign({}, draft.details || {});
     if(!draft.details.drawerSystem || !['skrzynkowe','systemowe'].includes(String(draft.details.drawerSystem))){

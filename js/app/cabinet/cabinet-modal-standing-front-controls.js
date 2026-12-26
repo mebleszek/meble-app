@@ -15,7 +15,7 @@
     };
 
     if(ctx.fcLabelEl) ctx.fcLabelEl.textContent = 'Ilość frontów';
-    setFcOptions([1,2]);
+    setFcOptions(draft.subType==='standardowa'&&!draft.setId?[0,1,2]:[1,2]);
     ctx.ensureFrontCountRulesSafe(draft);
 
     if(fcSel) fcSel.style.display = '';

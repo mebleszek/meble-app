@@ -16,6 +16,25 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
   room.cabinets.push(cab);r.s.projectData=project.projectData;fronts.generateFrontsForCabinet('kuchnia',cab);
   const before=clone(room);const payload={project,investor:r.FC.investors.readAll().find(i=>i.id===project.investorId),offers:[]};
   assert.equal(c.validate(payload,{local:true}),true,type+'/'+opt.v);assert.deepEqual(clone(room),before,'Validation must not mutate IDs/fronts/model');
+  if(opt.v==='standardowa'||opt.v==='szuflady'){
+   const copy=clone(payload),target=copy.project.projectData.kuchnia,item=target.cabinets[0];
+   if(opt.v==='standardowa')item.frontCount=0;
+   else {
+    item.width=45;item.depth=61;
+    Object.assign(item.details,{drawerLayout:'ratio:1:2:2:2',drawerRunnerType:'ball',drawerBottomColor:'white'});
+   }
+   const old=r.s.projectData;
+   try{
+    r.s.projectData=copy.project.projectData;
+    fronts.ensureFrontCountRules(item);
+    fronts.generateFrontsForCabinet('kuchnia',item);
+    const reopened=JSON.parse(JSON.stringify(copy));
+    r.FC.projectExportContract.validateLocalOwnedRoom(reopened.project.projectData.kuchnia,'room');
+    assert.equal(c.validate(reopened,{local:true}),true,type+'/'+opt.v+' round trip');
+    assert.equal(reopened.project.projectData.kuchnia.fronts.length,opt.v==='standardowa'?0:4);
+    assert.deepEqual(reopened.project.projectData.kuchnia.cabinets[0].details,clone(item.details));
+   }finally{r.s.projectData=old;}
+  }
   const bad=clone(payload);bad.project.projectData.kuchnia.cabinets[0].width=-1;assert.throws(()=>c.validate(bad,{local:true}));
   if(room.fronts.length){const badFront=clone(payload);badFront.project.projectData.kuchnia.fronts[0].height+=7;assert.throws(()=>c.validate(badFront,{local:true}),/LF_PROJECT_SCHEMA_BLOCKED/);}
   if(!['standardowa','szuflady'].includes(opt.v)){
