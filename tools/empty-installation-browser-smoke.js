@@ -74,15 +74,22 @@ async function main(){
       await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
     };
     const ready='document.body?.dataset.businessState==="ready"&&window.__FC_MAIN_ACCESS__?.isValid()&&!!window.FC?.sessionNavigation';
-    const reloadActiveDocument=async label=>{
+    // Verification is document-specific: after Page.reload or Page.navigate
+    // the previous document's idle work says nothing about the new one.
+    async function settleStartedDocument(){
+      await until('!!window.FC?.rozrysSummary && !!window.FC?.drawing3dPreview && !!window.FC?.deliverySimulator',
+        'deferred view modules registered before navigation');
       await settle();
+    }
+    const reloadActiveDocument=async label=>{
+      await settleStartedDocument();
       const token=await evaluate('window.__emptyDocumentToken=crypto.randomUUID()');
       await send('Page.reload',{ignoreCache:true});
       await until(`window.__emptyDocumentToken!==${JSON.stringify(token)}&&${ready}`,label);
       assert.equal(await evaluate('performance.getEntriesByType("navigation")[0].type'),'reload');
     };
     const openFromAddress=async label=>{
-      await settle();
+      await settleStartedDocument();
       const token=await evaluate('window.__emptyDocumentToken=crypto.randomUUID()');
       await send('Page.navigate',{url:ORIGIN+PREFIX+'index.html?visit='+token});
       await until(`window.__emptyDocumentToken!==${JSON.stringify(token)}&&document.body?.dataset.authState==="unauthenticated"`,label+' requires login');
@@ -94,10 +101,6 @@ async function main(){
     await until('document.body?.dataset.authState==="unauthenticated"','desktop requires conscious login');
     await login();
     await until('document.body?.dataset.businessState==="ready"','fresh full app startup');
-    // Observe the real background load in the fresh document. A later sign-out
-    // can otherwise suspend requests that are still intercepted by Chromium.
-    await until('!!window.FC?.rozrysSummary && !!window.FC?.drawing3dPreview','deferred layout and preview registered');
-    await settle();
     const tap=async selector=>{
       await until(`!!document.querySelector(${JSON.stringify(selector)})`,'target '+selector);
       let point;try{point=await waitForGesturePoint(evaluate,selector,{stable:true});}catch(error){throw Error(error.message+' '+JSON.stringify(await evaluate('({access:__FC_MAIN_ACCESS__.isValid(),view:uiState.entry,tab:uiState.activeTab,editing:window.FC.investorEditorState.state.isEditing,button:{disabled:document.getElementById("sessionCancel").disabled,visible:!!document.getElementById("sessionCancel").getClientRects().length},confirmation:!!document.querySelector(".confirm-box"),notice:!!document.querySelector(".info-box"),hit:(()=>{const b=document.getElementById("sessionCancel"),r=b.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},id:e?.id,tag:e?.tagName,guard:!!b.closest("[inert],.modal-open-guard"),scale:visualViewport.scale};})()})')));}
@@ -154,6 +157,7 @@ async function main(){
     assert.equal(await evaluate('JSON.stringify(window.FC.projectStore.getByInvestorId(window.__firstInvestor))===window.__firstProject'),true,'Creating second investor must preserve first project');
     const ownerIds=await evaluate('window.FC.investors.readAll().map(x=>x.id)');
 
+    await settleStartedDocument();
     await tap('#main-signout');await until('!__FC_MAIN_ACCESS__.isValid()','manual logout');assert.equal(await evaluate('window.__testLogoutCalls'),1,'Exactly one deliberate logout');await login();await until('__FC_MAIN_ACCESS__.isValid()','same document reauthentication');
     await evaluate('window.FC.views.openInvestorsList()');
     for(const id of ownerIds){
