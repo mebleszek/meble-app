@@ -82,7 +82,7 @@
     }
     const seconds=Math.max(0,Math.floor((Date.now()-beginAt)/1000));
     note.textContent=label+' · '+seconds+' s';
-    FC.applicationStartup?.paintLocalStart?.(note.textContent,bar.hasAttribute?.('value')?bar.max:0,bar.value);
+    FC.applicationStartup?.paintLocalStart?.(key,bar.hasAttribute?.('value')?bar.max:0,bar.value);
     info.hidden=false;
   }
   function enterStage(next,observeData=false){

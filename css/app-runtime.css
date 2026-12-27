@@ -89,3 +89,28 @@
 .offline-update-progress::-moz-progress-bar { background: #08706c; }
 #offline-update-notice .btn { min-height: 44px; }
 #offline-update-notice .btn + .btn { margin-inline-start: 0.5rem; }
+
+/* Same geometry in the authenticated startup shell, normal views and gallery. */
+.account-bar{display:flex;align-items:center;flex-wrap:nowrap;gap:clamp(6px,2vw,16px);justify-content:flex-end;padding:4px 12px;background:#111;color:#e6c5a5;white-space:nowrap}
+.account-bar button,.account-bar label,.account-sync{font:inherit;color:inherit;line-height:1.2}
+.account-bar button{min-height:36px;padding:4px 10px;border:0;background:transparent;cursor:pointer}
+.account-bar label,.account-sync{margin:0;min-height:42px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.account-sync{gap:9px;font-variant-numeric:tabular-nums}
+.account-sync[hidden],.account-sync:not([hidden]) ~ :is(label,#main-sync,#main-local-sync-status){display:none!important}
+.account-bar input[type=checkbox]{appearance:none;display:grid;place-content:center;box-sizing:border-box;font:inherit;width:1.05em;height:1.05em;min-height:0;margin:0;padding:0;color:inherit;border:1.5px solid currentColor;border-radius:3px;background:transparent;cursor:pointer}
+.account-bar input[type=checkbox]:checked{background:currentColor}
+.account-bar input[type=checkbox]:checked::after{content:"";width:.29em;height:.56em;border:solid #111;border-width:0 2px 2px 0;transform:translateY(-.06em) rotate(45deg)}
+.account-bar input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.account-bar :disabled{opacity:.68;cursor:default}
+#main-sync[data-sync-state=success]{text-decoration:underline #6ddd91}
+#main-sync[data-sync-state=error]{text-decoration:underline #ff8181}
+#main-sync[data-sync-state=offline]{text-decoration:underline #f0c36d}
+@media(max-width:380px){.account-bar{gap:4px;padding-inline:8px;font-size:.875rem}.account-bar button{padding-inline:4px}.account-bar label{gap:4px}}
+@media(forced-colors:active){.account-bar input[type=checkbox]{appearance:auto}.account-bar input:checked::after{display:none}}
+.work-spin{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-align:middle;pointer-events:none;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M4.3 16.4 A10 10 0 0 1 21.55 7.44 M21.55 1.9 V7.44 H16 M23.7 11.6 A10 10 0 0 1 6.45 20.56 M6.45 26.1 V20.56 H12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;animation:work-turn 1.44s linear infinite}
+@keyframes work-turn{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.work-spin{animation:none}}
+[data-working]{color:transparent!important;text-shadow:none!important;cursor:progress!important}
+[data-working] > :not(.work-note){visibility:hidden!important}
+[data-working] .work-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:.45em;pointer-events:none;white-space:nowrap;color:var(--work-ink);font:inherit}
+.work-delay{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:#111;color:#e6c5a5;padding:10px 16px;border-radius:8px;z-index:2147483646;width:max-content;max-width:90vw;pointer-events:none}

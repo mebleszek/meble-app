@@ -18,7 +18,7 @@ import {assertApplicationRelease,applicationP0BMode} from './application-release
 import {installLocalInvestorDeletion} from './application-investor-delete.mjs';
 import {copy,equal,assertEmulator,fail,safeError} from './local-first-values.mjs';
 export function startNormalEmulatorApplication(options){return startApplicationRuntime(options);}
-export async function startApplicationRuntime({window:w,writer,reader,name,ownerUid,boot,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,quoteReservationCandidate=false,emulatorCatalogWitness,allowQuotaOffline=()=>false,reconnectCloud,onStage=()=>{},getPriority,onProjectChecked,onStartupWork,onDiagnostic=()=>{},onFailureQuiescent=()=>{}}){
+export async function startApplicationRuntime({window:w,writer,reader,name,ownerUid,boot,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,quoteReservationCandidate=false,emulatorCatalogWitness,allowQuotaOffline=()=>false,reconnectCloud,onStage=()=>{},interactiveStart=false,getPriority,onProjectChecked,onStartupWork,onDiagnostic=()=>{},onFailureQuiescent=()=>{}}){
  const fc=w.FC,p0bEnabled=applicationP0BMode({release:deployment,window:w,name,ownerUid,p0bDemo,localOnly});
  if(quoteReservationCandidate&&(!p0bEnabled||!/^meble-lf-test-/.test(name)
   ||!['127.0.0.1','localhost'].includes(w.location.hostname)||writer&&writer.db.app.options.projectId!=='demo-meble-app'))
@@ -54,7 +54,34 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
   if(p0bEnabled)p0b=await createP0BRuntime({window:w,writer,reader,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,cloudOnline,offlineQuote,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
   const channel=record=>p0b?p0b.project(record):createProjectChannel({writer,reader,ownerUid,deviceId:store.deviceId,projectId:record.id,investorId:record.investorId,
    pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals});
-  let initialReceiveConfirmed=false;
+  let initialReceiveConfirmed=false,split=false,scan=null;
+  // Priority changes only pending reads. A checked room still has to pass
+  // ensureEditor, owner checks, server revision and the ordinary transaction.
+  const priority=()=>getPriority?.();
+  const recent=rows=>JSON.parse(rows.fc_projects_v1||'[]').sort((a,b)=>
+    (Number(b.updatedAt)||Date.parse(b.updatedAt)||0)-(Number(a.updatedAt)||Date.parse(a.updatedAt)||0));
+  function checked(scope){
+   onProjectChecked?.(scope);
+   scan?.checked.add(scope);
+   scan?.waiting.get(scope)?.(true);
+  }
+  async function foregroundScan(connection,report){
+   const current=scan={checked:new Set(),waiting:new Map()};
+   priority.interactive=true;
+   report?.('begin');
+   try{
+    const result=await connection.flush({forceProjects:false,pendingOnly:true});
+    if(!closed&&connection===sync&&!result.ok)state(result);
+    return result;
+   }catch(error){
+    const failure=safeError(error);if(!closed&&connection===sync)state(failure,error);
+    return failure;
+   }finally{
+    for(const resume of current.waiting.values())resume(false);
+    if(scan===current){scan=null;priority.interactive=false;}
+    report?.('end');
+   }
+  }
   const channels=[globals];
   const image=await store.readApplication();
   let initialRows=deployment&&boot?.fresh&&!boot.restored?emptyInstallationRows(boot.rows()):boot?.rows();
@@ -68,18 +95,35 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    if(plan.action==='receive')initialRows=projectApplicationRows(initialRows,globals,remote,c,p);
   }
   const rows=image?.rows||initialRows||installation.rows;
-  if(writer)for(const record of JSON.parse(rows.fc_projects_v1||'[]'))channels.push(channel(record));
+  if(writer)for(const record of recent(rows))channels.push(channel(record));
   const idle=()=>authority.assertIdle({allowForm:true});
+  const receive=next=>{
+   // Only the confirmed selection may close its own picker. Editable panels
+   // and active drafts continue to be protected by the authority.
+   if(scan?.waiting.size&&w.document.querySelector('.panel-box-backdrop .room-project-picker')){
+    fc.roomProjectPicker?.close();
+   }
+   return authority.incoming(next);
+  };
   const discovery=writer?(p0b?.discovery||createEmulatorProjectDiscovery({writer,reader,ownerUid,deviceId:store.deviceId,
    pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals})):null;
   sync=writer?createApplicationReplication({store,channels,globalContract:c,projectContract:p,summarizeLocal:fc.projectModel?.summarizeProjectData,eventTarget:w,quota:writer.quota,ownsChannels:true,
-   online:()=>authorityReady&&!closed&&w.navigator.onLine!==false,onState:state,discovery,deferInitialScan:true,getPriority,onProjectChecked,onStartupWork,projectRows:p0b?.projectRows,
-   incoming:next=>authority.incoming(next),refresh:()=>authority.refresh(),assertIdle:idle}):null;
+   online:()=>authorityReady&&!closed&&w.navigator.onLine!==false,onState:state,discovery,deferInitialScan:true,getPriority:priority,onProjectChecked:checked,onStartupWork,projectRows:p0b?.projectRows,
+   incoming:receive,refresh:()=>authority.refresh(),assertIdle:idle}):null;
   const local=createApplicationCommitter({store,globalContract:c,projectContract:p,localOnly,summarizeLocal:fc.projectModel?.summarizeProjectData,channel:scope=>JSON.parse(rows.fc_projects_v1||'[]').some(p=>p.id===scope)?{kind:'project'}:null});
   const verifiedEditors=new Map();
   const handovers=createApplicationHandover({store,getSync:()=>sync,online:cloudOnline,onError:error=>state(safeError(error),error)});
   async function ensureEditor(scope=w.localStorage.getItem('fc_current_project_id_v1'),{reopen=false}={}){
    if(!scope)fail('LF_PROJECT_CHANNEL_REQUIRED');
+   const connecting=reopen&&fc.applicationStartup?.connecting?.();
+   if(connecting){await connecting;w.__FC_MAIN_ACCESS__.assert();}
+   if(reopen&&scan&&!scan.checked.has(scope)&&sync?.channel(scope)?.kind==='project'){
+    const current=scan;
+    const verified=await new Promise(resolve=>current.waiting.set(scope,resolve));
+    current.waiting.delete(scope);
+    if(!verified||closed||!cloudOnline())fail('LF_STARTUP_RECEIVE_PENDING');
+    w.__FC_MAIN_ACCESS__.assert();
+   }
    if(p0b){const record=JSON.parse((await store.readApplication()).rows.fc_projects_v1||'[]').find(row=>row.id===scope);if(!record||record.investorId!==w.localStorage.getItem('fc_current_investor_v1'))fail('LF_APPLICATION_SCOPE_REFUSED');fc.roomProjectModel.validate(record);if(record.meta.roomProject.removed)fail('LF_ROOM_PROJECT_REMOVED');
     if(await store.retired(scope))fail('LF_P0B_SCOPE_RETIRED');if(p0b.isLost(scope))fail('LF_EDITOR_RECOVERY_BLOCKED');await p0b.ensureNewProject(scope);
     if(quoteReservationCandidate)await p0b.assertEditable(record.investorId,scope,{reopen});}
@@ -189,8 +233,11 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
     }
    }
   });authorityReady=true;
+   split=!!(interactiveStart&&p0b&&boot?.restored&&!boot.cloudRestored&&!firstCatalogSync
+    &&!image?.rows.fc_edit_session_v1&&!fc.session?.active&&!await store.hasPendingUpdateWork());
    onStartupWork?.('begin');
-   const result=await sync.flush({forceProjects:false});
+   const result=await sync.flush({forceProjects:false,catalogOnly:split});
+   split=split&&result.ok===true;
    onStartupWork?.('end');
    initialReceiveConfirmed=result.ok===true;
    // A project journal must remain accessible for local recovery.
@@ -225,7 +272,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    void (async()=>{if(p0b&&await store.retired(scope)){sync?.discover();return;}await handovers.start(scope);})().catch(error=>state(safeError(error),error));
   }
   wakeHandovers=()=>{if(!closed){void handovers.resume(projectScopes());if(p0b){p0b.reservationsSynced?.();void p0b.resume().catch(error=>state(safeError(error),error));}}};
-  if(writer){
+  if(writer&&!split){
    // The live room registry has no legacy imports between these two barriers.
    // Drain notifications and blocked receives; retain the full retry after a refusal.
    onStartupWork?.('begin');
@@ -273,13 +320,15 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
   }
   onStage('factory-catalog-additions');
   const catalogAdditions=boot?.cloudRestored?{applied:false}:await authority.ensureFactoryCatalogs();
-  if(catalogAdditions.applied&&writer){const result=await sync.flush({forceProjects:false});if(!result.ok)state(result);}
+  if(catalogAdditions.applied&&writer){split=false;const result=await sync.flush({forceProjects:false});if(!result.ok)state(result);}
   if(localOnly)boot?.confirmLocalReset?.();
-  notify();if(p0b)w.setTimeout(()=>{void p0b.offerRecovery();},0);
-  return Object.freeze({store,authority,get sync(){return sync;},write:boundary.run,
+  const initialSync=split?foregroundScan(sync,onStartupWork):null;
+  if(!split)notify();
+  if(p0b)w.setTimeout(()=>{void p0b.offerRecovery();},0);
+  return Object.freeze({store,authority,initialSync,get sync(){return sync;},write:boundary.run,
    async withUpdateReady(operation){
     function assertIdle(){
-     if(closed||recoveryReading||boundary?.busy()||authority.status().incomingPending||p0b?.updateBlocked()||fc.quoteOfferStore?.settingsSettled?.()===false)fail('UPDATE_APP_BUSY');
+     if(closed||scan||recoveryReading||boundary?.busy()||authority.status().incomingPending||p0b?.updateBlocked()||fc.quoteOfferStore?.settingsSettled?.()===false)fail('UPDATE_APP_BUSY');
      if(!['home','modeHub','investorsList'].includes(w.uiState?.entry))fail('UPDATE_APP_BUSY');
      authority.assertIdle();
     }
@@ -322,14 +371,17 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
     const wasClosed=closed;await sync?.close();p0b?.close();verifiedEditors.clear();writer=next.writer;reader=next.reader;authority.resume(ownerUid);closed=false;if(authority.status().incomingPending)await authority.refresh();
     globals=createGlobalChannel({writer,reader,ownerUid,contract:c,factory:fc.firebaseGlobalTransport,store});
     if(p0bEnabled)p0b=await createP0BRuntime({window:w,writer,reader,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,cloudOnline,offlineQuote,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
-    const channels=[globals,...JSON.parse(authority.rows().fc_projects_v1||'[]').map(channel)];
-    sync=createApplicationReplication({store,channels,globalContract:c,projectContract:p,summarizeLocal:fc.projectModel?.summarizeProjectData,eventTarget:w,quota:writer.quota,ownsChannels:true,onStartupWork:background.report,getPriority:background.priority,deferInitialScan:!!background.report,online:()=>!closed&&w.navigator.onLine!==false,onState:state,
+    const channels=[globals,...recent(authority.rows()).map(channel)];
+    sync=createApplicationReplication({store,channels,globalContract:c,projectContract:p,summarizeLocal:fc.projectModel?.summarizeProjectData,eventTarget:w,quota:writer.quota,ownsChannels:true,onStartupWork:background.report,getPriority:priority,onProjectChecked:checked,deferInitialScan:!!background.report,online:()=>!closed&&w.navigator.onLine!==false,onState:state,
      projectRows:p0b?.projectRows,discovery:p0b?.discovery||createEmulatorProjectDiscovery({writer,reader,ownerUid,deviceId:store.deviceId,pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals}),
-     incoming:next=>authority.incoming(next),refresh:()=>authority.refresh(),assertIdle:idle});
+     incoming:receive,refresh:()=>authority.refresh(),assertIdle:idle});
     if(wasClosed)await bind();else await p0b?.bind();notify();
     // Do not report a rebound runtime ready while the durable queue is still
     // resolving its previous generation's uncertain operation. Never retry WRITE.
-    const result=await sync.flush({forceProjects:false});
+    const interactive=background.report&&p0b&&!fc.session?.active&&!await store.hasPendingUpdateWork();
+    const pending=interactive?foregroundScan(sync,background.report):sync.flush({forceProjects:false});
+    if(interactive)background.bound?.();
+    const result=await pending;
     if(!result.ok&&result.code!=='LF_PROJECT_OPERATION_PENDING'
      &&!(result.code==='LF_ACTIVE_RAM_PROTECTED'&&await authority.canResumeProtectedDraft())&&!await p0b?.canRecover(result)){state(result);fail(result.code);}
     await handovers.resume(projectScopes());if(p0b)void p0b.offerRecovery();

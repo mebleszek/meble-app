@@ -134,39 +134,95 @@
   if(value.ok===false&&value.code!=='LF_OFFLINE')recordFailure(value);
  }
  let bootStats=null,localStart=null,localStartMs=null;
- // Trusted installations can already run offline. Observe their first
- // authenticated rebind without holding local navigation or a startup lease.
- function observeReconnect(){
-  const root=document.getElementById?.('background-sync');
-  if(!root?.querySelector||document.body.dataset.businessState!=='ready'||!prefersLocalStart(lastContext))return;
-  const note=root.querySelector('span'),bar=root.querySelector('progress');
-  if(!note||!bar)return;
-  let chosen=null,total=0,done=0,active=true;
-  const pick=e=>{const room=e.target.closest?.('[data-action="open-room"]');if(room)chosen=room.getAttribute('data-room');};
-  function report(kind,n){
-   if(!active)return;
-   if(kind==='items')total+=n;else if(kind==='itemDone')done++;else return;
-   bar.max=total;bar.value=done;note.textContent='Synchronizacja · '+done+' z '+total;
-  }
-  note.textContent='Sprawdzam połączenie i listę projektów…';bar.removeAttribute('value');
-  root.hidden=false;window.addEventListener('click',pick,true);
-  return {report,priority:()=>chosen,close(){
-   active=false;report.active=false;chosen=null;root.hidden=true;window.removeEventListener('click',pick,true);
-  }};
+ // Presentation follows the original promise, never a second dispatch.
+ const pendingButtons=new WeakMap();
+ function busyButton(button,label){
+   if(!button?.isConnected||!button.style||pendingButtons.has(button))return ()=>{};
+   const style=window.getComputedStyle(button),position=button.style.position;
+   const aria=button.getAttribute('aria-busy'),name=button.getAttribute('aria-label');
+   const note=document.createElement('span'),icon=document.createElement('i');
+   icon.className='work-spin';icon.setAttribute('aria-hidden','true');
+   note.className='work-note';note.append(icon);
+   const ink=style.color,relative=style.position==='static';
+   if(relative)button.style.position='relative';
+   button.style.setProperty('--work-ink',ink);
+   button.setAttribute('data-working','');button.setAttribute('aria-busy','true');
+   button.setAttribute('aria-label',label);
+   button.append(note);
+   if(button.clientWidth>=100){
+     const text=document.createTextNode(label);note.append(text);
+     if(note.scrollWidth>note.clientWidth)text.remove();
+   }
+   let delay;
+   const timer=setTimeout(()=>{
+     if(!button.isConnected)return;
+     delay=document.createElement('span');delay.className='work-delay';delay.setAttribute('role','status');
+     delay.textContent='Operacja trwa dłużej niż zwykle.';
+     (button.closest('dialog[open],#main-login')||document.body).append(delay);
+   },10000);
+   const end=()=>{
+     if(pendingButtons.get(button)!==end)return;
+     pendingButtons.delete(button);clearTimeout(timer);delay?.remove();note.remove();
+     button.removeAttribute('data-working');button.style.removeProperty('--work-ink');
+     if(relative&&button.style.position==='relative')button.style.position=position;
+     for(const [key,value] of [['aria-busy',aria],['aria-label',name]]){
+       if(value===null)button.removeAttribute(key);else button.setAttribute(key,value);
+     }
+   };
+   pendingButtons.set(button,end);return end;
  }
- const verifiedRooms=new Set();
- const priority=()=>localStart?.view.priority();
+ fc.buttonWork={begin:busyButton,toggle(button,busy,label){
+   if(!busy){pendingButtons.get(button)?.();return;}
+   if(button.isConnected)busyButton(button,label);
+   else queueMicrotask(()=>{if(button.disabled)busyButton(button,label);});
+ },run(button,label,operation){
+   if(pendingButtons.has(button))return false;
+   const end=busyButton(button,label);
+   try{
+     const result=operation();
+     if(result?.then)return Promise.resolve(result).finally(end);
+     end();return result;
+   }catch(error){end();throw error;}
+ }};
+ const labels={globals:'Cenniki',project:'Projekty',contact:'Inwestorzy',quote:'Wyceny',
+  'loading-business-scripts':'Moduły','authorizing-cloud':'Dostęp','checking-installation':'Profil',
+  'opening-idb':'Dane','initial-global-revision':'Cenniki','initial-project-revisions':'Zapisy'};
+ function paintSync(label,total,done){
+   const root=document.getElementById?.('background-sync'),note=root?.querySelector?.('span');
+   if(!note)return;
+   const percent=total>0?Math.min(done<total?99:100,Math.round(100*done/total)):null;
+   const text=label+(percent===null?'':' '+percent+'%');
+   if(note.textContent!==text)note.textContent=text;
+   root.hidden=false;
+ }
+ function hideSync(){const root=document.getElementById?.('background-sync');if(root)root.hidden=true;}
+ function countWork(stats,kind,n,visible){
+   if(kind==='items'){stats.items=(stats.items||0)+n;stats.completed??=0;}
+   else if(kind==='itemDone')stats.completed++;
+   else if(kind==='itemKind')stats.section=labels[n]||'Dane';
+   else return false;
+   if(visible)paintSync(stats.section||'Dane',stats.items>1?stats.items:0,stats.completed);
+   return true;
+ }
+ function observeReconnect(){
+  if(document.body?.dataset?.businessState!=='ready'||!prefersLocalStart(lastContext))return;
+  const stats={};
+  function report(kind,n){if(report.active!==false)countWork(stats,kind,n,true);}
+  paintSync('Połączenie');
+  let ready;
+  connecting=new Promise(resolve=>{ready=resolve;});
+  return {report,bound:ready,close(){ready();connecting=null;report.active=false;hideSync();}};
+ }
+ let selected=null,receiving=false,connecting=null;
+ const priority=()=>selected;
  function dismissLocalStart(ready){
   const current=localStart;localStart=null;
   const choice=current?.view.close();
-  const confirmed=choice?.room&&verifiedRooms.has(choice.room.id);
-  verifiedRooms.clear();
-  if(!choice||!ready)return;
-  const warn=()=>{if(window.__FC_MAIN_ACCESS__.isValid())fc.infoBox?.open({title:'Nie otwarto projektu',message:'Sprawdź połączenie i aktualną listę projektów.',okOnly:true});};
-  if(choice.room&&(!confirmed||runtime?.status().state!=='active')){
-   warn();return;
-  }
-  void current.proceed(window,choice,current.assertAccess).then(result=>{if(result===false&&choice.room)warn();},warn);
+  if(!receiving)hideSync();
+  if(!choice||!ready||!current)return;
+  void current.proceed(window,choice,current.assertAccess).catch(()=>{
+    if(window.__FC_MAIN_ACCESS__.isValid())fc.infoBox?.open({title:'Nie otwarto widoku',message:'Spróbuj ponownie.',okOnly:true});
+  });
  }
  function observeBoot(){
   const stats={catalogMs:0,passes:[],registryMs:0,localMs:0,cloudReadMs:0,checked:0,changed:0,rounds:0};
@@ -195,12 +251,7 @@
   }
   function report(kind,number){
     if(!active)return;
-    if(kind==='items'||kind==='itemDone'){
-      if(kind==='items'){stats.items=(stats.items||0)+number;stats.completed??=0;}
-      else stats.completed++;
-      if(localStart&&stats.items)localStart.view.progress('Synchronizacja · '+stats.completed+' z '+stats.items,stats.items,stats.completed);
-      return;
-    }
+    if(countWork(stats,kind,number,localStart||receiving))return;
     if(kind==='snapshot')return snapshot(number);
     if(kind==='unique'){stats.uniqueProjects++;return;}
     if(kind==='repeat'){
@@ -287,17 +338,18 @@
    const assertAccess=()=>{window.__FC_MAIN_ACCESS__.assert();access.assert();};
    const viewModule=await import('../../../sync/application-local-start.mjs').catch(()=>null);
    if(!viewModule)return;
-   const {localRooms,mountLocalStart,continueStart}=viewModule;
+   const {mountLocalStart,continueStart}=viewModule;
    assertAccess();
-   let rooms;
-   try{rooms=localRooms(boot.rows());}catch(_){return;} // the full boot still validates the original image
-   if(!rooms)return;
-   localStart={view:mountLocalStart({document,rooms,assertAccess}),assertAccess,proceed:continueStart};
+   if(boot.rows().fc_edit_session_v1!=null)return;
+   localStart={view:mountLocalStart({document,assertAccess,work:fc.buttonWork}),assertAccess,proceed:continueStart};
+   paintSync('Start');
    localStartMs=Math.max(0,Date.now()-beginAt);
   },
-  paintLocalStart(label,max,value){
-   if(!localStart||bootStats?.phase==='pass'&&bootStats.items>bootStats.completed)return;
-   localStart.view.progress(label,max,value);
+  connecting:()=>connecting,
+  prioritize(investorId,roomId){selected={investorId,roomId};},
+  paintLocalStart(key,max,value){
+   if(!localStart||receiving||bootStats?.phase==='pass'&&bootStats.items>bootStats.completed)return;
+   paintSync(labels[key]||'Start',max,value);
   },
   dismissLocalStart,
   async start(context){
@@ -327,12 +379,17 @@
     }
     const {startApplicationRuntime}=await import('../../../sync/application-runtime.mjs');
     const observation=observeBoot();
-    try{runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:observation.stage,getPriority:priority,onProjectChecked:scope=>{if(localStart)verifiedRooms.add(scope);},onStartupWork:observation.report,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:localAccessReady,
+    try{runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:observation.stage,getPriority:priority,interactiveStart:!!localStart,onStartupWork:observation.report,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:localAccessReady,
      reconnectCloud:()=>{
       if(Date.now()<quotaOfflineUntil)throw Object.assign(Error('resource-exhausted'),{code:'resource-exhausted'});
       return fc.applicationStartup.refresh();
      },...connections});
-    }finally{observation.stop();}
+    }finally{
+     if(runtime?.initialSync){
+       receiving=true;
+       void runtime.initialSync.finally(()=>{observation.stop();receiving=false;hideSync();});
+     }else observation.stop();
+    }
     boundLease=context.lease;return runtime;
    })().then(value=>{stage='ready';return value;}).catch(async error=>{
     note(error);
@@ -385,7 +442,7 @@
   inspect:()=>({...runtime?.status(),state:runtime?.status().state||'not-activated',stage,code:lastError,location:lastLocation}),
   async prepareClientUpdate(operation,report){
    if(!runtime||document.body.dataset.businessState!=='ready')throw Error('UPDATE_LOGIN_REQUIRED');
-   if(starting||refreshing||clientUpdating)throw Error('UPDATE_APP_BUSY');
+   if(starting||refreshing||receiving||clientUpdating)throw Error('UPDATE_APP_BUSY');
    const current=runtime;
    clientUpdating=true;
    try{
@@ -416,7 +473,7 @@
     clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;quotaDelay=0;
    }catch(error){if(temporaryCloudFailure(error)&&localAccessReady())delayQuotaRetry();note(error);throw error;}})().finally(()=>{background?.close();refreshing=null;});return refreshing;
   },
-  close(){clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;quotaDelay=0;runtime?.close();void connectionsActive?.logout?.();}
+  close(){selected=null;hideSync();clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;quotaDelay=0;runtime?.close();void connectionsActive?.logout?.();}
  };
  const reconnect=()=>{
   if(!runtime||runtime.status().state==='locked'||navigator.onLine===false||Date.now()<quotaOfflineUntil||!window.__FC_MAIN_ACCESS__?.isValid())return;

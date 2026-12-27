@@ -453,9 +453,10 @@
     const head = h('div', { class:'quote-topbar' });
     head.appendChild(h('h3', { text:'Wycena', style:'margin:0' }));
     const actions = h('div', { class:'quote-topbar__actions' });
-    const runBtn = h('button', { class:'btn-success', type:'button', text: state.isBusy ? 'Liczę…' : 'Wyceń' });
+    const runBtn = h('button', { class:'btn-success', type:'button', text: state.isBusy&&!FC.buttonWork ? 'Liczę…' : 'Wyceń' });
     runBtn.setAttribute('data-action', 'wycena-generate');
-    const refreshButton=()=>{const busy=requestPending||d.getState?.().isBusy===true;runBtn.disabled=busy;runBtn.textContent=busy?'Liczę…':'Wyceń';};
+    const refreshButton=()=>{const busy=requestPending||d.getState?.().isBusy===true;runBtn.disabled=busy;
+      if(FC.buttonWork)FC.buttonWork.toggle(runBtn,busy,'Liczę…');else runBtn.textContent=busy?'Liczę…':'Wyceń';};
     refreshRequestButton=refreshButton;refreshButton();
     const requestGenerate = (event, source)=> {
       try{ if(event && typeof event.preventDefault === 'function') event.preventDefault(); }catch(_){ }
