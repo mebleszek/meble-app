@@ -18,7 +18,7 @@ import {assertApplicationRelease,applicationP0BMode} from './application-release
 import {installLocalInvestorDeletion} from './application-investor-delete.mjs';
 import {copy,equal,assertEmulator,fail,safeError} from './local-first-values.mjs';
 export function startNormalEmulatorApplication(options){return startApplicationRuntime(options);}
-export async function startApplicationRuntime({window:w,writer,reader,name,ownerUid,boot,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,quoteReservationCandidate=false,emulatorCatalogWitness,allowQuotaOffline=()=>false,reconnectCloud,onStage=()=>{},onDiagnostic=()=>{},onFailureQuiescent=()=>{}}){
+export async function startApplicationRuntime({window:w,writer,reader,name,ownerUid,boot,release:deployment,localOnly=false,firstCatalogSync=false,p0bDemo=false,quoteReservationCandidate=false,emulatorCatalogWitness,allowQuotaOffline=()=>false,reconnectCloud,onStage=()=>{},onStartupWork,onDiagnostic=()=>{},onFailureQuiescent=()=>{}}){
  const fc=w.FC,p0bEnabled=applicationP0BMode({release:deployment,window:w,name,ownerUid,p0bDemo,localOnly});
  if(quoteReservationCandidate&&(!p0bEnabled||!/^meble-lf-test-/.test(name)
   ||!['127.0.0.1','localhost'].includes(w.location.hostname)||writer&&writer.db.app.options.projectId!=='demo-meble-app'))
@@ -54,6 +54,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
   if(p0bEnabled)p0b=await createP0BRuntime({window:w,writer,reader,store,getAuthority:()=>authority,getSync:()=>sync,getGlobals:()=>globals,cloudOnline,offlineQuote,quoteReservationCandidate,backupKeys:boot.backupKeys,onRoomExit:deferHandover,onError:error=>state(safeError(error),error)});
   const channel=record=>p0b?p0b.project(record):createProjectChannel({writer,reader,ownerUid,deviceId:store.deviceId,projectId:record.id,investorId:record.investorId,
    pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals});
+  let initialReceiveConfirmed=false;
   const channels=[globals];
   const image=await store.readApplication();
   let initialRows=deployment&&boot?.fresh&&!boot.restored?emptyInstallationRows(boot.rows()):boot?.rows();
@@ -72,7 +73,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
   const discovery=writer?(p0b?.discovery||createEmulatorProjectDiscovery({writer,reader,ownerUid,deviceId:store.deviceId,
    pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals})):null;
   sync=writer?createApplicationReplication({store,channels,globalContract:c,projectContract:p,summarizeLocal:fc.projectModel?.summarizeProjectData,eventTarget:w,quota:writer.quota,ownsChannels:true,
-   online:()=>authorityReady&&!closed&&w.navigator.onLine!==false,onState:state,discovery,projectRows:p0b?.projectRows,
+   online:()=>authorityReady&&!closed&&w.navigator.onLine!==false,onState:state,discovery,onStartupWork,projectRows:p0b?.projectRows,
    incoming:next=>authority.incoming(next),refresh:()=>authority.refresh(),assertIdle:idle}):null;
   const local=createApplicationCommitter({store,globalContract:c,projectContract:p,localOnly,summarizeLocal:fc.projectModel?.summarizeProjectData,channel:scope=>JSON.parse(rows.fc_projects_v1||'[]').some(p=>p.id===scope)?{kind:'project'}:null});
   const verifiedEditors=new Map();
@@ -188,7 +189,10 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
     }
    }
   });authorityReady=true;
+   onStartupWork?.('begin');
    const result=await sync.flush({forceProjects:false});
+   onStartupWork?.('end');
+   initialReceiveConfirmed=result.ok===true;
    // A project journal must remain accessible for local recovery.
    if(!result.ok&&allowQuotaOffline()&&quotaFailure(result)){await requireVerifiedCatalog();state(result);}
    else if(!result.ok&&result.code!=='LF_PROJECT_OPERATION_PENDING'
@@ -221,7 +225,13 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    void (async()=>{if(p0b&&await store.retired(scope)){sync?.discover();return;}await handovers.start(scope);})().catch(error=>state(safeError(error),error));
   }
   wakeHandovers=()=>{if(!closed){void handovers.resume(projectScopes());if(p0b){p0b.reservationsSynced?.();void p0b.resume().catch(error=>state(safeError(error),error));}}};
-  if(writer){const result=await sync.flush({forceProjects:false});if(!result.ok)state(result);
+  if(writer){
+   // The live room registry has no legacy imports between these two barriers.
+   // Drain notifications and blocked receives; retain the full retry after a refusal.
+   onStartupWork?.('begin');
+   const result=await sync.flush({forceProjects:false,pendingOnly:!!p0b&&initialReceiveConfirmed});
+   onStartupWork?.('end');
+   if(!result.ok)state(result);
    await handovers.resume(projectScopes());
   }
   const notify=()=>{sync?.notify();sync?.discover?.();};

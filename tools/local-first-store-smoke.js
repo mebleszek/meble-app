@@ -51,6 +51,8 @@ async function main(){
   browser=await openBrowserDevice(server,path.join(directory,'phone'));store=await browser.open({...binding,initialize:false});
   snapshot=await store.snapshot('globals');assert.equal(snapshot.replica.version,1);assert.equal(snapshot.operations.length,1);assert.equal(JSON.parse(snapshot.replica.json).exact,7.125);
   console.log('PASS real browser crash during IDB transaction: no partial record or false local ACK');
+  assert.deepEqual((await store.snapshot('globals')).protected.map(row=>row.key),['one']);
+  assert.deepEqual((await store.snapshot('other-room')).protected,[]);
   await store.commit({scope:'globals',operationId:'later',value:{exact:9},expectedVersion:1});
   snapshot=await store.snapshot('globals');assert.equal(snapshot.protected.length,2);
   assert.equal(JSON.parse(snapshot.protected.find(row=>row.key==='one').json).historicalRaw,'SYNTHETIC-KEEP-EXACT');

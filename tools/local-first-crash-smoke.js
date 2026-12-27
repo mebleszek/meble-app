@@ -5,6 +5,25 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {spawn}=require('node:child_process');
 async function schedulerCheck(){
   const {createDurableSynchronizer}=await import('../sync/local-first-sync.mjs');
+  {
+    const reads=[],work=[],base={version:2};
+    const channels=['first','second'].map(scope=>({kind:'project',scope,
+      readHead:async()=>{reads.push(scope);return base;}}));
+    const sync=createDurableSynchronizer({store:{exclusive:fn=>fn(),snapshot:async()=>({replica:{base},operations:[]})},
+      channels,eventTarget:new EventTarget(),onStartupWork:(event,n)=>work.push([event,n])});
+    try{
+      assert.ok((await sync.flush({forceProjects:false})).ok);
+      assert.deepEqual(reads,['first','second']);
+      assert.deepEqual(work.filter(([event])=>['batch','processed'].includes(event)),[['batch',2],['processed',1],['processed',2]]);
+      await sync.flush({forceProjects:false,pendingOnly:true});
+      assert.equal(reads.length,2,'A clean second barrier does not repeat the room scan');
+      sync.notify('second');
+      await sync.flush({forceProjects:false,pendingOnly:true});
+      assert.deepEqual(reads,['first','second','second'],'A notification still forces an independent read');
+      await sync.flush();
+      assert.equal(reads.length,5,'Manual synchronization still checks both projects');
+    }finally{await sync.close();}
+  }
   const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
   function fixture({beforeRead=async()=>{},onState=()=>{}}={}){
     let online=false,operation=null,publications=0,prepares=0,reads=0,remote=null;

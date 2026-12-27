@@ -81,6 +81,9 @@
   accent-color: #08706c;
 }
 #offline-update-notice progress:indeterminate { appearance: auto; }
+#offline-update-notice progress:indeterminate::-webkit-progress-bar { background: linear-gradient(90deg,#e0e9ed 0%,#e0e9ed 35%,#08706c 50%,#e0e9ed 65%,#e0e9ed 100%); background-size: 250% 100%; animation: offline-progress-wait 1.5s linear infinite; }
+@keyframes offline-progress-wait { from { background-position: 100% 0; } to { background-position: -67% 0; } }
+@media (prefers-reduced-motion: reduce) { #offline-update-notice progress:indeterminate::-webkit-progress-bar { animation: none; background: #08706c; } }
 .offline-update-progress::-webkit-progress-bar { background: #e0e9ed; }
 .offline-update-progress::-webkit-progress-value { background: #08706c; }
 .offline-update-progress::-moz-progress-bar { background: #08706c; }

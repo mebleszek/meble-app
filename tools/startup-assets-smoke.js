@@ -110,6 +110,15 @@ async function diagnosticCases(){
   assert.equal(r.ready(),false);phase='PRIVATE_OWNER_MUST_NOT_APPEAR';r.advance(1000);await flush();assert.equal(r.nodes['auth-status'].textContent,'Przygotowuję aplikację… To trwa dłużej niż zwykle.');
   phase='opening-idb';r.advance(1000);await flush();assert.match(r.nodes['auth-status'].textContent,/Otwieram bazę na urządzeniu/);
   assert.equal(JSON.stringify([...r.shared.rows]),before);assert.deepEqual(r.w.projectData,{unsent:'PRESERVED_RAM'});
+  const metrics={phase:'pass',passes:[{}],done:2,total:5};
+  r.w.FC.applicationStartup.startupMetrics=()=>metrics;
+  r.advance(1000);await flush();
+  const bar=r.nodes['auth-start-progress'];
+  assert.equal(bar.max,5);assert.equal(bar.value,2);
+  assert.match(r.nodes['auth-start-detail'].textContent,/Sprawdzam projekty · 2 z 5/);
+  r.advance(2000);await flush();assert.equal(bar.value,2,'Time alone never completes a project');
+  metrics.done=4;r.advance(1000);await flush();assert.equal(bar.value,4);
+  delete r.w.FC.applicationStartup.startupMetrics;
   release();await flush();assert.equal(r.ready(),true);assert.equal(r.nodes['auth-start-info'].hidden,true);const doneReads=reads;phase='initial-project-revisions';r.advance(1000);await flush();assert.equal(reads,doneReads,'The observer stops once business opens');
   assert.equal(JSON.stringify([...r.shared.rows]),before);
  }finally{r.close();}

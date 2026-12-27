@@ -45,11 +45,11 @@ export function projectApplicationRows(rows,channel,remote,globalContract,projec
 }
 
 export function createApplicationReplication({store,channels,globalContract,projectContract,eventTarget,online,onState,quota,ownsChannels,
- incoming,refresh,assertIdle,discovery,summarizeLocal,projectRows}={}){
+ incoming,refresh,assertIdle,discovery,summarizeLocal,projectRows,onStartupWork}={}){
  const globals=channels.find(c=>c.scope==='globals');if(!globals||typeof incoming!=='function'||typeof refresh!=='function'||typeof assertIdle!=='function')fail('LF_APPLICATION_DEPENDENCIES_REQUIRED');
  let closed=false,listing=null,full=false,discoveryFailure=null,discoveryConfirmed=false;
  const changed=new Set();
- const sync=createDurableSynchronizer({store,channels,eventTarget,online,onState:value=>onState?.(value.ok&&discoveryFailure?copy(discoveryFailure):value),quota,ownsChannels,
+ const sync=createDurableSynchronizer({store,channels,eventTarget,online,onStartupWork,onState:value=>onState?.(value.ok&&discoveryFailure?copy(discoveryFailure):value),quota,ownsChannels,
   async projectRemote(channel,remote){const image=await store.readApplication();
    if(!image)fail('LF_APPLICATION_NOT_INITIALIZED');
    return incoming(await (projectRows?projectRows(image.rows,channel,remote):projectApplicationRows(image.rows,channel,remote,globalContract,projectContract)));},
@@ -65,7 +65,10 @@ export function createApplicationReplication({store,channels,globalContract,proj
    while(!closed&&(full||changed.size)){
     const scopes=full||!discoveryConfirmed?undefined:[...changed];
     full=false;changed.clear();
-    const candidates=await discovery.list(scope=>!!sync.channel(scope),scopes);
+    const began=Date.now();
+    const candidates=await Promise.resolve(discovery.list(scope=>!!sync.channel(scope),scopes)).finally(()=>{
+      try{onStartupWork?.('registry',Math.max(0,Date.now()-began));}catch(_){/* Diagnostic only. */}
+    });
     for(const channel of candidates){if(closed)return;if(!sync.channel(channel.scope))sync.register(channel);}
     discoveryConfirmed=true;discoveryFailure=null;
    }

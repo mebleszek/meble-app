@@ -25,6 +25,11 @@ body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]
 #auth-start-progress::-webkit-progress-value{background:#d7ac81}
 #auth-start-progress::-moz-progress-bar{background:#d7ac81}
 #auth-start-progress:indeterminate{appearance:auto}
+#auth-start-progress:indeterminate::-webkit-progress-bar{background:linear-gradient(90deg,#47382d 0%,#47382d 35%,#d7ac81 50%,#47382d 65%,#47382d 100%);background-size:250% 100%;animation:auth-progress-wait 1.5s linear infinite}
+@keyframes auth-progress-wait{from{background-position:100% 0}to{background-position:-67% 0}}
+@media(prefers-reduced-motion:reduce){#auth-start-progress:indeterminate::-webkit-progress-bar{animation:none;background:#d7ac81}}
+#main-login .auth-secondary{font:inherit;min-height:48px;width:100%;border-radius:8px;padding:14px 18px;line-height:1.4;border:1px solid #65503e;background:#100e0c;color:#e6c5a5;margin-top:12px}
+#main-login .auth-test-note{margin:22px 0 0;font:12px/1.7 system-ui,sans-serif;color:#a99e91}
 #auth-start-detail{display:block;font-variant-numeric:tabular-nums}
 #main-auth-bar{display:flex;align-items:center;flex-wrap:nowrap;gap:clamp(6px,2vw,16px);justify-content:flex-end;padding:4px 12px;background:#111;color:#e6c5a5;white-space:nowrap}
 #main-auth-bar button{font:inherit;min-height:36px;padding:4px 10px;line-height:1.2}
@@ -46,8 +51,8 @@ body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]
 <script data-load-group="auth-shell" defer src="js/app/cloud/local-device-access.js?v=20261205_startup_workspace_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/offline-shell.js?v=20261224_catalog_start_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/application-release.js?v=20261121_p0b_signed_release_v1"></script>
-<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261226_start_progress_v1"></script>
-<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261226_start_progress_v2"></script>
+<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261227_start_timings_v1"></script>
+<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261227_start_timings_v1"></script>
 </head>
 <body>
 <div id="main-login"><main class="auth-card" aria-labelledby="auth-title">
@@ -89,7 +94,7 @@ body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]
 <span id="main-trust-status" role="status" aria-live="polite"></span>
 <template id="business-styles">
 <link href="css/base-ui.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
-<link href="css/app-runtime.css?v=20261226_start_progress_v1" rel="stylesheet"/>
+<link href="css/app-runtime.css?v=20261227_progress_wait_v1" rel="stylesheet"/>
 <link href="css/cabinet-common.css?v=20261201_cabinet_patterns_v1" rel="stylesheet"/>
 <link href="css/drawing-home-confirm.css?v=20261126_drawing_2d_v1" rel="stylesheet"/>
 <link href="css/drawing-editor.css?v=kuchnie_1" rel="stylesheet"/>
@@ -1272,7 +1277,7 @@ body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]
 <script data-load-group="ui-shell" defer="" src="js/app/ui/session-navigation.js?v=20261031_historical_owner_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/info-box.js?v=20261025_storage_recovery_repair_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/session-diagnostics-readonly.js?v=20261128_receive_diagnostics_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/session-diagnostics.js?v=20261102_global_diagnostics_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/session-diagnostics.js?v=20261227_start_timings_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/storage-recovery-panel.js?v=20261103_android_globals_recovery_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/storage-orphan-cleanup-modal.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/panel-box.js?v=20261128_open_quote_history_v1"></script>
