@@ -140,6 +140,27 @@ test('first transfer failure survives runtime disposal, later errors, reload req
  d.firstError.code='PRIVATE_MUTATION';assert.equal(api.diagnostics().firstError.code,'LF_PROJECT_OWNERSHIP_PENDING');
  assert.equal(JSON.stringify(api.diagnostics()).includes('PRIVATE'),false);
 });
+test('startup timing separates reads and exports only anonymous counters',async()=>{
+ let emit;
+ const {api}=normalStart(async({onStartupWork})=>{
+  emit=onStartupWork;
+  emit('begin');emit('unique',1);emit('repeat','flushRunning');emit('repeat','PRIVATE_PROJECT');
+  emit('snapshot',{step:'before',channel:'project',ms:14,transactionMs:8,verifyMs:6,queueRows:17,owner:'PRIVATE_UID'});
+  emit('snapshot',{step:'after',channel:'globals',ms:11,transactionMs:10,verifyMs:1});
+  emit('end');return {status:()=>({state:'active'})};
+ });
+ await api.beforeBusiness({ownerUid:'PRIVATE_UID'});await api.start({ownerUid:'PRIVATE_UID'});
+ api.recordStartDuration(99);
+ emit('repeat','watch');
+ const data=api.startupMetrics();
+ assert.equal(data.loadBusinessMs,99);assert.equal(data.uniqueProjects,1);
+ assert.equal(data.repeats.flushRunning,1);assert.equal(data.repeats.other,1);assert.equal(data.repeats.watch,0);
+ assert.equal(data.snapshots.before.queueRows,17);assert.equal(data.snapshots.after.verifyMs,1);
+ assert.equal(data.localByChannelMs.project,14);assert.equal(data.localByChannelMs.globals,11);
+ assert.ok(!JSON.stringify(data).includes('PRIVATE'));
+ data.snapshots.before.reads=42;
+ assert.equal(api.startupMetrics().snapshots.before.reads,1);
+});
 test('expected offline scheduler wake is not a first failure; successful empty cycle is not a claimed project upload',async()=>{
  const {api}=normalStart(async({onStage,onDiagnostic})=>{
   onStage('initial-global-revision');onDiagnostic({ok:false,code:'LF_OFFLINE'});

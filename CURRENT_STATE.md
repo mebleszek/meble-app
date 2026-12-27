@@ -1,5 +1,5 @@
 # CURRENT_STATE — Meble-App
-Stan roboczy na 25.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny ruch. Trwałe reguły mają własne źródła wskazane w [AGENTS](AGENTS.md). Odczyt main za każdym razem odnosi się do daty obserwacji.
+Stan roboczy na 27.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny ruch. Trwałe reguły mają własne źródła wskazane w [AGENTS](AGENTS.md). Odczyt main za każdym razem odnosi się do daty obserwacji.
 
 ## 1. USTALONE
 - Właściciel zatwierdził 25.12 jeden pakiet oszczędniejszej pracy z dokumentacją i wynikami. Zgoda obejmuje dokumentację. Decyzja o wydaniu pozostaje osobna.
@@ -17,7 +17,7 @@ Stan roboczy na 25.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 - **Odbiór urządzeń.** Traktuj restart, wyłączność edycji tego samego pomieszczenia i offline → reconnect bez duplikatów jako odrębne scenariusze. Przed zaliczeniem wymagaj dowodu dla właściwego profilu i wersji. Status „Zwolnione” nie dowodzi przejęcia kopii. Fizyczny telefon i emulator mają oddzielne wyniki. Chronić także lokalne szkice, niepotwierdzone offline i dane w RAM.
 - **Ochrona.** Nadal potrzebny niezależny dowód kopii, natywnego wyboru pliku, odszyfrowania i weryfikacji przed operacją wymagającą BACKUP_PASS. Zgoda na wskazane dane testowe z 03.11 jest historyczna. Bez domniemanej zgody na naprawę globali, czyszczenie starych magazynów, zmianę autorytetu lub rozszerzenie pilota. Szczegóły w [bezpieczeństwie](docs/agents/DATA.md), [odzyskiwaniu](BACKUP.md) i [kontrakcie danych](CLOUD_MIGRATION.md).
 - **Odbiór wyceny.** Punkt odniesienia przed zmianą z 24.12 wynosił 33 296,83 zł na zapisanej wersji kuchni. Porównać tę samą wersję po publikacji dopiero w zatwierdzonej próbie. W notatce o starcie katalogu pozostało potwierdzenie na koncie właściciela. Nie przypisuj późniejszemu SHA starego odbioru. Ceny orientacyjne, okucia i dopasowanie potwierdzić przed zamówieniem.
-- **Rozruch.** Po #249 w pakiecie do wydania: małe logo, liczniki plików, modułów i projektów, czas i ruch przy nieznanym zakresie. Diagnostyka sesji rozdziela ustawienia, przebiegi synchronizacji, rejestr i odczyty (czasy częściowe mogą się pokrywać). Po udanej synchronizacji P0B drugi przebieg obsługuje zgłoszenia i blokady. Skrócenie startu na telefonie wymaga pomiaru po aktualizacji.
+- **Rozruch.** [#250](https://github.com/mebleszek/meble-app/pull/250) i [publiczne pliki](https://github.com/mebleszek/meble-app/actions/runs/52074285734) potwierdzone. Pomiar właściciela z telefonu wykazał 16,864 s odczytów lokalnych w 24,258 s synchronizacji, 10 kontroli przy 5 projektach. 27.12 zgoda na diagnozę i wydanie. Diagnostyka sesji mierzy start po uzyskaniu dostępu, odczyty przed i po obsłudze kolejki, transakcje i integralność. Liczy różne projekty oraz pierwszy sygnał zlecający każdą powtórkę. Czasy gotowości kolejki i archiwów nakładają się. Liczniki wierszy sumują odczyty. Dane zbiorcze pozostają w pamięci.
 
 ## 4. NASTĘPNY RUCH
 Potwierdzić publikację dokładnej rewizji, po czym porównać pierwszy i kolejny start na docelowym telefonie. Kolejność pozostałych prac w [ROADMAP](ROADMAP.md).

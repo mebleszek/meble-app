@@ -176,7 +176,7 @@ const versions = Object.freeze({
   "js/app/ui/info-box.js": "20261025_storage_recovery_repair_v1",
 
   "js/app/wycena/wycena-summary-details-modal.js": "20261224_quote_logistics_documents_v2",
-  "js/app/ui/session-diagnostics.js": "20261227_start_timings_v1",
+  "js/app/ui/session-diagnostics.js": "20261227_start_timings_v2",
   "js/app/ui/session-diagnostics-readonly.js": "20261128_receive_diagnostics_v1",
   "js/app/pricing/labor-catalog-definitions.js": "kuchnie_1",
   "js/app/pricing/labor-catalog.js":"dostawy_zrodla",
@@ -221,8 +221,8 @@ const authVersions=Object.freeze({
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
   "js/app/cloud/offline-shell.js": "20261224_catalog_start_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
-  "js/app/cloud/application-bootstrap.js":"20261227_start_timings_v1",
-  "js/main-login.js":"20261227_start_timings_v1"
+  "js/app/cloud/application-bootstrap.js":"20261227_start_timings_v2",
+  "js/main-login.js":"20261227_start_timings_v2"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

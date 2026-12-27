@@ -198,6 +198,7 @@
     if(visible){
       if(currentPhase){
         const duration=Math.max(0,Date.now()-beginAt);
+        FC.applicationStartup?.recordStartDuration?.(duration);
         try{window.performance?.measure?.('Meble-App / Start',{start:originTime,duration});}catch(_){}
       }
       stopStartupObservation();
