@@ -63,13 +63,23 @@
     if(key==='idle'||key==='ready')key=startupStage;
     if(!visibleStartupStages.has(key))key='unknown';
     const files=key==='loading-business-scripts'&&fileCount?.total?fileCount:null;
-    const phase=files?.part==='execute'?'execute':key;
+    const stats=observingData?FC.applicationStartup?.startupMetrics?.():null;
+    const pass=stats?.phase==='pass'?stats.passes.length:0;
+    const phase=pass?'sync-'+pass:files?.part==='execute'?'execute':key;
     timedPhase(phase);
     let label=startupLabel(key);
     if(files){
-      bar.max=files.total;bar.value=files.done;
+      bar.max=2*files.total;bar.value=(phase==='execute'?files.total:0)+files.done;
       label=(phase==='execute'?'Uruchamiam moduły':'Wczytuję pliki')+' · '+files.done+' z '+files.total;
-    }else bar.removeAttribute?.('value');
+    }else if(pass&&!stats.catalogActive&&stats.total>0&&stats.done<stats.total){
+      bar.max=stats.total;bar.value=stats.done;
+      label='Sprawdzam projekty · '+stats.done+' z '+stats.total;
+    }else{
+      bar.removeAttribute?.('value');
+      if(pass&&stats.catalogActive)label='Sprawdzam ustawienia i cenniki';
+      else if(pass)label=stats.total?'Kończę synchronizację':'Sprawdzam listę i zmiany w chmurze';
+      else if(key==='initial-project-revisions')label='Sprawdzam zaległe zapisy';
+    }
     const seconds=Math.max(0,Math.floor((Date.now()-beginAt)/1000));
     note.textContent=label+' · '+seconds+' s';
     info.hidden=false;
@@ -94,7 +104,9 @@
       let stage=startupStage;
       try{if(['preparing-source','starting-local-first'].includes(stage))stage=FC.applicationStartup?.diagnostics?.()?.stage||stage;}catch(_){stage='unknown';}
       if(!visibleStartupStages.has(stage))stage='unknown';
-      const message=startupLabel(stage)+'… To trwa dłużej niż zwykle.';
+      const message=FC.applicationStartup?.startupMetrics?.()?.phase==='pass'
+        ?'Synchronizacja trwa dłużej niż zwykle.'
+        :startupLabel(stage)+'… To trwa dłużej niż zwykle.';
       if(el('auth-status').textContent!==message)el('auth-status').textContent=message;
       startupObservation=setTimeout(update,1000);
     };

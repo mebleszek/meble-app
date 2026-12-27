@@ -69,14 +69,22 @@
   }
   function present(){
     const report=FC.sessionDiagnosticsReadonly(window,{storageUsage:true});
-    const text=format(report);
+    const metrics=report.status==='READ_ONLY'&&authorized()?FC.applicationStartup?.startupMetrics?.():null;
+    const lines=[format(report)];
+    if(metrics){
+      const seconds=ms=>(ms/1000).toFixed(2).replace('.',',')+' s';
+      lines.push('Start · ustawienia i cenniki '+seconds(metrics.catalogMs));
+      metrics.passes.forEach((pass,i)=>lines.push('Synchronizacja '+(i+1)+' · '+seconds(pass.ms)+' · potwierdzone '+pass.checked+' / '+pass.projects+' · zmienione '+pass.changed));
+      lines.push('Lista w chmurze '+seconds(metrics.registryMs)+' · odczyty z urządzenia '+seconds(metrics.localMs)+' · odczyty z chmury '+seconds(metrics.cloudReadMs));
+    }
+    const text=lines.join('\n');
     FC.infoBox.open({title:'Diagnostyka sesji',message:text,okOnly:true,sessionDiagnosticReport:true,
       sessionRecovery:report.status==='READ_ONLY'&&authorized(),
       secondaryAction:report.status==='READ_ONLY'?{text:'Kopiuj raport',async run({button,body}){
         if(!authorized()){body.textContent=format({status:'AUTH_DENIED'});button.disabled=true;return;}
         try{
           if(!navigator.clipboard || typeof navigator.clipboard.writeText!=='function')throw Error('CLIPBOARD_UNAVAILABLE');
-          await navigator.clipboard.writeText(JSON.stringify(report));
+          await navigator.clipboard.writeText(JSON.stringify(metrics?{...report,startup:metrics}:report));
           body.textContent=text+'\nSkopiowano raport.';
         }catch(_){body.textContent=text+'\nSchowek niedostępny — zrób zrzut ekranu.';}
       }}:null});

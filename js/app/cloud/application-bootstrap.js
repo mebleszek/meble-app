@@ -133,6 +133,44 @@
   // An expected pre-authority/offline scheduler result is not a startup fault.
   if(value.ok===false&&value.code!=='LF_OFFLINE')recordFailure(value);
  }
+ let bootStats=null;
+ function observeBoot(){
+  const stats={catalogMs:0,passes:[],registryMs:0,localMs:0,cloudReadMs:0,checked:0,changed:0,rounds:0};
+  bootStats=stats;
+  let active=true,pass=null,phase=null,at=Date.now();
+  function track(next){
+    const now=Date.now(),ms=Math.max(0,now-at);
+    if(phase==='catalog')stats.catalogMs+=ms;
+    if(phase==='pass')pass.ms=ms;
+    at=now;phase=next;stats.phase=next;
+  }
+  function report(kind,number){
+    if(!active)return;
+    if(kind==='begin'){
+      track('pass');
+      pass={ms:0,projects:0,checked:0,changed:0};
+      stats.passes.push(pass);
+      stats.total=0;stats.done=0;stats.catalogActive=false;
+    }else if(kind==='end')track(null);
+    else if(kind==='catalogStart')stats.catalogActive=true;
+    else if(kind==='catalogEnd'){stats.catalogActive=false;stats.catalogMs+=number;}
+    else if(kind==='batch'){
+      stats.rounds++;stats.total=number;stats.done=0;
+      if(pass)pass.projects+=number;
+    }else if(kind==='processed')stats.done=number;
+    else if(kind==='confirmed'||kind==='changed'){
+      stats.checked++;if(pass)pass.checked++;
+      if(kind==='changed'){stats.changed++;if(pass)pass.changed++;}
+    }else if(kind==='registry')stats.registryMs+=number;
+    else if(kind==='local')stats.localMs+=number;
+    else if(kind==='cloud')stats.cloudReadMs+=number;
+  }
+  return {report,stage(value){
+    if(value==='initial-global-revision'&&phase!=='catalog')track('catalog');
+    if(value!=='initial-global-revision'&&phase==='catalog')track(null);
+    setStage(value);
+  },stop(){track(null);active=false;}};
+ }
  function setStage(value){stage=value;if(value==='initial-project-revisions'&&transferStatus==='not-started')transferStatus='checking';}
  const note=error=>{recordFailure(error);lastLocation=String(error?.stack||'').match(/\/(?:sync|js\/app\/cloud)\/[a-z0-9/-]+\.(?:mjs|js):[0-9]+/)?.[0]||null;lastError=/^(?:(?:LF_|GLOBAL_|AUTH_|LOCAL_)[A-Z0-9_]+|auth\/[a-z-]+)$/.test(error?.code||error?.message||'')?(error.code||error.message):'LF_STARTUP_UNCONFIRMED';};
  let release=null,configuring=null,recoveryQuiescent=false,resetPending=false,clientUpdating=false;
@@ -206,11 +244,13 @@
      boundLease=context.lease;return runtime;
     }
     const {startApplicationRuntime}=await import('../../../sync/application-runtime.mjs');
-    runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:setStage,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:localAccessReady,
+    const observation=observeBoot();
+    try{runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:observation.stage,onStartupWork:observation.report,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:localAccessReady,
      reconnectCloud:()=>{
       if(Date.now()<quotaOfflineUntil)throw Object.assign(Error('resource-exhausted'),{code:'resource-exhausted'});
       return fc.applicationStartup.refresh();
      },...connections});
+    }finally{observation.stop();}
     boundLease=context.lease;return runtime;
    })().then(value=>{stage='ready';return value;}).catch(async error=>{
     note(error);
@@ -256,6 +296,7 @@
   recordFailure(error,at){recordFailure(error,at==='starting-local-first'?stage:at);},
   inspectGlobalConsistency,
   progressStage:()=>diagnosticStage(stage),
+  startupMetrics:()=>bootStats&&({...bootStats,passes:bootStats.passes.map(pass=>({...pass}))}),
   diagnostics:()=>Object.freeze({status:'READ_ONLY',stage:diagnosticStage(stage),code:lastError?errorCode(lastError):null,firstError:firstError&&{...firstError},
    ...(firstReceiveFailure?{firstReceiveFailure:{...firstReceiveFailure}}:{}),transferStatus,projectTransferBlocked:projectTransferBlocked&&{...projectTransferBlocked},aliasConflict:aliasConflict&&{...aliasConflict,keys:[...aliasConflict.keys]},...(globalConsistency?{globalConsistency:JSON.parse(JSON.stringify(globalConsistency))}:{})}),
   inspect:()=>({...runtime?.status(),state:runtime?.status().state||'not-activated',stage,code:lastError,location:lastLocation}),

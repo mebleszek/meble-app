@@ -1,3 +1,4 @@
+import {createArchiveReader} from './local-first-archive-reader.mjs';
 import {commitQuoteLedger as writeQuoteLedger} from './local-first-quote-store.mjs';
 import {commitRoomBatch as writeRoomBatch} from './local-first-room-batch.mjs';
 import {emptyP0BBusiness,P0B_REGISTRY} from './application-p0b-domain.mjs';
@@ -100,12 +101,15 @@ export async function openLocalFirstStore({indexedDB, locks, name, ownerUid, dev
   }
   // After first successful open, deletion must never recreate an empty database.
   await transaction('readonly', (_s, done) => done(true)); initialize = false; restoreRecords = null;
+  const readProtected=createArchiveReader();
   async function snapshot(scope) {
     id(scope);
     const value = await transaction('readonly', (s, done) => {
-      const a = s.replicas.get(scope), b = s.outbox.getAll(), c = s.protected.getAll(); let pending = 3;
-      const finish = () => { if (!--pending) done({replica: a.result || null, operations: b.result.filter(row => row.scope === scope), protected: c.result.filter(row=>row.scope===scope)}); };
-      a.onsuccess = b.onsuccess = c.onsuccess = finish;
+      const row=s.replicas.get(scope),queue=s.outbox.getAll();
+      let archives,pending=3;
+      const finish=()=>{if(!--pending)done({replica:row.result||null,operations:queue.result.filter(op=>op.scope===scope),protected:archives});};
+      row.onsuccess=queue.onsuccess=finish;
+      readProtected(s.protected,scope,items=>{archives=items;finish();});
     });
     if (value.replica && await digest(value.replica.json) !== value.replica.hash) fail('LF_LOCAL_INTEGRITY');
     for (const op of value.operations) if (await digest(op.json) !== op.hash) fail('LF_LOCAL_INTEGRITY');

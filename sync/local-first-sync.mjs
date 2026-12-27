@@ -72,7 +72,7 @@ export function createGlobalChannel({writer,reader,ownerUid,contract,factory,sto
   });
 }
 
-export function createDurableSynchronizer({store,channels,eventTarget,online=()=>true,onState=()=>{},projectRemote=async()=>null,onApplied=async()=>{},quota,ownsChannels=false,clock={now:()=>Date.now(),setTimeout:(...args)=>setTimeout(...args),clearTimeout:id=>clearTimeout(id)}}) {
+export function createDurableSynchronizer({store,channels,eventTarget,online=()=>true,onState=()=>{},onStartupWork,projectRemote=async()=>null,onApplied=async()=>{},quota,ownsChannels=false,clock={now:()=>Date.now(),setTimeout:(...args)=>setTimeout(...args),clearTimeout:id=>clearTimeout(id)}}) {
   channels=[...channels];
   const byScope=new Map(channels.map(c=>[c.scope,c]));
   if(byScope.size!==channels.length||!eventTarget?.addEventListener||!store?.exclusive)fail('LF_DEPENDENCY_REQUIRED');
@@ -122,16 +122,32 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     }
     return base;
   }
+  // Timings are local totals. Never pass a scope, payload or provider error to UI.
+  function observe(kind,elapsed){
+    try{onStartupWork?.(kind,elapsed);}catch(_){/* Optional observation. */}
+  }
+  async function measured(kind,operation){
+    if(!onStartupWork)return operation();
+    const start=Date.now();
+    try{return await operation();}finally{observe(kind,Math.max(0,Date.now()-start));}
+  }
   async function cycle(scopes,force=false) {
     if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
     return store.exclusive(async()=>{
+      let processed=0;
+      const total=scopes.filter(scope=>byScope.get(scope).kind==='project').length;
+      if(total)observe('batch',total);
       // Status participants publish before their dependent quote acceptance.
       for(const scope of [...scopes].sort((a,b)=>Number(byScope.get(a).kind==='quote')-Number(byScope.get(b).kind==='quote'))){
         const channel=byScope.get(scope);
+        let checked=false,applied=false;
+        const catalogStart=channel.kind==='globals'&&onStartupWork?Date.now():null;
+        if(catalogStart!==null)observe('catalogStart');
+        try{
         if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
         if(channel.kind==='project'&&(await store.pendingProjectRecovery?.(scope)||await store.pendingQuoteRelease?.(scope))){blockedReceives.add(scope);continue;}
         if(await store.retired?.(scope))continue;
-        let snap=await store.snapshot(channel.scope);
+        let snap=await measured('local',()=>store.snapshot(channel.scope));
         const ordered=snap.operations.sort((a,b)=>a.localVersion-b.localVersion);
         deferred.delete(scope);
         const urgent=force||channel.kind!=='project'||await store.pendingHandover?.(scope)
@@ -199,29 +215,36 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
             if(now.phase==='inflight')await store.transition(op.key,'inflight','uncertain',{code:safeError(e).code});
             return safeError(e);}
         }
-        snap=await store.snapshot(channel.scope);
+        snap=await measured('local',()=>store.snapshot(channel.scope));
         if(!snap.replica?.dirty && !snap.operations.some(op=>op.phase!=='verified')){
           let phase='read-head';
           try{
-            if(channel.readHead&&snap.replica?.base&&equal(snap.replica.base,await readForReceive(channel,'readHead'))){
-              blockedReceives.delete(scope);continue;
+            if(channel.readHead&&snap.replica?.base&&equal(snap.replica.base,await measured('cloud',()=>readForReceive(channel,'readHead')))){
+              checked=true;blockedReceives.delete(scope);continue;
             }
             if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
             phase='read-body';
-            const remote=await readForReceive(channel,'read');
+            const remote=await measured('cloud',()=>readForReceive(channel,'read'));
             if(!closed&&!equal(snap.replica?.base,remote.head)){
               phase='project-image';const application=await projectRemote(channel,remote,snap);
               if(closed)return {ok:false,code:'LF_CLOSED'};
               phase='apply';await store.apply({scope:channel.scope,value:remote.value,head:remote.head,application,expectedVersion:snap.replica?.version||0,editor:snap.replica?.editor||null});
-              phase='refresh';await onApplied(channel,remote);
+              applied=true;phase='refresh';await onApplied(channel,remote);
             }
-            if(!closed)blockedReceives.delete(scope);
+            if(!closed){checked=true;blockedReceives.delete(scope);}
           }catch(e){
             if(e.code==='LF_PROJECT_OPERATION_PENDING'){blockedReceives.add(scope);continue;}
             if(!['GLOBAL_NOT_FOUND','CLOUD_PROJECT_NOT_FOUND',...(channel.kind==='contact'?['LF_P0B_CONTACT_NOT_FOUND']:[]),...(channel.kind==='quote'?['LF_QUOTE_NOT_FOUND']:[])].includes(e.code)){
               const providerCode=receiveProviderCodes.has(e.code)?e.code:null;
               return {...safeError(e),receiveFailure:{channel:channel.kind,phase,providerCode}};
             }
+          }
+        }
+        }finally{
+          if(catalogStart!==null)observe('catalogEnd',Math.max(0,Date.now()-catalogStart));
+          if(channel.kind==='project'){
+            if(checked)observe(applied?'changed':'confirmed',1);
+            observe('processed',++processed);
           }
         }
       }
@@ -235,10 +258,10 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     if(running||scheduled||Date.now()<retryAt)return;
     scheduled=true;queueMicrotask(()=>{scheduled=false;void drain();});
   }
-  async function flush({forceProjects:force=true}={}){
+  async function flush({forceProjects:force=true,pendingOnly=false}={}){
     if(force){forceProjects=true;for(const key of deferred.keys())pending.add(key);}
-    if(running&&online())for(const key of byScope.keys())pending.add(key);
-    if(!running&&!pending.size)for(const key of byScope.keys())pending.add(key);
+    if(!pendingOnly&&running&&online())for(const key of byScope.keys())pending.add(key);
+    if(!pendingOnly&&!running&&!pending.size)for(const key of byScope.keys())pending.add(key);
     // Explicit observation retries refused receives, without a self-scheduling loop.
     for(const scope of blockedReceives)pending.add(scope);
     return drain();
