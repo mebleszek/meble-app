@@ -56,6 +56,28 @@ async function schedulerCheck(){
     const denied=Object.assign(Error('denied'),{code:'permission-denied'});
     await assert.rejects(read(denied),e=>e===denied);assert.equal(attempts,1);
   }
+  {
+    const order=[],base={version:1};let selection={},locked=false,locks=0;
+    const getPriority=()=>selection;getPriority.interactive=true;
+    const channel=(scope,kind,investorId)=>({kind,scope,investorId,guard(){},async readHead(){
+      assert.ok(locked);order.push(scope);
+      if(scope==='latest')selection={investorId:'B'};
+      if(scope==='contactB')selection={investorId:'B',roomId:'B2'};
+      return base;
+    }});
+    const sync=createDurableSynchronizer({eventTarget:new EventTarget(),deferInitialScan:true,getPriority,
+      store:{exclusive:async fn=>{assert.equal(locked,false);locks++;locked=true;try{return await fn();}finally{locked=false;}},
+        snapshot:async()=>({replica:{base},operations:[]})},
+      channels:[channel('globals','globals'),channel('latest','project','A'),channel('next','project','A'),
+        channel('B1','project','B'),channel('quote','quote','B'),channel('contactB','contact','B'),channel('B2','project','B')]});
+    try{
+      assert.equal((await sync.flush({catalogOnly:true,forceProjects:false})).ok,true);
+      assert.deepEqual(order,['globals']);
+      assert.equal((await sync.flush({pendingOnly:true,forceProjects:false})).ok,true);
+      assert.deepEqual(order,['globals','latest','contactB','B2','B1','next','quote']);
+      assert.equal(locks,order.length);
+    }finally{await sync.close();}
+  }
   const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
   {
     const {createApplicationReplication}=await import('../sync/application-replication.mjs');

@@ -18,6 +18,7 @@ export function installManualSync({window:w,getSync,boundary,assertAccess,reconn
   if(pending)return pending;
   pending=(async()=>{
    state('busy');
+   const finish=w.FC.buttonWork?.begin(button,'Synchronizacja…');
    try{
     await boundary.whenIdle();assertAccess();
     if(reconnect)await reconnect();
@@ -26,6 +27,7 @@ export function installManualSync({window:w,getSync,boundary,assertAccess,reconn
     if(result.ok!==true)throw Object.assign(Error(result.code||'LF_SYNC_UNCONFIRMED'),result);
     state('success');
    }catch(error){if(!active)return;state('error');w.FC.infoBox?.open({title:'Synchronizacja wstrzymana',message:'Zachowano dane. '+safeError(error).code,okOnly:true});}
+   finally{finish?.();button.setAttribute('aria-busy','false');}
   })().finally(()=>{pending=null;});return pending;
  }
  button.addEventListener('click',run);

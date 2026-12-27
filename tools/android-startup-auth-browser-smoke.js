@@ -32,11 +32,17 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    window.startupCalls={connections:0,runtime:0,aborts:0,context:null};window.startupMode=${JSON.stringify(mode)};window.startupVerifyAttempts=0;return true;
   })()`);
   if(mode==='local-start'){
-   const home=fs.readFileSync('index.html','utf8').split('<div id="homeView">')[1].split('<div id="modeHubView"')[0];
+   const page=fs.readFileSync('index.html','utf8');
+   const css=[page.match(/<style>([\s\S]*?)<\/style>/)[1],...['base-ui','app-runtime','drawing-home-confirm','data-settings'].map(file=>fs.readFileSync('css/'+file+'.css','utf8'))].join('\n');
+   const bar='<div id="main-auth-bar"'+page.split('<div id="main-auth-bar"')[1].split('<small id="main-trust-note">')[0];
+   const home=page.split('<div id="homeView">')[1].split('<div id="modeHubView"')[0];
    await device.evaluate(`(()=>{
     const box=document.getElementById('main-login'),card=document.createElement('main');
     card.className='auth-card';card.append(...box.childNodes);box.append(card);
-    document.getElementById('business-template').innerHTML=${JSON.stringify('<div id="homeView">'+home)};
+    document.getElementById('auth-theme').hidden=true;
+    document.querySelector('style').textContent=${JSON.stringify(css)};
+    document.getElementById('main-auth-bar').outerHTML=${JSON.stringify(bar+'<span id="main-trust-status"></span>')};
+    document.getElementById('business-template').innerHTML=${JSON.stringify('<header><div class="left"></div><div></div></header><div class="container"><div id="homeView">'+home+'</div>')};
     window.startRows={fc_investors_v1:'[{"id":"i","name":"Demo"}]',fc_projects_v1:JSON.stringify([
      {id:'r',investorId:'i',meta:{roomProject:{roomId:'r'}},projectData:{meta:{assignedInvestorId:'i',roomDefs:{r:{id:'r',name:'Kitchen'}}},r:{cabinets:[]}}}])};
     return true;
@@ -56,13 +62,13 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     if(file==='../../../sync/application-local-start.mjs')return import('/sync/application-local-start.mjs');
     if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async options=>{startupCalls.runtime++;
      if(window.startRows){
-      startupCalls.priority=options.getPriority();
-      options.onStartupWork('begin');options.onStartupWork('items',4);options.onStartupWork('itemDone',1);
-      await new Promise(resolve=>window.finishStart=resolve);
-      options.onProjectChecked('r');options.onStartupWork('end');
+      startupCalls.interactive=options.interactiveStart;
+      options.onStartupWork('begin');options.onStartupWork('items',4);options.onStartupWork('itemKind','project');options.onStartupWork('itemDone',1);
+      const initialSync=new Promise(resolve=>window.finishStart=()=>{options.onStartupWork('end');resolve({ok:true});});
       FC.applicationLifecycle={};FC.investors={getById:()=>true,getCurrentId:()=>'i'};
       FC.roomProjectStore={list:()=>JSON.parse(startRows.fc_projects_v1)};
       startupCalls.opened=[];FC.actions={dispatch(action){startupCalls.opened.push(action);return true;}};
+      return {initialSync,status:()=>({state:"active"})};
      }
      return {status:()=>({state:'active'})};}};
     if(['../cabinet/studio-furniture.js','./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
@@ -94,18 +100,52 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   console.log('PASS Chromium authorization boundary: expired first proof freshly verified on the same Auth, one connection/runtime/popup, exact RAM/form/RAW/IDB/outbox preserved');
   await device.send('Page.navigate',{url:server.base});await until('window.lfReady===true&&typeof startupCalls==="undefined"');
   await configure(fs.readFileSync('js/main-login.js','utf8'),false,'local-start');
+  const geometry=async selector=>{
+   const dimensions=[];
+   for(const width of [320,1280,393]){
+    await device.send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:true});
+    dimensions.push(await device.evaluate(`(()=>{
+      const bar=document.getElementById('main-auth-bar'),box=document.querySelector("${selector} .home-hero").getBoundingClientRect();
+      return [bar.offsetHeight,bar.scrollWidth<=bar.clientWidth&&bar.offsetWidth===document.documentElement.clientWidth,box.x,box.y,box.width,box.height];
+    })()`));
+   }
+   return dimensions;
+  };
+  const early=await geometry('#local-start');
+  assert.ok(early.every(([h,fits,x,y,width])=>h===50&&fits&&width>0));
+  assert.equal(await device.evaluate('document.querySelectorAll("#local-start .card").length'),1);
+  assert.equal(await device.evaluate('document.getElementById("auth-signout").getClientRects().length'),0);
   await click('#local-start .home-actions button');
-  await click('#local-start button[aria-pressed]');
+  assert.equal(await device.evaluate('!!document.querySelector("#local-start [aria-busy=true] .work-spin")'),true);
   assert.equal(await device.evaluate('startupCalls.runtime'),0);
-  await device.evaluate('startupRelease();true');await until('typeof finishStart==="function"');
-  assert.equal(await device.evaluate('startupCalls.priority'),'r');
-  assert.equal(await device.evaluate('document.querySelector("#local-start progress").position'),0.25);
-  assert.equal(await device.evaluate('document.body.dataset.businessState==="ready"'),false);
-  await device.evaluate('finishStart();true');await until('startupCalls.opened?.length===2');
-  assert.deepEqual(await device.evaluate('startupCalls.opened'),['open-investor','open-room']);
+  await device.evaluate('startupRelease();true');await until('startupCalls.opened?.length===1');
+  assert.equal(await device.evaluate('startupCalls.interactive'),true);
+  assert.equal(await device.evaluate('document.querySelector("#background-sync span").textContent'),'Projekty 25%');
+  assert.equal(await device.evaluate('document.body.dataset.businessState==="ready"'),true);
+  assert.equal(await device.evaluate('document.querySelector("#main-auth-bar label").offsetHeight+document.getElementById("main-sync").offsetHeight'),0);
+  assert.deepEqual(await device.evaluate('startupCalls.opened'),['open-furniture-hub']);
   assert.equal(await device.evaluate('!!document.getElementById("local-start")'),false);
+  await device.evaluate('finishStart();true');await until('document.getElementById("background-sync").hidden');
+  assert.deepEqual(await geometry('#homeView'),early);
+  assert.equal(await device.evaluate('getComputedStyle(document.getElementById("main-trust-phone")).appearance'),"none");
+  assert.equal(await device.evaluate(`(async()=>{
+    const el=document.querySelector("#homeView .home-actions button"),title=el.textContent,width=el.offsetWidth,height=el.offsetHeight;
+    let calls=0,finish;
+    const run=()=>FC.buttonWork.run(el,'Otwieranie…',()=>{calls++;return new Promise(done=>finish=done);});
+    const first=run();run();
+    const waiting=el.getAttribute('aria-busy')==='true'&&!!el.querySelector('.work-spin')&&width===el.offsetWidth&&height===el.offsetHeight;
+    finish();await first;
+    const button=document.createElement('button');button.textContent='Wyceń';button.disabled=true;
+    document.getElementById('homeView').append(button);
+    const size=[button.offsetWidth,button.offsetHeight];
+    FC.buttonWork.toggle(button,true,'Liczę…');
+    const pricing=button.textContent==='Liczę…'&&!!button.querySelector('.work-spin')
+      &&size[0]===button.offsetWidth&&size[1]===button.offsetHeight;
+    FC.buttonWork.toggle(button,false,'Liczę…');
+    return pricing&&button.textContent==='Wyceń'&&waiting&&calls===1&&!el.hasAttribute('aria-busy')&&title===el.textContent;
+  })()`),true);
   assert.deepEqual(await device.evaluate('startupSnapshot()'),before);
-  console.log('PASS local Start: choose before runtime, real progress, guarded handoff, intact RAW and queue');
+  console.log('PASS stable local Start, background progress, single gesture, intact RAW and queue');
   for(const mode of ['unavailable','denied','account','offline']){
    await device.send('Page.navigate',{url:server.base});await until('window.lfReady===true&&typeof startupCalls==="undefined"');await configure(fs.readFileSync('js/main-login.js','utf8'),false,mode);await device.evaluate('startupSnapshot()');
    if(mode==='offline'){await device.send('Network.enable');await device.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});assert.equal(await device.evaluate('navigator.onLine'),false);}

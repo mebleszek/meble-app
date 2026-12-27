@@ -155,7 +155,10 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
   }
   async function cycle(scopes,force,roundCauses) {
     if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
-    return store.exclusive(async()=>{
+    // A verified, clean startup can yield the store between complete channels.
+    // The full read / publish / independent ACK / local CAS remains indivisible.
+    const interactive=getPriority?.interactive===true;
+    const run=async()=>{
       let processed=0;
       const total=scopes.filter(scope=>byScope.get(scope).kind==='project').length;
       if(total)observe('batch',total);
@@ -164,29 +167,34 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
       observe('items',order.length);
       for(let index=0;index<order.length;index++){
         if(index)observe('itemDone',1);
-        // A selection only reorders unstarted project reads. Keep globals,
-        // contacts and dependent quote work in their original slots.
-        if(getPriority&&byScope.get(order[index]).kind==='project'){
-          const target=getPriority();
-          if(target&&byScope.get(target)?.kind==='project'){
-            const next=order.indexOf(target,index+1);
-            if(next>index&&target!==order[index]){
-              let carried=target;
-              for(let i=index;i<=next;i++){
-                if(byScope.get(order[i]).kind==='project')[order[i],carried]=[carried,order[i]];
-              }
-            }
-          }
+        // Never preempt an operation or move a room ahead of its contact.
+        // Quotes remain behind every participant. Preserve stable recency order.
+        const request=getPriority?.();
+        const selection=interactive||typeof request==='string'?request:null;
+        const target=typeof selection==='string'?selection:selection?.roomId;
+        const owner=byScope.get(target)?.investorId||selection?.investorId;
+        if((target||owner)&&['project','contact'].includes(byScope.get(order[index]).kind)){
+          const rank=scope=>{
+            const ch=byScope.get(scope);
+            if(owner&&ch.investorId===owner&&ch.kind==='contact')return 0;
+            if(ch.kind==='project'&&scope===target)return 1;
+            return ch.kind==='project'&&owner&&ch.investorId===owner?2:3;
+          };
+          let next=index;
+          for(let i=index+1;i<order.length&&rank(order[next])>0;i++)if(rank(order[i])<rank(order[next]))next=i;
+          if(next!==index)order.splice(index,0,order.splice(next,1)[0]);
         }
         const scope=order[index];
         const channel=byScope.get(scope);
+        observe('itemKind',channel.kind);
+        const visit=async()=>{
         let checked=false,applied=false;
         const catalogStart=channel.kind==='globals'&&onStartupWork?Date.now():null;
         if(catalogStart!==null)observe('catalogStart');
         try{
         if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
-        if(channel.kind==='project'&&(await store.pendingProjectRecovery?.(scope)||await store.pendingQuoteRelease?.(scope))){blockedReceives.add(scope);continue;}
-        if(await store.retired?.(scope))continue;
+        if(channel.kind==='project'&&(await store.pendingProjectRecovery?.(scope)||await store.pendingQuoteRelease?.(scope))){blockedReceives.add(scope);return;}
+        if(await store.retired?.(scope))return;
         if(channel.kind==='project'&&observing()){
           if(seenProjects.has(scope))observe('repeat',roundCauses.get(scope)||'other');
           else{seenProjects.add(scope);observe('unique',1);}
@@ -266,7 +274,7 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
           let phase='read-head';
           try{
             if(channel.readHead&&snap.replica?.base&&equal(snap.replica.base,await measured('cloud',()=>readForReceive(channel,'readHead')))){
-              checked=true;blockedReceives.delete(scope);continue;
+              checked=true;blockedReceives.delete(scope);return;
             }
             if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
             phase='read-body';
@@ -279,7 +287,7 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
             }
             if(!closed){checked=true;blockedReceives.delete(scope);}
           }catch(e){
-            if(e.code==='LF_PROJECT_OPERATION_PENDING'){blockedReceives.add(scope);continue;}
+            if(e.code==='LF_PROJECT_OPERATION_PENDING'){blockedReceives.add(scope);return;}
             if(!['GLOBAL_NOT_FOUND','CLOUD_PROJECT_NOT_FOUND',...(channel.kind==='contact'?['LF_P0B_CONTACT_NOT_FOUND']:[]),...(channel.kind==='quote'?['LF_QUOTE_NOT_FOUND']:[])].includes(e.code)){
               const providerCode=receiveProviderCodes.has(e.code)?e.code:null;
               return {...safeError(e),receiveFailure:{channel:channel.kind,phase,providerCode}};
@@ -294,10 +302,14 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
             observe('processed',++processed);
           }
         }
+        };
+        const failed=await (interactive?store.exclusive(visit):visit());
+        if(failed)return failed;
       }
       if(order.length)observe('itemDone',1);
       return {ok:true};
-    });
+    };
+    return interactive?run():store.exclusive(run);
   }
   function schedule(scope,cause='notify'){
     if(closed)return;
@@ -309,7 +321,14 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     if(awaitingFirstFlush||running||scheduled||Date.now()<retryAt)return;
     scheduled=true;queueMicrotask(()=>{scheduled=false;void drain();});
   }
-  async function flush({forceProjects:force=true,pendingOnly=false}={}){
+  async function flush({forceProjects:force=true,pendingOnly=false,catalogOnly=false}={}){
+    // Leave all project signals queued until the runtime and write fences are installed.
+    if(catalogOnly&&awaitingFirstFlush&&!running&&pending.has('globals')){
+      pending.delete('globals');
+      const result=await cycle(['globals'],false,new Map()).catch(safeError);
+      if(!result.ok)enqueue('globals','retry');
+      return result;
+    }
     awaitingFirstFlush=false;
     if(force){forceProjects=true;for(const key of deferred.keys())enqueue(key,'forced');}
     if(!pendingOnly&&running&&online())for(const key of byScope.keys())enqueue(key,'flushRunning');

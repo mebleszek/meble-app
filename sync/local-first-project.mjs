@@ -234,7 +234,7 @@ export function createProjectChannel({writer, reader, ownerUid, deviceId, projec
       const next = {...e,active:false,headRevision:head.currentRevisionId}; guard(); tx.set(editorRef(writer.db),next); return next;
     },{maxAttempts:1});
   }
-  return Object.freeze({kind:'project',scope:projectId,prepare,read,readPinned,readHead,editor,acquire,release,guard,
+  return Object.freeze({kind:'project',scope:projectId,investorId,prepare,read,readPinned,readHead,editor,acquire,release,guard,
     watch(notify){guard();return reader.firestore.onSnapshot(projectRef(reader.db),()=>notify(),()=>notify());},
     async close(){await inbound.close();}});
 }

@@ -15,9 +15,23 @@ export function installApplicationWriteBoundary({window:w,authority,ensureEditor
   finally{running=false;release();const ready=completions.splice(0);if(confirmed)for(const fn of ready)fn();}
  }
  const run=(operation,kind='auto')=>reserve(async()=>{if(kind==='project'||kind==='offer-draft')await ensureEditor();return authority.transaction(kind,operation);});
- const refused=error=>{if(fc.projectRecovery&&['LF_EDITOR_BUSY_OR_HEAD_CHANGED','LF_EDITOR_RECOVERY_BLOCKED','LF_P0B_EDITOR_CONFLICT','LF_LOCAL_PROJECT_NOT_READY'].includes(error?.code)){void fc.projectRecovery.open({projectId:error.recoveryScope,roomId:error.recoveryRoomId||w.uiState?.roomType}).catch(cause=>fc.infoBox?.open({title:'Odzyskiwanie wstrzymane',message:cause?.code||'LF_PROJECT_RECOVERY_UNCONFIRMED',okOnly:true}));return false;}fc.infoBox?.open({title:'Operacja wstrzymana',message:'Zachowano dane. '+(error?.code || (/^(LF_|SESSION_|GLOBAL_|CLOUD_)[A-Z0-9_]+$/.test(error?.message) ? error.message : 'LF_APPLICATION_UNCONFIRMED')),okOnly:true});return false;};
+ const refused=error=>{if(fc.projectRecovery&&['LF_EDITOR_BUSY_OR_HEAD_CHANGED','LF_EDITOR_RECOVERY_BLOCKED','LF_P0B_EDITOR_CONFLICT','LF_LOCAL_PROJECT_NOT_READY'].includes(error?.code)){void fc.projectRecovery.open({projectId:error.recoveryScope,roomId:error.recoveryRoomId||w.uiState?.roomType}).catch(cause=>fc.infoBox?.open({title:'Odzyskiwanie wstrzymane',message:cause?.code||'LF_PROJECT_RECOVERY_UNCONFIRMED',okOnly:true}));return false;}fc.infoBox?.open({title:'Operacja wstrzymana',message:error?.code==='LF_APPLICATION_BUSY'?'Trwa poprzednia operacja. Poczekaj na jej zakończenie.':error?.code==='LF_STARTUP_RECEIVE_PENDING'?'Nie udało się potwierdzić aktualności projektu. Sprawdź połączenie i spróbuj ponownie.':'Zachowano dane. '+(error?.code || (/^(LF_|SESSION_|GLOBAL_|CLOUD_)[A-Z0-9_]+$/.test(error?.message) ? error.message : 'LF_APPLICATION_UNCONFIRMED')),okOnly:true});return false;};
+ const titles={'open-investor':'Otwieranie…','open-room':'Otwieranie…','open-furniture-hub':'Wczytywanie…',
+  'open-investors-list':'Wczytywanie…','open-workshop-hub':'Wczytywanie…','open-studio-furniture':'Wczytywanie…',
+  'session-save':'Zapisywanie…','session-cancel':'Anulowanie…','price-item-save':'Zapisywanie…',
+  'save-material':'Zapisywanie…','save-service':'Zapisywanie…',tab:'Wczytywanie…'};
  const lifecycle={run,
   dispatch(action,operation,context={}){
+   const el=context.element,perform=()=>{
+    if(action==='open-investor')fc.applicationStartup?.prioritize?.(el?.getAttribute('data-inv-id'));
+    if(action==='open-room')fc.applicationStartup?.prioritize?.(fc.investors?.getCurrentId?.(),el?.getAttribute('data-room'));
+    if(['back-investors','open-investors-list','open-home'].includes(action))fc.applicationStartup?.prioritize?.();
+    return dispatch(action,operation,context);
+   };
+   return fc.buttonWork&&titles[action]&&el?.isConnected?fc.buttonWork.run(el,titles[action],perform):perform();
+  }
+ };
+ function dispatch(action,operation,context){
    if(pass.has(action))return reserve(operation).catch(refused);
    // Non-writing modals/confirmations must remain usable while a navigation
    // promise awaits the owner's decision. Covered writes outside run refuse.
@@ -39,7 +53,7 @@ export function installApplicationWriteBoundary({window:w,authority,ensureEditor
     if(result!==false&&result?.ok!==false)completions.push(onNavigation);
     return result;
    }).catch(refused);
-  }};
+  }
  // Whole-store restore has no scoped cloud tombstone/CAS contract yet.
  // Refuse before touching any key, journal or archive; export stays available.
  for(const [api,names]of [[fc.dataBackupStore,['restoreBackup','importSnapshot']],[fc.dataBackupSnapshot,['applySnapshot']],[fc.dataBackupSnapshotApply,['applySnapshot']]])for(const name of names)if(api?.[name])api[name]=()=>fail('LF_ARCHIVE_RESTORE_PROTOCOL_REQUIRED');
@@ -61,7 +75,7 @@ export function installApplicationWriteBoundary({window:w,authority,ensureEditor
    const ids=[...new Set(scopes)];await preflightAcceptance(ids);
    for(const scope of ids)await ensureEditor(scope);
    return authority.transaction('room-records',fn,{writeScopes:ids});
-  }).catch(error=>{const result=safeError(error);fc.infoBox?.open({title:'Operacja wstrzymana',message:'Zachowano dane. '+result.code,okOnly:true});return result;}),
+  }).catch(error=>{const result=safeError(error);fc.infoBox?.open({title:'Operacja wstrzymana',message:error?.code==='LF_APPLICATION_BUSY'?'Trwa poprzednia operacja. Poczekaj na jej zakończenie.':error?.code==='LF_STARTUP_RECEIVE_PENDING'?'Nie udało się potwierdzić aktualności projektu. Sprawdź połączenie i spróbuj ponownie.':'Zachowano dane. '+result.code,okOnly:true});return result;}),
   quoteRemoval:(scopes,changed,fn)=>reserve(async()=>{
    if(registry!=='p0b-rooms-v1'||typeof preflightAcceptance!=='function')fail('LF_QUOTE_ACCEPTANCE_UNCONFIRMED');
    const ids=[...new Set(scopes)],writes=[...new Set(changed)];

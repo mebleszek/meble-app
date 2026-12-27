@@ -61,6 +61,7 @@
         if(typeof cfg.openInfo === 'function') cfg.openInfo('Pop-up zablokowany', 'Przeglądarka zablokowała nowe okno potrzebne do podglądu wydruku.');
         return;
       }
+      cfg.onWindow?.(w);
       w.document.open();
       w.document.write(html);
       w.document.close();

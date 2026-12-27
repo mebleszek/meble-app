@@ -75,7 +75,7 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
    if(!record)fail('LF_P0B_CONTACT_NOT_FOUND');if(record.deletionId)fail('LF_P0B_INVESTOR_DELETED');
    return {head:await head(record),value:{kind:'p0b-contact',investorId:iid,contact:record.contact}};
   }
-  return {scope,kind:'contact',guard:assertAccess,read,
+  return {scope,kind:'contact',investorId:iid,guard:assertAccess,read,
    watch(notify){
     const f=reader.firestore,ref=f.doc(reader.db,'users',store.ownerUid,'p0bRoomInvestors',iid);
     return f.onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{

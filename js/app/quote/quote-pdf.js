@@ -232,14 +232,15 @@
 </html>`;
   }
 
-  function openPrintView(html){
+  function openPrintView(html,onWindow){
     if(FC.rozrysPrint && typeof FC.rozrysPrint.openPrintView === 'function'){
-      FC.rozrysPrint.openPrintView(html);
+      FC.rozrysPrint.openPrintView(html,{onWindow});
       return true;
     }
     try{
       const win = window.open('', '_blank');
       if(!win) return false;
+      onWindow?.(win);
       win.document.open();
       win.document.write(String(html || ''));
       win.document.close();
@@ -258,7 +259,7 @@
       try{ FC.infoBox && FC.infoBox.open && FC.infoBox.open({ title:'Brak wyceny', message:'Najpierw wygeneruj wycenę, aby przygotować PDF dla klienta.' }); }catch(_){ }
       return false;
     }
-    return openPrintView(buildPrintHtml(snap,options));
+    return openPrintView(buildPrintHtml(snap,options),options?.onWindow);
   }
 
   function buildInternalPrintHtml(snapshot){
@@ -328,17 +329,32 @@
     const close=node('button',{type:'button'},'Zamknij');
     close.addEventListener('click',()=>dialog.close());
     dialog.append(close,body);
-    function action(text,run,disabled=false){
+    function print(button,run){
+      // Keep window.open in the trusted click task, including on mobile.
+      if(!FC.buttonWork)return run();
+      return FC.buttonWork.run(button,'Przygotowywanie PDF…',()=>{
+        let view;
+        const result=run(win=>{view=win;});
+        if(!view||view.closed||view.document.readyState==='complete')return result;
+        return new Promise(resolve=>{
+          const finish=()=>{clearInterval(check);resolve(result);};
+          const check=setInterval(()=>{if(view.closed)finish();},500);
+          view.addEventListener('load',finish,{once:true});
+          view.addEventListener('pagehide',finish,{once:true});
+        });
+      });
+    }
+    function action(text,run,disabled=false,documentAction=false){
       const el=node('button',{type:'button',class:'btn'},text);
       el.disabled=disabled;
-      el.addEventListener('click',run);
+      el.addEventListener('click',documentAction?()=>print(el,run):run);
       body.append(el);
     }
     function menu(){
       body.replaceChildren(node('h2',{},'Dokumenty PDF'));
-      action('Wycena wstępna',()=>openQuotePdf(snap,{preliminary:true}));
-      action('Oferta',()=>openQuotePdf(snap),isPreliminary(snap));
-      action('Kosztorys roboczy',()=>openPrintView(buildInternalPrintHtml(snap)));
+      action('Wycena wstępna',onWindow=>openQuotePdf(snap,{preliminary:true,onWindow}),false,true);
+      action('Oferta',onWindow=>openQuotePdf(snap,{onWindow}),isPreliminary(snap),true);
+      action('Kosztorys roboczy',onWindow=>openPrintView(buildInternalPrintHtml(snap),onWindow),false,true);
       action(titles.agreement,()=>edit('agreement'),isPreliminary(snap));
       action(titles.warranty,()=>edit('warranty'),isPreliminary(snap));
     }
@@ -368,7 +384,7 @@
           FC.infoBox.open({title:'Uzupełnij dokument',message:'Wpisz wszystkie wymagane dane.',okOnly:true});
           return;
         }
-        openPrintView(businessHtml(snap,kind,values));
+        print(event.submitter||form.querySelector('button'),onWindow=>openPrintView(businessHtml(snap,kind,values),onWindow));
       });
       body.append(form);
     }

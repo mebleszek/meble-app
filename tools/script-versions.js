@@ -201,7 +201,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-core-catalog.js":"20261108_material_catalog_authority_v1",
   "js/app/wycena/wycena-core-source.js": "20261129_surface_materials_v1",
   "js/app/wycena/wycena-core-material-plan.js":"budzet_uklad_v1",
-  "js/app/quote/quote-pdf.js":"20261224_quote_logistics_documents_v2",
+  "js/app/quote/quote-pdf.js":"20261227_compact_sync_v1",
   "js/app/wycena/wycena-core-offer.js":"20261224_quote_logistics_documents_v2",
   "js/app/wycena/wycena-core-lines.js":"20261224_quote_logistics_documents_v2",
   "js/app/wycena/wycena-core-labor.js":"dostawy_zrodla",
@@ -211,7 +211,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-diagnostics.js":"20261019_project_context",
   "js/app/quote/quote-route-request.js":"20261124_quote_route_request_v1",
   "js/app/wycena/wycena-tab-data.js":"20261126_quote_input_boundary_v1",
-  "js/app/wycena/wycena-tab-shell.js":"20261203_drawing_install_docs_v1"
+  "js/app/wycena/wycena-tab-shell.js":"20261227_compact_sync_v1"
 });
 const authVersions=Object.freeze({
   "js/app/cloud/main-business-loader.js":"20261226_start_progress_v2",
@@ -221,8 +221,8 @@ const authVersions=Object.freeze({
   "js/app/cloud/cloud-access-verifier.js": "20261114_access_rpc_diagnostics_v1",
   "js/app/cloud/offline-shell.js": "20261224_catalog_start_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
-  "js/app/cloud/application-bootstrap.js":"20261227_local_start_v1",
-  "js/main-login.js":"20261227_local_start_v1"
+  "js/app/cloud/application-bootstrap.js":"20261227_compact_sync_v1",
+  "js/main-login.js":"20261227_compact_sync_v1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

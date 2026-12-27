@@ -10,22 +10,17 @@
 html.auth-blocked>:not(head):not(body){display:none!important}
 body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style){display:none!important}
 #background-sync[hidden],#main-login[hidden],#main-auth-bar[hidden]{display:none!important}
-#main-login{width:100%;display:grid;place-items:center}
+#main-login{width:100%}
+#main-login:not(.local-start-active){display:grid;place-items:center}
 /* The login is still on screen when business styles take over. */
 #main-login .auth-card{width:min(100%,24rem);text-align:center;min-width:0}
 #main-login .auth-logo-frame{width:min(100%,15rem,34svh);margin:auto}
 #main-login .auth-logo{display:block;width:100%;height:auto}
 #main-login #auth-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]){position:fixed;inset:0;overflow:auto;box-sizing:border-box;padding:16px;background:#080807;color:#f4eee7;align-items:safe center}
-body #main-login.local-start-active:not([hidden]){display:block!important;position:fixed;inset:0;overflow:auto;background:#f5f7fc!important;color:#111827!important;padding:0!important}
+body #main-login.local-start-active:not([hidden]){display:block!important;place-items:normal!important;position:static!important;overflow:visible!important;background:inherit!important;color:inherit!important;padding:0!important}
+#main-login.local-start-active > :is(#local-start,header,#main-auth-bar){width:100%}
 #main-login.local-start-active [hidden]{display:none!important}
-#local-start{display:grid;gap:12px;padding:16px;box-sizing:border-box;max-width:720px;margin:auto}
-#local-start .card{min-width:0;overflow-wrap:anywhere}
-#local-start .home-btn{white-space:normal;overflow-wrap:anywhere}
-#local-start .home-btn[aria-pressed="true"]{border-color:#08706c;background:#e2f4ef}
-#local-start ol:empty{display:none}
-#local-start progress{display:block;width:100%;margin:8px 0}
-#local-start #auth-signout{margin:0}
 #main-login .auth-controls{width:min(100%,22rem);margin:0 auto}
 #main-login #auth-start-info[hidden],#main-login #auth-start-info :is(progress,span)[hidden]{display:none!important}
 #auth-start-info{color:#e6c5a5;font:14px/1.5 system-ui,sans-serif;margin:8px 0 16px}
@@ -40,15 +35,9 @@ body #main-login.local-start-active:not([hidden]){display:block!important;positi
 #main-login .auth-secondary{font:inherit;min-height:48px;width:100%;border-radius:8px;padding:14px 18px;line-height:1.4;border:1px solid #65503e;background:#100e0c;color:#e6c5a5;margin-top:12px}
 #main-login .auth-test-note{margin:22px 0 0;font:12px/1.7 system-ui,sans-serif;color:#a99e91}
 #auth-start-detail{display:block;font-variant-numeric:tabular-nums}
-#main-auth-bar{display:flex;align-items:center;flex-wrap:nowrap;gap:clamp(6px,2vw,16px);justify-content:flex-end;padding:4px 12px;background:#111;color:#e6c5a5;white-space:nowrap}
-#main-auth-bar button{font:inherit;min-height:36px;padding:4px 10px;line-height:1.2}
-#main-auth-bar label{font:inherit;min-height:36px;line-height:1.2;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #main-trust-note,#main-trust-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #main-local-sync-status{margin-inline-end:auto;color:#fff;font-size:.6875rem;font-weight:700;letter-spacing:.04em}
 #main-local-sync-status:empty{position:absolute}
-@media(max-width:380px){#main-auth-bar{gap:4px;padding-inline:8px;font-size:.875rem}#main-auth-bar button{padding-inline:4px}#main-auth-bar label{gap:4px}}
-#main-sync,#main-signout{font:inherit;border:0;background:transparent;color:inherit;min-height:40px;cursor:pointer}
-#main-sync[data-sync-state=busy]{color:#52c9ee}#main-sync[data-sync-state=success]{color:#6ddd91}#main-sync[data-sync-state=error]{color:#ff8181}#main-sync[data-sync-state=offline]{color:#f0c36d}
 </style>
 <script data-load-group="auth-shell" defer src="js/auth-test-config.js?v=20261017_main_login"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/firebase-pilot-transport.js?v=20261017_atomic_profile"></script>
@@ -60,8 +49,8 @@ body #main-login.local-start-active:not([hidden]){display:block!important;positi
 <script data-load-group="auth-shell" defer src="js/app/cloud/local-device-access.js?v=20261205_startup_workspace_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/offline-shell.js?v=20261224_catalog_start_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/application-release.js?v=20261121_p0b_signed_release_v1"></script>
-<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261227_local_start_v1"></script>
-<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261227_local_start_v1"></script>
+<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261227_compact_sync_v1"></script>
+<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261227_compact_sync_v1"></script>
 </head>
 <body>
 <div id="main-login"><main class="auth-card" aria-labelledby="auth-title">
@@ -94,19 +83,17 @@ body #main-login.local-start-active:not([hidden]){display:block!important;positi
 <p class="auth-test-note">Dostęp wymaga zatwierdzenia konta. Dane pozostają w tej przeglądarce.</p>
 </div>
 </main><noscript>Włącz JavaScript, aby bezpiecznie zalogować się do Meble-App.</noscript></div>
-<div id="main-auth-bar" hidden>
+<div id="main-auth-bar" class="account-bar" hidden>
+<span id="background-sync" class="account-sync" role="status" aria-atomic="true" hidden><i class="work-spin" aria-hidden="true"></i><span>Start</span></span>
 <span id="main-local-sync-status" role="status"></span>
 <label title="Każda osoba mająca dostęp do tego profilu przeglądarki będzie mogła otworzyć lokalne dane. Wylogowanie cofa zaufanie."><input id="main-trust-phone" type="checkbox" aria-describedby="main-trust-note" disabled> Zaufany</label>
 <button id="main-sync" type="button" disabled>Synchronizuj</button>
 <button id="main-signout" type="button">Wyloguj</button></div>
-<div id="background-sync" class="container" role="status" hidden>
-<span></span><progress class="offline-update-progress" aria-label="Postęp synchronizacji"></progress>
-</div>
 <small id="main-trust-note">Zaufanie wymaga potwierdzenia online i pozwala pracować offline do wylogowania. Każda osoba korzystająca z tego profilu uzyska dostęp do lokalnych danych. Wylogowanie cofa zaufanie.</small>
 <span id="main-trust-status" role="status" aria-live="polite"></span>
 <template id="business-styles">
 <link href="css/base-ui.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
-<link href="css/app-runtime.css?v=20261227_progress_wait_v1" rel="stylesheet"/>
+<link href="css/app-runtime.css?v=20261227_compact_sync_v1" rel="stylesheet"/>
 <link href="css/cabinet-common.css?v=20261201_cabinet_patterns_v1" rel="stylesheet"/>
 <link href="css/drawing-home-confirm.css?v=20261126_drawing_2d_v1" rel="stylesheet"/>
 <link href="css/drawing-editor.css?v=kuchnie_1" rel="stylesheet"/>
@@ -1459,7 +1446,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;positi
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/project/project-schedule-status.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-client-offer-model.js?v=20261129_realization_pricing_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-snapshot.js?v=AUDYT39-1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-pdf.js?v=20261224_quote_logistics_documents_v2"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-pdf.js?v=20261227_compact_sync_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-client-preview.js?v=20261129_realization_pricing_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-room-availability.js?v=20261118_room_quote_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-selection.js?v=20261118_room_quote_v1"></script>
@@ -1501,7 +1488,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;positi
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-preview.js?v=20261224_quote_logistics_documents_v2"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-diagnostics.js?v=20261019_project_context"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-route-request.js?v=20261124_quote_route_request_v1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-shell.js?v=20261203_drawing_install_docs_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-shell.js?v=20261227_compact_sync_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/tabs/wycena.js?v=20261128_open_quote_history_v1"></script>
 
 <!-- load-group: optimizer-and-stock | Optimizer / stock base -->
@@ -1526,7 +1513,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;positi
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-sheet-model.js?v=20261108_material_catalog_authority_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-sheet-helpers.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-sheet-draw.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-print.js?v=20260628_drawer_systems_materials_v1"></script>
+<script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-print.js?v=20261227_compact_sync_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-print-layout.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-engine.js?v=20261213_wspolny_rozrys_v1"></script>
 <script data-load-group="rozrys-shared" defer="" src="js/app/rozrys/rozrys-stock.js?v=PAKIET-09"></script>
