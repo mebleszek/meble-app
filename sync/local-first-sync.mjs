@@ -84,11 +84,20 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     const deadline=Math.min(...deferred.values()),started=clock.now();
     batchTimer=clock.setTimeout(()=>{
       const now=clock.now();
-      for(const [scope,due]of deferred)if(due<=now||now<started){pending.add(scope);deferred.delete(scope);}
+      for(const [scope,due]of deferred)if(due<=now||now<started){enqueue(scope,'timer');deferred.delete(scope);}
       void drain();
     },Math.max(1,Math.min(PROJECT_SYNC_MAX_MS,deadline-started)));
   }
   const pending=new Set(byScope.keys()),blockedReceives=new Set();
+  // Remember only the first signal that queued each scope. An event received
+  // during a read belongs to the next round, even if the scope is still busy.
+  const seenProjects=new Set();
+  let causes=new Map();
+  const observing=()=>!!onStartupWork&&onStartupWork.active!==false;
+  function enqueue(scope,cause){
+    if(observing()&&!pending.has(scope))causes.set(scope,cause);
+    pending.add(scope);
+  }
   const receiveResult=()=>blockedReceives.size
     ? {ok:false,code:'LF_PROJECT_OPERATION_PENDING',blockedScopes:[...blockedReceives]}
     : {ok:true};
@@ -131,7 +140,17 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     const start=Date.now();
     try{return await operation();}finally{observe(kind,Math.max(0,Date.now()-start));}
   }
-  async function cycle(scopes,force=false) {
+  async function localRead(channel,step){
+    if(!observing())return store.snapshot(channel.scope);
+    const timing={},start=Date.now();
+    try{return await store.snapshot(channel.scope,timing);}
+    finally{
+      const ms=Math.max(0,Date.now()-start);
+      observe('local',ms);
+      observe('snapshot',{step,channel:channel.kind,ms,...timing});
+    }
+  }
+  async function cycle(scopes,force,roundCauses) {
     if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
     return store.exclusive(async()=>{
       let processed=0;
@@ -147,7 +166,11 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
         if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
         if(channel.kind==='project'&&(await store.pendingProjectRecovery?.(scope)||await store.pendingQuoteRelease?.(scope))){blockedReceives.add(scope);continue;}
         if(await store.retired?.(scope))continue;
-        let snap=await measured('local',()=>store.snapshot(channel.scope));
+        if(channel.kind==='project'&&observing()){
+          if(seenProjects.has(scope))observe('repeat',roundCauses.get(scope)||'other');
+          else{seenProjects.add(scope);observe('unique',1);}
+        }
+        let snap=await localRead(channel,'before');
         const ordered=snap.operations.sort((a,b)=>a.localVersion-b.localVersion);
         deferred.delete(scope);
         const urgent=force||channel.kind!=='project'||await store.pendingHandover?.(scope)
@@ -208,14 +231,14 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
             // prepare() has only read/packed the project; publish() has not run.
             // Only an exact durable archive + RAW proves this benign replacement.
             if(channel.kind!=='project'||error.code!=='LF_QUEUE_CONFLICT'||!op.batch||!await store.wasProjectCoalesced?.(op))throw error;
-            pending.add(scope);if(force)forceProjects=true;break;
+            enqueue(scope,'coalesced');if(force)forceProjects=true;break;
           }
           try{await prepared.publish();if(closed)return {ok:false,code:'LF_CLOSED_RESULT_UNCONFIRMED'};await resolve(channel,op);}
           catch(e){const now=(await store.snapshot(op.scope)).operations.find(p=>p.key===op.key);
             if(now.phase==='inflight')await store.transition(op.key,'inflight','uncertain',{code:safeError(e).code});
             return safeError(e);}
         }
-        snap=await measured('local',()=>store.snapshot(channel.scope));
+        snap=await localRead(channel,'after');
         if(!snap.replica?.dirty && !snap.operations.some(op=>op.phase!=='verified')){
           let phase='read-head';
           try{
@@ -251,19 +274,22 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
       return {ok:true};
     });
   }
-  function schedule(scope){
+  function schedule(scope,cause='notify'){
     if(closed)return;
-    if(typeof scope==='string')pending.add(scope);
-    else for(const key of byScope.keys())pending.add(key);
+    if(typeof scope==='string')enqueue(scope,cause);
+    else{
+      if(scope?.type==='online'||scope?.type==='pageshow')cause=scope.type;
+      for(const key of byScope.keys())enqueue(key,cause);
+    }
     if(running||scheduled||Date.now()<retryAt)return;
     scheduled=true;queueMicrotask(()=>{scheduled=false;void drain();});
   }
   async function flush({forceProjects:force=true,pendingOnly=false}={}){
-    if(force){forceProjects=true;for(const key of deferred.keys())pending.add(key);}
-    if(!pendingOnly&&running&&online())for(const key of byScope.keys())pending.add(key);
-    if(!pendingOnly&&!running&&!pending.size)for(const key of byScope.keys())pending.add(key);
+    if(force){forceProjects=true;for(const key of deferred.keys())enqueue(key,'forced');}
+    if(!pendingOnly&&running&&online())for(const key of byScope.keys())enqueue(key,'flushRunning');
+    if(!pendingOnly&&!running&&!pending.size)for(const key of byScope.keys())enqueue(key,'flushIdle');
     // Explicit observation retries refused receives, without a self-scheduling loop.
-    for(const scope of blockedReceives)pending.add(scope);
+    for(const scope of blockedReceives)enqueue(scope,'blocked');
     return drain();
   }
   async function drain(){if(closed)return {ok:false,code:'LF_CLOSED'};if(running)return running;
@@ -271,7 +297,10 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     running=(async()=>{let result={ok:true};while(pending.size&&!closed){
       const scopes=[...byScope.keys()].filter(scope=>pending.has(scope));pending.clear();
       const force=forceProjects;forceProjects=false;
-      result=await cycle(scopes,force).catch(safeError);
+      const roundCauses=causes;
+      causes=new Map();
+      if(!observing())seenProjects.clear();
+      result=await cycle(scopes,force,roundCauses).catch(safeError);
       if(closed)return result;
       state(result.ok?receiveResult():result);
       if(result.code==='resource-exhausted'&&!closed){
@@ -279,14 +308,14 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
         const delay=result.cooldown?Math.max(1,(quota?.deadline()||Date.now())-Date.now()):retryDelay+Math.floor(Math.random()*5000);
         retryAt=Date.now()+delay;
         quota?.record(result,delay);
-        for(const key of scopes)pending.add(key);
+        for(const key of scopes)enqueue(key,'retry');
         clearTimeout(retryTimer);retryTimer=setTimeout(()=>void drain(),delay);
         break;
       }
       if(result.ok){retryAt=0;retryDelay=0;clearTimeout(retryTimer);}
       else{
         const reconnected=result.code==='LF_OFFLINE'&&pending.size>0&&online();
-        for(const key of scopes)pending.add(key);
+        for(const key of scopes)enqueue(key,'retry');
         if(!reconnected)break;
       }
     }return result.ok?receiveResult():result;})()
@@ -294,16 +323,16 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
   // Listeners are wake-up signals only; every receive still uses a fresh,
   // independently validated server read and local CAS, never the cache payload.
   const unsubscribe=[];
-  try{for(const channel of channels)if(typeof channel.watch==='function')unsubscribe.push(channel.watch(()=>schedule(channel.scope)));}
+  try{for(const channel of channels)if(typeof channel.watch==='function')unsubscribe.push(channel.watch(()=>schedule(channel.scope,'watch')));}
   catch(e){closed=true;for(const stop of unsubscribe)stop();throw e;}
   eventTarget.addEventListener('online',schedule);schedule();
   eventTarget.addEventListener('pageshow',schedule);
-  const onVisible=()=>{if(!eventTarget.document.hidden)schedule();};
+  const onVisible=()=>{if(!eventTarget.document.hidden)schedule(undefined,'visible');};
   eventTarget.document?.addEventListener('visibilitychange',onVisible);
   return Object.freeze({notify:schedule,flush,channel:scope=>byScope.get(scope),
     register(channel){assertOpen();if(!channel||byScope.has(channel.scope)||!['project','contact','quote'].includes(channel.kind))fail('LF_CHANNEL_CONFLICT');channel.guard();
-      const stop=typeof channel.watch==='function'?channel.watch(()=>schedule(channel.scope)):()=>{};
-      byScope.set(channel.scope,channel);unsubscribe.push(stop);schedule(channel.scope);},
+      const stop=typeof channel.watch==='function'?channel.watch(()=>schedule(channel.scope,'watch')):()=>{};
+      byScope.set(channel.scope,channel);unsubscribe.push(stop);schedule(channel.scope,'registered');},
     async submitGlobals({source,operationId,expectedVersion}){
       assertOpen();
       const c=byScope.get('globals')?.contract;if(!c)fail('LF_GLOBAL_CHANNEL_REQUIRED');

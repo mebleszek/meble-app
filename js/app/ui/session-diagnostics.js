@@ -73,6 +73,13 @@
     const lines=[format(report)];
     if(metrics){
       const seconds=ms=>(ms/1000).toFixed(2).replace('.',',')+' s';
+      if(Number.isFinite(metrics.loadBusinessMs))lines.push('Od potwierdzenia dostępu do gotowości aplikacji · '+seconds(metrics.loadBusinessMs));
+      if(metrics.snapshots){
+        const {before,after}=metrics.snapshots;
+        lines.push('Różne projekty · '+metrics.uniqueProjects+' · ponowne sprawdzenia · '+Object.values(metrics.repeats).reduce((sum,n)=>sum+n,0));
+        lines.push('Lokalne odczyty przed obsługą kolejki · '+seconds(before.ms)+' · po obsłudze · '+seconds(after.ms));
+        lines.push('W tym odczyt bazy · '+seconds(before.transactionMs+after.transactionMs)+' · kontrola integralności · '+seconds(before.verifyMs+after.verifyMs));
+      }
       lines.push('Start · ustawienia i cenniki '+seconds(metrics.catalogMs));
       metrics.passes.forEach((pass,i)=>lines.push('Synchronizacja '+(i+1)+' · '+seconds(pass.ms)+' · potwierdzone '+pass.checked+' / '+pass.projects+' · zmienione '+pass.changed));
       lines.push('Lista w chmurze '+seconds(metrics.registryMs)+' · odczyty z urządzenia '+seconds(metrics.localMs)+' · odczyty z chmury '+seconds(metrics.cloudReadMs));

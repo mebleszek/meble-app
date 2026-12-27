@@ -6,8 +6,9 @@ const {spawn}=require('node:child_process');
 async function schedulerCheck(){
   const {createDurableSynchronizer}=await import('../sync/local-first-sync.mjs');
   {
-    const reads=[],work=[],base={version:2};
+    const reads=[],work=[],base={version:2},watchers=new Map();
     const channels=['first','second'].map(scope=>({kind:'project',scope,
+      watch:notify=>{watchers.set(scope,notify);return ()=>watchers.delete(scope);},
       readHead:async()=>{reads.push(scope);return base;}}));
     const sync=createDurableSynchronizer({store:{exclusive:fn=>fn(),snapshot:async()=>({replica:{base},operations:[]})},
       channels,eventTarget:new EventTarget(),onStartupWork:(event,n)=>work.push([event,n])});
@@ -22,6 +23,16 @@ async function schedulerCheck(){
       assert.deepEqual(reads,['first','second','second'],'A notification still forces an independent read');
       await sync.flush();
       assert.equal(reads.length,5,'Manual synchronization still checks both projects');
+      watchers.get('first')();
+      watchers.get('first')();
+      await sync.flush({pendingOnly:true,forceProjects:false});
+      assert.equal(reads.length,6);
+      assert.equal(work.filter(([kind])=>kind==='unique').length,2);
+      assert.deepEqual(work.filter(([kind])=>kind==='repeat').map(([,cause])=>cause),
+        ['notify','flushIdle','flushIdle','watch']);
+      const steps=work.filter(([kind])=>kind==='snapshot').map(([,data])=>data.step);
+      assert.deepEqual(steps,reads.flatMap(()=>['before','after']));
+      assert.ok(!JSON.stringify(work).includes('first'));
     }finally{await sync.close();}
   }
   const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};

@@ -136,7 +136,21 @@
  let bootStats=null;
  function observeBoot(){
   const stats={catalogMs:0,passes:[],registryMs:0,localMs:0,cloudReadMs:0,checked:0,changed:0,rounds:0};
+  stats.uniqueProjects=0;
+  stats.repeats={watch:0,flushRunning:0,flushIdle:0,notify:0,online:0,pageshow:0,visible:0,registered:0,forced:0,blocked:0,retry:0,timer:0,coalesced:0,other:0};
+  const bucket=()=>({reads:0,ms:0,transactionMs:0,verifyMs:0,queueReadyMs:0,archivesReadyMs:0,queueRows:0,matchingRows:0,archives:0});
+  stats.snapshots={before:bucket(),after:bucket()};
+  stats.localByChannelMs={globals:0,project:0,contact:0,quote:0};
   bootStats=stats;
+  function snapshot(sample){
+    const target=stats.snapshots[sample.step];
+    if(!['before','after'].includes(sample.step)||!Object.hasOwn(stats.localByChannelMs,sample.channel))return;
+    target.reads++;
+    for(const key of Object.keys(target)){
+      if(key!=='reads'&&Number.isFinite(sample[key]))target[key]+=sample[key];
+    }
+    stats.localByChannelMs[sample.channel]+=sample.ms;
+  }
   let active=true,pass=null,phase=null,at=Date.now();
   function track(next){
     const now=Date.now(),ms=Math.max(0,now-at);
@@ -146,6 +160,13 @@
   }
   function report(kind,number){
     if(!active)return;
+    if(kind==='snapshot')return snapshot(number);
+    if(kind==='unique'){stats.uniqueProjects++;return;}
+    if(kind==='repeat'){
+      const cause=typeof number==='string'&&Object.hasOwn(stats.repeats,number)?number:'other';
+      stats.repeats[cause]++;
+      return;
+    }
     if(kind==='begin'){
       track('pass');
       pass={ms:0,projects:0,checked:0,changed:0};
@@ -169,7 +190,7 @@
     if(value==='initial-global-revision'&&phase!=='catalog')track('catalog');
     if(value!=='initial-global-revision'&&phase==='catalog')track(null);
     setStage(value);
-  },stop(){track(null);active=false;}};
+  },stop(){track(null);active=false;report.active=false;}};
  }
  function setStage(value){stage=value;if(value==='initial-project-revisions'&&transferStatus==='not-started')transferStatus='checking';}
  const note=error=>{recordFailure(error);lastLocation=String(error?.stack||'').match(/\/(?:sync|js\/app\/cloud)\/[a-z0-9/-]+\.(?:mjs|js):[0-9]+/)?.[0]||null;lastError=/^(?:(?:LF_|GLOBAL_|AUTH_|LOCAL_)[A-Z0-9_]+|auth\/[a-z-]+)$/.test(error?.code||error?.message||'')?(error.code||error.message):'LF_STARTUP_UNCONFIRMED';};
@@ -296,7 +317,8 @@
   recordFailure(error,at){recordFailure(error,at==='starting-local-first'?stage:at);},
   inspectGlobalConsistency,
   progressStage:()=>diagnosticStage(stage),
-  startupMetrics:()=>bootStats&&({...bootStats,passes:bootStats.passes.map(pass=>({...pass}))}),
+  recordStartDuration(ms){if(bootStats&&bootStats.loadBusinessMs===undefined&&Number.isFinite(ms)&&ms>=0)bootStats.loadBusinessMs=ms;},
+  startupMetrics:()=>bootStats&&JSON.parse(JSON.stringify(bootStats)),
   diagnostics:()=>Object.freeze({status:'READ_ONLY',stage:diagnosticStage(stage),code:lastError?errorCode(lastError):null,firstError:firstError&&{...firstError},
    ...(firstReceiveFailure?{firstReceiveFailure:{...firstReceiveFailure}}:{}),transferStatus,projectTransferBlocked:projectTransferBlocked&&{...projectTransferBlocked},aliasConflict:aliasConflict&&{...aliasConflict,keys:[...aliasConflict.keys]},...(globalConsistency?{globalConsistency:JSON.parse(JSON.stringify(globalConsistency))}:{})}),
   inspect:()=>({...runtime?.status(),state:runtime?.status().state||'not-activated',stage,code:lastError,location:lastLocation}),

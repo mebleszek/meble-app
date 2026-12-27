@@ -53,6 +53,9 @@ async function main(){
   console.log('PASS real browser crash during IDB transaction: no partial record or false local ACK');
   assert.deepEqual((await store.snapshot('globals')).protected.map(row=>row.key),['one']);
   assert.deepEqual((await store.snapshot('other-room')).protected,[]);
+  const timing=await browser.evaluate("(async()=>{const t={};await window.lf.snapshot('other-room',t);return t;})()");
+  assert.equal(timing.queueRows,1);assert.equal(timing.matchingRows,0);assert.equal(timing.archives,0);
+  for(const field of ['transactionMs','verifyMs','queueReadyMs','archivesReadyMs'])assert.ok(timing[field]>=0,field);
   await store.commit({scope:'globals',operationId:'later',value:{exact:9},expectedVersion:1});
   snapshot=await store.snapshot('globals');assert.equal(snapshot.protected.length,2);
   assert.equal(JSON.parse(snapshot.protected.find(row=>row.key==='one').json).historicalRaw,'SYNTHETIC-KEEP-EXACT');
