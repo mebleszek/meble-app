@@ -14,6 +14,17 @@ import {createProjectChannel,validateProjectDependencies} from './local-first-pr
 import {projectApplicationRows} from './application-replication.mjs';
 import {openProjectRecovery} from './local-first-recovery-view.mjs';
 import {copy,equal,fail,digest,id} from './local-first-values.mjs';
+// A concurrent visit may change the document version during a read-only
+// transaction. Re-read once through the same validated and ordered protocol.
+// Keep publication, ACK recovery and writes outside this retry.
+export async function readRegistryInvestor(protocol,iid,online,assertAccess){
+  try{return await protocol.investor(iid);}
+  catch(error){
+    if(error?.code!=='failed-precondition'||!online())throw error;
+    assertAccess();
+    return protocol.investor(iid);
+  }
+}
 function roomBeingLeft(before,after,previousRooms,nextRooms){
  const previous=before.fc_current_project_id_v1,next=after.fc_current_project_id_v1,investor=before.fc_current_investor_v1;
  if(!previous||!next||previous===next||!investor||after.fc_current_investor_v1!==investor)return;
@@ -53,7 +64,7 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
  }});
  const investorReads=new Map();let wakeRegistry;
  function readInvestor(iid){
-  if(!investorReads.has(iid))investorReads.set(iid,protocol.investor(iid).finally(()=>investorReads.delete(iid)));
+  if(!investorReads.has(iid))investorReads.set(iid,readRegistryInvestor(protocol,iid,online,assertAccess).finally(()=>investorReads.delete(iid)));
   return investorReads.get(iid);
  }
  async function contactChannel(iid){

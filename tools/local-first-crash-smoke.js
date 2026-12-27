@@ -35,6 +35,27 @@ async function schedulerCheck(){
       assert.ok(!JSON.stringify(work).includes('first'));
     }finally{await sync.close();}
   }
+  {
+    const {readRegistryInvestor}=await import('../sync/application-p0b-runtime.mjs');
+    const changed=Object.assign(Error('concurrent visit'),{code:'failed-precondition'});
+    let attempts=0,guards=0;
+    const read=async(error,online=true,deny=false)=>{
+      attempts=guards=0;
+      const protocol={async investor(id){
+        attempts++;
+        if(attempts===1||error)throw error||changed;
+        return {id,generation:2};
+      }};
+      return readRegistryInvestor(protocol,'contact',()=>online,()=>{guards++;if(deny)throw Error('access lost');});
+    };
+    assert.deepEqual(await read(null),{id:'contact',generation:2});
+    assert.equal(attempts,2);assert.equal(guards,1);
+    await assert.rejects(read(changed),e=>e===changed);assert.equal(attempts,2);
+    await assert.rejects(read(null,false),e=>e===changed);assert.equal(attempts,1);
+    await assert.rejects(read(null,true,true),/access lost/);assert.equal(attempts,1);
+    const denied=Object.assign(Error('denied'),{code:'permission-denied'});
+    await assert.rejects(read(denied),e=>e===denied);assert.equal(attempts,1);
+  }
   const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
   {
     const {createApplicationReplication}=await import('../sync/application-replication.mjs');
