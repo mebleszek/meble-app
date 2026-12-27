@@ -121,7 +121,11 @@ test('Switching investor clears former selected room and retains all project/leg
 });
 test('Cue is three short nonblocking pulses with reduced-motion alternative; topbar keeps accessible warning/status',()=>{
  const css=fs.readFileSync('css/investor-layout.css','utf8'),html=fs.readFileSync('index.html','utf8');assert.match(css,/investor-room-cue \.45s ease-in-out 3/);assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/animation:none/);assert.equal(/investor-room-cue[^}]*pointer-events/.test(css),false);
- assert.match(html,/id="main-trust-phone"[^>]*aria-describedby="main-trust-note"/);assert.match(html,/> Zaufany<\/label>/);assert.match(html,/id="main-trust-status" role="status" aria-live="polite"/);assert.match(html,/flex-wrap:nowrap/);assert.match(html,/Każda osoba korzystająca z tego profilu uzyska dostęp do lokalnych danych/);
+ assert.match(html,/id="main-trust-phone"[^>]*aria-describedby="main-trust-note"/);assert.match(html,/> Zaufany<\/label>/);assert.match(html,/id="main-trust-status" role="status" aria-live="polite"/);
+ assert.match(html,/id="main-auth-bar" class="account-bar"/);
+ assert.match(html,/href="css\/app-runtime\.css\?v=/);
+ assert.match(fs.readFileSync('css/app-runtime.css','utf8'),/\.account-bar\{[^}]*flex-wrap:nowrap/);
+ assert.match(html,/Każda osoba korzystająca z tego profilu uzyska dostęp do lokalnych danych/);
 });
 test('Navigation preserves existing backup/history/catalog/legacy RAW byte-for-byte without migration',async()=>{
  const r=setup(),keys=['fc_data_backups_v1','fc_quote_snapshots_v1','fc_quote_rates_v1','fc_sheets_v1','fc_project_inv_K_v1'];

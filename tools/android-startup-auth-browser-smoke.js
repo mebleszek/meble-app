@@ -106,7 +106,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     await device.send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:true});
     dimensions.push(await device.evaluate(`(()=>{
       const bar=document.getElementById('main-auth-bar'),box=document.querySelector("${selector} .home-hero").getBoundingClientRect();
-      return [bar.offsetHeight,bar.scrollWidth<=bar.clientWidth,box.x,box.y,box.width,box.height];
+      return [bar.offsetHeight,bar.scrollWidth<=bar.clientWidth&&bar.offsetWidth===document.documentElement.clientWidth,box.x,box.y,box.width,box.height];
     })()`));
    }
    return dimensions;

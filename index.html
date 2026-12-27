@@ -10,14 +10,16 @@
 html.auth-blocked>:not(head):not(body){display:none!important}
 body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style){display:none!important}
 #background-sync[hidden],#main-login[hidden],#main-auth-bar[hidden]{display:none!important}
-#main-login{width:100%;display:grid;place-items:center}
+#main-login{width:100%}
+#main-login:not(.local-start-active){display:grid;place-items:center}
 /* The login is still on screen when business styles take over. */
 #main-login .auth-card{width:min(100%,24rem);text-align:center;min-width:0}
 #main-login .auth-logo-frame{width:min(100%,15rem,34svh);margin:auto}
 #main-login .auth-logo{display:block;width:100%;height:auto}
 #main-login #auth-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]){position:fixed;inset:0;overflow:auto;box-sizing:border-box;padding:16px;background:#080807;color:#f4eee7;align-items:safe center}
-body #main-login.local-start-active:not([hidden]){display:block!important;position:static!important;overflow:visible!important;background:inherit!important;color:inherit!important;padding:0!important}
+body #main-login.local-start-active:not([hidden]){display:block!important;place-items:normal!important;position:static!important;overflow:visible!important;background:inherit!important;color:inherit!important;padding:0!important}
+#main-login.local-start-active > :is(#local-start,header,#main-auth-bar){width:100%}
 #main-login.local-start-active [hidden]{display:none!important}
 #main-login .auth-controls{width:min(100%,22rem);margin:0 auto}
 #main-login #auth-start-info[hidden],#main-login #auth-start-info :is(progress,span)[hidden]{display:none!important}
