@@ -133,7 +133,41 @@
   // An expected pre-authority/offline scheduler result is not a startup fault.
   if(value.ok===false&&value.code!=='LF_OFFLINE')recordFailure(value);
  }
- let bootStats=null;
+ let bootStats=null,localStart=null,localStartMs=null;
+ // Trusted installations can already run offline. Observe their first
+ // authenticated rebind without holding local navigation or a startup lease.
+ function observeReconnect(){
+  const root=document.getElementById?.('background-sync');
+  if(!root?.querySelector||document.body.dataset.businessState!=='ready'||!prefersLocalStart(lastContext))return;
+  const note=root.querySelector('span'),bar=root.querySelector('progress');
+  if(!note||!bar)return;
+  let chosen=null,total=0,done=0,active=true;
+  const pick=e=>{const room=e.target.closest?.('[data-action="open-room"]');if(room)chosen=room.getAttribute('data-room');};
+  function report(kind,n){
+   if(!active)return;
+   if(kind==='items')total+=n;else if(kind==='itemDone')done++;else return;
+   bar.max=total;bar.value=done;note.textContent='Synchronizacja · '+done+' z '+total;
+  }
+  note.textContent='Sprawdzam połączenie i listę projektów…';bar.removeAttribute('value');
+  root.hidden=false;window.addEventListener('click',pick,true);
+  return {report,priority:()=>chosen,close(){
+   active=false;report.active=false;chosen=null;root.hidden=true;window.removeEventListener('click',pick,true);
+  }};
+ }
+ const verifiedRooms=new Set();
+ const priority=()=>localStart?.view.priority();
+ function dismissLocalStart(ready){
+  const current=localStart;localStart=null;
+  const choice=current?.view.close();
+  const confirmed=choice?.room&&verifiedRooms.has(choice.room.id);
+  verifiedRooms.clear();
+  if(!choice||!ready)return;
+  const warn=()=>{if(window.__FC_MAIN_ACCESS__.isValid())fc.infoBox?.open({title:'Nie otwarto projektu',message:'Sprawdź połączenie i aktualną listę projektów.',okOnly:true});};
+  if(choice.room&&(!confirmed||runtime?.status().state!=='active')){
+   warn();return;
+  }
+  void current.proceed(window,choice,current.assertAccess).then(result=>{if(result===false&&choice.room)warn();},warn);
+ }
  function observeBoot(){
   const stats={catalogMs:0,passes:[],registryMs:0,localMs:0,cloudReadMs:0,checked:0,changed:0,rounds:0};
   stats.uniqueProjects=0;
@@ -142,6 +176,7 @@
   stats.snapshots={before:bucket(),after:bucket()};
   stats.localByChannelMs={globals:0,project:0,contact:0,quote:0};
   bootStats=stats;
+  if(localStartMs!=null)stats.localStartMs=localStartMs;
   function snapshot(sample){
     const target=stats.snapshots[sample.step];
     if(!['before','after'].includes(sample.step)||!Object.hasOwn(stats.localByChannelMs,sample.channel))return;
@@ -160,6 +195,12 @@
   }
   function report(kind,number){
     if(!active)return;
+    if(kind==='items'||kind==='itemDone'){
+      if(kind==='items'){stats.items=(stats.items||0)+number;stats.completed??=0;}
+      else stats.completed++;
+      if(localStart&&stats.items)localStart.view.progress('Synchronizacja · '+stats.completed+' z '+stats.items,stats.items,stats.completed);
+      return;
+    }
     if(kind==='snapshot')return snapshot(number);
     if(kind==='unique'){stats.uniqueProjects++;return;}
     if(kind==='repeat'){
@@ -239,6 +280,26 @@
    }:undefined;
    try{boot=await prepareApplicationBoot({window,ownerUid,name:configuration.name,release,localOnly:configuration.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,existingCopyOnly:context.localAccess?.existingCopyOnly===true,restoreCloudCopy});stage='source-ready';}catch(error){if((error.code||error.message)==='LF_LOCAL_RESET_INTERRUPTED'){resetPending=true;recoveryQuiescent=true;}note(error);throw error;}
   },
+  async showLocalStart(beginAt){
+   if(!boot?.restored||!boot.p0bDemo||boot.cloudRestored||boot.localOnly||runtime||localStart
+    ||navigator.onLine===false||prefersLocalStart(lastContext)||!localAccessReady())return;
+   const access=lastContext.localAccess;
+   const assertAccess=()=>{window.__FC_MAIN_ACCESS__.assert();access.assert();};
+   const viewModule=await import('../../../sync/application-local-start.mjs').catch(()=>null);
+   if(!viewModule)return;
+   const {localRooms,mountLocalStart,continueStart}=viewModule;
+   assertAccess();
+   let rooms;
+   try{rooms=localRooms(boot.rows());}catch(_){return;} // the full boot still validates the original image
+   if(!rooms)return;
+   localStart={view:mountLocalStart({document,rooms,assertAccess}),assertAccess,proceed:continueStart};
+   localStartMs=Math.max(0,Date.now()-beginAt);
+  },
+  paintLocalStart(label,max,value){
+   if(!localStart||bootStats?.phase==='pass'&&bootStats.items>bootStats.completed)return;
+   localStart.view.progress(label,max,value);
+  },
+  dismissLocalStart,
   async start(context){
    const {ownerUid,authSession,lease}=context;lastContext=context;
    if(!configuration){if(localStorage.getItem('meble_application_authority_v1'))throw Error('LF_APPLICATION_RUNTIME_REQUIRED');return {status:'LIVE_BLOCKED'};}
@@ -266,7 +327,7 @@
     }
     const {startApplicationRuntime}=await import('../../../sync/application-runtime.mjs');
     const observation=observeBoot();
-    try{runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:observation.stage,onStartupWork:observation.report,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:localAccessReady,
+    try{runtime=await startApplicationRuntime({window,ownerUid,name:configuration.name,boot,release,localOnly:boot?.localOnly===true,firstCatalogSync:configuration.firstCatalogSync===true,p0bDemo:configuration.p0bDemo===true,quoteReservationCandidate:configuration.quoteReservationCandidate===true,emulatorCatalogWitness:configuration.emulatorCatalogWitness,onStage:observation.stage,getPriority:priority,onProjectChecked:scope=>{if(localStart)verifiedRooms.add(scope);},onStartupWork:observation.report,onDiagnostic:diagnosticState,onFailureQuiescent(){recoveryQuiescent=true;},allowQuotaOffline:localAccessReady,
      reconnectCloud:()=>{
       if(Date.now()<quotaOfflineUntil)throw Object.assign(Error('resource-exhausted'),{code:'resource-exhausted'});
       return fc.applicationStartup.refresh();
@@ -348,11 +409,12 @@
   },
   async refresh(context=lastContext){
    if(!configuration||!runtime||!context||boot?.localOnly||clientUpdating)return;if(refreshing)return refreshing;
+   const background=observeReconnect();
    refreshing=(async()=>{try{
     window.__FC_MAIN_ACCESS__.assert();context.localAccess?.assert();lastContext=context;
-    stage='reconnect-auth';const next=await connect(context);window.__FC_MAIN_ACCESS__.assert();stage='reconnect-runtime';const old=connectionsActive;try{await runtime.resume(next);}finally{connectionsActive=next;await old?.retire?.();}boundLease=context.lease;lastError=null;stage='ready';
+    stage='reconnect-auth';const next=await connect(context);window.__FC_MAIN_ACCESS__.assert();stage='reconnect-runtime';const old=connectionsActive;try{await runtime.resume(next,background);}finally{connectionsActive=next;await old?.retire?.();}boundLease=context.lease;lastError=null;stage='ready';
     clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;quotaDelay=0;
-   }catch(error){if(temporaryCloudFailure(error)&&localAccessReady())delayQuotaRetry();note(error);throw error;}})().finally(()=>{refreshing=null;});return refreshing;
+   }catch(error){if(temporaryCloudFailure(error)&&localAccessReady())delayQuotaRetry();note(error);throw error;}})().finally(()=>{background?.close();refreshing=null;});return refreshing;
   },
   close(){clearTimeout(quotaRetry);quotaRetry=null;quotaOfflineUntil=0;quotaDelay=0;runtime?.close();void connectionsActive?.logout?.();}
  };

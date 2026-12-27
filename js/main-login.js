@@ -82,6 +82,7 @@
     }
     const seconds=Math.max(0,Math.floor((Date.now()-beginAt)/1000));
     note.textContent=label+' · '+seconds+' s';
+    FC.applicationStartup?.paintLocalStart?.(note.textContent,bar.hasAttribute?.('value')?bar.max:0,bar.value);
     info.hidden=false;
   }
   function enterStage(next,observeData=false){
@@ -211,6 +212,7 @@
     for(const node of businessNodes)node.inert=!visible;
   }
   function block(){
+    FC.applicationStartup?.dismissLocalStart?.(false);
     stopStartupObservation();
     admission=null;el('auth-profile-admission').hidden=true;
     el('auth-profile-backup').checked=false;el('auth-profile-owner').checked=false;el('auth-profile-confirm').disabled=true;
@@ -361,6 +363,7 @@
       assert();
       for(const node of [...fragment.children]){businessNodes.add(node);node.inert=true;}
       document.body.appendChild(fragment);
+      await FC.applicationStartup?.showLocalStart?.(beginAt);assert();
       enterStage('loading-business-scripts');
       loader=FC.mainBusinessLoader.create(assert,failure,reportFiles);await loader.start(manifest);assert();
       // All former deferred scripts are now registered. Replay their startup
@@ -372,7 +375,7 @@
       startupStage='starting-local-first';observingData=true;paintStartup();
       await FC.applicationStartup?.start(syncContext(initialIdentity&&!existingCopyOnly?()=>renewStartupLease(initialIdentity,localEpoch):null,existingCopyOnly));
       assert();started=true;starting=false;document.body.dataset.businessState='ready';showBusiness(true);FC.businessFeatures?.warm();FC.designTools?.warm();
-      FC.applicationStartup?.connectAfterLocalStart?.();
+      FC.applicationStartup?.dismissLocalStart?.(true);FC.applicationStartup?.connectAfterLocalStart?.();
     }catch(error){starting=false;throw error;}
   }
   function cloudBlocked(){lease=null;trustControls();}

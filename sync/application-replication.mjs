@@ -45,11 +45,11 @@ export function projectApplicationRows(rows,channel,remote,globalContract,projec
 }
 
 export function createApplicationReplication({store,channels,globalContract,projectContract,eventTarget,online,onState,quota,ownsChannels,
- incoming,refresh,assertIdle,discovery,summarizeLocal,projectRows,deferInitialScan=false,onStartupWork}={}){
+ incoming,refresh,assertIdle,discovery,summarizeLocal,projectRows,deferInitialScan=false,getPriority,onProjectChecked,onStartupWork}={}){
  const globals=channels.find(c=>c.scope==='globals');if(!globals||typeof incoming!=='function'||typeof refresh!=='function'||typeof assertIdle!=='function')fail('LF_APPLICATION_DEPENDENCIES_REQUIRED');
  let closed=false,listing=null,full=false,discoveryFailure=null,discoveryConfirmed=false;
  const changed=new Set();
- const sync=createDurableSynchronizer({store,channels,eventTarget,online,deferInitialScan,onStartupWork,onState:value=>onState?.(value.ok&&discoveryFailure?copy(discoveryFailure):value),quota,ownsChannels,
+ const sync=createDurableSynchronizer({store,channels,eventTarget,online,deferInitialScan,getPriority,onProjectChecked,onStartupWork,onState:value=>onState?.(value.ok&&discoveryFailure?copy(discoveryFailure):value),quota,ownsChannels,
   async projectRemote(channel,remote){const image=await store.readApplication();
    if(!image)fail('LF_APPLICATION_NOT_INITIALIZED');
    return incoming(await (projectRows?projectRows(image.rows,channel,remote):projectApplicationRows(image.rows,channel,remote,globalContract,projectContract)));},

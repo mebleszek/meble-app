@@ -9,7 +9,7 @@
 <style>
 html.auth-blocked>:not(head):not(body){display:none!important}
 body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style){display:none!important}
-#main-login[hidden],#main-auth-bar[hidden]{display:none!important}
+#background-sync[hidden],#main-login[hidden],#main-auth-bar[hidden]{display:none!important}
 #main-login{width:100%;display:grid;place-items:center}
 /* The login is still on screen when business styles take over. */
 #main-login .auth-card{width:min(100%,24rem);text-align:center;min-width:0}
@@ -17,6 +17,15 @@ body:not(.app-authorized)>:not(#main-login):not(template):not(script):not(style)
 #main-login .auth-logo{display:block;width:100%;height:auto}
 #main-login #auth-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]){position:fixed;inset:0;overflow:auto;box-sizing:border-box;padding:16px;background:#080807;color:#f4eee7;align-items:safe center}
+body #main-login.local-start-active:not([hidden]){display:block!important;position:fixed;inset:0;overflow:auto;background:#f5f7fc!important;color:#111827!important;padding:0!important}
+#main-login.local-start-active [hidden]{display:none!important}
+#local-start{display:grid;gap:12px;padding:16px;box-sizing:border-box;max-width:720px;margin:auto}
+#local-start .card{min-width:0;overflow-wrap:anywhere}
+#local-start .home-btn{white-space:normal;overflow-wrap:anywhere}
+#local-start .home-btn[aria-pressed="true"]{border-color:#08706c;background:#e2f4ef}
+#local-start ol:empty{display:none}
+#local-start progress{display:block;width:100%;margin:8px 0}
+#local-start #auth-signout{margin:0}
 #main-login .auth-controls{width:min(100%,22rem);margin:0 auto}
 #main-login #auth-start-info[hidden],#main-login #auth-start-info :is(progress,span)[hidden]{display:none!important}
 #auth-start-info{color:#e6c5a5;font:14px/1.5 system-ui,sans-serif;margin:8px 0 16px}
@@ -51,8 +60,8 @@ body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]
 <script data-load-group="auth-shell" defer src="js/app/cloud/local-device-access.js?v=20261205_startup_workspace_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/offline-shell.js?v=20261224_catalog_start_v1"></script>
 <script data-load-group="auth-shell" defer src="js/app/cloud/application-release.js?v=20261121_p0b_signed_release_v1"></script>
-<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261227_start_timings_v2"></script>
-<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261227_start_timings_v2"></script>
+<script data-load-group="auth-shell" defer src="js/app/cloud/application-bootstrap.js?v=20261227_local_start_v1"></script>
+<script data-load-group="auth-shell" defer src="js/main-login.js?v=20261227_local_start_v1"></script>
 </head>
 <body>
 <div id="main-login"><main class="auth-card" aria-labelledby="auth-title">
@@ -90,6 +99,9 @@ body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]
 <label title="Każda osoba mająca dostęp do tego profilu przeglądarki będzie mogła otworzyć lokalne dane. Wylogowanie cofa zaufanie."><input id="main-trust-phone" type="checkbox" aria-describedby="main-trust-note" disabled> Zaufany</label>
 <button id="main-sync" type="button" disabled>Synchronizuj</button>
 <button id="main-signout" type="button">Wyloguj</button></div>
+<div id="background-sync" class="container" role="status" hidden>
+<span></span><progress class="offline-update-progress" aria-label="Postęp synchronizacji"></progress>
+</div>
 <small id="main-trust-note">Zaufanie wymaga potwierdzenia online i pozwala pracować offline do wylogowania. Każda osoba korzystająca z tego profilu uzyska dostęp do lokalnych danych. Wylogowanie cofa zaufanie.</small>
 <span id="main-trust-status" role="status" aria-live="polite"></span>
 <template id="business-styles">
@@ -1277,7 +1289,7 @@ body[data-auth-state="authorized"]:not(.app-authorized) #main-login:not([hidden]
 <script data-load-group="ui-shell" defer="" src="js/app/ui/session-navigation.js?v=20261031_historical_owner_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/info-box.js?v=20261025_storage_recovery_repair_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/session-diagnostics-readonly.js?v=20261128_receive_diagnostics_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/ui/session-diagnostics.js?v=20261227_start_timings_v2"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/ui/session-diagnostics.js?v=20261227_local_start_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/storage-recovery-panel.js?v=20261103_android_globals_recovery_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/storage-orphan-cleanup-modal.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/panel-box.js?v=20261128_open_quote_history_v1"></script>
