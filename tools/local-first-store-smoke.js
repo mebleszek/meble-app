@@ -54,10 +54,16 @@ async function main(){
   assert.deepEqual((await store.snapshot('globals')).protected.map(row=>row.key),['one']);
   assert.deepEqual((await store.snapshot('other-room')).protected,[]);
   const timing=await browser.evaluate("(async()=>{const t={};await window.lf.snapshot('other-room',t);return t;})()");
-  assert.equal(timing.queueRows,1);assert.equal(timing.matchingRows,0);assert.equal(timing.archives,0);
+  assert.equal(timing.queueRows,0,'Known unrelated entries are skipped');assert.equal(timing.matchingRows,0);assert.equal(timing.archives,0);
   for(const field of ['transactionMs','verifyMs','queueReadyMs','archivesReadyMs'])assert.ok(timing[field]>=0,field);
   await store.commit({scope:'globals',operationId:'later',value:{exact:9},expectedVersion:1});
+  const fresh=await browser.evaluate("(async()=>{const t={};await window.lf.snapshot('other-room',t);return t;})()");
+  assert.equal(fresh.queueRows,1,'Unknown keys are checked even on a different scope');
+  assert.equal(fresh.matchingRows,0);
   snapshot=await store.snapshot('globals');assert.equal(snapshot.protected.length,2);
+  assert.deepEqual(snapshot.operations.map(op=>op.key),['later','one']);
+  await store.transition('later','queued','inflight',{expected:{generation:2,revisionId:'second'}});
+  assert.equal((await store.snapshot('globals')).operations.find(op=>op.key==='later').phase,'inflight');
   assert.equal(JSON.parse(snapshot.protected.find(row=>row.key==='one').json).historicalRaw,'SYNTHETIC-KEEP-EXACT');
   console.log('PASS protected RAW versions: later work never erases the prior retained copy');
   await store.close();

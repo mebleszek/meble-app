@@ -73,7 +73,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
   const discovery=writer?(p0b?.discovery||createEmulatorProjectDiscovery({writer,reader,ownerUid,deviceId:store.deviceId,
    pilotContract:fc.cloudPilotContract,pilotFactory:fc.firebasePilotTransport,globalContract:c,projectContract:p,globals})):null;
   sync=writer?createApplicationReplication({store,channels,globalContract:c,projectContract:p,summarizeLocal:fc.projectModel?.summarizeProjectData,eventTarget:w,quota:writer.quota,ownsChannels:true,
-   online:()=>authorityReady&&!closed&&w.navigator.onLine!==false,onState:state,discovery,onStartupWork,projectRows:p0b?.projectRows,
+   online:()=>authorityReady&&!closed&&w.navigator.onLine!==false,onState:state,discovery,deferInitialScan:true,onStartupWork,projectRows:p0b?.projectRows,
    incoming:next=>authority.incoming(next),refresh:()=>authority.refresh(),assertIdle:idle}):null;
   const local=createApplicationCommitter({store,globalContract:c,projectContract:p,localOnly,summarizeLocal:fc.projectModel?.summarizeProjectData,channel:scope=>JSON.parse(rows.fc_projects_v1||'[]').some(p=>p.id===scope)?{kind:'project'}:null});
   const verifiedEditors=new Map();

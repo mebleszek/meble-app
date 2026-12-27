@@ -72,7 +72,7 @@ export function createGlobalChannel({writer,reader,ownerUid,contract,factory,sto
   });
 }
 
-export function createDurableSynchronizer({store,channels,eventTarget,online=()=>true,onState=()=>{},onStartupWork,projectRemote=async()=>null,onApplied=async()=>{},quota,ownsChannels=false,clock={now:()=>Date.now(),setTimeout:(...args)=>setTimeout(...args),clearTimeout:id=>clearTimeout(id)}}) {
+export function createDurableSynchronizer({store,channels,eventTarget,online=()=>true,onState=()=>{},deferInitialScan=false,onStartupWork,projectRemote=async()=>null,onApplied=async()=>{},quota,ownsChannels=false,clock={now:()=>Date.now(),setTimeout:(...args)=>setTimeout(...args),clearTimeout:id=>clearTimeout(id)}}) {
   channels=[...channels];
   const byScope=new Map(channels.map(c=>[c.scope,c]));
   if(byScope.size!==channels.length||!eventTarget?.addEventListener||!store?.exclusive)fail('LF_DEPENDENCY_REQUIRED');
@@ -88,6 +88,9 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
       void drain();
     },Math.max(1,Math.min(PROJECT_SYNC_MAX_MS,deadline-started)));
   }
+  // During boot, discovery registers channels and may wake listeners before
+  // flush starts. Keep these signals queued for the first complete scan.
+  let awaitingFirstFlush=deferInitialScan;
   const pending=new Set(byScope.keys()),blockedReceives=new Set();
   // Remember only the first signal that queued each scope. An event received
   // during a read belongs to the next round, even if the scope is still busy.
@@ -171,13 +174,12 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
           else{seenProjects.add(scope);observe('unique',1);}
         }
         let snap=await localRead(channel,'before');
-        const ordered=snap.operations.sort((a,b)=>a.localVersion-b.localVersion);
+        const ordered=snap.operations.filter(op=>op.phase!=='verified').sort((a,b)=>a.localVersion-b.localVersion);
         deferred.delete(scope);
-        const urgent=force||channel.kind!=='project'||await store.pendingHandover?.(scope)
-          ||ordered.some(op=>op.phase!=='verified'&&!op.batch);
+        const urgent=force||channel.kind!=='project'||ordered.some(op=>!op.batch)
+          ||(ordered.length>0&&await store.pendingHandover?.(scope));
         for(let op of ordered){
           if(closed||!online())return {ok:false,code:'LF_OFFLINE'};
-          if(op.phase==='verified')continue;
           if(['blocked','conflict'].includes(op.phase))return {ok:false,code:op.code||op.blockers[0]||'LF_CONFLICT',blockedScopes:[scope]};
           if(['inflight','uncertain'].includes(op.phase)){
             if(op.phase==='inflight')op=await store.transition(op.key,'inflight','uncertain');
@@ -238,7 +240,10 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
             if(now.phase==='inflight')await store.transition(op.key,'inflight','uncertain',{code:safeError(e).code});
             return safeError(e);}
         }
-        snap=await localRead(channel,'after');
+        // Only queue processing can change the local image here. With no
+        // pending work we go straight to the remote read under the same lock.
+        // apply still checks the version, dirty bit and queue atomically.
+        if(ordered.length||snap.replica?.dirty)snap=await localRead(channel,'after');
         if(!snap.replica?.dirty && !snap.operations.some(op=>op.phase!=='verified')){
           let phase='read-head';
           try{
@@ -281,10 +286,11 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
       if(scope?.type==='online'||scope?.type==='pageshow')cause=scope.type;
       for(const key of byScope.keys())enqueue(key,cause);
     }
-    if(running||scheduled||Date.now()<retryAt)return;
+    if(awaitingFirstFlush||running||scheduled||Date.now()<retryAt)return;
     scheduled=true;queueMicrotask(()=>{scheduled=false;void drain();});
   }
   async function flush({forceProjects:force=true,pendingOnly=false}={}){
+    awaitingFirstFlush=false;
     if(force){forceProjects=true;for(const key of deferred.keys())enqueue(key,'forced');}
     if(!pendingOnly&&running&&online())for(const key of byScope.keys())enqueue(key,'flushRunning');
     if(!pendingOnly&&!running&&!pending.size)for(const key of byScope.keys())enqueue(key,'flushIdle');
