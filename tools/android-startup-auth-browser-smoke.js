@@ -135,7 +135,14 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const first=run();run();
     const waiting=el.getAttribute('aria-busy')==='true'&&!!el.querySelector('.work-spin')&&width===el.offsetWidth&&height===el.offsetHeight;
     finish();await first;
-    return waiting&&calls===1&&!el.hasAttribute('aria-busy')&&title===el.textContent;
+    const button=document.createElement('button');button.textContent='Wyceń';button.disabled=true;
+    document.getElementById('homeView').append(button);
+    const size=[button.offsetWidth,button.offsetHeight];
+    FC.buttonWork.toggle(button,true,'Liczę…');
+    const pricing=button.textContent==='Liczę…'&&!!button.querySelector('.work-spin')
+      &&size[0]===button.offsetWidth&&size[1]===button.offsetHeight;
+    FC.buttonWork.toggle(button,false,'Liczę…');
+    return pricing&&button.textContent==='Wyceń'&&waiting&&calls===1&&!el.hasAttribute('aria-busy')&&title===el.textContent;
   })()`),true);
   assert.deepEqual(await device.evaluate('startupSnapshot()'),before);
   console.log('PASS stable local Start, background progress, single gesture, intact RAW and queue');

@@ -136,7 +136,7 @@
  let bootStats=null,localStart=null,localStartMs=null;
  // Presentation follows the original promise, never a second dispatch.
  const pendingButtons=new WeakMap();
- function busyButton(button,label){
+ function busyButton(button,label,replaceText=false){
    if(!button?.isConnected||!button.style||pendingButtons.has(button))return ()=>{};
    const style=window.getComputedStyle(button),position=button.style.position;
    const aria=button.getAttribute('aria-busy'),name=button.getAttribute('aria-label');
@@ -148,10 +148,18 @@
    button.style.setProperty('--work-ink',ink);
    button.setAttribute('data-working','');button.setAttribute('aria-busy','true');
    button.setAttribute('aria-label',label);
+   // A calculation button has a native busy label which is also read by the
+   // quotation workflow. Preserve its box even when only the icon fits.
+   const caption=replaceText&&!button.children.length?button.textContent:null;
+   const width=button.style.width,height=button.style.height;
+   if(caption!==null){
+     button.style.width=button.offsetWidth+'px';button.style.height=button.offsetHeight+'px';
+     button.textContent='';
+   }
    button.append(note);
-   if(button.clientWidth>=100){
-     const text=document.createTextNode(label);note.append(text);
-     if(note.scrollWidth>note.clientWidth)text.remove();
+   if(caption!==null||button.clientWidth>=100){
+     const text=document.createElement('span');text.textContent=label;note.append(text);
+     if(note.scrollWidth>note.clientWidth)text.hidden=true;
    }
    let delay;
    const timer=setTimeout(()=>{
@@ -163,6 +171,10 @@
    const end=()=>{
      if(pendingButtons.get(button)!==end)return;
      pendingButtons.delete(button);clearTimeout(timer);delay?.remove();note.remove();
+     if(caption!==null){
+       button.style.width=width;button.style.height=height;
+       if(!button.childNodes.length)button.textContent=caption;
+     }
      button.removeAttribute('data-working');button.style.removeProperty('--work-ink');
      if(relative&&button.style.position==='relative')button.style.position=position;
      for(const [key,value] of [['aria-busy',aria],['aria-label',name]]){
@@ -173,8 +185,8 @@
  }
  fc.buttonWork={begin:busyButton,toggle(button,busy,label){
    if(!busy){pendingButtons.get(button)?.();return;}
-   if(button.isConnected)busyButton(button,label);
-   else queueMicrotask(()=>{if(button.disabled)busyButton(button,label);});
+   if(button.isConnected)busyButton(button,label,true);
+   else queueMicrotask(()=>{if(button.disabled)busyButton(button,label,true);});
  },run(button,label,operation){
    if(pendingButtons.has(button))return false;
    const end=busyButton(button,label);
