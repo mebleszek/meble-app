@@ -31,11 +31,63 @@ async function schedulerCheck(){
       assert.deepEqual(work.filter(([kind])=>kind==='repeat').map(([,cause])=>cause),
         ['notify','flushIdle','flushIdle','watch']);
       const steps=work.filter(([kind])=>kind==='snapshot').map(([,data])=>data.step);
-      assert.deepEqual(steps,reads.flatMap(()=>['before','after']));
+      assert.deepEqual(steps,reads.map(()=>'before'));
       assert.ok(!JSON.stringify(work).includes('first'));
     }finally{await sync.close();}
   }
+  {
+    const {readRegistryInvestor}=await import('../sync/application-p0b-runtime.mjs');
+    const changed=Object.assign(Error('concurrent visit'),{code:'failed-precondition'});
+    let attempts=0,guards=0;
+    const read=async(error,online=true,deny=false)=>{
+      attempts=guards=0;
+      const protocol={async investor(id){
+        attempts++;
+        if(attempts===1||error)throw error||changed;
+        return {id,generation:2};
+      }};
+      return readRegistryInvestor(protocol,'contact',()=>online,()=>{guards++;if(deny)throw Error('access lost');});
+    };
+    assert.deepEqual(await read(null),{id:'contact',generation:2});
+    assert.equal(attempts,2);assert.equal(guards,1);
+    await assert.rejects(read(changed),e=>e===changed);assert.equal(attempts,2);
+    await assert.rejects(read(null,false),e=>e===changed);assert.equal(attempts,1);
+    await assert.rejects(read(null,true,true),/access lost/);assert.equal(attempts,1);
+    const denied=Object.assign(Error('denied'),{code:'permission-denied'});
+    await assert.rejects(read(denied),e=>e===denied);assert.equal(attempts,1);
+  }
   const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
+  {
+    const {createApplicationReplication}=await import('../sync/application-replication.mjs');
+    const base={version:1},reads=[],events=[],watchers=new Map();
+    const registry=deferred(),firstHead=deferred(),resume=deferred();
+    const channel=(scope,kind='project')=>({scope,kind,guard(){},
+      watch(fn){watchers.set(scope,fn);return ()=>watchers.delete(scope);},
+      async readHead(){
+        reads.push(scope);
+        if(scope==='room-1'&&reads.length===2){firstHead.resolve();await resume.promise;}
+        return base;
+      }});
+    const sync=createApplicationReplication({
+      channels:[channel('globals','globals'),...Array.from({length:5},(_,i)=>channel('room-'+(i+1)))],
+      store:{exclusive:fn=>fn(),snapshot:async()=>({replica:{base,dirty:false},operations:[{phase:'verified'}]})},
+      eventTarget:new EventTarget(),deferInitialScan:true,assertIdle(){},incoming(){},refresh(){},
+      discovery:{watch:()=>()=>{},list:()=>registry.promise},onStartupWork:(event,n)=>events.push([event,n])
+    });
+    try{
+      const initial=sync.flush({forceProjects:false});
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.deepEqual(reads,[],'Wait for discovery before the first full scan');
+      registry.resolve([channel('contact','contact')]);
+      await firstHead.promise;
+      watchers.get('room-1')();
+      resume.resolve();
+      assert.equal((await initial).ok,true);
+      assert.deepEqual(reads,['globals','room-1','room-2','room-3','room-4','room-5','contact','room-1']);
+      assert.deepEqual(events.filter(([key])=>key==='repeat'),[['repeat','watch']]);
+      assert.equal(events.filter(([key])=>key==='snapshot').length,8);
+    }finally{registry.resolve([]);resume.resolve();await sync.close();}
+  }
   function fixture({beforeRead=async()=>{},onState=()=>{}}={}){
     let online=false,operation=null,publications=0,prepares=0,reads=0,remote=null;
     const model={synthetic:'exact'},events=new EventTarget(),head={generation:1,revisionId:'synthetic'};
