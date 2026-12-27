@@ -72,7 +72,7 @@ export function createGlobalChannel({writer,reader,ownerUid,contract,factory,sto
   });
 }
 
-export function createDurableSynchronizer({store,channels,eventTarget,online=()=>true,onState=()=>{},deferInitialScan=false,onStartupWork,projectRemote=async()=>null,onApplied=async()=>{},quota,ownsChannels=false,clock={now:()=>Date.now(),setTimeout:(...args)=>setTimeout(...args),clearTimeout:id=>clearTimeout(id)}}) {
+export function createDurableSynchronizer({store,channels,eventTarget,online=()=>true,onState=()=>{},deferInitialScan=false,getPriority,onProjectChecked,onStartupWork,projectRemote=async()=>null,onApplied=async()=>{},quota,ownsChannels=false,clock={now:()=>Date.now(),setTimeout:(...args)=>setTimeout(...args),clearTimeout:id=>clearTimeout(id)}}) {
   channels=[...channels];
   const byScope=new Map(channels.map(c=>[c.scope,c]));
   if(byScope.size!==channels.length||!eventTarget?.addEventListener||!store?.exclusive)fail('LF_DEPENDENCY_REQUIRED');
@@ -160,7 +160,25 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
       const total=scopes.filter(scope=>byScope.get(scope).kind==='project').length;
       if(total)observe('batch',total);
       // Status participants publish before their dependent quote acceptance.
-      for(const scope of [...scopes].sort((a,b)=>Number(byScope.get(a).kind==='quote')-Number(byScope.get(b).kind==='quote'))){
+      const order=[...scopes].sort((a,b)=>Number(byScope.get(a).kind==='quote')-Number(byScope.get(b).kind==='quote'));
+      observe('items',order.length);
+      for(let index=0;index<order.length;index++){
+        if(index)observe('itemDone',1);
+        // A selection only reorders unstarted project reads. Keep globals,
+        // contacts and dependent quote work in their original slots.
+        if(getPriority&&byScope.get(order[index]).kind==='project'){
+          const target=getPriority();
+          if(target&&byScope.get(target)?.kind==='project'){
+            const next=order.indexOf(target,index+1);
+            if(next>index&&target!==order[index]){
+              let carried=target;
+              for(let i=index;i<=next;i++){
+                if(byScope.get(order[i]).kind==='project')[order[i],carried]=[carried,order[i]];
+              }
+            }
+          }
+        }
+        const scope=order[index];
         const channel=byScope.get(scope);
         let checked=false,applied=false;
         const catalogStart=channel.kind==='globals'&&onStartupWork?Date.now():null;
@@ -269,6 +287,7 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
           }
         }
         }finally{
+          if(checked&&channel.kind==='project')onProjectChecked?.(scope);
           if(catalogStart!==null)observe('catalogEnd',Math.max(0,Date.now()-catalogStart));
           if(channel.kind==='project'){
             if(checked)observe(applied?'changed':'confirmed',1);
@@ -276,6 +295,7 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
           }
         }
       }
+      if(order.length)observe('itemDone',1);
       return {ok:true};
     });
   }

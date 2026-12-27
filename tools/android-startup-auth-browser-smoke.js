@@ -31,6 +31,17 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    const input=document.createElement('input');input.id='startup-unsaved';input.value='SYNTHETIC_NATIVE_FORM';document.getElementById('main-login').append(input);
    window.startupCalls={connections:0,runtime:0,aborts:0,context:null};window.startupMode=${JSON.stringify(mode)};window.startupVerifyAttempts=0;return true;
   })()`);
+  if(mode==='local-start'){
+   const home=fs.readFileSync('index.html','utf8').split('<div id="homeView">')[1].split('<div id="modeHubView"')[0];
+   await device.evaluate(`(()=>{
+    const box=document.getElementById('main-login'),card=document.createElement('main');
+    card.className='auth-card';card.append(...box.childNodes);box.append(card);
+    document.getElementById('business-template').innerHTML=${JSON.stringify('<div id="homeView">'+home)};
+    window.startRows={fc_investors_v1:'[{"id":"i","name":"Demo"}]',fc_projects_v1:JSON.stringify([
+     {id:'r',investorId:'i',meta:{roomProject:{roomId:'r'}},projectData:{meta:{assignedInvestorId:'i',roomDefs:{r:{id:'r',name:'Kitchen'}}},r:{cabinets:[]}}}])};
+    return true;
+   })()`);
+  }
   for(const name of ['firebase-pilot-transport','cloud-auth','auth-access-gate','cloud-access-verifier','local-access-profile','local-device-access'])await device.evaluate(fs.readFileSync('js/app/cloud/'+name+'.js','utf8')+'\ntrue');
   await device.evaluate(injection+'\nFC_AUTH_TEST_OPTIONS={};window.testAccount='+JSON.stringify(server.uid)+';true');
   await device.evaluate(`(()=>{
@@ -41,8 +52,19 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    FC.mainBusinessLoader={create:()=>({start:()=>new Promise(resolve=>{window.startupRelease=resolve;}),abort(){startupCalls.aborts++;}})};
    document.addEventListener('DOMContentLoaded',()=>{window.__APP_STARTED__=true;});
    window.startupImport=async file=>{
-    if(file==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>({})};
-    if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async()=>{startupCalls.runtime++;return {status:()=>({state:'active'})};}};
+    if(file==='../../../sync/application-boot.mjs')return {prepareApplicationBoot:async()=>window.startRows?{restored:true,p0bDemo:true,rows:()=>startRows}:{}};
+    if(file==='../../../sync/application-local-start.mjs')return import('/sync/application-local-start.mjs');
+    if(file==='../../../sync/application-runtime.mjs')return {startApplicationRuntime:async options=>{startupCalls.runtime++;
+     if(window.startRows){
+      startupCalls.priority=options.getPriority();
+      options.onStartupWork('begin');options.onStartupWork('items',4);options.onStartupWork('itemDone',1);
+      await new Promise(resolve=>window.finishStart=resolve);
+      options.onProjectChecked('r');options.onStartupWork('end');
+      FC.applicationLifecycle={};FC.investors={getById:()=>true,getCurrentId:()=>'i'};
+      FC.roomProjectStore={list:()=>JSON.parse(startRows.fc_projects_v1)};
+      startupCalls.opened=[];FC.actions={dispatch(action){startupCalls.opened.push(action);return true;}};
+     }
+     return {status:()=>({state:'active'})};}};
     if(['../cabinet/studio-furniture.js','./global-data-contract.js','./cloud-pilot-contract.js','./firebase-global-transport.js'].includes(file))return {};
     throw Error('NATIVE_AUTH_UNEXPECTED_IMPORT');
    };return true;
@@ -70,6 +92,20 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.deepEqual(await device.evaluate('({ram:projectData,input:document.getElementById("startup-unsaved").value})'),{ram:{unsaved:'SYNTHETIC_NATIVE_RAM',price:12.125},input:'SYNTHETIC_NATIVE_FORM'});
   assert.equal(await device.evaluate('popupCalls'),1);
   console.log('PASS Chromium authorization boundary: expired first proof freshly verified on the same Auth, one connection/runtime/popup, exact RAM/form/RAW/IDB/outbox preserved');
+  await device.send('Page.navigate',{url:server.base});await until('window.lfReady===true&&typeof startupCalls==="undefined"');
+  await configure(fs.readFileSync('js/main-login.js','utf8'),false,'local-start');
+  await click('#local-start .home-actions button');
+  await click('#local-start button[aria-pressed]');
+  assert.equal(await device.evaluate('startupCalls.runtime'),0);
+  await device.evaluate('startupRelease();true');await until('typeof finishStart==="function"');
+  assert.equal(await device.evaluate('startupCalls.priority'),'r');
+  assert.equal(await device.evaluate('document.querySelector("#local-start progress").position'),0.25);
+  assert.equal(await device.evaluate('document.body.dataset.businessState==="ready"'),false);
+  await device.evaluate('finishStart();true');await until('startupCalls.opened?.length===2');
+  assert.deepEqual(await device.evaluate('startupCalls.opened'),['open-investor','open-room']);
+  assert.equal(await device.evaluate('!!document.getElementById("local-start")'),false);
+  assert.deepEqual(await device.evaluate('startupSnapshot()'),before);
+  console.log('PASS local Start: choose before runtime, real progress, guarded handoff, intact RAW and queue');
   for(const mode of ['unavailable','denied','account','offline']){
    await device.send('Page.navigate',{url:server.base});await until('window.lfReady===true&&typeof startupCalls==="undefined"');await configure(fs.readFileSync('js/main-login.js','utf8'),false,mode);await device.evaluate('startupSnapshot()');
    if(mode==='offline'){await device.send('Network.enable');await device.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});assert.equal(await device.evaluate('navigator.onLine'),false);}

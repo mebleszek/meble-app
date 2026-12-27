@@ -60,7 +60,7 @@ async function schedulerCheck(){
   {
     const {createApplicationReplication}=await import('../sync/application-replication.mjs');
     const base={version:1},reads=[],events=[],watchers=new Map();
-    const registry=deferred(),firstHead=deferred(),resume=deferred();
+    const registry=deferred(),firstHead=deferred(),resume=deferred();let selected='room-1';
     const channel=(scope,kind='project')=>({scope,kind,guard(){},
       watch(fn){watchers.set(scope,fn);return ()=>watchers.delete(scope);},
       async readHead(){
@@ -71,7 +71,7 @@ async function schedulerCheck(){
     const sync=createApplicationReplication({
       channels:[channel('globals','globals'),...Array.from({length:5},(_,i)=>channel('room-'+(i+1)))],
       store:{exclusive:fn=>fn(),snapshot:async()=>({replica:{base,dirty:false},operations:[{phase:'verified'}]})},
-      eventTarget:new EventTarget(),deferInitialScan:true,assertIdle(){},incoming(){},refresh(){},
+      eventTarget:new EventTarget(),deferInitialScan:true,getPriority:()=>selected,assertIdle(){},incoming(){},refresh(){},
       discovery:{watch:()=>()=>{},list:()=>registry.promise},onStartupWork:(event,n)=>events.push([event,n])
     });
     try{
@@ -80,10 +80,11 @@ async function schedulerCheck(){
       assert.deepEqual(reads,[],'Wait for discovery before the first full scan');
       registry.resolve([channel('contact','contact')]);
       await firstHead.promise;
+      selected='room-5'; // change selection while another head is in flight
       watchers.get('room-1')();
       resume.resolve();
       assert.equal((await initial).ok,true);
-      assert.deepEqual(reads,['globals','room-1','room-2','room-3','room-4','room-5','contact','room-1']);
+      assert.deepEqual(reads,['globals','room-1','room-5','room-2','room-3','room-4','contact','room-1']);
       assert.deepEqual(events.filter(([key])=>key==='repeat'),[['repeat','watch']]);
       assert.equal(events.filter(([key])=>key==='snapshot').length,8);
     }finally{registry.resolve([]);resume.resolve();await sync.close();}

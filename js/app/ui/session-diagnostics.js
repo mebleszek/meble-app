@@ -73,6 +73,7 @@
     const lines=[format(report)];
     if(metrics){
       const seconds=ms=>(ms/1000).toFixed(2).replace('.',',')+' s';
+      if(Number.isFinite(metrics.localStartMs))lines.push('Start z lokalną listą projektów · '+seconds(metrics.localStartMs));
       if(Number.isFinite(metrics.loadBusinessMs))lines.push('Od potwierdzenia dostępu do gotowości aplikacji · '+seconds(metrics.loadBusinessMs));
       if(metrics.snapshots){
         const {before,after}=metrics.snapshots;

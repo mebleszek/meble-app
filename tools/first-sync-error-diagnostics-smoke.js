@@ -140,6 +140,27 @@ test('first transfer failure survives runtime disposal, later errors, reload req
  d.firstError.code='PRIVATE_MUTATION';assert.equal(api.diagnostics().firstError.code,'LF_PROJECT_OWNERSHIP_PENDING');
  assert.equal(JSON.stringify(api.diagnostics()).includes('PRIVATE'),false);
 });
+test('local Start filters removed rooms, uses live owner, and refuses stale or revoked selections',async()=>{
+ const {localRooms,continueStart}=await import('../sync/application-local-start.mjs');
+ const record={id:'k',investorId:'i',meta:{roomProject:{roomId:'k'}},
+  projectData:{meta:{assignedInvestorId:'i',roomDefs:{k:{id:'k',name:'Room'}}},k:{cabinets:[{name:'Base',width:60,height:82,depth:51}]}}};
+ const rows={fc_investors_v1:'[{"id":"i","name":"Name"}]',fc_projects_v1:JSON.stringify([record])};
+ assert.equal(localRooms({...rows,fc_edit_session_v1:'{}'}),null);
+ assert.deepEqual(localRooms({...rows,fc_investor_removed_ids_v1:'["i"]'}),[]);
+ assert.deepEqual(localRooms({...rows,fc_projects_v1:JSON.stringify([{...record,meta:{roomProject:{roomId:'k',removed:true}}}])}),[]);
+ const [room]=localRooms(rows);
+ assert.equal(room.label,'Name · Room');assert.match(room.cabinets[0],/600 × 820 × 510 mm/);
+ const calls=[];let available=true,allowed=true;
+ const w={document:{createElement:()=>({setAttribute(k,v){this[k]=v;}})},FC:{
+  applicationLifecycle:{},investors:{getById:()=>true,getCurrentId:()=>'i'},
+  roomProjectStore:{list:()=>available?[record]:[]},actions:{dispatch(action,{element}){calls.push([action,element['data-inv-id']||element['data-room']]);return true;}}
+ }};
+ const open=()=>continueStart(w,{room},()=>{if(!allowed)throw Error('denied');});
+ assert.equal(await open(),true);assert.deepEqual(calls,[['open-investor','i'],['open-room','k']]);
+ calls.length=0;available=false;assert.equal(await open(),false);assert.equal(calls.length,0);
+ available=true;const stale=open();available=false;assert.equal(await stale,false);assert.equal(calls.length,1);
+ available=true;const denied=open();allowed=false;await assert.rejects(denied,/denied/);assert.equal(calls.length,2);
+});
 test('startup timing separates reads and exports only anonymous counters',async()=>{
  let emit;
  const {api}=normalStart(async({onStartupWork})=>{
