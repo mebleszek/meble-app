@@ -115,6 +115,7 @@
     return [maker,row.materialType,sku,row.sheetWidthMm,row.sheetHeightMm,row.thicknessMm].join('|');
   }
   function materialPlan(rows,store,next){
+    const correction=text(rows[0].rodzaj)==='zakup_materialu_v1';
     const changes=[],errors=[],seen=new Set(),existing=new Map(),ids=new Set(),names=new Set();
     const factory=new Map(store.getStarterMaterials().map(item=>[item.id,item]));
     next.materials.forEach((item,index)=>{
@@ -128,10 +129,10 @@
       const gross=money(row.zakup_brutto),day=isoDay(row.data_ceny),note=text(row.zrodlo),markup=money(row.narzut);
       const priceUnit=materialType==='blat'?'piece':'sheet';
       const item={materialType,manufacturer,symbol,name,sheetWidthMm,sheetHeightMm,thicknessMm,priceUnit};
-      const key=materialKey(item),index=existing.get(key),old=next.materials[index];
+      const key=materialKey(item),index=correction?next.materials.findIndex(m=>m.id===text(row.id)):existing.get(key),old=next.materials[index];
       const id=old?.id||'matpack_'+key.replace(/[^A-Z0-9a-z]+/g,'_');
       const invalid=message=>errors.push('Wiersz '+row.__rowIndex+' · '+message);
-      if(text(row.rodzaj)!=='katalog_materialow_v1'||Number(row.liczba)!==rows.length||
+      if(text(row.rodzaj)!==(correction?'zakup_materialu_v1':'katalog_materialow_v1')||Number(row.liczba)!==rows.length||
         !['laminat','blat'].includes(materialType)||!manufacturer||!name||!symbol||!note||
         ![sheetWidthMm,sheetHeightMm,thicknessMm].every(v=>Number.isSafeInteger(v)&&v>0&&v<=20000)||
         !['0','1'].includes(text(row.sloje))||!day||day>today()||text(row.jednostka)!==priceUnit||
@@ -140,16 +141,23 @@
         Number(row.vat)!==23||id.length>256){
         invalid('Sprawdź kompletność pakietu, format, datę, VAT i cenę brutto.');continue;
       }
-      if(index===-1||seen.has(key)||(!old&&(ids.has(id)||names.has(name.toLowerCase())))){
+      const identity=correction?id:key;
+      if(index===-1||seen.has(identity)||(!old&&(ids.has(id)||names.has(name.toLowerCase())))){
         invalid('Niejednoznaczny lub powtórzony materiał '+symbol);continue;
       }
-      seen.add(key);
+      seen.add(identity);
       const prices={purchasePrice:gross,purchaseVat:23,purchaseEstimated:false,priceUpdatedAt:day,note,starterPrice:true};
       if(old){
         if(old.priceUnit!==priceUnit){invalid('Zmieniona jednostka '+symbol);continue;}
+        if(correction&&(materialKey(old)!==key||text(row.poprzednia_nazwa)!==old.name||
+          !('poprzednia_data' in row)||!('poprzednia_edycja' in row)||
+          text(row.poprzednia_edycja)!==text(old.priceUserEditedAt))){
+          invalid('Nie potwierdzono tożsamości materiału lub wersji ceny '+symbol);continue;
+        }
         if(old.purchasePrice===gross&&old.purchaseVat===23&&old.priceUpdatedAt===day&&old.note===note)continue;
         const seed=factory.get(old.id);
-        if(!old.starterPrice||old.priceUserEditedAt||old.pricingMode!=='markup'||
+        if(correction?money(row.poprzednia_cena)!==old.purchasePrice||text(row.poprzednia_data)!==priceDate(old,'material'):
+           !old.starterPrice||old.priceUserEditedAt||old.pricingMode!=='markup'||
            (old.priceUpdatedAt?old.priceUpdatedAt>=day:
              !seed||old.purchasePrice!==seed.purchasePrice||old.note!==seed.note)){
           invalid('Chroniona cena lub nowsze dane '+old.name);continue;
@@ -167,7 +175,7 @@
     const store=FC.catalogStore,materials=store.getSheetMaterials(),accessories=store.getAccessories();
     const suppliers=store.getHardwareSuppliers(),settings=store.getHardwareSettings(),errors=[],changes=[],seen=new Set();
     const next={materials:materials.slice(),accessories:accessories.slice()};
-    if(rows?.some(row=>text(row.rodzaj)==='katalog_materialow_v1'))return materialPlan(rows,store,next);
+    if(rows?.some(row=>['katalog_materialow_v1','zakup_materialu_v1'].includes(text(row.rodzaj))))return materialPlan(rows,store,next);
     for(const row of rows||[]){
       const kind=text(row.rodzaj),id=text(row.id);
       if(!id)continue;

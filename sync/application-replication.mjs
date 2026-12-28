@@ -61,18 +61,30 @@ export function createApplicationReplication({store,channels,globalContract,proj
   if(listing)return listing;
   // Notifications arriving during a query are processed afterwards; multiple
   // notifications for the same investor share the next observation.
+  let step='list';
   listing=Promise.resolve().then(async()=>{
    while(!closed&&(full||changed.size)){
+    step='list';
     const scopes=full||!discoveryConfirmed?undefined:[...changed];
     full=false;changed.clear();
     const began=Date.now();
-    const candidates=await Promise.resolve(discovery.list(scope=>!!sync.channel(scope),scopes)).finally(()=>{
+    const candidates=await Promise.resolve(discovery.list(scope=>!!sync.channel(scope),scopes,value=>{step=value;})).finally(()=>{
       try{onStartupWork?.('registry',Math.max(0,Date.now()-began));}catch(_){/* Diagnostic only. */}
     });
+    step='register';
     for(const channel of candidates){if(closed)return;if(!sync.channel(channel.scope))sync.register(channel);}
     discoveryConfirmed=true;discoveryFailure=null;
    }
-  }).catch(e=>{full=false;changed.clear();discoveryConfirmed=false;if(!closed){discoveryFailure={ok:false,code:'LF_PROJECT_DISCOVERY_UNCONFIRMED',reason:safeError(e).code};try{onState?.(copy(discoveryFailure));}catch(_){}}})
+  }).catch(e=>{
+   full=false;changed.clear();discoveryConfirmed=false;
+   if(closed)return;
+   const provider=['permission-denied','unauthenticated','failed-precondition','unavailable','aborted','deadline-exceeded'].includes(e?.code)?e.code:null;
+   const error=['DataCloneError','QuotaExceededError','TypeError','SyntaxError','ConstraintError'].includes(e?.name)?e.name:null;
+   const reason=safeError(e).code;
+   discoveryFailure={ok:false,code:'LF_PROJECT_DISCOVERY_UNCONFIRMED',reason,step,
+    detail:reason==='LF_REMOTE_UNCONFIRMED'?(provider||error||reason):reason};
+   try{onState?.(copy(discoveryFailure));}catch(_){}
+  })
    .finally(()=>{listing=null;if(!closed&&(full||changed.size))scheduleDiscovery(full?undefined:[]);});
   return listing;
  }
@@ -86,8 +98,9 @@ export function createApplicationReplication({store,channels,globalContract,proj
   // a complete flush merely because already-known channels were processed.
   async flush(options){
    if(!closed&&(!online||online())){
-    if(listing)await listing;
-    else if(options?.refreshRegistry||!discoveryConfirmed||discoveryFailure)await discover();
+    if(options?.refreshRegistry)await scheduleDiscovery();
+    else if(listing)await listing;
+    else if(!discoveryConfirmed||discoveryFailure)await discover();
    }
    const result=await sync.flush(options);
    if(result.ok&&!closed&&discoveryFailure&&(!online||online()))return copy(discoveryFailure);

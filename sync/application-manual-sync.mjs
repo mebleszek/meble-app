@@ -26,7 +26,15 @@ export function installManualSync({window:w,getSync,boundary,assertAccess,reconn
     const result=await sync.flush({refreshRegistry:true});assertAccess();if(!active)return;
     if(result.ok!==true)throw Object.assign(Error(result.code||'LF_SYNC_UNCONFIRMED'),result);
     state('success');
-   }catch(error){if(!active)return;state('error');w.FC.infoBox?.open({title:'Synchronizacja wstrzymana',message:'Zachowano dane. '+safeError(error).code,okOnly:true});}
+   }catch(error){
+    if(!active)return;state('error');
+    const code=safeError(error).code;
+    const stages={list:'rejestr',register:'rejestracja',contact:'kontakt',quote:'wyceny',project:'projekt',fence:'archiwizacja',plan:'plan usunięcia',incoming:'odbiór',checkpoint:'zapis',refresh:'odświeżenie'};
+    const detail=code==='LF_PROJECT_DISCOVERY_UNCONFIRMED'&&Object.hasOwn(stages,error.step)&&
+     (/^(LF_|CLOUD_|GLOBAL_)[A-Z0-9_]{1,80}$/.test(error.detail)||['permission-denied','unauthenticated','failed-precondition','unavailable','aborted','deadline-exceeded','resource-exhausted','DataCloneError','QuotaExceededError','TypeError','SyntaxError','ConstraintError'].includes(error.detail))?
+     ' ('+stages[error.step]+' · '+error.detail+')':'';
+    w.FC.infoBox?.open({title:'Synchronizacja wstrzymana',message:'Zachowano dane. '+code+detail,okOnly:true});
+   }
    finally{finish?.();button.setAttribute('aria-busy','false');}
   })().finally(()=>{pending=null;});return pending;
  }

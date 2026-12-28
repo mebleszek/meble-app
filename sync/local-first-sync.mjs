@@ -321,7 +321,7 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     if(awaitingFirstFlush||running||scheduled||Date.now()<retryAt)return;
     scheduled=true;queueMicrotask(()=>{scheduled=false;void drain();});
   }
-  async function flush({forceProjects:force=true,pendingOnly=false,catalogOnly=false}={}){
+  async function flush({forceProjects:force=true,pendingOnly=false,catalogOnly=false,refreshRegistry=false}={}){
     // Leave all project signals queued until the runtime and write fences are installed.
     if(catalogOnly&&awaitingFirstFlush&&!running&&pending.has('globals')){
       pending.delete('globals');
@@ -332,7 +332,7 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
     awaitingFirstFlush=false;
     if(force){forceProjects=true;for(const key of deferred.keys())enqueue(key,'forced');}
     if(!pendingOnly&&running&&online())for(const key of byScope.keys())enqueue(key,'flushRunning');
-    if(!pendingOnly&&!running&&!pending.size)for(const key of byScope.keys())enqueue(key,'flushIdle');
+    if(!pendingOnly&&!running&&(refreshRegistry||!pending.size))for(const key of byScope.keys())enqueue(key,'flushIdle');
     // Explicit observation retries refused receives, without a self-scheduling loop.
     for(const scope of blockedReceives)enqueue(scope,'blocked');
     return drain();

@@ -236,6 +236,19 @@ test('whole-store restore refuses before legacy callbacks or journals can mutate
 });
 
 
+test('manual registry refresh checks globals and every room even with a partial queue',async()=>{
+ const reads=[],events=new EventTarget();
+ const make=(scope,kind)=>({scope,kind,async read(){reads.push(scope);throw Object.assign(Error(),{code:kind==='globals'?'GLOBAL_NOT_FOUND':'CLOUD_PROJECT_NOT_FOUND'});}});
+ const store={exclusive:async fn=>fn(),snapshot:async()=>({replica:null,operations:[]})};
+ const sync=createApplicationReplication({store,channels:[make('globals','globals'),make('room','project')],eventTarget:events,
+  online:()=>true,incoming:()=>{},refresh:()=>{},assertIdle:()=>{},deferInitialScan:true});
+ try{
+  await sync.flush({catalogOnly:true});reads.length=0;
+  assert.equal((await sync.flush({refreshRegistry:true})).ok,true);
+  assert.deepEqual(reads.sort(),['globals','room']);
+ }finally{await sync.close();}
+});
+
 test('flush refuses unconfirmed project discovery and retries it only on a new observation',async()=>{
  let queries=0,reads=0,recovered=false;
  const events=new EventTarget(),states=[];
@@ -252,6 +265,7 @@ test('flush refuses unconfirmed project discovery and retries it only on a new o
   assert.ok(reads>beforeFlush,'Known independent scopes must still be processed');
   assert.equal(refused.ok,false);
   assert.equal(refused.code,'LF_PROJECT_DISCOVERY_UNCONFIRMED');
+  assert.equal(refused.step,'list');assert.equal(refused.detail,'permission-denied');
   const afterFailure=queries;
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(queries,afterFailure,'Failure must not cause a self-scheduling query retry');

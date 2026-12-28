@@ -78,6 +78,8 @@ test('P0-B terminal tombstone fences and archives unsent data without removing r
  const before=await store.snapshot(pid);
  const records=[{ownerUid:binding.ownerUid,investorId:iid,schemaVersion:1,generation:2,deletionId:'terminal-delete',projects:{[pid]:false}}];
  await browser.evaluate('window.lf.fenceP0BTombstones('+JSON.stringify(records)+')');
+ assert.equal(await browser.evaluate('window.lf.fenceP0BTombstones('+JSON.stringify(records)+',()=>{throw Error("unrelated editor");})'),true);
+ await assert.rejects(browser.evaluate('window.lf.fenceP0BTombstones('+JSON.stringify([{...records[0],generation:3}])+')'),/LF_P0B_ACK_UNCONFIRMED/);
  const quarantined=await browser.evaluate('window.lf.snapshot("p0b-archives")');
  const preserved=quarantined.protected.map(row=>JSON.parse(row.json)).find(row=>row.kind==='p0b-deletion-quarantine');
  assert.deepEqual(preserved.image.rows,old);assert.deepEqual(preserved.operations,before.operations);assert.deepEqual(preserved.replicas,[before.replica]);

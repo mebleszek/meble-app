@@ -11,3 +11,10 @@ Podgląd przed zapisem. Rozpoznanie po producencie, rodzaju, symbolu i wymiarach
 Kolejne nowe materiały matpack_ są grupowane do 50 sztuk z kontrolą rozmiaru UTF-8. Stary format dla pozostałych rekordów, kolejność i identyfikatory zachowane. Limit 1024 dotyczy fizycznych rekordów całego katalogu. Nadal obowiązują granice rozmiaru, właściciel, weryfikacja skrótów, walidacja i ponowne pakowanie. Starszy klient może odrzucić nową rewizję. Nie przywracać starego katalogu nad nowym.
 
 Lokalnie na bazie e4c6e7bb uruchomiono node tools/hardware-import-export-deep-smoke.js oraz node tools/cloud-global-data-smoke.js. Oba PASS, w tym ponowny odczyt, kontrola danych wejściowych, ponad 1024 pozycje logiczne oraz zmiana pojedynczej paczki. Testy używają syntetycznych danych. Pełny Preflight i potwierdzenie publicznych plików należą do Actions dla dokładnej rewizji.
+
+## Korekta i synchronizacja
+Na bazie ae0d6409. Ręczna synchronizacja odświeża cały rejestr również podczas zapytania częściowego i sprawdza wszystkie kanały mimo niepustej kolejki. Przy ponownej obserwacji usunięcia sprawdza integralność pierwotnego archiwum i zgodność zapisu usunięcia bez ponownego kopiowania edytora. Odmowa nadal blokuje potwierdzenie. Komunikat podaje etap i ograniczony kod, bez treści błędu dostawcy. Błąd rejestru wystąpił jeszcze przed importem. Odbiór wymaga osobnego sprawdzenia na urządzeniu.
+
+W arkuszu Aktualizacja_cen osobny rodzaj zakup_materialu_v1 pozwala jawnie zastąpić chroniony zakup na podstawie danych z pakietu oraz id, poprzednia_nazwa, poprzednia_cena, poprzednia_data i poprzednia_edycja (priceUserEditedAt). Puste daty wymagają pustych komórek. Podgląd i zapis sprawdzają tożsamość oraz poprzedni stan. Zachować ręczną sprzedaż, narzuty i powiązania. Zwykła paczka nadal odrzuca konflikt. Po zapisie porównać eksport, w tym obie listy materiałów, przed potwierdzeniem wyniku.
+
+Lokalnie sprawdzono import syntetyczny, odmowę rejestru i obsługę przycisku. Próba testu terminal tombstone na Windows zatrzymała się przed startem przeglądarki. Izolowana regresja Chromium wymaga Linux w Preflight, zadanie P0-B storage.
