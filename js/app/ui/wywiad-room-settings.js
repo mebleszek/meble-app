@@ -59,7 +59,22 @@
     return String(rounded).replace('.', ',');
   }
 
+  function drawnHeight(room){
+    const range = ns.calc?.drawingHeights?.(getSharedProjectData()?.[room]);
+    if(!range) return '';
+    return formatNumber(range.min) + (range.max !== range.min ? '–' + formatNumber(range.max) : '');
+  }
+
+  function showHeight(input, room, field){
+    const height = field.key === 'roomHeight' && drawnHeight(room);
+    if(!height) return;
+    input.type = 'text';
+    input.readOnly = true;
+    input.value = height + ' cm · z rysunku';
+  }
+
   function getAutoTopHeight(room, override){
+    if(ns.calc?.calculateAvailableTopHeight) return ns.calc.calculateAvailableTopHeight(getSharedProjectData(), room, override);
     const source = override || getRoomSettings(room) || {};
     const h = (Number(source.roomHeight) || 0)
       - (Number(source.bottomHeight) || 0)
@@ -69,11 +84,11 @@
     return h > 0 ? Math.round(h * 10) / 10 : 0;
   }
 
-  function makeCompactSummary(settings){
+  function makeCompactSummary(settings, room){
     const line = document.createElement('div');
     line.className = 'wywiad-room-shell__stats-line';
     line.innerHTML = '<strong>Parametry:</strong> '
-      + 'wys. ' + formatNumber(settings.roomHeight) + ' cm'
+      + 'wys. ' + (drawnHeight(room) || formatNumber(settings.roomHeight)) + ' cm'
       + ' • dół ' + formatNumber(settings.bottomHeight) + ' cm'
       + ' • nóżki ' + formatNumber(settings.legHeight) + ' cm'
       + ' • blat ' + formatNumber(settings.counterThickness) + ' cm'
@@ -84,10 +99,9 @@
 
 
   function createSaveFooter(sectionTitle, onSave){
-    const save=event=>ns.applicationWrite?.localOnly?ns.applicationWrite.handler(()=>onSave(event),'auto')():onSave(event);
     const api = ns.wywiadRoomAccordionActions;
     if(api && typeof api.createSaveFooter === 'function'){
-      return api.createSaveFooter({ sectionTitle, buttonText:'Zapisz zmiany', onSave:save }).footer;
+      return api.createSaveFooter({ sectionTitle, buttonText:'Zapisz zmiany', onSave }).footer;
     }
     const footer = document.createElement('div');
     footer.className = 'wywiad-room-inline-form__footer';
@@ -96,7 +110,7 @@
     saveBtn.className = 'btn btn-success wywiad-room-inline-form__save';
     saveBtn.textContent = 'Zapisz zmiany';
     saveBtn.setAttribute('aria-label', 'Zapisz zmiany — ' + sectionTitle);
-    saveBtn.addEventListener('click', save);
+    saveBtn.addEventListener('click', onSave);
     footer.appendChild(saveBtn);
     return footer;
   }
@@ -118,7 +132,7 @@
     const box = document.createElement('div');
     box.className = 'wywiad-room-inline-form wywiad-room-inline-form--settings';
 
-    const summary = makeCompactSummary(settings);
+    const summary = makeCompactSummary(settings, room);
     summary.classList.add('wywiad-room-inline-form__summary');
     box.appendChild(summary);
 
@@ -152,6 +166,7 @@
       input.step = field.step || '0.1';
       input.inputMode = 'decimal';
       input.value = formatNumber(settings[field.key]).replace(',', '.');
+      showHeight(input, room, field);
       input.addEventListener('input', refreshPreview);
       input.addEventListener('change', refreshPreview);
 
@@ -162,9 +177,8 @@
     });
 
     box.appendChild(createSaveFooter('Parametry pomieszczenia', ()=>{
-      const result = applySettingsValues(room, buildPreviewSettings(inputs));
-      if(result.ok === true){if(ns.applicationWrite?.localOnly)ns.applicationWrite.afterCommit(()=>renderSummary(room));else renderSummary(room);}
-      return result;
+      const values = buildPreviewSettings(inputs);
+      return saveSettings(room, values, ()=>renderSummary(room));
     }));
 
     refreshPreview();
@@ -186,7 +200,8 @@
     const preview = {};
     FIELD_DEFS.forEach((field)=>{
       const input = inputs[field.key];
-      preview[field.key] = input ? input.value : 0;
+      if(input && !input.readOnly && input.value !== '') preview[field.key] = input.value;
+      else if(field.key !== 'roomHeight') preview[field.key] = 0;
     });
     return preview;
   }
@@ -198,18 +213,38 @@
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
+  function saveSettings(room, values, onSaved){
+    const change = ()=>applySettingsValues(room, values);
+    const settings = getRoomSettings(room);
+    if(ns.applicationWrite && settings && !Object.keys(changes(room, settings, values)).length){
+      onSaved?.();
+      return {ok:true, changed:false, project:getSharedProjectData()};
+    }
+    if(!ns.applicationWrite){
+      const result = change();
+      if(result.ok) onSaved?.();
+      return result;
+    }
+    return ns.roomPreferences.runRoomDraft(room, change, onSaved);
+  }
+
+  function changes(room, settings, values){
+    const updates = {};
+    for(const {key} of FIELD_DEFS){
+      if(!values || !Object.prototype.hasOwnProperty.call(values, key)) continue;
+      const value = parseSettingValue(values[key]);
+      if(key==='roomHeight' && (drawnHeight(room) || value<=0)) continue;
+      if(value !== parseSettingValue(settings[key])) updates[key] = value;
+    }
+    return updates;
+  }
+
   function applySettingsValues(roomArg, values){
     try{
       const room = String(roomArg || getCurrentRoom() || '').trim();
       const project = getSharedProjectData();
       if(!room || !project || !project[room] || !project[room].settings) return { ok:false };
-      const updates = {};
-      FIELD_DEFS.forEach((field)=>{
-        if(values && Object.prototype.hasOwnProperty.call(values, field.key)){
-          const value = parseSettingValue(values[field.key]);
-          if(value !== parseSettingValue(project[room].settings[field.key])) updates[field.key] = value;
-        }
-      });
+      const updates = changes(room, project[room].settings, values);
       if(!Object.keys(updates).length) return { ok:true, changed:false, project };
       const nextProject = JSON.parse(JSON.stringify(project));
       Object.assign(nextProject[room].settings, updates);
@@ -217,8 +252,12 @@
       const result = api && typeof api.saveRoomProjectConfirmed === 'function'
         ? api.saveRoomProjectConfirmed(nextProject) : { ok:false };
       if(result.ok !== true) return result;
-      try{ typeof window.renderTopHeight === 'function' && window.renderTopHeight(room); }catch(_){ }
-      try{ typeof window.renderCabinets === 'function' && window.renderCabinets(); }catch(_){ }
+      const render = ()=>{
+        try{ window.renderTopHeight?.(room); }catch(_){ }
+        try{ window.renderCabinets?.(); }catch(_){ }
+      };
+      if(ns.applicationWrite) ns.applicationWrite.afterCommit(render);
+      else render();
       return result;
     }catch(_){
       try{ ns.roomPreferences.notifyRoomSaveFailure(); }catch(_){ }
@@ -228,7 +267,7 @@
 
   function applySetting(field, value){
     if(!FIELD_DEFS.some((definition)=> definition.key === field)) return { ok:false };
-    return applySettingsValues(getCurrentRoom(), { [field]:value });
+    return saveSettings(getCurrentRoom(), { [field]:value });
   }
 
   function open(){
@@ -286,10 +325,10 @@
       input.step = field.step || '0.1';
       input.inputMode = 'decimal';
       input.value = formatNumber(settings[field.key]).replace(',', '.');
+      showHeight(input, room, field);
       input.addEventListener('input', refreshPreview);
       input.addEventListener('change', ()=>{
-        const result = applySetting(field.key, input.value);
-        if(result.ok === true) renderSummary(room);
+        saveSettings(room, { [field.key]:input.value }, ()=>renderSummary(room));
         refreshPreview();
       });
 

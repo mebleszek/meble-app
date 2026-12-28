@@ -132,6 +132,12 @@ async function installAuthority({window:w,store,ownerUid,commit,checkpoint,onCom
   try{
    if(['project','draft','cabinet-draft','offer-draft','rollback'].includes(kind)){if(typeof authorize!=='function')fail('LF_EDITOR_REQUIRED');await authorize(rows.fc_current_project_id_v1);access();assertSource();}
    mutating=true;const result=await operation();rows=reconcileGlobalAliases(old,rows,fc.globalDataContract);mutating=false;access();assertSource();
+   // "Wróć" leaves the dirty draft untouched. There is no restore to verify
+   // and no new checkpoint to commit. A changed image must still fail closed.
+   if(kind==='rollback' && result?.cancelDeclined===true){
+    if(!equal(rows,old)||pendingClosures.length||pendingNotices.length)fail('LF_ROLLBACK_BASE_UNCONFIRMED');
+    inTransaction=false;return true;
+   }
    if(result===false||result?.ok===false){
     const code=result?.code;
     fail(code==='LF_PROJECT_OPERATION_PENDING'||code==='LF_PROJECT_OPERATION_CONFLICT'?code:'LF_APPLICATION_SAVE_UNCONFIRMED');

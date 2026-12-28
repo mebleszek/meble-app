@@ -275,7 +275,7 @@
             });
           }
         }catch(_){ ok = false; }
-        if(!ok) return true;
+        if(!ok) return FC.applicationSyncActions?.installed() ? {cancelDeclined:true} : true;
         if(roomContext && (session.projectId !== roomContext.projectId || session.roomId !== roomContext.roomId
           || session.snapshot !== roomContext.snapshot || !FC.projectStore || FC.projectStore.getCurrentProjectId() !== roomContext.projectId
           || !FC.investors || FC.investors.getCurrentId() !== roomContext.investorId
