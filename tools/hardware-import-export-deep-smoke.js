@@ -102,6 +102,25 @@ async function main(){
   assert.equal(workbook.Aktualizacja_cen[0][1],'');
   assert.equal(workbook.Aktualizacja_cen[0][2],'cena_brutto');
   assert.equal(workbook.Aktualizacja_cen[1][2],'123.45');
+  const sheet={rodzaj:'katalog_materialow_v1',liczba:2,typ:'laminat',producent:'Synthetic',symbol:'S1',nazwa:'Synthetic white',
+    dlugosc_mm:2800,szerokosc_mm:2070,grubosc_mm:18,jednostka:'sheet',zakup_brutto:12.3,vat:23,narzut:100,sloje:0,data_ceny:date,zrodlo:'Test'};
+  const top={...sheet,typ:'blat',nazwa:'Synthetic HPL',symbol:'S2',dlugosc_mm:4100,szerokosc_mm:650,grubosc_mm:12,jednostka:'piece'};
+  const grid=[Object.keys(sheet),Object.values(sheet),Object.values(top)];
+  const book=await FC.xlsxLite.readWorkbook(FC.xlsxLite.makeWorkbookBlob({[review.SHEET]:{rows:grid}}));
+  const rows=FC.hardwareCatalogImportParser.rowsToObjects(book[review.SHEET]);
+  const batch=review.buildReviewPlan(rows);
+  assert.equal(batch.errors.length,0);assert.equal(batch.changes.length,2);
+  for(const bad of [[sheet],[sheet,sheet],[sheet,{...top,vat:0}],[sheet,{...top,zakup_brutto:''}],[sheet,{...top,typ:'unknown'}]]){
+    assert.throws(()=>review.applyReview(bad,batch.changes));
+  }
+  assert.throws(()=>review.applyReview([sheet,{...top,narzut:90}],batch.changes));
+  assert.equal(review.applyReview(rows,batch.changes),2);
+  store.migrateLegacy();
+  const added=store.getSheetMaterials().filter(row=>row.id.startsWith('matpack_'));
+  assert.equal(added.length,2);assert.equal(added[1].thicknessMm,12);
+  assert.ok(added.every(item=>item.price===24.6&&item.purchaseVat===23));
+  assert.equal(review.buildReviewPlan(rows).changes.length,0);
+  assert.equal(review.buildReviewPlan([sheet,{...top,zakup_brutto:99}]).errors.length,1);
   console.log('PASS 90-day boundary, positive purchase, price-only import, conflicting spreadsheet, and prefixed Office XLSX');
 }
 

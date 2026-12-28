@@ -218,15 +218,37 @@
     return {model:clone(model),...diagnostic,assertUnchanged(){for(const [key,raw]of evidence){let now;try{now=storage.getItem(key);}catch(_){fail('GLOBAL_STORAGE_UNAVAILABLE');}if(now!==raw)fail('GLOBAL_SOURCE_CHANGED');}}};
   }
   const MAX_RECORD_BYTES=131072,MAX_DIRECTORY_BYTES=131072,MAX_RECORDS=1024,MAX_TOTAL_BYTES=33554432;
+  // Only new workbook IDs opt in. Keep legacy hashes, row order and individual IDs
+  // intact. The first row supplies a unique record ID (validated before packing).
+  const imported=row=>typeof row?.id==='string'&&row.id.startsWith('matpack_');
+  function materialRecords(rows,ownerUid){
+    const records=[];
+    let batch=null,size=0;
+    for(const row of rows){
+      if(!imported(row)){batch=null;records.push(row);continue;}
+      const length=encode(row).length;
+      if(!batch||batch.length===50||size+1+length>MAX_RECORD_BYTES){
+        batch=[];
+        size=encode({version:1,ownerUid,domain:'materials',recordId:row.id,value:[]}).length;
+        if(size+length>MAX_RECORD_BYTES){records.push(row);batch=null;continue;}
+        records.push(batch);
+      }
+      size+=length+(batch.length?1:0);
+      batch.push(row);
+    }
+    return records;
+  }
   async function pack(ownerUid,model){
     id(ownerUid);const diagnostic=validate(model),directory={},records=[];let total=0;
     for(const d of Object.keys(model).sort()){
       directory[d]=[];
       // Keep old singleton bytes intact. Changed jobs are separate immutable records.
       const splitJobs=d==='businessCosts' && model[d].jobs?.length;
-      const entries=splitJobs?[{...model[d],jobs:[]},...model[d].jobs]:single.has(d)?[model[d]]:model[d];
+      const entries=d==='materials'?materialRecords(model[d],ownerUid):
+        splitJobs?[{...model[d],jobs:[]},...model[d].jobs]:single.has(d)?[model[d]]:model[d];
       for(const [index,value] of entries.entries()){
-        const recordId=splitJobs && index>0?'job:'+value.id:single.has(d)?'singleton':dictionary.has(d)?value:value.id;
+        const recordId=d==='materials'&&Array.isArray(value)?value[0].id:
+          splitJobs && index>0?'job:'+value.id:single.has(d)?'singleton':dictionary.has(d)?value:value.id;
         const envelope={version:1,ownerUid,domain:d,recordId,value},bytes=encode(envelope);
         if(bytes.length>MAX_RECORD_BYTES)fail('GLOBAL_RECORD_TOO_LARGE',d);total+=bytes.length;
         const hash=await sha(bytes);records.push({ownerUid,version:1,domain:d,recordId,hash,json:canonical(envelope),byteLength:bytes.length});directory[d].push({id:recordId,hash});
@@ -249,7 +271,12 @@
         if(bytes.length>MAX_RECORD_BYTES||bytes.length!==r.byteLength||await sha(bytes)!==ref.hash)fail('GLOBAL_INTEGRITY_INVALID');
         let e;try{e=JSON.parse(r.json);}catch(_){fail('GLOBAL_RECORD_INVALID');}
         shape({version:choice(1),ownerUid:id,domain:string,recordId:id,value:()=>{}},['version','ownerUid','domain','recordId','value'])(e,'record');
-        if(canonical(e)!==r.json||e.ownerUid!==ownerUid||e.domain!==d||e.recordId!==ref.id)fail('GLOBAL_OWNER_INVALID');values.push(e.value);count++;
+        if(canonical(e)!==r.json||e.ownerUid!==ownerUid||e.domain!==d||e.recordId!==ref.id)fail('GLOBAL_OWNER_INVALID');
+        if(d==='materials'&&Array.isArray(e.value)){
+          if(!e.value.length||e.value.length>50||e.value[0]?.id!==ref.id||!e.value.every(imported))fail('GLOBAL_DIRECTORY_INVALID');
+          values.push(...e.value);
+        }else values.push(e.value);
+        count++;
       }
       if(d==='businessCosts'&&entries.length>1){
         if(entries[0].id!=='singleton'||!Array.isArray(values[0]?.jobs)||values[0].jobs.length)fail('GLOBAL_DIRECTORY_INVALID');

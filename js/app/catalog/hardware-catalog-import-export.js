@@ -106,10 +106,68 @@
     document.body.appendChild(link);link.click();
     setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},0);
   }
+  function materialKey(row){
+    const maker=text(row.manufacturer).toUpperCase();
+    let sku=text(row.symbol).toUpperCase().replace(/\s+/g,' ');
+    if(maker==='SWISS KRONO')sku=sku.replace(/^[UD](?=\d)/,'');
+    if(maker==='EGGER'&&sku==='W1100'&&/\bST9\b/i.test(row.name))sku+=' ST9';
+    if(row.materialType==='blat')sku=sku.replace(new RegExp(' '+Number(row.sheetHeightMm)+'(?:x'+Number(row.thicknessMm)+')?$','i'),'');
+    return [maker,row.materialType,sku,row.sheetWidthMm,row.sheetHeightMm,row.thicknessMm].join('|');
+  }
+  function materialPlan(rows,store,next){
+    const changes=[],errors=[],seen=new Set(),existing=new Map(),ids=new Set(),names=new Set();
+    const factory=new Map(store.getStarterMaterials().map(item=>[item.id,item]));
+    next.materials.forEach((item,index)=>{
+      const key=materialKey(item);
+      existing.set(key,existing.has(key)?-1:index);
+      ids.add(item.id);names.add(text(item.name).toLowerCase());
+    });
+    for(const row of rows){
+      const materialType=text(row.typ),manufacturer=text(row.producent),symbol=text(row.symbol),name=text(row.nazwa);
+      const sheetWidthMm=Number(row.dlugosc_mm),sheetHeightMm=Number(row.szerokosc_mm),thicknessMm=Number(row.grubosc_mm);
+      const gross=money(row.zakup_brutto),day=isoDay(row.data_ceny),note=text(row.zrodlo),markup=money(row.narzut);
+      const priceUnit=materialType==='blat'?'piece':'sheet';
+      const item={materialType,manufacturer,symbol,name,sheetWidthMm,sheetHeightMm,thicknessMm,priceUnit};
+      const key=materialKey(item),index=existing.get(key),old=next.materials[index];
+      const id=old?.id||'matpack_'+key.replace(/[^A-Z0-9a-z]+/g,'_');
+      const invalid=message=>errors.push('Wiersz '+row.__rowIndex+' · '+message);
+      if(text(row.rodzaj)!=='katalog_materialow_v1'||Number(row.liczba)!==rows.length||
+        !['laminat','blat'].includes(materialType)||!manufacturer||!name||!symbol||!note||
+        ![sheetWidthMm,sheetHeightMm,thicknessMm].every(v=>Number.isSafeInteger(v)&&v>0&&v<=20000)||
+        !['0','1'].includes(text(row.sloje))||!day||day>today()||text(row.jednostka)!==priceUnit||
+        !Number.isFinite(gross)||gross<=0||Math.abs(gross*100-Math.round(gross*100))>1e-6||
+        !Number.isFinite(markup)||markup<0||!Number.isSafeInteger(Math.round(gross*(100+markup)))||
+        Number(row.vat)!==23||id.length>256){
+        invalid('Sprawdź kompletność pakietu, format, datę, VAT i cenę brutto.');continue;
+      }
+      if(index===-1||seen.has(key)||(!old&&(ids.has(id)||names.has(name.toLowerCase())))){
+        invalid('Niejednoznaczny lub powtórzony materiał '+symbol);continue;
+      }
+      seen.add(key);
+      const prices={purchasePrice:gross,purchaseVat:23,purchaseEstimated:false,priceUpdatedAt:day,note,starterPrice:true};
+      if(old){
+        if(old.priceUnit!==priceUnit){invalid('Zmieniona jednostka '+symbol);continue;}
+        if(old.purchasePrice===gross&&old.purchaseVat===23&&old.priceUpdatedAt===day&&old.note===note)continue;
+        const seed=factory.get(old.id);
+        if(!old.starterPrice||old.priceUserEditedAt||old.pricingMode!=='markup'||
+           (old.priceUpdatedAt?old.priceUpdatedAt>=day:
+             !seed||old.purchasePrice!==seed.purchasePrice||old.note!==seed.note)){
+          invalid('Chroniona cena lub nowsze dane '+old.name);continue;
+        }
+      }
+      const updated=store.normalizeMaterialRow({...(old||{...item,id,hasGrain:text(row.sloje)==='1',
+        pricingMode:'markup',markupPercent:markup}),...prices});
+      if(old)next.materials[index]=updated;
+      else {next.materials.push(updated);ids.add(id);names.add(name.toLowerCase());}
+      changes.push({kind:'material',id,name:updated.name,from:old?.purchasePrice??'nowa',to:gross,date:day,before:old,updated});
+    }
+    return {next,changes,errors};
+  }
   function buildReviewPlan(rows){
     const store=FC.catalogStore,materials=store.getSheetMaterials(),accessories=store.getAccessories();
     const suppliers=store.getHardwareSuppliers(),settings=store.getHardwareSettings(),errors=[],changes=[],seen=new Set();
     const next={materials:materials.slice(),accessories:accessories.slice()};
+    if(rows?.some(row=>text(row.rodzaj)==='katalog_materialow_v1'))return materialPlan(rows,store,next);
     for(const row of rows||[]){
       const kind=text(row.rodzaj),id=text(row.id);
       if(!id)continue;

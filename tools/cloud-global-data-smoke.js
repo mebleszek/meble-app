@@ -114,6 +114,23 @@ test('Documented global defaults v1 is preserved exactly without migrating or lo
  const c=runtime().FC.globalDataContract,m=model();m.programDefaults={version:1,materials:{bodyColor:'Synthetic white',frontMaterial:'laminat',frontColor:'Synthetic white',backMaterial:'HDF'},hardware:{hingesManufacturer:'Synthetic maker',drawerSystemManufacturer:'Synthetic maker',liftManufacturer:'',slidingSystemManufacturer:'',cargoManufacturer:'',accessoriesManufacturer:''}};
  const p=await c.pack('synthetic-owner',m);assert.deepEqual(clone((await c.unpack('synthetic-owner',p.directory,p.records)).model),m);
 });
+test('Private sheets share bounded records, preserve old hashes and round-trip above 1024 logical items',async()=>{
+ const c=runtime().FC.globalDataContract,m=model(),uid='synthetic-owner';
+ const legacy=await c.pack(uid,m),base=m.materials.length;
+ const label=i=>({id:'matpack_'+i,name:'Synthetic '+i,materialType:'laminat',price:1,priceUnit:'sheet'});
+ for(let i=0;i<1207;i++)m.materials.push(label(i));
+ const packed=await c.pack(uid,m);
+ assert.equal(packed.records.length,legacy.records.length+25);
+ assert.deepEqual(packed.directory.materials.slice(0,base),legacy.directory.materials);
+ assert.deepEqual(clone((await c.unpack(uid,packed.directory,packed.records)).model),m);
+ m.materials[base+99].price=2;
+ const update=await c.pack(uid,m);
+ assert.equal(update.records.filter((row,i)=>row.hash!==packed.records[i].hash).length,1);
+ const chunks=await c.pack(uid,{materials:[0,1,2].map(i=>({...label(i),note:'ą'.repeat(34000)}))});
+ assert.equal(chunks.records.length,3);
+ await assert.rejects(c.unpack(uid,packed.directory,packed.records.slice(1)),code('GLOBAL_RECORD_MISSING'));
+ await assert.rejects(c.pack(uid,{materials:[label(1),label(1)]}),code('GLOBAL_DUPLICATE_ID'));
+});
 test('Record count, directory size and total bytes have independent fail-closed limits without trimming',async()=>{
  const c=runtime().FC.globalDataContract;
  for(const [count,note,longId]of [[1025,'',false],[400,'',true],[520,'x'.repeat(65500),false]]){

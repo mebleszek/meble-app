@@ -802,6 +802,7 @@
     savePriceList,
     getPriceConfig,
     normalizeMaterialRow,applyApprovedMaterialRules,
+    getStarterMaterials:()=>DEFAULT_SHEET_MATERIALS.map(normalizeMaterialRow),
     getSheetMaterials,
     getAccessories,
     getQuoteRates,
