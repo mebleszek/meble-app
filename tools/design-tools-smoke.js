@@ -117,7 +117,7 @@ function compareProductionSources(){
 
 function main(){
   const context={window:{FC:{}},structuredClone};
-  for(const name of ['ui/drawing-geometry.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-library.js','ui/drawing-layout-suggestions.js',
+  for(const name of ['ui/drawing-geometry.js','ui/survey-math.js','ui/survey-fields.js','ui/survey-grid.js','ui/survey-obstacles.js','ui/survey-view.js','project/drawing-cut-parts.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-library.js','ui/drawing-layout-suggestions.js',
     'ui/drawing-3d-motion.js','ui/drawing-3d-ar.js','investor/delivery-simulator.js']){
     const file=path.join(__dirname,'..','js/app',name);vm.runInNewContext(fs.readFileSync(file,'utf8'),context,{filename:file});
   }
@@ -131,6 +131,49 @@ function main(){
   assert.equal(summary.wallRange,null);
   assert.equal(drawingSurvey.summarize([...readings,read('offset',-8,20),read('offset',4,21)]).wallRange,12);
   assert.equal(drawingSurvey.summarize([...readings.slice(0,-1),read('diagonal',6000,9)]).angle,false);
+  const {surveyMath:M,surveyGrid:grid,surveyFields:F,surveyObstacles:O,drawingCutParts:cut}=context.window.FC;
+  const rows=[{id:1,length:2250,height:2500}],input=new Map([['bearing','90'],['guide','square']]);
+  const left=F.wallData({id:2,length:2950,height:2500},input,{wallForm:'left'},rows);
+  const u=F.wallData({id:3,length:2350,height:2500},input,{wallForm:'right'},left);
+  const walls=G.walls({walls:u});
+  assert.equal(walls[0].y,2950);assert.equal(walls[2].x,2250);
+  assert.equal(M.corner(walls,0),90);assert.equal(M.corner(walls,2),90);
+  assert.equal(M.angle(300,400,500),90);assert.throws(()=>M.angle(1,2,4));
+  assert.equal(M.locate(300,400,500,1).y,240);
+  assert.equal(grid.adjust('floor',1010,10),1000);assert.equal(grid.adjust('ceiling',1490,10),1500);
+  assert.deepEqual([...M.stations(1250,500)],[0,500,1000,1250]);
+  assert.equal(M.grade(-2),'Zgodne');assert.equal(M.grade(5),'Do sprawdzenia');assert.equal(M.grade(-6),'Istotna rozbieżność');
+  const bent=G.walls({walls:u.map(w=>w.id===3?{...w,bearing:88}:w)});
+  assert.equal(M.corner(bent,2),92);assert.equal(G.guide(bent[2]).dx,0);
+  assert.equal(M.cornerFit(bent,3,60).method,'Docinanie po skosie');
+  const pitched={...u[1],slope:{low:1500,high:2500,run:1000}};
+  assert.equal(M.level(pitched,0,500),2000);
+  const data=new Map([['wallId','1'],['axisX','end'],['along','100'],['elevation','900'],['width','1500'],['height','1200'],['recessL','190'],['recessR','210'],['swing','left'],['intoWindow','on']]);
+  const [windowRow]=O.parse(data,'window','okno',walls);
+  assert.equal(windowRow.along,650);assert.equal(M.windowDepth(windowRow).required,830);
+  const measured={version:1,walls:u,placements:[],obstacles:[windowRow],survey:{readings:[read('width',1000,0),read('width',1040,1)],revisions:[2]}};
+  const corrected=M.correction(measured);
+  corrected.walls=structuredClone(corrected.walls);corrected.walls[1].length=2300;
+  corrected.survey.lines=[{id:'d',view:0,x:0,y:0,x2:2250,y2:0,check:2251}];
+  const saved=JSON.parse(JSON.stringify(corrected));
+  assert.equal(saved.survey.initial.walls[1].length,2250);assert.equal(saved.walls[1].length,2300);
+  assert.doesNotThrow(()=>projectExportContract.validateDrawing(saved,[]));
+  assert.throws(()=>M.correction(saved));
+  assert.throws(()=>projectExportContract.validateDrawing({...saved,walls:[{...rows[0],length:124.5}]},[]));
+  const water={id:'water',kind:'hot',wallId:1,detail:{group:'water'},along:350,elevation:600,width:0,height:0};
+  const move=new Map([['moveKit','on']]);
+  const kitchen=O.update([water,{...water,id:'drain',kind:'drain',along:520}],water,{...water,along:360},move,walls);
+  assert.equal(kitchen[1].along,530);
+  assert.throws(()=>O.update(kitchen,kitchen[0],{...water,along:2240},move,walls));
+  assert.equal(M.windowCheck({detail:{frameL:855,frameR:875}},860),'Sprawdź kolizję blatu z oknem.');
+  assert.throws(()=>M.jog(measured,1,100,100,100,1));
+  assert.equal(M.jog({version:1,placements:[],walls:rows},1,100,100,100,1).walls.length,5);
+  const section={length:40,wallId:1,along:0,height:2300};
+  assert.equal(cut.dimensions({kind:'side-filler'},section).blank[0],150);
+  assert.equal(cut.dimensions({kind:'side-filler'},section,measured).blank[0],160);
+  assert.equal(cut.dimensions({kind:'top-filler'},{...section,height:100}).blank[1],210);
+  assert.equal(cut.dimensions({kind:'filler',work:{kitchenFit:'corner'}},{...section,length:60}).blank[0],212);
+  assert.equal(cut.dimensions({kind:'countertop'},{...section,length:2200,depth:600},measured).blank[1],830);
   const drawing={version:1,walls:[{id:1,length:3200,height:2600}],placements:[],survey:{readings,revisions:[2,9]}};
   assert.doesNotThrow(()=>projectExportContract.validateDrawing(drawing,[]));
   assert.throws(()=>projectExportContract.validateDrawing({...drawing,survey:{readings,revisions:[3,2]}},[]),error=>error.code==='EXPORT_INVALID_FIELD');

@@ -12,6 +12,7 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   };
   await tap('.drawing2d-menu summary[aria-label="Ściany"]');await tap(action('survey'));
   await until('!!document.querySelector(".drawing-survey")');
+  assert.ok(await evaluate('!!document.querySelector(".drawing-survey [name=p500]")'));
   await fill('.drawing-survey [name=value]','2998');await fill('.drawing-survey [name=note]','Odczyt przy listwie');
   await tap('.drawing-survey button[type=submit]');
   assert.match(await evaluate('document.querySelector(".drawing-survey").textContent'),/Najmniejsza zmierzona szerokość · 2998 mm/);

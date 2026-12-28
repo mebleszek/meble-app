@@ -7,15 +7,25 @@
   const blend=kind=>kind==='side-filler'||kind==='top-filler';
   const coveredEdges=Object.freeze({w1:true,w2:true,h1:true,h2:true});
 
-  function dimensions(surface,section){
+  function dimensions(surface,section,drawing){
+    const delta=drawing&&FC.surveyMath?FC.surveyMath.trim(drawing,surface,section):0;
     const horizontal=surface.kind==='countertop'||surface.kind==='led'&&surface.plane!=='vertical';
     const installed=[section.length,horizontal?section.depth:section.height];
-    const fastening=blend(surface.kind)?60:0, spare=blend(surface.kind)?50:0;
+    const fastening=blend(surface.kind)?60:0, spare=blend(surface.kind)?50+delta:0;
     const allowance=section.cutAllowance, nominal=installed.slice();
-    if(surface.work?.kitchenFit==='corner')nominal[0]=200;
+    if(surface.work?.kitchenFit==='corner'){
+      const input=root.document?.getElementById?.('rozK'),scale=root.document?.getElementById?.('rozUnit')?.value==='mm'?1:10;
+      const kerf=Number(input?.value)*scale||4;
+      nominal[0]=Math.max(200,Math.ceil(3*(section.length+kerf)+20));
+    }
     nominal[surface.kind==='side-filler'?0:1]+=fastening+spare;
     nominal[0]+=section.joinAllowance||0;
     const blank=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
+    if(!fastening&&delta)blank[1]=Math.max(blank[1],installed[1]+delta);
+    if(surface.kind==='countertop'&&drawing){
+      const windows=(drawing.obstacles||[]).filter(o=>o.wallId===section.wallId&&o.along<section.along+section.length&&o.along+o.width>section.along);
+      for(const o of windows)if(o.detail?.intoWindow)blank[1]=Math.max(blank[1],FC.surveyMath.windowDepth(o,section.depth).required);
+    }
     return {installed,blank,fastening,spare};
   }
 
@@ -43,7 +53,7 @@
           const flat=countertop||surface.kind==='led'&&surface.plane!=='vertical';
           const strip=blend(surface.kind)||surface.work?.kitchenFit==='corner';
           const allowance=section.cutAllowance;
-          const {blank}=dimensions(surface,section);
+          const {blank}=dimensions(surface,section,drawing);
           if(!blank.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');
           const source={roomId,surfaceId:surface.id,wallId:section.wallId,index,materialId:id};
           const sourceSig='rysunek|'+JSON.stringify(source);

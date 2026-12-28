@@ -510,3 +510,14 @@ body.drawing2d-compact-header .drawing2d-room-context { display: grid; }
 .kitchen-editor :is(select,input:not([type=checkbox])),.layout-summary select{width:100%;min-width:0;min-height:42px}
 .kitchen-editor .drawing-layout-check{display:flex;align-items:center;gap:10px;min-height:42px}
 .kitchen-editor button,.layout-summary>.btn{margin:5px 3px}
+.survey-compass { display:grid; grid-template-columns:repeat(3,minmax(42px,1fr)); max-width:192px; gap:4px; margin:auto; }
+.survey-compass button { min-height:42px; font-size:1.2rem; }
+.survey-compass button:nth-child(5) { grid-column:3; }
+.survey-compass button[aria-pressed=true] { color:#095d57; border-color:#11776b; background:#e2f5ef; }
+.drawing2d-form-fields details summary,.drawing-survey summary { padding:10px 0; cursor:pointer; font-weight:700; }
+.drawing2d-form-fields .studio-grid,.drawing-survey .studio-grid { grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr)); gap:10px; }
+.drawing-survey :is(input,select),.drawing2d-form-fields details input { max-width:100%; min-width:0; }
+.drawing-survey .studio-grid > :is(div,p,details,output) { grid-column:1/-1; }
+.drawing2d-form-fields input[type=checkbox],.drawing-survey input[type=checkbox] { width:20px; min-height:20px; height:20px; }
+.survey-hint { position:absolute; inset:6px auto auto 10px; margin:0; background:white; padding:6px; color:#13655f; pointer-events:none; }
+.drawing2d-canvas polygon.drawing2d-obstacle-face,.drawing2d-canvas polygon.drawing2d-cabinet-face { vector-effect:non-scaling-stroke; }

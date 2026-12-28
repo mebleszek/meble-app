@@ -137,15 +137,25 @@
   const millimeters=(v,p)=>{if(!Number.isSafeInteger(v))bad(p);return v;};
   const wallMeasure=(v,p)=>{millimeters(v,p);if(v<=0)bad(p);return v;};
   const wallOffset=(v,p)=>{millimeters(v,p);if(v<0)bad(p);return v;};
-  const obstacleFields={id:ident,kind:oneOf(['window','door','radiator','drain','socket']),wallId:wallMeasure,
-    along:wallOffset,elevation:wallOffset,width:wallMeasure,height:wallMeasure};
+  const measured=(v,p)=>{number(v,p);if(Math.abs(v)>99999||Math.abs(v*100-Math.round(v*100))>1e-7)bad(p);return v;};
+  const magnitude=(v,p)=>{measured(v,p);if(v<0)bad(p);return v;};
+  const extent=(v,p)=>{magnitude(v,p);if(!v)bad(p);return v;};
+  const caption=(v,p)=>{if(text(v,p).length>240)bad(p);return v;};
+  const rotation=(v,p)=>{magnitude(v,p);if(v>=360)bad(p);return v;};
+  const observation=shape({...fields('right topWidth midWidth sillL sillR recessL recessR lipL lipR sashL sashR frameL frameR frameWidth trimLeft trimRight trimDepth leaf handleHeight handleDepth diameter protrusion units faceWidth faceHeight reveal thickness jambL jambR midL midR',magnitude),
+    ...fields('rearShift referenceX referenceZ',measured),...fields('purpose note axisX axisZ edgeX edgeZ pipe group',caption),
+    swing:oneOf(['left','right','outsideLeft','outsideRight','none','both']),removeSill:boolean,intoWindow:boolean});
+  const surveyLine=shape({id:ident,view:wallOffset,...fields('x y x2 y2',measured),check:magnitude,note:caption},['id','view','x','y','x2','y2']);
+  const obstacleFields={id:ident,kind:oneOf(['window','door','radiator','drain','socket','passage','beam','column','box','pipe','cold','hot','valve','meter','gas','gasMeter','gasValve','vent','hood','wire','switch','junction','power','other']),wallId:wallMeasure,
+    along:magnitude,elevation:magnitude,width:extent,height:extent};
   const obstacle=(v,p)=>{
-    const radiator=v?.kind==='radiator';
-    const point=v?.kind==='drain'||v?.kind==='socket';
-    const supported=point?{...obstacleFields,width:oneOf([0]),height:oneOf([0])}:radiator?{...obstacleFields,depth:wallMeasure}:obstacleFields;
-    const value=shape(supported,Object.keys(supported))(v,p);
+    const radiator=['radiator','beam','column','pipe','box','other'].includes(v?.kind);
+    const point=['drain','socket','cold','hot','valve','meter','gas','gasMeter','gasValve','vent','hood','wire','switch','junction','power'].includes(v?.kind);
+    const supported=point?{...obstacleFields,width:oneOf([0]),height:oneOf([0])}:radiator?{...obstacleFields,depth:extent}:obstacleFields;
+    const value=shape({...supported,detail:observation},Object.keys(supported))(v,p);
     if(value.kind==='door'&&value.elevation!==0)bad(p+'.elevation');
-    if(!Number.isSafeInteger(value.along+value.width)||!Number.isSafeInteger(value.elevation+value.height))bad(p);
+    if(value.kind==='passage'&&value.elevation!==0)bad(p);
+    if(value.detail?.units!=null&&(!Number.isSafeInteger(value.detail.units)||value.detail.units<1||value.detail.units>20))bad(p);
     return value;
   };
   const surfaceGeometry=fields('along inset elevation length depth height',millimeters);
@@ -170,13 +180,18 @@
     connections:dict(shape({mode:oneOf(['left','right','miter','template','miter45','butt','profile']),work:oneOf(['ready','workshop','site','none']),
       fitted:oneOf(['first','second']),adjustment:wallOffset,target:shape({first:ident,surface:ident,second:ident},['first','surface','second'])},['mode','work']))},['id','kind','sections']);
   const drawing2d=shape({version:oneOf([1]),
-    walls:array(shape({...fields('id length height',wallMeasure),name:text},['id','length','height'])),
+    walls:array(shape({...fields('id length height',wallMeasure),name:text,bearing:rotation,guide:oneOf(['square','wall']),angleSource:oneOf(['laser','triangle','manual']),angleData:shape({...fields('a b c delta span',measured)}),slope:shape({...fields('low high run endLow endHigh',extent)},['low','high','run'])},['id','length','height'])),
     placements:array(shape({cabinetId:ident,wallId:wallMeasure,...fields('along inset elevation',millimeters),rotation:oneOf([0,1,2,3]),mirrored:boolean},
       ['cabinetId','wallId','along','inset','elevation','rotation'])),
     obstacles:array(obstacle),surfaces:array(surface),
-    survey:shape({readings:array(shape({id:ident,wallId:wallMeasure,kind:oneOf(['width','floor','ceiling','offset','side-a','side-b','diagonal','utility']),
-      along:wallOffset,depth:wallOffset,height:wallOffset,value:millimeters,source:oneOf(['manual','laser']),note:text},
-      ['id','wallId','kind','along','depth','height','value','source','note'])),revisions:array(wallMeasure)},['readings','revisions']),
+    survey:shape({initial:(v,p)=>{
+      if(!obj(v)||Object.keys(v).some(k=>!['version','walls','placements','obstacles','survey'].includes(k))||v.survey?.initial!==undefined)bad(p);
+      const copy=drawing2d(v,p);
+      checkDrawingReferences(copy,new Set(),p,new Set());
+      return copy;
+    },readings:array(shape({id:ident,wallId:wallMeasure,kind:oneOf(['width','floor','ceiling','offset','side-a','side-b','diagonal','utility']),
+      along:magnitude,depth:magnitude,height:magnitude,value:measured,source:oneOf(['manual','laser']),note:text},
+      ['id','wallId','kind','along','depth','height','value','source','note'])),revisions:array(wallMeasure),lines:array(surveyLine),zero:magnitude,transfer:measured,accepted:caption,notes:array(shape({id:ident,wallId:wallMeasure,along:magnitude,height:magnitude,note:caption},['id','wallId','along','height','note']))},['readings','revisions']),
     handleLayouts:dict(shape({orientation:oneOf(['horizontal','vertical']),hinges:dict(oneOf(['top','bottom','left','right'])),overrides:dict(shape({
       center:(v,p)=>positive(number(v,p),p),series:oneOf(['hexa','uz']),orientation:oneOf(['horizontal','vertical']),
       sku:ident,topology:text,edge:oneOf(['top','bottom','left','right','center'])
@@ -433,16 +448,21 @@
   function checkDrawingReferences(value,cabinets,p,sets){
     for(const key of Object.keys(value.handleLayouts||{}))if(!cabinets.has(key)&&!sets.has(key))fail('EXPORT_INVALID_REFERENCE',p);
     const walls=new Set(value.walls.map(wall=>wall.id));
+    if(!Number.isSafeInteger(value.walls.reduce((length,wall)=>length+wall.length,0)))bad(p);
     if(value.survey){
       const {readings,revisions}=value.survey;
       if(readings.length>160||revisions.length>160||revisions.some((n,i)=>n<=0||n>readings.length||i&&n<=revisions[i-1]))bad(p+'.survey');
       if(readings.some(r=>!walls.has(r.wallId)||r.note.length>160||[r.along,r.depth,r.height,Math.abs(r.value)].some(n=>n>99999)||r.value===0&&['width','side-a','side-b','diagonal'].includes(r.kind)
         ||r.kind!=='offset'&&r.value<0))bad(p+'.survey');
+      for(const rows of [value.survey.lines||[],value.survey.notes||[]]){
+        if(rows.length>160||rows.some(r=>r.view!==0&&!walls.has(r.view??r.wallId)))bad(p+'.survey');
+        unique(rows.map(r=>r.id),p+'.survey');
+      }
       unique(readings.map(row=>row.id),p+'.survey');
     }
     if(!walls.size&&value.finish&&!value.placements.length&&!value.obstacles?.length&&!value.surfaces?.length)return;
     if(!walls.has(1)||walls.size!==value.walls.length)fail('EXPORT_INVALID_REFERENCE',p);
-    if(!Number.isSafeInteger(value.walls.reduce((length,wall)=>length+wall.length,0)))bad(p);
+    if(value.walls.some(w=>w.slope&&Math.max(w.slope.low,w.slope.high,w.slope.endLow||0,w.slope.endHigh||0)>w.height))bad(p);
     unique(value.placements.map(placement=>placement.cabinetId),p);
     for(const placement of value.placements){
       if(!cabinets.has(placement.cabinetId)||!walls.has(placement.wallId))fail('EXPORT_INVALID_REFERENCE',p);

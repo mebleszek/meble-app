@@ -6,12 +6,10 @@
   const same=(a,b)=>a.x===b.x&&a.y===b.y;
   const vertex=(point,height)=>[point.x,height,point.y];
   const interpolate=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-
   function cleanOutline(points){
     const outline=points.filter((p,i)=>!same(p,points[(i+points.length-1)%points.length]));
     return outline.filter((p,i)=>cross(outline.at(i-1),p,outline[(i+1)%outline.length])!==0);
   }
-
   function triangles(points){
     const outline=cleanOutline(points);
     const area=outline.reduce((sum,p,i)=>{
@@ -30,16 +28,13 @@
     }
     return result;
   }
-
   function push(mesh,points,color,shade){
     const tinted=color.map(c=>c*shade);
     for(const point of points)mesh.push(...point,...tinted);
   }
-
   function face(mesh,a,b,low,high,color,shade){
     push(mesh,[vertex(a,low),vertex(b,low),vertex(a,high),vertex(a,high),vertex(b,low),vertex(b,high)],color,shade);
   }
-
   function prism(mesh,points,low,high,color){
     if(points.length<3||high<=low)return;
     for(const tri of triangles(points)){
@@ -51,14 +46,12 @@
       if(!same(a,b))face(mesh,a,b,low,high,color,Math.abs(a.x-b.x)>Math.abs(a.y-b.y)?.93:.82);
     });
   }
-
   function wallBox(wall,along,end,inset,front){
     return rect(along,inset,end,front).map(p=>FC.drawingGeometry.toPlan(wall,p.x,p.y));
   }
-
   function wallMesh(wall,openings){
     const mesh=[], limit=(v,max)=>Math.max(0,Math.min(v,max));
-    const doorsAndWindows=openings.filter(o=>o.kind==='door'||o.kind==='window').map(o=>({kind:o.kind,
+    const doorsAndWindows=openings.filter(o=>['door','passage','window'].includes(o.kind)).map(o=>({kind:o.kind,
       left:limit(o.along,wall.length),right:limit(o.along+o.width,wall.length),
       bottom:limit(o.elevation,wall.height),top:limit(o.elevation+o.height,wall.height)}));
     const cuts=axis=>[...new Set(axis)].sort((a,b)=>a-b);
@@ -75,9 +68,12 @@
       prism(mesh,wallBox(wall,left+trim,right-trim,-25,5),top-trim,top,frame);
       if(kind==='window')prism(mesh,wallBox(wall,left+trim,right-trim,-25,5),bottom,bottom+trim,frame);
     }
+    if(wall.slope){
+      const cross=rect(0,0,wall.length,wall.slope.run).map(({x,y})=>vertex(FC.drawingGeometry.toPlan(wall,x,y),FC.surveyMath.level(wall,x,y)));
+      push(mesh,[0,1,2,0,2,3].map(i=>cross[i]),[.95,.95,.93],1);
+    }
     return {mesh,origin:[wall.x,0,wall.y],normal:[-wall.dy,0,wall.dx]};
   }
-
   function colors(){
     const context=root.document.createElement('canvas').getContext('2d'), cache=new Map();
     return (name,fallback)=>{
@@ -94,12 +90,10 @@
       return cache.get(name)||fallback;
     };
   }
-
   const ovenKinds=new Set(['tall','compact','microwave']);
   const E=FC.drawing3dEquipment;
   const {steel,graphite,glass,dark,display}=E.palette;
   const {finishes}=E;
-
   function frontVolume(mesh,edge){
     const [b,a]=edge, width=Math.hypot(b.x-a.x,b.y-a.y);
     if(!width)return null;
@@ -137,7 +131,6 @@
     };
     return slab;
   }
-
   function scaledFront(slab,from,to,bottom,top){
     const x=t=>from+(to-from)*t, y=t=>bottom+(top-bottom)*t;
     const panel=(l,r,b,t,back,front,color)=>slab(x(l),x(r),y(b),y(t),back,front,color);
@@ -146,7 +139,6 @@
     panel.profile=slab.profile;
     return panel;
   }
-
   function purchasedHandle(panel,front,result,mirrored,depth,thickness){
     if(!result||result.issue)return;
     const {model,orientation,center,cross,kind,edge}=result, vertical=orientation==='vertical';
@@ -181,13 +173,11 @@
     panel.profile(start,end,profile,(point,along,across,outside)=>
       panel.xyz(point,...coords(along,seatedEdge+sign*across),depth-thickness+outside),color,2);
   }
-
   function frontThickness(c,part){
     const material=FC.catalogSelectors?.findSheetMaterial?.(part.color||c.frontColor);
     const thickness=Number(material?.thicknessMm??material?.thickness);
     return thickness>=10&&thickness<=35?thickness:18;
   }
-
   function hardware(slab,c,kind,mirrored,depth,style){
     const opening=FC.cabinetAppearance.opening(c);
     if(!opening||!['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(kind))return;
@@ -206,7 +196,6 @@
     for(const x of [.34,.62])slab(x,x+.04,y-.025,y+.025,depth,depth+15,color);
     slab(.32,.68,y-.025,y+.025,depth+15,depth+22,color);
   }
-
   function ovenFace(slab,from,to,bottom,top,kind,style,depth){
     const metal=finishes(style).front, microwave=kind==='microwave';
     const panel=scaledFront(slab,from,to,bottom,top);
@@ -235,7 +224,6 @@
     for(const x of [.16,.79])panel(x,x+.05,.71,.752,9,24,metal);
     panel(.11,.89,.71,.752,24,31,metal);
   }
-
   function cabinetFeet(mesh,edges,depth,bounds,floor,low,setback){
     const foot=32,side=42;
     const placed=new Set(), tint=[.25,.31,.33];
@@ -257,7 +245,6 @@
       }
     }
   }
-
   function cabinet(mesh,item,room,color,appearance,shared=false,kitchen=true,isolatedDevice=false,details){
     const {p,dimensions,shape,box,wall,cabinet:c}=item;
     const A=FC.cabinetAppearance,G=FC.drawingGeometry;
@@ -300,7 +287,7 @@
     }else if(c.subType!=='narozna_l'&&(shared||parts.some(part=>['open','door','flap','drawer','cargo'].includes(part.kind)))){
       E.casework(frontSlab,c,room,{width:p.rotation%2?dimensions.depth:dimensions.span,depth,low,high,tint:body,
         drawerOnly:parts.every(part=>part.kind==='drawer'||part.kind==='cargo')});
-    }else prism(mesh,shape?.outline||rect(box.left,box.top,box.right,box.bottom),low,high,body);
+    }else prism(mesh,shape?.outline||box.points||rect(box.left,box.top,box.right,box.bottom),low,high,body);
     if(details&&details.grained(c.bodyColor)&&!looseFridge&&!dishwasher&&!builtInFridge)
       details.marks.push({start:bodyStart,end:mesh.length,grain:[wall.dx,0,wall.dy]});
     if(low>floor)cabinetFeet(mesh,shape?.fronts.length?shape.fronts:[direct],depth,shape?.boxes||[box],floor,low,
@@ -390,7 +377,6 @@
       }
     }
   }
-
   function fixtures(mesh,wall,section,appearance){
     const height=section.elevation+section.height;
     for(const [kind,item] of Object.entries(section.fixtures||{})){
@@ -402,7 +388,6 @@
         {kind,width,depth,base:height,style:appearance[FC.cabinetAppearance.applianceKey(kind)]});
     }
   }
-
   function setFronts(mesh,room,walls,items,color,details,ranges){
     const G=FC.drawingGeometry, suppressed=new Set();
     for(const wall of walls){
@@ -428,7 +413,6 @@
     }
     return suppressed;
   }
-
   function build({walls,items,obstacles,room,surfaces,kitchen=true}){
     const mesh=[],G=FC.drawingGeometry,J=FC.drawingCountertopJoints,color=colors();
     const grainCache=new Map(),details={marks:[],motions:[],record(item,part,start,end,slab,from,to,bottom,top,depth,hinge){
@@ -478,7 +462,7 @@
       }
     }
     const contentsEnd=mesh.length;
-    for(const {o,wall} of obstacles.filter(item=>item.o.kind==='radiator'))
+    for(const {o,wall} of obstacles.filter(item=>item.o.depth))
       prism(mesh,wallBox(wall,o.along,o.along+o.width,6,Math.max(18,o.depth)),o.elevation,o.elevation+o.height,[.90,.92,.93]);
     const points=walls.flatMap(wall=>[G.toPlan(wall,0,0),G.toPlan(wall,wall.length,0)]);
     const axis=(values,minSpan)=>{
@@ -492,7 +476,6 @@
     return {mesh,wallMeshes,contentsEnd,cabinetRanges,marks:details.marks,motions:details.motions,fixturesBlocking,height,center:[(left+right)/2,height*.42,(near+far)/2],
       floor:[left-140,near-140,right+140,far+140],span:Math.hypot(right-left,height,far-near)};
   }
-
   function sampleSetLayout({preset,opening,handleLayout}){
     const G=FC.drawingGeometry,depth=560;
     const params={w:60,w1:60,w2:60,hB:82,hM:55,hTop:38};
@@ -513,7 +496,6 @@
     });
     return {room,wall,items,width,high,depth};
   }
-
   function sampleSet(options){
     const {room,wall,items,width,high,depth}=sampleSetLayout(options);
     const mesh=[],color=colors(),{appearance}=options;
@@ -521,14 +503,12 @@
     for(const item of items)cabinet(mesh,item,room,color,appearance,hidden.has(item));
     return {mesh,wallMeshes:[],center:[width/2,high/2,depth/2],span:Math.hypot(width,high,depth)};
   }
-
   function sampleSetElevation(options){
     const {room,wall,items,width,high}=sampleSetLayout(options);
     const stage=root.document.createElement('div');
     return FC.drawingCanvas.paint(stage,{room,wall,walls:[wall],items,obstacles:[],surfaces:[],warnings:new Map(),mode:'outline',zoom:100})
       ||root.document.createTextNode(width+' × '+high+' mm');
   }
-
   function sample({cabinet:c,equipment,kind,preset,appearance,handleLayout,opening}){
     if(preset)return sampleSet({preset,appearance,handleLayout,opening});
     const mesh=[], G=FC.drawingGeometry, A=FC.cabinetAppearance, room={settings:{legHeight:10,bottomHeight:82}};
@@ -560,7 +540,6 @@
     return {mesh,wallMeshes:[],center:[(box.left+box.right)/2,high/2,(box.top+box.bottom)/2],
       span:Math.hypot(box.right-box.left,high,box.bottom-box.top)};
   }
-
   function studioMesh(mesh,model,transform,color,selected,ranges){
     const api=FC.studioFurniture,materials=FC.catalogSelectors?.getSheetMaterials?.()||[];
     for(const part of model.parts){

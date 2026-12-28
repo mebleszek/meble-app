@@ -28,7 +28,6 @@
     node.setAttribute('data-drawing-layer','dimensions');
     return node;
   }
-
   function planWall(canvas,wall){
     const G = FC.drawingGeometry;
     const start = G.toPlan(wall,0,0), end = G.toPlan(wall,wall.length,0);
@@ -38,7 +37,6 @@
     dimension(svg('tspan',{},caption,` · ${wall.length} mm`));
     if(!wall.dx) caption.setAttribute('transform',`rotate(-90 ${midpoint.x} ${midpoint.y})`);
   }
-
   function elevationWall(canvas,wall){
     svg('rect',{x:0,y:0,width:wall.length,height:wall.height,class:'drawing2d-elevation-wall'},canvas);
     const markings=dimension(svg('g',{},canvas));
@@ -49,32 +47,31 @@
     const caption=label(canvas,wall.length/2,-65,FC.drawingGeometry.wallName(wall));
     dimension(svg('tspan',{},caption,` · wysokość ${wall.height} mm`));
   }
-
   function itemBox(item,wall){
     if(!wall) return item.box;
     const {p,dimensions:d} = item, floor = wall.height-p.elevation;
     return {left:p.along,right:p.along+d.span,top:floor-d.height,bottom:floor};
   }
-
   function obstacleBox(item,elevation){
     const {o,wall} = item;
     if(elevation){
       const bottom = wall.height-o.elevation;
       return {left:o.along,right:o.along+o.width,top:bottom-o.height,bottom};
     }
-    if(o.kind==='radiator') return item.box;
+    if(o.depth) return item.box;
     // Opening marker in the plan. Its display width does not enter collision checks.
     return FC.drawingGeometry.planBox(wall,{along:o.along,inset:-32},{span:o.width,depth:64});
   }
-
   function obstacle(canvas,item,elevation,{selectedObstacle,warnings}){
     const {o,wall,label:name} = item, box = obstacleBox(item,elevation);
     const {left,right,top,bottom} = box, alert = warnings.get(o.id)||[];
     const group = svg('g',{class:`drawing2d-obstacle drawing2d-obstacle-${o.kind}${alert.length?' has-warning':''}${selectedObstacle===o.id?' is-selected':''}`,
       'data-obstacle':o.id,role:'button',tabindex:0,'aria-pressed':selectedObstacle===o.id,
       'aria-label':`${name} · ${FC.drawingGeometry.wallName(wall)}`},canvas);
+    if(FC.drawingGeometry.isConnection(o))group.setAttribute('data-drawing-layer','utilities');
     if(FC.drawingGeometry.isConnection(o))return FC.drawingEditorControls.connectionSymbol(svg,group,o,(left+right)/2,(top+bottom)/2,alert.length||selectedObstacle===o.id);
-    svg('rect',{x:left,y:top,width:right-left,height:bottom-top,class:'drawing2d-obstacle-face'},group);
+    if(box.points)svg('polygon',{points:box.points.map(p=>p.x+','+p.y).join(' '),class:'drawing2d-obstacle-face'},group);
+    else svg('rect',{x:left,y:top,width:right-left,height:bottom-top,class:'drawing2d-obstacle-face'},group);
     if(o.kind==='window'){
       if(elevation || !wall.dx) line(group,(left+right)/2,top,(left+right)/2,bottom,'drawing2d-obstacle-detail');
       else line(group,left,(top+bottom)/2,right,(top+bottom)/2,'drawing2d-obstacle-detail');
@@ -90,7 +87,6 @@
     }
     svg('title',{},group,[name,`${o.width} × ${o.height} mm`,...alert].join(' · '));
   }
-
   function surface(cabinet){
     const name = String(cabinet.frontColor||cabinet.bodyColor||'');
     const wood = /dąb|dęb|orzech|sosn|jesion|buk|olcha|brzoz|oak|walnut/i.test(name);
@@ -103,7 +99,6 @@
     ];
     return {color:palette.find(([pattern])=>pattern.test(name))?.[1],wood};
   }
-
   function cornerElevation(item,room){
     if(item.cabinet.subType!=='narozna_l'||item.shape?.fronts.length!==2)return null;
     const G=FC.drawingGeometry, H=FC.cabinetHandles, parts=H?.panelParts(item.cabinet,room,item.p.elevation+item.dimensions.height)||FC.cabinetAppearance.pieces(item.cabinet,room);
@@ -119,7 +114,6 @@
       return [{...part,x:(Math.min(a.along,b.along)-item.p.along)/width,w:Math.abs(a.along-b.along)/width,displayMirrored:a.along<b.along}];
     });
   }
-
   function cabinet(canvas,item,wall,{selected,warnings,mode,room,appearance,sharedMembers}){
     const {p,cabinet:c,dimensions,wall:ownWall} = item;
     const {left,right,top,bottom} = itemBox(item,wall);
@@ -130,8 +124,8 @@
       'aria-label':item.label,'aria-pressed':selected===p.cabinetId},canvas);
     const {color,wood} = surface(c);
     if(mode!=='outline' && color) group.style.setProperty('--drawing2d-fill',color);
-    const footprint = !wall && item.shape
-      ? ['polygon',{points:item.shape.outline.map(({x,y})=>x+','+y).join(' ')}]
+    const footprint = !wall && (item.shape||item.box.points)
+      ? ['polygon',{points:(item.shape?.outline||item.box.points).map(({x,y})=>x+','+y).join(' ')}]
       : ['rect',{x:left,y:top,width:right-left,height:bottom-top}];
     if(FC.studioFurniture?.isCabinet(c)&&wall&&p.rotation===0){
       FC.studioFurnitureView.elevation(group,c.studioFurniture,{left,right,top,bottom,mode,mirrored:p.mirrored,svg,surface});
@@ -165,7 +159,6 @@
     number.setAttribute('data-drawing-layer','numbers');
     svg('title',{},group,[item.label,...(warnings.get(p.cabinetId)||[])].join(' '));
   }
-
   function sharedFronts(room,visible,wall){
     if(!wall)return [];
     return (room?.sets||[]).flatMap(set=>{
@@ -183,7 +176,6 @@
       return [{members,boxes,fronts,left,top,height:height-Math.max(...members.map(({cabinet})=>FC.cabinetAppearance.legsMm(cabinet,room)))}];
     });
   }
-
   function paintShared(canvas,groups,mode,room,wall){
     for(const {members,boxes,fronts,top,height,left} of groups){
       const byLayer = new Map();
@@ -216,7 +208,6 @@
       }
     }
   }
-
   function counterHandles(canvas,{sections,walls,visibleWall,items,surfaces,mode,save}){
     const G=FC.drawingGeometry;
     for(const [index,section] of sections.entries()){
@@ -299,7 +290,6 @@
       }
     }
   }
-
   function editCounterEdges(piece,walls,input){
     const {node}=FC.drawingEditorControls,J=FC.drawingCountertopJoints,G=FC.drawingGeometry;
     const wall=walls.find(row=>row.id===piece.wallId);
@@ -346,7 +336,6 @@
     });
     dialog.showModal();
   }
-
   function surfaceBoxes({walls,wall,surfaces=[]}){
     const G = FC.drawingGeometry, byWall = new Map(walls.map(row=>[row.id,row]));
     const resolved=FC.drawingCountertopJoints.resolveAll(surfaces,walls);
@@ -362,7 +351,6 @@
       return [{surface,section,box,support}];
     }));
   }
-
   function paintSurfaces(canvas,options){
     const M = FC.drawingSurfaces;
     const rows = surfaceBoxes(options);
@@ -381,7 +369,8 @@
       if(!options.wall&&surface.kind==='countertop'){
         const points=FC.drawingCountertopJoints.contour(section,support).map(p=>p.x+','+p.y).join(' ');
         svg('polygon',{points,class:'drawing2d-surface-face'},group);
-      }else svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
+      }else if(box.points)svg('polygon',{points:box.points.map(p=>p.x+','+p.y).join(' '),class:'drawing2d-surface-face'},group);
+      else svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
       if(alerts.length)svg('title',{},group,alerts.join(' '));
       if(options.wall && width>=350 && height>=150) label(group,(left+right)/2,(top+bottom)/2,name);
       const flat=M.horizontal(surface),size=`${section.length} × ${flat?section.depth:section.height} mm`;
@@ -441,7 +430,6 @@
       }
     }
   }
-
   function frame({walls,items,obstacles,wall,preview,surfaces}){
     const corners = [
       ...items.filter(item=>!wall || item.p.wallId===wall.id).map(item=>itemBox(item,wall)),
@@ -462,7 +450,6 @@
     const height = Math.max(750,Math.max(...corners.map(box=>box.bottom))-top+250);
     return [left,top,width,height];
   }
-
   function paintPreview(canvas,preview){
     canvas.querySelector('.drawing2d-wall-preview')?.remove();
     if(!preview) return;
@@ -482,7 +469,6 @@
     if(hasLength)dimension(svg('tspan',{},caption,` · ${wall.length} mm`));
     if(!wall.dx) caption.setAttribute('transform',`rotate(-90 ${mid.x} ${mid.y})`);
   }
-
   function paint(stage,options){
     const {walls,wall,items,obstacles,mode,zoom,preview} = options;
     if(!walls.length && !preview) return null;
@@ -517,21 +503,20 @@
     for(const item of visibleObstacles) obstacle(canvas,item,wall,options);
     paintPreview(canvas,preview);
     labels?.observe(canvas);
+    if(options.editor||options.measurement)FC.surveyView?.paint(canvas,options);
     return canvas;
   }
-
   function itemsForRoom(room,walls){
     const G=FC.drawingGeometry;
     const byId=new Map((room.cabinets||[]).map(cab=>[cab.id,cab])), byWall=new Map(walls.map(row=>[row.id,row]));
     return (room.drawing2d?.placements||[]).flatMap(p=>{
-      const cabinet=byId.get(p.cabinetId), wall=byWall.get(p.wallId);
+      const cabinet=byId.get(p.cabinetId), raw=byWall.get(p.wallId),wall=raw&&G.guide(raw);
       const dimensions=cabinet&&G.size(cabinet,p.rotation,room);
       if(!wall||!dimensions)return [];
       const label=cabinet.name||[cabinet.type,cabinet.subType,Math.round(Number(cabinet.width)*10)+' mm'].filter(Boolean).join(' · ');
       return [{p,cabinet,wall,dimensions,box:G.planBox(wall,p,dimensions),shape:G.planShape(wall,p,dimensions),label,number:room.cabinets.indexOf(cabinet)+1}];
     });
   }
-
   function printInstallation(room,name,hiddenLayers){
     const drawing=room.drawing2d;
     if(!drawing?.walls.length)return false;
@@ -593,6 +578,5 @@
       th,td{border-bottom:1px solid #9aafb4;text-align:left;padding:3px 4px}tr{break-inside:avoid}
       </style>${rootElement.outerHTML}</html>`);
   }
-
   FC.drawingCanvas = {editCounterEdges,counterHandles,paint,frame,paintPreview,itemsForRoom,printInstallation,cabinetFinish:surface,sharedFronts,cornerElevation,itemBox};
 })(window);

@@ -34,7 +34,8 @@
     for(const [kind,label] of Object.entries(names))kindSelect.append(node('option',{value:kind},label));
     source.append(node('option',{value:'manual'},'Pomiar ręczny'),node('option',{value:'laser'},'Odczyt lasera'));
     function select(label,control){const el=node('label',{class:'studio-field'},label);el.append(control);return el;}
-    input.append(select('Ściana',wallSelect),select('Rodzaj odczytu',kindSelect),select('Źródło',source));
+    area.append(select('Ściana',wallSelect));
+    input.append(select('Rodzaj odczytu',kindSelect),select('Źródło',source));
     field(input,'Od początku ściany','along',0,0);
     field(input,'Głębokość punktu','depth',0,0);
     field(input,'Wysokość punktu','height',0,0);
@@ -51,7 +52,10 @@
     const approve=node('button',{type:'button',class:'btn btn-primary'},'Zatwierdź wersję pomiaru');
     let writing=false;
     const dirty=()=>JSON.stringify(survey)!==JSON.stringify(before);
-    function render(){
+    const update=FC.surveyGrid.mount({area,walls,drawing,survey,wallSelect,render});
+    for(const f of input.querySelectorAll('input[type=number]')){f.step='.01';f.inputMode='decimal';}
+    function render(redraw=true){
+      if(redraw)update();
       const confirmed=survey.revisions.at(-1)||0,rows=survey.readings.filter(row=>row.wallId===Number(wallSelect.value));
       const {minimum,envelope,angle,widthRange,floorRange,ceilingRange,wallRange}=summarize(rows);
       listing.replaceChildren(node('h3',{},'Odczyty dla wybranej ściany'));
@@ -69,7 +73,8 @@
       if(!rows.length)listing.append(node('p',{},'Brak odczytów.'));
       for(const row of rows){
         const index=survey.readings.indexOf(row),line=node('p',{},`${names[row.kind]} · ${row.value} mm · X ${row.along}, Y ${row.depth}, Z ${row.height}${row.note?' · '+row.note:''}${index<confirmed?' · zatwierdzony':''} `);
-        if(index>=confirmed){const remove=node('button',{type:'button',class:'btn'},'Usuń');remove.onclick=()=>{survey.readings.splice(index,1);render();};line.append(remove);}
+        if(index>=confirmed||survey.initial){const remove=node('button',{type:'button',class:'btn'},'Usuń');remove.onclick=()=>{survey.readings.splice(index,1);
+          survey.revisions=[...new Set(survey.revisions.map(n=>n>index?n-1:n).filter(Boolean))];render();};line.append(remove);}
         listing.append(line);
       }
       add.disabled=survey.readings.length>=160;
@@ -87,11 +92,11 @@
     wallSelect.addEventListener('change',()=>{commonBase.checked=false;render();renderFitting();});
     input.addEventListener('submit',event=>{
       event.preventDefault();const data=new FormData(input),kind=String(data.get('kind'));
-      const raw=String(data.get('value')||'').trim(),value=Number(raw),fields=['along','depth','height'];
+      const raw=String(data.get('value')||'').trim(),value=FC.surveyGrid.adjust(kind,Number(raw),source.value==='laser'?survey.transfer:0),fields=['along','depth','height'];
       const coordinates=Object.fromEntries(fields.map(key=>[key,Number(data.get(key))]));
       const bounds=kind==='offset'?-99999:['width','side-a','side-b','diagonal'].includes(kind)?1:0;
-      if(!raw||!Number.isSafeInteger(value)||value<bounds||value>99999||Object.values(coordinates).some(n=>!Number.isSafeInteger(n)||n<0||n>99999)){
-        status.textContent='Wpisz poprawny odczyt i położenie w pełnych milimetrach.';return;
+      if(!raw||!Number.isFinite(value)||value<bounds||value>99999||Object.values(coordinates).some(n=>!Number.isFinite(n)||n<0||n>99999)){
+        status.textContent='Wpisz poprawny odczyt i położenie w milimetrach.';return;
       }
       if(survey.readings.length>=160)return;
       survey.readings.push({id:'m-'+root.crypto.randomUUID(),wallId:Number(wallSelect.value),kind,...coordinates,value,source:source.value,note:note.value.trim()});
@@ -99,6 +104,10 @@
     });
     async function persist(verify){
       if(writing||!allowed())return;
+      if(survey.lines?.some(l=>l.check!=null&&Math.abs(FC.surveyView.stat(l).d)>2)&&!survey.accepted){
+        if(!await FC.confirmBox.ask({title:'Rozbieżność pomiaru',message:'Wymiar kontrolny różni się o ponad 2 mm. Zachować odczyty mimo różnicy?',confirmText:'Zachowaj',cancelText:'Wróć'})||!allowed())return;
+        survey.accepted='Potwierdzono mimo rozbieżności.';
+      }
       const next=structuredClone(survey);
       if(verify)next.revisions.push(next.readings.length);
       writing=true;render();
@@ -113,5 +122,5 @@
     FC.panelBox.open({title:'Pomiar pomieszczenia',contentNode:content,boxClass:'panel-box--rozrys',dismissOnOverlay:false,
       beforeClose:()=>!writing&&(!dirty()||FC.confirmBox.ask({title:'Odrzucić zmiany pomiaru?',message:'Odczyty z formularza nie zostały zapisane.',confirmText:'Odrzuć',cancelText:'Wróć'}))});
   }
-  FC.drawingSurvey={open,summarize,fittingAdvice};
+  FC.drawingSurvey={names,open,summarize,fittingAdvice};
 })(window);

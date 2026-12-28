@@ -183,7 +183,16 @@
     for(const s of base){
       if(s.kind==='countertop'){
         s.materialId=top.id;
-        for(const row of s.sections)row.height=top.thicknessMm;
+        for(const row of s.sections){
+          row.height=top.thicknessMm;
+          for(const o of draw.obstacles||[]){
+            if(o.kind!=='window'||!o.detail?.intoWindow||o.wallId!==row.wallId||o.along>=row.along+row.length||o.along+o.width<=row.along)continue;
+            const size=FC.surveyMath.windowDepth(o,row.depth);
+            entry.notes.push('Blat we wnęce · min. '+size.required+' mm z zapasem. '+FC.surveyMath.windowCheck(o,row.elevation+row.height));
+            if(!size.complete)ctx.alerts.push('Uzupełnij obie głębokości wnęki okna.');
+            if(top.sheetHeightMm<size.required)ctx.alerts.push('Za płytki format blatu. Wybierz co najmniej '+size.required+' mm.');
+          }
+        }
         const fixtures=s.sections.flatMap(row=>Object.keys(row.fixtures||{}));
         const sinks=fixtures.filter(kind=>kind==='sink').length;
         const hobs=fixtures.filter(kind=>kind==='hob').length;

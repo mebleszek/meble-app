@@ -2,7 +2,7 @@
   'use strict';
   const FC = root.FC = root.FC || {}, doc = root.document;
   const layers = {lower:'Dolne szafki',upper:'Górne szafki',module:'Moduły',countertop:'Blaty',
-    led:'LED-y',wall:'Panele',finishes:'Cokoły, blendy i boki',dimensions:'Wymiary',numbers:'Numeracja szafek',opening:'Kierunki otwierania'};
+    led:'LED-y',wall:'Panele',finishes:'Cokoły, blendy i boki',dimensions:'Wymiary',numbers:'Numeracja szafek',opening:'Kierunki otwierania',survey:'Pomiary',controls:'Wymiary kontrolne',notes:'Notatki',swings:'Otwieranie okien i drzwi',utilities:'Instalacje',levels:'Podłoga i sufit'};
   const cabinetLayer = cabinet=>cabinet.type==='moduł'?'module':cabinet.type==='wisząca'?'upper':'lower';
   function node(tag,attrs={},text){
     const element = doc.createElement(tag);
@@ -123,6 +123,8 @@
     fields.append(label);
     field(fields,'Długość','length',edit?wall.length:undefined,1);
     field(fields,'Wysokość','height',wall?.height ?? Math.round((Number(room.settings?.roomHeight)||260)*10),1);
+    for(const f of fields.querySelectorAll('input[type=number]'))f.max=99999;
+    FC.surveyFields.wallFields(fields,state,wall,walls);
     form.append(fields,submitBar(edit?'Zastosuj':'Dodaj ścianę'));
     return form;
   }
@@ -148,11 +150,18 @@
       ? {surfaces:drawing.surfaces.map(surface=>surface.kind!=='side-filler'?surface:{...surface,sections:surface.sections.map(section=>
         section.wallId===id?{...section,height:next.height}:section)})}
       : {};
-    void commit({...drawing,...updated,walls:G.wallRows(rows,side,next)},()=>{
+    let result;
+    try{result=data.has('bearing')?FC.surveyFields.wallData(next,data,state,rows):G.wallRows(rows,side,next);}
+    catch(e){FC.infoBox.open({title:'Sprawdź wymiary',message:e.message,okOnly:true});return;}
+    if(FC.surveyMath?.crossing(result)&&!await FC.confirmBox.ask({title:'Ściany się przecinają',message:'Zachować taki przebieg ścian?',confirmText:'Zachowaj',cancelText:'Wróć'}))return;
+    if(!canSave())return;
+    void commit({...drawing,...updated,walls:result},()=>{
       state.wall=id;
-      state.wallForm=null;
+      state.continuous=data.has('continuous');
+      state.wallForm=state.continuous?(side==='left'?'left':'right'):null;
+      state.wallFormTarget=id;
       state.wallDraft=null;
-      if(side!=='edit')state.mobilePanel=false;
+      if(side!=='edit')state.mobilePanel=state.continuous;
     });
   }
 
@@ -163,13 +172,19 @@
       ...(media.matches || wall===walls[0] ? [button('Dodaj z lewej','wall-form','left')] : []),
       ...(media.matches || wall===walls.at(-1) ? [button('Dodaj z prawej','wall-form','right')] : [])
     ] : [button('Dodaj pierwszą ścianę','wall-form','first')];
-    if(walls.length)wallActions.push(button('Pomiar pomieszczenia','survey'));
+    if(!walls.length&&state.redo?.length)wallActions.push(button('Ponów','redo'));
+    if(walls.length)wallActions.push(button('Pomiar pomieszczenia','survey'),button('Wnęka lub uskok','jog'),
+      button(state.measure?'Anuluj wymiar':'Wymiar z dwóch punktów','measure'),button('Pomiar PDF','measurement-print'),
+      ...(state.redo?.length?[button('Ponów','redo')]:[]),
+      ...(state.initial?[button('Wersja wstępna PDF','initial-print')]:[button('Rozpocznij korektę pomiaru','correction')]));
+    const presets={survey:'Pomiar',design:'Projektowanie',install:'Montaż',all:'Wszystkie',none:'Żadna'};
     const viewMenu = menu('Widok','◉',[...[['outline','Bez kolorów'],['color','Kolory'],['texture','Tekstury']]
       .map(([value,label])=>button(label,'mode',value,state.mode===value)),node('strong',{},'Warstwy'),
+      ...Object.entries(presets).map(([v,n])=>button(n,'preset',v)),
       ...Object.entries(layers).map(([value,label])=>button(label,'layer',value,!state.hiddenLayers.has(value)))]);
     viewMenu.classList.add('drawing2d-layer-menu');
     bar.append(viewMenu,menu('Ściany','▱',wallActions));
-    const addObstacles = Object.entries({window:'Dodaj okno',door:'Dodaj futrynę',radiator:'Dodaj kaloryfer',drain:'Dodaj odpływ',socket:'Dodaj gniazdko'}).map(([kind,label])=>{
+    const addObstacles = Object.entries({window:'Dodaj okno',door:'Dodaj futrynę',radiator:'Dodaj kaloryfer',drain:'Dodaj odpływ',socket:'Dodaj gniazdko',...Object.fromEntries(Object.entries(G.obstacleNames).slice(5))}).map(([kind,label])=>{
       const el = button(label,'add-obstacle',kind);
       el.disabled = !wall;
       return el;
@@ -259,9 +274,10 @@
     const drain=o.kind==='drain',color=drain?'#006fa6':'#b45309';
     svg('title',{},group,FC.drawingGeometry.obstacleNames[o.kind]+' · '+o.along+' mm · wys. '+o.elevation+' mm');
     svg('circle',{cx:x,cy:y,r:51,fill:color,stroke:active?'#e11d48':'white','stroke-width':active?12:6},group);
-    if(drain)svg('circle',{cx:x,cy:y,r:25,fill:'none',stroke:'#fff','stroke-width':10},group);
+    if(!drain&&o.kind!=='socket')svg('text',{x,y:y+14,'font-size':42,'text-anchor':'middle',fill:'white'},FC.drawingGeometry.obstacleNames[o.kind][0]);
+    else if(drain)svg('circle',{cx:x,cy:y,r:25,fill:'none',stroke:'#fff','stroke-width':10},group);
     else for(const offset of [-17,17])svg('circle',{cx:x+offset,cy:y,r:10,fill:'white'},group);
   }
 
-  FC.drawingEditorControls = {connectionFields,connectionSymbol,node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};
+  FC.drawingEditorControls = {layers,connectionFields,connectionSymbol,node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};
 })(window);

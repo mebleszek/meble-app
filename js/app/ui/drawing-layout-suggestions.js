@@ -62,8 +62,8 @@
   function junctions(walls,ids){
     return walls.flatMap((a,i)=>{
       const b=walls[(i+1)%walls.length];
-      return ids.has(a.id)&&ids.has(b.id)&&a.x+a.dx*a.length===b.x&&a.y+a.dy*a.length===b.y&&
-        a.dx*b.dy-a.dy*b.dx===1?[[a,b]]:[];
+      return ids.has(a.id)&&ids.has(b.id)&&Math.hypot(a.x+a.dx*a.length-b.x,a.y+a.dy*a.length-b.y)<.01&&
+        a.dx*b.dy-a.dy*b.dx>.98?[[a,b]]:[];
     });
   }
 
@@ -79,7 +79,7 @@
     const surfaceBoxes=existingSurfaces.flatMap(surface=>surface.sections.map(row=>({row,box:G.planBox(walls.find(w=>w.id===row.wallId),row,{span:row.length,depth:row.depth})})));
     const ranges=new Map(wallOrder.map(w=>[w.id,{start:0,end:w.length,upperStart:0,upperEnd:w.length}]));
     const points=kind=>obstacles.map(({o})=>o).filter(o=>selected.has(o.wallId)&&o.kind===kind);
-    const drains=points('drain'),sockets=points('socket');
+    const drains=[...points('drain'),...points('cold'),...points('hot')],sockets=[...points('socket'),...points('power')];
     const distance=(wallId,x,width)=>Math.min(3000,...sockets.filter(o=>o.wallId===wallId)
       .map(o=>Math.max(0,x-o.along,o.along-x-width)));
     const counterLevel=mm(room.settings?.bottomHeight,820)+mm(room.settings?.counterThickness,38);
@@ -95,24 +95,28 @@
     const corners=joints.map(([a,b],i)=>{
       const start=!!(mask&(1<<i)),wall=start?b:a;
       // The adjacent run starts at the finished worktop edge, not at the back of the door.
-      if(start)ranges.get(a.id).end-=depth+cornerGap;else ranges.get(b.id).start+=depth+cornerGap;
+      const A=G.guide(a),B=G.guide(b),extra=Math.ceil(depth*Math.max(0,-A.dx*B.dx-A.dy*B.dy)/(A.dx*B.dy-A.dy*B.dx));
+      if(start)ranges.get(a.id).end-=depth+cornerGap+extra;else ranges.get(b.id).start+=depth+cornerGap+extra;
       return {wall,start};
     });
     const reject=(rank,msg)=>options.diagnostic?.reject(rank,msg)??null;
     if([...ranges.values()].some(r=>r.end<r.start))return reject(0,'Ściana jest zbyt krótka na powrót zabudowy 600 mm.');
 
     function blocked(wall,inset,reach,low,high){
-      const corners=box=>[G.fromPlan(wall,{x:box.left,y:box.top}),G.fromPlan(wall,{x:box.right,y:box.bottom})];
+      const corners=box=>{
+        const pts=G.corners(box).map(p=>G.fromPlan(G.guide(wall),p));
+        return [Math.min,Math.max].map(fn=>({along:fn(...pts.map(q=>q.along)),inset:fn(...pts.map(q=>q.inset))}));
+      };
       const stack=[...items().flatMap(item=>(item.shape?.boxes||[item.box]).map(box=>({box,low:G.bottom(item.p,item.dimensions),high:item.p.elevation+item.dimensions.height}))),
         ...surfaceBoxes.map(({row,box})=>({box,low:row.elevation,high:row.elevation+row.height})),
-        ...obstacles.filter(({o})=>o.kind==='radiator').map(({box,o})=>({box,low:o.elevation,high:o.elevation+o.height}))];
+        ...obstacles.filter(({o})=>o.depth).map(({box,o})=>({box,low:o.elevation,high:o.elevation+o.height}))];
       return [...stack.flatMap(row=>{
         if(!spanOf([low,high],[row.low,row.high]))return [];
         const [a,b]=corners(row.box);
         if(!spanOf([inset,reach],[a.inset,b.inset].sort((a,b)=>a-b)))return [];
-        return [[Math.min(a.along,b.along),Math.max(a.along,b.along)]];
-      }),...obstacles.filter(({o})=>o.wallId===wall.id&&!G.isConnection(o)&&o.kind!=='radiator'&&spanOf([low,high],[o.elevation,o.elevation+o.height]))
-        .map(({o})=>[o.along,o.along+o.width])];
+        return [[Math.floor(a.along+1e-6),Math.ceil(b.along-1e-6)]];
+      }),...obstacles.filter(({o})=>o.wallId===wall.id&&!G.isConnection(o)&&!o.depth&&spanOf([low,high],[o.elevation,o.elevation+o.height]))
+        .map(({o})=>[Math.floor(o.along),Math.ceil(o.along+o.width)])];
     }
 
     function add(cab,wall,along,elevation,inset=0,mirrored=false){
@@ -187,7 +191,7 @@
           const edges=adjacent?[sink.along-dim.span,sink.along+G.size(cabinets.find(c=>c.id===sink.cabinetId),0,room).span]:[];
           const targets=[preferred,near,far,...edges];
           const constrained=role==='sink'&&drains.length;
-          const center=constrained?drains.reduce((sum,o)=>sum+o.along,0)/drains.length-dim.span/2:0;
+          const center=constrained?Math.round(drains.reduce((sum,o)=>sum+o.along,0)/drains.length-dim.span/2):0;
           if(constrained)targets.push(clamp(center),...drains.flatMap(o=>[clamp(o.along-20),clamp(o.along+20-dim.span)]));
           if(role==='hob'||role==='oven')targets.push(clamp((near+far)/2),near+300,far-300,near+450,far-450,near+600,far-600);
           for(const target of new Set(pin?.along!==undefined?[pin.along]:targets)){
@@ -339,9 +343,13 @@
     const sink=locations.sink,dw=locations.dishwasher;
     if(options.rules&&walls.length>=3){
       for(const row of floors)for(const other of floors){
-        if(row.wall.id>=other.wall.id||row.wall.dx*other.wall.dx+row.wall.dy*other.wall.dy!==-1)continue;
-        const x=Math.max(row.box.left,other.box.left)-Math.min(row.box.right,other.box.right);
-        const y=Math.max(row.box.top,other.box.top)-Math.min(row.box.bottom,other.box.bottom);
+        if(row.wall.id>=other.wall.id||row.wall.dx*other.wall.dx+row.wall.dy*other.wall.dy>-.98)continue;
+        const clearance=axis=>{
+          const coords=box=>G.corners(box).map(p=>G.fromPlan(row.wall,p)[axis]);
+          const a=coords(row.box),b=coords(other.box);
+          return Math.max(Math.min(...a),Math.min(...b))-Math.min(Math.max(...a),Math.max(...b));
+        };
+        const x=clearance('along'),y=clearance('inset');
         if(Math.min(x,y)<0&&Math.max(x,y)<options.rules.clearance)
           return reject(13,'Przejście ma '+Math.round(Math.max(x,y))+' mm. Wymagane '+options.rules.clearance+' mm.');
       }
@@ -371,7 +379,7 @@
     for(const row of floors)if(row.cabinet.subType==='rogowa_slepa'&&row.dimensions.span<1000)score-=160;
     if(sink&&drains.length){
       score-=3*Math.max(...drains.map(o=>Math.abs(o.along-sink.along-span(sink)/2)));
-      notes.push('Odpływ w szafce zlewowej · '+drains.map(o=>o.along-sink.along+' mm od początku szafki').join(', ')+'.');
+      notes.push((drains.every(o=>o.kind==='drain')?'Odpływ':'Przyłącza wody')+' w szafce zlewowej · '+drains.map(o=>o.along-sink.along+' mm od początku szafki').join(', ')+'.');
     }
     if(sockets.length){
       const powered=[...new Set([locations.fridge,locations.dishwasher,locations.oven,locations.hob].filter(Boolean))];
@@ -453,6 +461,7 @@
 
   function propose(roomId,room,options){
     const walls=FC.drawingGeometry.walls(room.drawing2d),ids=new Set(options.walls),selected=walls.filter(w=>ids.has(w.id));
+    if(selected.some(w=>!Number.isInteger(w.length)))throw Error('Do rozstawienia szafek podaj długości ścian w pełnych milimetrach.');
     if(!selected.length||selected.length>3)throw Error('Wybierz od jednej do trzech zmierzonych ścian.');
     if(selected.some(wall=>wall.length>12000))throw Error('Wybierz ściany o długości do 12 m.');
     if(FC.drawingGeometry.obstacles(room.drawing2d,walls).some(({o,wall})=>ids.has(wall.id)&&FC.drawingGeometry.isConnection(o)
@@ -492,7 +501,7 @@
     const G=FC.drawingGeometry,walls=G.walls(room.drawing2d),ids=new Set(options.walls);
     const required=new Set(Object.keys(roles).map(key=>options[key]?.wallId).filter(Boolean));
     for(const point of room.drawing2d.obstacles||[]){
-      if(point.kind==='drain'&&options.sink)required.add(point.wallId);
+      if(['drain','hot','cold'].includes(point.kind)&&options.sink)required.add(point.wallId);
     }
     const pairs=junctions(walls,ids).sort(([a,b],[c,d])=>c.length+d.length-a.length-b.length);
     for(const pair of pairs){
