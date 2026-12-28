@@ -120,6 +120,10 @@
   if(!firstError&&code!=='AUTH_RELOAD_REQUIRED')firstError=Object.freeze({stage:diagnosticStage(at),code,...(nativeCode?{nativeCode}:{})});
  }
  function diagnosticState(value){
+  if(value.cycleComplete===true){
+   if(transferStatus!=='blocked')transferStatus=value.ok===true?'cycle-confirmed':'unconfirmed';
+   return;
+  }
   const failure=value.receiveFailure;
   if((value.code==='resource-exhausted'||failure?.providerCode==='resource-exhausted')&&localAccessReady())delayQuotaRetry();
   if(!firstReceiveFailure&&value.ok===false&&receiveChannels.has(failure?.channel)&&receivePhases.has(failure?.phase)){

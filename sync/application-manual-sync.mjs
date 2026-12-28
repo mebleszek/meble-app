@@ -1,8 +1,9 @@
 import {safeError} from './local-first-values.mjs';
-export function installManualSync({window:w,getSync,boundary,assertAccess,reconnect,cloudAvailable=()=>true}){
+export function installManualSync({window:w,getSync,boundary,assertAccess,reconnect,onResult,cloudAvailable=()=>true}){
  const button=w.document.getElementById('main-sync');if(!button)return {close(){}};
  const localStatus=w.document.getElementById('main-local-sync-status');
  let active=true,pending=null;
+ function report(ok){try{onResult?.(ok);}catch(_){/* Diagnostics cannot change the sync outcome. */}}
  const state=value=>{
   if(!active)return;
   button.dataset.syncState=value;
@@ -25,9 +26,9 @@ export function installManualSync({window:w,getSync,boundary,assertAccess,reconn
     const sync=getSync();if(!sync)throw Error('LF_SYNC_NOT_READY');
     const result=await sync.flush({refreshRegistry:true});assertAccess();if(!active)return;
     if(result.ok!==true)throw Object.assign(Error(result.code||'LF_SYNC_UNCONFIRMED'),result);
-    state('success');
+    state('success');report(true);
    }catch(error){
-    if(!active)return;state('error');
+    if(!active)return;state('error');report(false);
     const code=safeError(error).code;
     const stages={list:'rejestr',register:'rejestracja',contact:'kontakt',quote:'wyceny',project:'projekt',fence:'archiwizacja',plan:'plan usunięcia',incoming:'odbiór',checkpoint:'zapis',refresh:'odświeżenie'};
     const detail=code==='LF_PROJECT_DISCOVERY_UNCONFIRMED'&&Object.hasOwn(stages,error.step)&&

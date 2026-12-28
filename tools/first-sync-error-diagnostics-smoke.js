@@ -183,6 +183,21 @@ test('expected offline scheduler wake is not a first failure; successful empty c
  assert.equal(d.transferStatus,'cycle-confirmed');assert.equal(d.stage,'ready');
  assert.equal('projectCount' in d,false);assert.equal('uploaded' in d,false);
 });
+test('completed scan reports after ready, ignores unrelated wakes and preserves the first refusal',async()=>{
+ let event;
+ const {api}=normalStart(async({onStage,onDiagnostic})=>{
+  event=onDiagnostic;onStage('initial-project-revisions');return {status:()=>({state:'active'})};
+ });
+ await api.beforeBusiness({ownerUid:'PRIVATE_UID'});await api.start({ownerUid:'PRIVATE_UID'});
+ assert.equal(api.diagnostics().stage,'ready');assert.equal(api.diagnostics().transferStatus,'checking');
+ event({ok:true});assert.equal(api.diagnostics().transferStatus,'checking');
+ event({cycleComplete:true,ok:true});assert.equal(api.diagnostics().transferStatus,'cycle-confirmed');
+ event({cycleComplete:true,ok:false});assert.equal(api.diagnostics().transferStatus,'unconfirmed');
+ assert.equal(api.diagnostics().firstError,null);
+ event({projectTransferBlocked:true,ok:false,code:'LF_PROJECT_SCHEMA_BLOCKED'});
+ event({cycleComplete:true,ok:true});assert.equal(api.diagnostics().transferStatus,'blocked');
+ assert.equal(api.diagnostics().firstError.code,'LF_PROJECT_SCHEMA_BLOCKED');
+});
 test('only a closed vocabulary leaves the diagnostic, including SDK error codes but no exception payloads',()=>{
  const privateText='LF_PRIVATE_UID_TOKEN_PRICE_DOCUMENT',w={};const {api}=bootstrap(w);
  api.recordFailure({code:privateText,message:privateText,stack:privateText,uid:privateText,projectId:privateText},privateText);
