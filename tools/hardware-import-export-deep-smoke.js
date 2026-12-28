@@ -121,6 +121,19 @@ async function main(){
   assert.ok(added.every(item=>item.price===24.6&&item.purchaseVat===23));
   assert.equal(review.buildReviewPlan(rows).changes.length,0);
   assert.equal(review.buildReviewPlan([sheet,{...top,zakup_brutto:99}]).errors.length,1);
+  const manual={...added[0],id:'manual',name:'Manual',pricingMode:'manual',price:55,starterPrice:false,priceUserEditedAt:'2026-01-02T00:00:00Z'};
+  store.savePriceList('materials',[...store.getSheetMaterials(),manual]);
+  const fix={...sheet,rodzaj:'zakup_materialu_v1',liczba:1,id:manual.id,poprzednia_nazwa:manual.name,
+    poprzednia_data:date,poprzednia_cena:12.3,poprzednia_edycja:manual.priceUserEditedAt,zakup_brutto:15};
+  const correction=review.buildReviewPlan([fix]);assert.equal(correction.changes.length,1);
+  for(const bad of [{id:'missing'},{poprzednia_cena:12},{poprzednia_edycja:''},{vat:0},{symbol:'S9'},{poprzednia_data:''}]){
+    assert.throws(()=>review.applyReview([{...fix,...bad}],correction.changes));
+  }
+  assert.equal(review.applyReview([fix],correction.changes),1);
+  const saved=store.getSheetMaterials().find(m=>m.id===manual.id);
+  assert.equal(saved.price,55);assert.equal(saved.purchaseVat,23);assert.equal(saved.purchasePrice,15);
+  assert.equal(store.getSheetMaterials().find(m=>m.id===added[0].id).purchasePrice,12.3);
+  assert.equal(review.buildReviewPlan([fix]).changes.length,0);
   console.log('PASS 90-day boundary, positive purchase, price-only import, conflicting spreadsheet, and prefixed Office XLSX');
 }
 

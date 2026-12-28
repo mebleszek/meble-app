@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
-  "js/app/catalog/hardware-catalog-import-export.js":"20261228_private_materials_v1",
+  "js/app/catalog/hardware-catalog-import-export.js":"20261228_verified_purchase_v2",
   "js/app/ui/studio-furniture-interaction.js":"20261210_studio_editor_v1",
   "js/app/cabinet/studio-cabinet-import.js":"20261211_projektant_kuchni_v1",
   "js/app/cabinet/studio-furniture-parametric.js":"20261211_studio_uklady_v1",

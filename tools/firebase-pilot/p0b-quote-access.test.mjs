@@ -116,6 +116,12 @@ test('P0-B quote access: header Sync waits for local completion, deduplicates an
  online=true;events.get('online')();assert.equal(status.textContent,'');
  const a=listeners.get('click')(),b=listeners.get('click')();assert.equal(calls,0);assert.equal(button.dataset.syncState,'busy');
  local();await Promise.resolve();assert.equal(calls,1);remote({ok:false,code:'LF_ACTIVE_RAM_PROTECTED'});await Promise.all([a,b]);assert.equal(button.dataset.syncState,'error');assert.equal(notices,1);
+ let message;w.FC.infoBox.open=notice=>{message=notice.message;};
+ for(const detail of ['permission-denied','client@example.org']){
+  sync.flush=async options=>{assert.equal(options.refreshRegistry,true);return {ok:false,code:'LF_PROJECT_DISCOVERY_UNCONFIRMED',step:'list',detail};};
+  await listeners.get('click')();assert.equal(button.dataset.syncState,'error');
+  assert.equal(message.includes(detail),detail==='permission-denied');
+ }
  sync.flush=async()=>({ok:true});await listeners.get('click')();assert.equal(button.dataset.syncState,'success');control.reset();assert.equal(button.dataset.syncState,'idle');control.close();assert.equal(button.disabled,true);assert.equal(listeners.size,0);assert.equal(events.size,0);
 });
 

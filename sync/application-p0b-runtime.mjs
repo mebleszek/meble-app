@@ -96,7 +96,7 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
    }
   };
  }
- async function list(known,changed){
+ async function list(known,changed,stage=()=>{}){
   assertAccess();
   const observed=changed&&await Promise.all(changed.map(readInvestor));
   // A missing investor may reflect a changed query boundary. Reconfirm the
@@ -104,10 +104,13 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
   const records=observed?.every(Boolean)?observed:await protocol.listInvestors(),found=[];
   assertAccess();
   for(const record of records){
-   if(record.deletionId){await receiveDeleted([record]);continue;}
+   if(record.deletionId){await receiveDeleted([record],stage);continue;}
+   stage('contact');
    const scope=await contactScope(record.investorId);
    if(!known(scope))found.push(await contactChannel(record.investorId));
+   stage('quote');
    const quote=await quotes.channel(record.investorId);if(!known(quote.scope))found.push(quote);
+   stage('project');
    for(const pid of Object.keys(record.projects))if(!known(pid))found.push(project({id:pid,investorId:record.investorId}));
   }
   return found;
@@ -275,17 +278,22 @@ export async function createP0BRuntime({window:w,writer,reader,store,getAuthorit
   await openProjectRecovery({window:w,service:recovery(pid),roomId,deviceLabel:label(),
    assertIdle:()=>getAuthority().assertIdle({allowForm:true}),onConfirmed(){w.location.reload();}});
  }
- async function receiveDeleted(records){
+ async function receiveDeleted(records,stage=()=>{}){
+  stage('fence');
   return store.exclusive(async()=>{
-  await store.fenceP0BTombstones(records,{projectData:copy(w.projectData||{}),ui:copy(w.uiState||{}),session:fc.session?.exportDraft?.()||null});
+  await store.fenceP0BTombstones(records,()=>({projectData:copy(w.projectData||{}),ui:copy(w.uiState||{}),session:fc.session?.exportDraft?.()||null}));
   const authority=getAuthority();if(!authority)return;
   const before=await store.readApplication(),present=JSON.parse(before.rows.fc_investors_v1||'[]'),ids=records.filter(record=>present.some(row=>row.id===record.investorId)).map(row=>row.investorId);
   if(!ids.length)return;
   try{authority.assertIdle({allowForm:false});}catch(_){fail('LF_P0B_DELETION_RECOVERY_REQUIRED');}
   const source={...before.rows};for(const key of ['fc_investors_v1','fc_projects_v1','fc_quote_snapshots_v1','fc_quote_offer_drafts_v1','fc_investor_removed_ids_v1','fc_current_project_id_v1','fc_current_investor_v1','fc_ui_v1','fc_project_v1'])source[key]??=null;
+  stage('plan');
   const plan=fc.investorDeletion.planLocal(source,ids);
+   stage('incoming');
    const application=await authority.incoming(plan.after);
+   stage('checkpoint');
    await store.checkpointP0BTombstones({application,records,assertAccess,context:{registry:'p0b-rooms-v1'}});
+   stage('refresh');
    await authority.refresh();
   });
  }

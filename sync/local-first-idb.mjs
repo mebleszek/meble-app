@@ -399,7 +399,9 @@ export async function openLocalFirstStore({indexedDB, locks, name, ownerUid, dev
    const affected=new Set(scopes.map(row=>row.key.slice('retired:'.length))),key='p0b-quarantine-'+await digest(records.map(r=>[r.investorId,r.deletionId]));
    const before=await transaction('readonly',(s,done)=>{const a=s.control.get('application'),r=s.replicas.getAll(),q=s.outbox.getAll(),p=s.protected.get(key);let n=4;const finish=()=>{if(!--n)done({image:a.result||null,replicas:r.result.filter(row=>affected.has(row.key)),operations:q.result.filter(row=>affected.has(row.scope)),archive:p.result||null});};a.onsuccess=r.onsuccess=q.onsuccess=p.onsuccess=finish;});
    if(!equal(before.image,image))fail('LF_APPLICATION_CONFLICT');
-   const archive=json({kind:'p0b-deletion-quarantine',records,image:before.image,replicas:before.replicas,operations:before.operations,context}),hash=await digest(archive);
+   // A repeated observation must verify the original quarantine, not capture today's unrelated editor.
+   const archive=before.archive?before.archive.json:json({kind:'p0b-deletion-quarantine',records,image:before.image,replicas:before.replicas,operations:before.operations,context:typeof context==='function'?context():context}),hash=await digest(archive);
+   if(before.archive&&(before.archive.scope!=='p0b-archives'||hash!==before.archive.hash||!equal(JSON.parse(archive).records,records)))fail('LF_P0B_ACK_UNCONFIRMED');
    return transaction('readwrite',(s,done,abort)=>{
     const boundary=s.control.get('p0b-registry'),a=s.control.get('application'),r=s.replicas.getAll(),q=s.outbox.getAll(),p=s.protected.get(key),c=s.control.getAll();let n=6;
     const finish=()=>{if(--n)return;try{
