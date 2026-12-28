@@ -35,7 +35,7 @@
     return list;
   }
 
-  function blendDimensions(form,section,index,draft){
+  function blendDimensions(form,section,index,draft,room){
     const {node}=FC.drawingEditorControls;
     const {edges,fields,drawingLabels,note}=FC.cutAllowance;
     const box=node('fieldset',{class:'drawing2d-surface-size'});
@@ -50,7 +50,7 @@
         if([...geometry,...allowances].some(input=>!input.value||!input.validity.valid))throw Error();
         const [length,height]=geometry.map(input=>input.valueAsNumber);
         const cutAllowance=fields(new FormData(form),'cut'+index,section.cutAllowance);
-        const {installed,blank,fastening,spare}=FC.drawingCutParts.dimensions(draft,{length,height,cutAllowance});
+        const {installed,blank,fastening,spare}=FC.drawingCutParts.dimensions(draft,{...section,length,height,cutAllowance},room.drawing2d);
         if(!blank.every(Number.isSafeInteger))throw Error();
         const extra=note(cutAllowance,drawingLabels(false));
         values.replaceChildren(node('div',{},'Wymiar montażowy '+format(installed)),
@@ -238,7 +238,7 @@
         const labels=FC.cutAllowance.drawingLabels(horizontal);
         FC.cutAllowance.edges.forEach((edge,i)=>field(allowance,labels[i],'cut'+index+edge,section.cutAllowance?.[edge]||0,0));
         group.append(allowance);
-        if(M.isBlend(draft.kind)||draft.kind==='filler')group.append(blendDimensions(form,section,index,draft));
+        if(M.isBlend(draft.kind)||draft.kind==='filler')group.append(blendDimensions(form,section,index,draft,room));
       }
       if(draft.kind==='countertop'){
         FC.drawingSurfaceFixtures.fixtureFields(group,section,index);

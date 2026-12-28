@@ -220,7 +220,7 @@
       const oldHob=role==='hob'&&room.drawing2d.surfaces?.some(s=>s.sections.some(row=>row.fixtures?.hob||row.fixtures?.['gas-hob']));
       const initial=known||oldHob;
       const label=role==='fridge'&&known?.details?.fridgeOption==='zabudowa'?'Lodówka do zabudowy':name;
-      const activate=check(group,'appliance',role,label+(initial?' · w projekcie':''),!!initial||role==='sink'&&points.some(o=>o.kind==='drain'));
+      const activate=check(group,'appliance',role,label+(initial?' · w projekcie':''),!!initial||role==='sink'&&points.some(o=>['drain','hot','cold'].includes(o.kind)));
       {
         const fields=node('div',{class:'drawing-layout-fields'});
         if(role==='dishwasher'){

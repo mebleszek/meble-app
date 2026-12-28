@@ -13,7 +13,7 @@
   }
   function matches(room,plan){
     const geometry=d=>FC.projectExportContract.canonical({
-      walls:d.walls.map(({id,length,height})=>({id,length,height})),
+      walls:d.walls.map(({id,length,height,bearing,guide,slope})=>({id,length,height,bearing:bearing??null,guide:guide||'wall',slope:slope||null})),
       obstacles:d.obstacles||[]
     });
     return geometry(room.drawing2d)===geometry(plan.drawing2d);

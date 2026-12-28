@@ -173,7 +173,7 @@
     const front=Math.max(...(item.shape?.outline||[
       G.toPlan(item.wall,item.p.along,item.p.inset+item.dimensions.depth)
     ]).map(point=>G.fromPlan(item.wall,point).inset));
-    const depth=front+overhang-rear;
+    const value=front+overhang-rear,depth=Math.abs(value-Math.round(value))<1e-6?Math.round(value):value;
     if(!Number.isSafeInteger(depth)||depth<=0)throw Error('Przednia krawędź blatu musi znajdować się przed tylną.');
     return depth;
   }
@@ -203,7 +203,8 @@
 
   function intersectsCountertop(box,section,wall){
     const G=FC.drawingGeometry;
-    const a=G.fromPlan(wall,{x:box.left,y:box.top}),b=G.fromPlan(wall,{x:box.right,y:box.bottom});
+    const pts=G.corners(box).map(p=>G.fromPlan(wall,p));
+    const [a,b]=[Math.min,Math.max].map(fn=>({along:fn(...pts.map(q=>q.along)),inset:fn(...pts.map(q=>q.inset))}));
     const near=Math.max(section.inset,Math.min(a.inset,b.inset));
     const far=Math.min(section.inset+section.depth,Math.max(a.inset,b.inset));
     if(near>=far)return false;
@@ -225,10 +226,15 @@
       if(section.cabinetIds.length&&!supports.some(item=>(item.shape?.boxes||[item.box]).some(box=>intersectsCountertop(box,section,wall))))
         warnings.push(prefix+'Blat stracił podparcie na szafkach.');
       for(const {o,box:obstacle} of obstacles){
+        if(o.kind==='window'&&o.detail?.intoWindow&&section.wallId===o.wallId&&section.along<o.along+o.width&&o.along<section.along+section.length){
+          const {sashL,sashR,frameL,frameR}=o.detail;
+          if(Math.min(sashL??Infinity,sashR??Infinity,frameL??Infinity,frameR??Infinity)<=section.elevation+section.height)
+            warnings.push(prefix+'Blat koliduje z ramą lub skrzydłem.');
+        }
         if(o.elevation>=section.elevation+section.height||section.elevation>=o.elevation+o.height)continue;
-        const opening=['window','door'].includes(o.kind)&&o.wallId===section.wallId&&section.inset<=0&&section.inset+section.depth>0
+        const opening=['window','door','passage'].includes(o.kind)&&o.wallId===section.wallId&&section.inset<=0&&section.inset+section.depth>0
           && section.along<o.along+o.width&&o.along<section.along+section.length;
-        if(opening||o.kind==='radiator'&&obstacle&&intersectsCountertop(obstacle,section,wall))
+        if(opening||o.depth&&obstacle&&intersectsCountertop(obstacle,section,wall))
           warnings.push(prefix+'Blat koliduje z przeszkodą: '+G.obstacleNames[o.kind]+'.');
       }
       const source=surface.sections[index];

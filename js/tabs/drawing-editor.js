@@ -6,13 +6,11 @@
   const title = cab => cab.name || [cab.type,cab.subType,Math.round(Number(cab.width)*10)+' mm'].filter(Boolean).join(' · ');
   const clamp = (value,min,max)=>Math.max(min,Math.min(max,value));
   let releaseEditor,activeForm;
-
   function unmount(){
     releaseEditor?.();
     releaseEditor = null;
     activeForm = null;
   }
-
   function render(host,roomId){
     unmount();
     const {node,button,field,submitBar,wallField,toolbar,wallForm,submitWall,setLayer,viewTabs} = FC.drawingEditorControls;
@@ -42,10 +40,8 @@
     const roomName = root.document.getElementById('drawingRoomName');
     if(roomName) roomName.textContent = root.document.getElementById('roomTitle')?.textContent || 'Pomieszczenie';
     FC.views?.refreshSessionButtons?.();
-
     function draw(keepPanel=false){
-      const area = selector => shell.querySelector(selector);
-      const scrollAreas=['.drawing2d-panel-content','.drawing2d-form-fields'];
+      const area = selector => shell.querySelector(selector),scrollAreas=['.drawing2d-panel-content','.drawing2d-form-fields'];
       const panelScroll=keepPanel ? scrollAreas.map(selector=>area(selector)?.scrollTop||0) : [];
       const focus = keepPanel && shell.contains(document.activeElement) ? document.activeElement : null;
       const focusKey=focus?.name ? [focus.name,focus.value] : null;
@@ -56,7 +52,7 @@
       forms.remember();
       const scroll = [stage?.scrollLeft||0,stage?.scrollTop||0];
       drawing = room.drawing2d ?? blank();
-      if(state.history.length && state.history.at(-1).after!==JSON.stringify(room.drawing2d)) state.history.length = 0;
+      if(state.history.length && state.history.at(-1).after!==JSON.stringify(room.drawing2d)){state.history=[];state.redo=[];}
       walls = G.walls(drawing);
       if(state.view && !walls.some(row=>row.id===state.view)) state.view = 0;
       wall = walls.find(row=>row.id===(state.view||state.wall)) || walls[0];
@@ -67,11 +63,13 @@
       warnings = G.warnings(items,obstacles);
       for(const row of drawing.surfaces||[])if(row.kind==='countertop')warnings.set(row.id,surfaces.countertopWarnings(row,walls,items,obstacles,drawing.surfaces));
       observer?.disconnect();
+      state.initial=drawing.survey?.initial;
+      if(state.measure?.view!==state.view)state.measure=null;
       shell.replaceChildren(toolbar({walls,wall,obstacles,items,media,state,G}),viewTabs(walls,state.view));
       work = node('div',{class:'drawing2d-work'});
       stage = node('div',{class:'drawing2d-stage'});
       const visibleSurfaces=state.panel==='counter-joint'&&state.joint?(state.jointPreview||state.joint).surfaces:(drawing.surfaces||[]);
-      paintOptions = {walls,wall:visibleWall,items,obstacles,room,appearance:FC.cabinetAppearance?.read(),selected:state.selected,selectedObstacle:state.obstacle?.id,
+      paintOptions = {editor:true,measure:state.measure,walls,wall:visibleWall,items,obstacles,room,appearance:FC.cabinetAppearance?.read(),selected:state.selected,selectedObstacle:state.obstacle?.id,
         warnings,mode:state.mode,zoom:state.zoom,preview:wallPreview(),selectedSurface:state.surface?.id,
         surfaces:[...visibleSurfaces.map(row=>resizeSections&&row.id===state.surface?.id?{...row,sections:resizeSections}:row),...(state.panel==='properties' && !state.surface?.id && state.surface?.sections.length
           ? [{...state.surface,sections:resizeSections||state.surface.sections,preview:true}] : [])]};
@@ -125,7 +123,6 @@
         nav.scrollLeft = clamp(activeView.offsetLeft-nav.offsetLeft-nav.clientWidth+activeView.offsetWidth+6,0,nav.scrollWidth);
       }
     }
-
     function show3d(open){
       state.preview3d = open;
       preview3d?.dispose();
@@ -141,7 +138,6 @@
         camera?.update();
       }
     }
-
     function positionForm(item){
       const form = node('form',{'data-drawing-form':'position'});
       const fields = node('div',{class:'drawing2d-form-fields'});
@@ -157,7 +153,6 @@
       form.append(fields,submitBar('Zastosuj położenie'));
       return form;
     }
-
     function obstacleForm(){
       const {id,kind,draft} = state.obstacle;
       const obstacle = draft || obstacles.find(item=>item.o.id===id)?.o || {};
@@ -171,21 +166,21 @@
         field(fields,'Od początku ściany','along',obstacle.along,0);
         field(fields,'Szerokość','width',obstacle.width,1);
         field(fields,'Wysokość','height',obstacle.height,1);
-        if(kind!=='door') field(fields,'Od podłogi do dolnej krawędzi','elevation',obstacle.elevation,0);
+        if(!['door','passage'].includes(kind)) field(fields,'Od podłogi do dolnej krawędzi','elevation',obstacle.elevation,0);
       }
       if(kind==='radiator') field(fields,'Wystaje od ściany','depth',obstacle.depth,1);
       const extras = node('div',{class:'drawing2d-form-extras'});
+      FC.surveyObstacles.fields(fields,form,kind,obstacle,walls,drawing);
+      if(!id)FC.surveyFields.tick(fields,'Dodaj kolejny','again',!!state.repeatObstacle);
       if(id) extras.append(button(point?'Usuń punkt':'Usuń przeszkodę','remove-obstacle',id));
       for(const warning of warnings.get(id)||[]) extras.append(node('p',{class:'drawing2d-warning'},warning));
       if(extras.childNodes.length) fields.append(extras);
       form.append(fields,submitBar(id?'Zastosuj zmiany':point?'Dodaj punkt':'Dodaj przeszkodę'));
       return form;
     }
-
     function cabinetVisible(cab,item){
       return !state.hiddenLayers.has(FC.drawingEditorControls.cabinetLayer(cab)) && (!visibleWall||!item||item.p.wallId===visibleWall.id);
     }
-
     function cabinetList(){
       const list = node('div',{class:'drawing2d-cabinet-list'});
       if(!room.cabinets?.length) list.append(node('p',{},'W tym pomieszczeniu nie ma jeszcze szafek.'));
@@ -200,7 +195,6 @@
       }
       return list;
     }
-
     function panel(){
       const aside = node('aside',{class:'drawing2d-panel'+(state.mobilePanel?' is-open':''),'aria-label':'Panel rysunku'});
       if(media.matches && state.mobilePanel){
@@ -231,7 +225,6 @@
       aside.append(content);
       return aside;
     }
-
     async function commit(next,complete,alignedSurface,cabinetPatch){
       if(next)next=surfaces.pruneConnections(next);
       const after = JSON.stringify(next);
@@ -254,6 +247,7 @@
         else{
           if(complete!==finishUndo&&!cabinetPatch?.library){
             if(cabinetPatch?.replace)FC.layoutMode.afterReplacement(state,cabinetPatch,root.projectData[roomId]);
+            if(!complete?.redo)state.redo=[];
             state.history.push({before,after:JSON.stringify(root.projectData[roomId].drawing2d),cabinetPatch});
             if(state.history.length>30) state.history.shift();
           }
@@ -273,9 +267,8 @@
       }
       return false;
     }
-
     function finishUndo(){
-      state.history.pop();
+      const entry=state.history.pop(); if(entry.cabinetPatch)state.redo=[];else (state.redo??=[]).push({...entry,before:JSON.stringify(root.projectData[roomId].drawing2d)});
       if(state.history.length) state.history.at(-1).after = JSON.stringify(root.projectData[roomId].drawing2d);
       state.wallForm = null;
       state.obstacle = null;
@@ -285,11 +278,11 @@
       if(!root.projectData[roomId].drawing2d?.placements.some(p=>p.cabinetId===state.selected)) state.selected = null;
       state.camera = null;
     }
-
     function wallPreview(){
-      return G.previewWall(drawing.walls,state.wallForm,Number(state.wallDraft?.length));
+      const side=state.wallForm,parent=side==='left'?walls[0]:walls.at(-1),v=state.wallDraft?.bearing;
+      const bearing=v?Number(v)+(side==='left'?180:0):parent?G.heading(parent)+(side==='left'?-90:90):0;
+      return G.previewWall(drawing.walls,side,Number(state.wallDraft?.length),bearing);
     }
-
     function updatePreview(){
       if(!canvas || !paintOptions.preview) return;
       paintOptions.preview = wallPreview();
@@ -299,13 +292,11 @@
       if(camera) camera.refit(frame);
       else canvas.setAttribute('viewBox',frame.join(' '));
     }
-
     function replacePlacement(p){
       const next = structuredClone(drawing);
       next.placements = next.placements.map(row=>row.cabinetId===p.cabinetId?p:row);
       return next;
     }
-
     function select(item,showPanel){
       state.selected = item.p.cabinetId;
       state.surface = null;
@@ -317,7 +308,6 @@
       state.panel = 'properties';
       if(showPanel) state.mobilePanel = true;
     }
-
     function place(id){
       const item = items.find(row=>row.p.cabinetId===id);
       if(item){select(item,true);draw();return;}
@@ -333,8 +323,18 @@
       const p = {cabinetId:id,wallId:wall.id,along,inset:base?.p.inset || 0,elevation,rotation:0};
       void commit({...drawing,placements:[...drawing.placements,p]},()=>select({p},true));
     }
-
     const actions = {
+      redo(){
+        const entry=state.redo?.at(-1);
+        if(entry&&entry.before===JSON.stringify(room.drawing2d))void commit(JSON.parse(entry.after),Object.assign(()=>state.redo.pop(),{redo:true}));
+        return false;
+      },
+      preset(id){state.hiddenLayers=FC.surveyView.preset(id);},
+      measure(){state.measure=state.measure?null:{view:state.view};state.mobilePanel=false;state.hiddenLayers.delete('controls');},
+      jog(){FC.surveyView.jog(wall,drawing,commit,()=>storage.current(owner)&&host.contains(shell)&&root.projectData[roomId].drawing2d===drawing);return false;},
+      'measurement-print'(){FC.surveyView.print(drawing);return false;},
+      'initial-print'(){FC.surveyView.print(drawing.survey.initial,true);return false;},
+      correction(){FC.surveyView.correct(drawing,commit,()=>storage.current(owner)&&host.contains(shell)&&root.projectData[roomId].drawing2d===drawing);return false;},
       view(value){
         if(value==='3d'||state.preview3d&&Number(value)===state.view){
           if(state.preview3d!==(value==='3d'))show3d(value==='3d');
@@ -418,8 +418,7 @@
         if(item) selectObstacle(item.o);
       },
       'remove-obstacle'(id){
-        const remaining = drawing.obstacles.filter(o=>o.id!==id);
-        void commit({...drawing,obstacles:remaining},()=>{state.obstacle=null;});
+        void commit({...drawing,obstacles:drawing.obstacles.filter(o=>o.id!==id)},()=>{state.obstacle=null;});
         return false;
       },
       panel(value){state.panel=value;state.mobilePanel=true;},
@@ -501,7 +500,7 @@
       if(!event.target.closest('[data-drawing-form="wall"]')) return;
       state.wallDraft ??= {};
       state.wallDraft[event.target.name] = event.target.value;
-      if(event.target.name==='length') updatePreview();
+      if(['length','bearing'].includes(event.target.name))updatePreview();
     });
     shell.addEventListener('change',event=>{
       if(event.target.matches('[data-counter-resize]')){
@@ -540,16 +539,19 @@
         void submitWall({data,state,wall:walls.find(row=>row.id===state.wallFormTarget)||wall,drawing,commit,canSave:()=>host.contains(form) && storage.current(owner)
           && JSON.stringify(root.projectData[roomId])===before});
       }else if(form.dataset.drawingForm==='obstacle'){
-        const current = state.obstacle;
-        const {kind} = current;
+        const current = state.obstacle,{kind}=current;
         const id = current.id || current.draft?.id || 'obs_'+FC.utils.uid();
-        const next = {id,kind,wallId:read('wallId'),along:read('along'),width:read('width'),height:read('height'),
-          elevation:kind==='door'?0:read('elevation')};
-        if(kind==='radiator') next.depth = read('depth');
-        current.draft = next;
-        const records = drawing.obstacles||[];
-        const obstacles = current.id ? records.map(o=>o.id===id?next:o) : [...records,next];
-        void commit({...drawing,obstacles},()=>selectObstacle(next));
+        try{
+          const records=drawing.obstacles||[],prior=records.find(o=>o.id===id);
+          const [next,...extra]=FC.surveyObstacles.parse(data,kind,id,walls,prior);
+          const obstacles=prior?FC.surveyObstacles.update(records,prior,next,data,walls):[...records,next,...extra];
+          void commit({...drawing,obstacles},()=>{
+            state.repeatObstacle=data.has('again');
+            if(!state.repeatObstacle)return selectObstacle(next);
+            selectObstacle({kind,wallId:next.wallId});
+            state.obstacle.draft={wallId:next.wallId,elevation:next.elevation,width:next.width||undefined,height:next.height||undefined,depth:next.depth};
+          });
+        }catch(e){FC.infoBox.open({title:'Sprawdź pomiar',message:e.message,okOnly:true});}
       }else if(form.dataset.drawingForm==='counter-joint'){
         try{
           const context=nextJoint(data);
@@ -573,8 +575,8 @@
         void commit(replacePlacement(next),()=>select({p:next},false));
       }
     });
-
     function wirePointer(){
+      FC.surveyView.wire(canvas,paintOptions,state,drawing,draw,commit);
       mobile.wireEditorPointer(canvas,{state,view:camera,visibleWall,items,compact:media.matches,busy:()=>busy||!!canvas.querySelector('[data-handle-editor]'),
         select(item){select(item,true);draw();},
         place(p){

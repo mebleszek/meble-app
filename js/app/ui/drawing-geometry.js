@@ -10,17 +10,29 @@
     return wall.name || defaultWallName(wall.id);
   }
   const wallName = (wall,walls) => 'Ściana '+wallShortName(wall,walls);
-  const obstacleNames = Object.freeze({window:'Okno',door:'Futryna',radiator:'Kaloryfer',drain:'Odpływ',socket:'Gniazdko'});
-  const isConnection=o=>o.kind==='drain'||o.kind==='socket';
+  const obstacleNames = Object.freeze({window:'Okno',door:'Futryna',radiator:'Kaloryfer',drain:'Odpływ',socket:'Gniazdko',passage:'Przejście',beam:'Belka',column:'Filar',box:'Obudowa rur',pipe:'Rura',cold:'Zimna woda',hot:'Ciepła woda',valve:'Zawór',meter:'Wodomierz',gas:'Gaz',gasMeter:'Gazomierz',gasValve:'Zawór gazowy',vent:'Kratka',hood:'Kanał okapu',wire:'Przewód',switch:'Włącznik',junction:'Puszka',power:'Siła',other:'Inna przeszkoda'});
+  const isConnection=o=>'drain socket cold hot valve meter gas gasMeter gasValve vent hood wire switch junction power'.split(' ').includes(o.kind);
   const bounds = points => ({
     left:Math.min(...points.map(p=>p.x)), right:Math.max(...points.map(p=>p.x)),
     top:Math.min(...points.map(p=>p.y)), bottom:Math.max(...points.map(p=>p.y))
   });
 
+  const degrees=v=>((Math.round(v*100)%36000+36000)%36000)/100;
+  const heading=w=>degrees(Math.atan2(w.dy,w.dx)*180/Math.PI);
+  const direction=deg=>{
+    const a=degrees(deg);
+    return a%90===0?turns[a/90]:[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)];
+  };
+  function guide(w){
+    if(w.guide!=='square'||w.squareAngle==null)return w;
+    const [dx,dy]=direction(w.squareAngle);
+    const shift=Math.max(0,w.length*(w.dy*dx-w.dx*dy));
+    return {...w,dx,dy,x:w.x-shift*dy,y:w.y+shift*dx};
+  }
   function walls(drawing){
     const origin = drawing.walls.findIndex(wall=>wall.id === 1);
     const result = drawing.walls.map((wall,index)=>{
-      const [dx,dy] = turns[quarter(index-origin)];
+      const [dx,dy] = direction(wall.bearing??((drawing.walls[origin]?.bearing||0)+90*(index-origin)));
       return {...wall, dx, dy, x:0, y:0};
     });
     for(let i=origin+1;i<result.length;i++){
@@ -32,6 +44,9 @@
       const wall = result[i], next = result[i+1];
       wall.x = next.x - wall.dx * wall.length;
       wall.y = next.y - wall.dy * wall.length;
+    }
+    for(const w of result)if(w.guide==='square'){
+      const base=heading(result[origin]);w.squareAngle=base+Math.round((heading(w)-base)/90)*90;
     }
     return result;
   }
@@ -47,11 +62,11 @@
     return side==='left' ? [next,...rows] : [...rows,next];
   }
 
-  function previewWall(rows,side,length){
+  function previewWall(rows,side,length,bearing){
     if(!side || side==='edit') return null;
-    const hasLength = Number.isSafeInteger(length) && length>0;
+    const hasLength = Number.isFinite(length) && length>0;
     const id = nextWallId(rows);
-    const candidate = wallRows(rows,side,{id,length:hasLength?length:1000});
+    const candidate = wallRows(rows,side,{id,bearing,length:hasLength?length:1000});
     return {side,hasLength,wall:walls({walls:candidate}).find(row=>row.id===id)};
   }
 
@@ -102,12 +117,18 @@
       return toPlan(wall,p.along+along,p.inset+inset);
     };
     return {outline:local.outline.map(transform),
-      boxes:local.rectangles.map(rect=>bounds(rect.map(transform))),fronts:local.fronts.map(line=>line.map(transform))};
+      boxes:local.rectangles.map(rect=>footprint(rect[0],rect[1],transform)),fronts:local.fronts.map(line=>line.map(transform))};
   }
 
+  function footprint([a,b],[c,d],transform){
+    const outline=[[a,b],[c,b],[c,d],[a,d]].map(transform),box=bounds(outline);
+    if(outline[0].x!==outline[1].x&&outline[0].y!==outline[1].y)box.points=outline;
+    return box;
+  }
+  const corners=b=>b.points||[{x:b.left,y:b.top},{x:b.right,y:b.top},{x:b.right,y:b.bottom},{x:b.left,y:b.bottom}];
   function planBox(wall, placement, dimensions){
     const {along,inset} = placement, {span,depth} = dimensions;
-    return bounds([toPlan(wall,along,inset),toPlan(wall,along+span,inset+depth)]);
+    return footprint([along,inset],[along+span,inset+depth],([a,b])=>toPlan(wall,a,b));
   }
 
   function frontLine(wall, p, {span,depth}){
@@ -135,8 +156,9 @@
         ? [{x:neighbor.along,y:bottom(neighbor,d),w:d.span,h:d.height+(d.floorOffset||0)}] : [];
       if((mode==='edge'&&neighbor.wallId!==wall.id) ||
          !overlaps(bottom(p,dimensions),p.elevation+dimensions.height,bottom(neighbor,d),neighbor.elevation+d.height)) return [];
-      const a=fromPlan(wall,{x:box.left,y:box.top}), b=fromPlan(wall,{x:box.right,y:box.bottom});
-      return [{x:Math.min(a.along,b.along),y:Math.min(a.inset,b.inset),w:Math.abs(a.along-b.along),h:Math.abs(a.inset-b.inset)}];
+      const points=corners(box).map(q=>fromPlan(wall,q)),xs=points.map(q=>q.along),ys=points.map(q=>q.inset);
+      const x=Math.min(...xs),y=Math.min(...ys);
+      return [{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y}];
     });
   }
 
@@ -187,21 +209,29 @@
       const wall = byId.get(o.wallId);
       if(!wall) return [];
       const box = planBox(wall,{along:o.along,inset:0},{span:o.width,depth:o.depth||0});
-      return [{o,wall,box,label:obstacleNames[o.kind]}];
+      return [{o,wall,box,label:o.detail?.purpose||obstacleNames[o.kind]}];
     });
   }
 
   const overlaps = (a,b,c,d)=>Math.min(b,d)>Math.max(a,c);
   function overlapBox(a,b){
-    return overlaps(a.left,a.right,b.left,b.right) && overlaps(a.top,a.bottom,b.top,b.bottom);
+    if(!overlaps(a.left,a.right,b.left,b.right)||!overlaps(a.top,a.bottom,b.top,b.bottom))return false;
+    if(!a.points&&!b.points)return true;
+    const A=corners(a),B=corners(b);
+    return [A,B].every(points=>points.slice(0,2).every((p,i)=>{
+      const q=points[i+1],dx=q.x-p.x,dy=q.y-p.y;
+      const projection=({x,y})=>x*dx+y*dy,aa=A.map(projection),bb=B.map(projection);
+      return Math.min(Math.max(...aa),Math.max(...bb))-Math.max(Math.min(...aa),Math.min(...bb))>1e-6;
+    }));
   }
 
   function overlapsObstacle(item,obstacle){
     const {p,dimensions,box} = item, {o,wall} = obstacle;
     if(!overlaps(bottom(p,dimensions),p.elevation+dimensions.height,o.elevation,o.elevation+o.height)) return false;
     return (item.shape?.boxes||[box]).some(part=>{
-      if(o.kind==='radiator') return overlapBox(part,obstacle.box);
-      const a = fromPlan(wall,{x:part.left,y:part.top}), b = fromPlan(wall,{x:part.right,y:part.bottom});
+      if(o.depth) return overlapBox(part,obstacle.box);
+      const coords=corners(part).map(q=>fromPlan(wall,q)),xs=coords.map(q=>q.along),ys=coords.map(q=>q.inset);
+      const a={along:Math.min(...xs),inset:Math.min(...ys)},b={along:Math.max(...xs),inset:Math.max(...ys)};
       if(!overlaps(Math.min(a.along,b.along),Math.max(a.along,b.along),o.along,o.along+o.width))return false;
       const reachesWall = Math.min(a.inset,b.inset)<=0 && Math.max(a.inset,b.inset)>0;
       return reachesWall || (o.kind==='window' && p.wallId===o.wallId && Math.max(a.inset,b.inset)>0);
@@ -217,6 +247,7 @@
     items.forEach((item,index)=>{
       const {p,wall,dimensions:d,box} = item;
       const excess = Math.max(-p.along,p.along+d.span-wall.length,-bottom(p,d),p.elevation+d.height-wall.height);
+      if(wall.slope&&p.elevation+d.height>FC.surveyMath?.clearance(wall,p,d))add(p.cabinetId,'Kolizja ze skosem sufitu.');
       if(excess>0) add(p.cabinetId,`Poza obrysem ściany o ${excess} mm.`);
       if(p.inset<0) add(p.cabinetId,`Za ścianą o ${-p.inset} mm.`);
       for(const other of items.slice(index+1)){
@@ -231,10 +262,21 @@
       const {o,wall,label} = obstacle;
       const excess = Math.max(o.along+o.width-wall.length,o.elevation+o.height-wall.height);
       if(excess>0) add(o.id,`Poza obrysem ściany o ${excess} mm.`);
-      if(isConnection(o))continue;
+      for(const item of items)if(FC.surveyMath?.sweep(item,obstacle)){
+        add(item.p.cabinetId,'Kolizja z otwieranym skrzydłem.');add(o.id,'Kolizja skrzydła z zabudową.');
+      }
+      if(isConnection(o)){
+        for(const item of items){
+          const {p,dimensions:d}=item;
+          if(p.wallId!==o.wallId||o.along<=p.along||o.along>=p.along+d.span||o.elevation<=bottom(p,d)||o.elevation>=p.elevation+d.height)continue;
+          if(['socket','switch','power','junction','vent','meter','gasMeter','valve','gasValve'].includes(o.kind))
+            add(o.id,label+' · sprawdź dostęp za zabudową.');
+        }
+        continue;
+      }
       for(const item of items){
         if(!overlapsObstacle(item,obstacle)) continue;
-        const blocked = {window:'Zasłonięte okno',door:'Szafka w otworze drzwiowym',radiator:'Kolizja z kaloryferem'}[o.kind];
+        const blocked = {window:'Zasłonięte okno',door:'Szafka w otworze drzwiowym',radiator:'Kolizja z kaloryferem'}[o.kind]||'Kolizja z przeszkodą';
         add(item.p.cabinetId,`${blocked} · ${wallName(wall)}.`);
         add(o.id,`${label} · kolizja z: ${item.label}.`);
       }
@@ -242,5 +284,5 @@
     return messages;
   }
 
-  FC.drawingGeometry = {walls,wallName,wallShortName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,planShape,frontLine,elevation,bottom,snap,warnings,overlapBox,obstacles,obstacleNames,isConnection,isFlipped};
+  FC.drawingGeometry = {degrees,heading,guide,corners,walls,wallName,wallShortName,nextWallId,wallRows,previewWall,toPlan,fromPlan,size,planBox,planShape,frontLine,elevation,bottom,snap,warnings,overlapBox,obstacles,obstacleNames,isConnection,isFlipped};
 })(window);
