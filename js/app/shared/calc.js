@@ -12,13 +12,25 @@
    * Calculation helpers.
    * Functions accept projectData explicitly to avoid hidden coupling.
    */
+  // A free-standing proposal has no wall assignment. Use the lowest drawn
+  // height, keeping the manual estimate intact when walls are removed.
+  function drawingHeights(room){
+    const walls=room?.drawing2d?.walls;
+    if(!Array.isArray(walls)||!walls.length)return null;
+    const heights=walls.flatMap(w=>w?.slope
+      ? [w.slope.low,w.slope.high,w.slope.endLow,w.slope.endHigh]
+      : [w?.height]).map(Number).filter(h=>Number.isFinite(h)&&h>0);
+    return heights.length?{min:Math.min(...heights)/10,max:Math.max(...heights)/10}:null;
+  }
   const calc = {
+    drawingHeights,
     // Available top cabinet height for the active room = roomHeight - bottom - counter - gap - ceiling blende
-    calculateAvailableTopHeight(projectData, room){
+    calculateAvailableTopHeight(projectData, room, preview){
       try{
         const roomKey = String(room || '').trim() || 'kuchnia';
-        const settings = projectData && projectData[roomKey] && projectData[roomKey].settings ? projectData[roomKey].settings : {};
-        const h = (Number(settings.roomHeight)||0) - (Number(settings.bottomHeight)||0) - (Number(settings.counterThickness)||0) - (Number(settings.gapHeight)||0) - (Number(settings.ceilingBlende)||0);
+        const data = projectData?.[roomKey];
+        const settings = preview || data?.settings || {};
+        const h = (drawingHeights(data)?.min ?? (Number(settings.roomHeight)||0)) - (Number(settings.bottomHeight)||0) - (Number(settings.counterThickness)||0) - (Number(settings.gapHeight)||0) - (Number(settings.ceilingBlende)||0);
         return h>0 ? Math.round(h*10)/10 : 0;
       }catch(_){
         return 0;
@@ -29,7 +41,7 @@
     calcTopForSet(projectData, room, blende, sumLowerHeights){
       try{
         const s = projectData && projectData[room] && projectData[room].settings ? projectData[room].settings : {};
-        const h = (Number(s.roomHeight)||0) - (Number(sumLowerHeights)||0) - (Number(blende)||0);
+        const h = (drawingHeights(projectData?.[room])?.min ?? (Number(s.roomHeight)||0)) - (Number(sumLowerHeights)||0) - (Number(blende)||0);
         return h>0 ? Math.round(h*10)/10 : 0;
       }catch(_){
         return 0;

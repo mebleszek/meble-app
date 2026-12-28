@@ -271,13 +271,14 @@
   }
   // This pilot validates only roles whose existence follows directly from supported
   // native template fields. Unknown/custom roles are refused, never guessed.
+  const noBack = value=>['brak','— brak —'].includes(String(value).trim().toLowerCase());
   function roleAllowed(space,role,owner,roomValue){
     if(space==='setGroupOverrides')return owner.presetId==='A'?(Number(owner.frontCount)===1?role==='front.A.single':['front.A.left','front.A.right'].includes(role)):role==='front.'+owner.presetId+'.panels';
     const standing=owner.type==='stojąca',drawers=owner.subType==='szuflady',setMember=!!owner.setId;
     if(space==='partOverrides'){
       const roles=['body.side.left','body.side.right','body.bottom'];
       if(!standing)roles.push('body.top');else roles.push('body.top-traverse.a','body.top-traverse.b');
-      if(owner.backMaterial && !['brak','— brak —'].includes(owner.backMaterial))roles.push('body.back');
+      if(owner.backMaterial && !noBack(owner.backMaterial))roles.push('body.back');
       if(!drawers&&!setMember){const fc=Number(owner.frontCount||0);if(fc===1)roles.push('front.door.single');if(fc===2)roles.push('front.door.left','front.door.right');}
       return roles.includes(role);
     }
@@ -411,7 +412,7 @@
       const selector={};for(const [field,key]of [['brand','drawerBrand'],['model','drawerModel'],['runnerType','drawerRunnerType'],['runnerSeries','drawerRunnerSeries']])if(value?.[key])selector[field]=value[key];
       if(Object.keys(selector).length)add('drawer-hardware',JSON.stringify(selector));
     };
-    const materials=value=>{for(const k of ['bodyColor','frontMaterial','frontColor','backMaterial','material','color'])if(value&&value[k])add('material',k==='backMaterial'&&/^(18\s*mm|płyta\s*18\s*mm)\s*pod\s*kolor(?:\s*korpusu)?$/i.test(value[k])?value.bodyColor:value[k]);};
+    const materials=value=>{for(const k of ['bodyColor','frontMaterial','frontColor','backMaterial','material','color'])if(value&&value[k]&&!(k==='backMaterial'&&noBack(value[k])))add('material',k==='backMaterial'&&/^(18\s*mm|płyta\s*18\s*mm)\s*pod\s*kolor(?:\s*korpusu)?$/i.test(value[k])?value.bodyColor:value[k]);};
     function collectPlan(r){
       for(const c of r.cabinets){materials(c);drawers(c.details);for(const prefix of ['inner','sinkInner'])drawers({drawerBrand:c.details[prefix+'DrawerBrand'],drawerModel:c.details[prefix+'DrawerModel']});for(const labor of c.laborItems||[])add('rate',labor.rateId);}
       for(const f of r.fronts)materials(f);

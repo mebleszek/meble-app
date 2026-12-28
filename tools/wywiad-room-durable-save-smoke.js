@@ -101,6 +101,42 @@ function preserved(r, baseline, central){
 const tests = [];
 function test(name, fn){ tests.push([name, fn]); }
 
+test('Room height from walls follows the drawing without changing the preliminary value',()=>{
+  const r=runtime();r.load('js/app/shared/calc.js');
+  const f=settingsForm(r);
+  assert.ok(!f.input.readOnly);
+  f.input.value='249'; f.save.click();
+  const current=r.s.projectData.kuchnia;
+  assert.equal(current.settings.roomHeight,249);
+  current.drawing2d={walls:[{height:2500},{height:2470}]};
+  r.FC.wywiadRoomSettings.renderSummary('kuchnia');
+  const field=f.host.querySelector('#roomSettingInline_roomHeight');
+  assert.equal(field.readOnly,true);assert.match(field.value,/247.*250/);
+  assert.equal(r.FC.calc.calculateAvailableTopHeight(r.s.projectData,'kuchnia'),92);
+  assert.equal(r.FC.wywiadRoomSettings.getAutoTopHeight('kuchnia'),92);
+  assert.equal(r.FC.calc.calcTopForSet(r.s.projectData,'kuchnia',5,100),142);
+  f.host.querySelector('.wywiad-room-inline-form__save').click();
+  assert.equal(r.s.projectData.kuchnia.settings.roomHeight,249);
+  current.drawing2d.walls.pop();assert.equal(r.FC.wywiadRoomSettings.getAutoTopHeight('kuchnia'),95);
+  current.drawing2d.walls=[];assert.equal(r.FC.wywiadRoomSettings.getAutoTopHeight('kuchnia'),94);
+});
+
+test('Synchronized settings write 250 to 249 as a guarded draft, only refresh after commit',()=>{
+  const r=runtime(),callbacks=[];let write;
+  r.s.projectData.kuchnia.settings.roomHeight=250;
+  r.FC.projectStore={getCurrentProjectId:()=> 'A'};
+  r.FC.investors={getCurrentId:()=> 'investor-A'};
+  r.FC.applicationWrite={localOnly:false,draftHandler(fn){return ()=>{write=fn;};},afterCommit(fn){callbacks.push(fn);}};
+  r.ui.beforeSave=(_next,options)=>assert.equal(options.draft,true);
+  const f=settingsForm(r);
+  f.save.click();assert.equal(write,undefined);
+  f.input.value='249';f.save.click();assert.equal(typeof write,'function');assert.equal(r.ui.saves,0);
+  r.s.uiState.roomType='gard';assert.throws(write,{code:'LF_ROOM_PREFERENCES_CONTEXT_CHANGED'});
+  r.s.uiState.roomType='kuchnia';assert.equal(write().ok,true);
+  assert.equal(r.ui.renders,0);assert.equal(r.s.projectData.kuchnia.settings.roomHeight,249);
+  callbacks.forEach(fn=>fn());assert.equal(r.ui.renders,1);
+});
+
 test('1 SETTINGS NO-OP', ()=>{
   const r = runtime(); const f = settingsForm(r); f.save.click();
   assert.equal(r.ui.begin,0); assert.equal(r.ui.saves,0); assert.equal(r.FC.session.isDirty(),false);

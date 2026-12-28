@@ -72,6 +72,11 @@ test('Cancel after a durable draft restores the room without calling the publish
  const baseline=JSON.parse(f.read().rows.fc_projects_v1);
  f.w.projectData.room_k.cabinets[0].width=71;await f.autosave();
  assert.equal(f.fc.session.isDirty(),true);
+ const draft=f.read(),messages=f.r.messages.length;
+ f.fc.confirmBox={ask:async()=>false};
+ assert.equal(await f.exit(),true,'Returning from the confirmation must not attempt rollback');
+ assert.deepEqual(f.read(),draft);assert.equal(f.r.messages.length,messages);
+ assert.equal(f.fc.session.isDirty(),true);assert.equal(f.w.projectData.room_k.cabinets[0].width,71);
  f.fc.confirmBox={ask:async()=>true};
  assert.equal(await f.exit(),true);
  assert.deepEqual(JSON.parse(f.read().rows.fc_projects_v1),baseline);

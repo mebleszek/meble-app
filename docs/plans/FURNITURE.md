@@ -25,6 +25,8 @@ Właściciel zatwierdził wpisanie do planu dziesięciu kierunków z pkt 6 konsu
 
 ### M06 · pomiar kuchni 28.12.2026
 
+Wysokość w Wywiadzie jest wstępna do chwili narysowania ścian. Po ich dodaniu pokazuj wymiar lub zakres z rysunku, z uwzględnieniem skosów. Do propozycji wysokości bez przypisanej ściany przyjmuj najniższy wymiar. Usunięcie ścian przywraca ręczną wartość. Zachowuj wymiary istniejących szafek i historię ofert.
+
 - Bazowa ściana A, oba końce łańcucha, kierunek na rzucie, kąt względem sąsiada, ramiona i przekątna na jednym poziomie albo odchylenie lasera. Bez kierunku obowiązuje dotychczasowy skręt. Wybór prowadzenia zabudowy po ścianie lub pod kątem prostym do bazy. Uskok dzieli wolny odcinek.
 - Odczyty opcjonalne. Ściana co 500 mm na wysokości blatu lub innej, podłoga i sufit co 1000 mm przy ścianie lub na linii nóżek. Wspólny poziom lasera, przeniesienie przez ten sam znak. Kontrola odległości do 2 mm, ponad 2 do 5 mm, ponad 5 mm. Bez automatycznego prostowania obrysu.
 - Okno na poziomie parapetu, obie głębokości i wysokości, prześwit pod skrzydłem i ramą, opcjonalne pozostałe punkty. Dla blatu wchodzącego w okno głębokość nominalna + większy odczyt + 20 mm. Drzwi z opaskami. Instalacje względem środka lub krawędzi, zestaw wody i odpływu z korektą pojedynczą lub wspólną.

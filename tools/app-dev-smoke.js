@@ -1001,7 +1001,7 @@ function runCabinetNodeSmoke(sandbox){
       const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
       return actionsSrc.includes('createSaveFooter')
         && settingsSrc.includes("createSaveFooter('Parametry pomieszczenia'")
-        && settingsSrc.includes('applySettingsValues(room, buildPreviewSettings(inputs))')
+        && settingsSrc.includes('saveSettings(room, values, ()=>renderSummary(room))') && settingsSrc.includes('ns.roomPreferences.runRoomDraft(room, change, onSaved)')
         && (src.includes('Strefa dolna / stojące')
         || (src.includes('buildZoneCard') && src.includes('wywiad-zone-choice') && src.includes('openRozrysChoiceOverlay') && !src.includes("document.createElement('select')")))
         && hardwareSrc.includes('getHardwareManufacturers')

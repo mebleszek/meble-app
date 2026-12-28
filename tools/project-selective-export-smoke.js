@@ -534,6 +534,17 @@ test('Counter update honors failed writes, optimistic conflicts and unconfirmed 
  assert.equal(r.FC.session.commit(),false);assert.equal(r.FC.session.canSaveProject(),false);
 });
 
+test('Brak pleców is not a catalog item, other material references remain mandatory',async()=>{
+ const r=fixture(),{codeCandidate:{model}}=await import('../sync/code-global-catalogs.generated.mjs');
+ vm.runInContext(fs.readFileSync(path.join(ROOT,'js/app/cloud/global-data-contract.js'),'utf8'),r.s);
+ const {validateProjectDependencies:validate}=await import('../sync/local-first-project.mjs');
+ const check=(backMaterial,bodyColor)=>validate(r.FC.projectExportContract,r.FC.globalDataContract,
+  {payload:{project:{projectData:{room:{cabinets:[{details:{},backMaterial,bodyColor}],fronts:[],sets:[{backMaterial}],preferences:{zones:{base:{backMaterial}}}}}}}},model);
+ for(const value of ['Brak','brak','— brak —'])assert.deepEqual(check(value).map(row=>row.domain).join(','),'inherited-defaults');
+ assert.throws(()=>check('HDF unknown'),/LF_PROJECT_DEPENDENCY_MISSING/);
+ assert.throws(()=>check('Brak','Brak'),/LF_PROJECT_DEPENDENCY_MISSING/);
+});
+
 test('drawer dependency selectors bind manufacturer and model to one real catalog row, retaining unknown-source refusal',async()=>{
  const r=fixture(),{codeCandidate:{model}}=await import('../sync/code-global-catalogs.generated.mjs');
  vm.runInContext(fs.readFileSync(path.join(ROOT,'js/app/cloud/global-data-contract.js'),'utf8'),r.s);
