@@ -2,13 +2,15 @@
 Stan roboczy na 28.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny ruch. Trwałe reguły mają własne źródła wskazane w [AGENTS](AGENTS.md). Odczyt main za każdym razem odnosi się do daty obserwacji.
 
 ## 1. USTALONE
+- 28.12.2026 zgoda na prywatny import materiałów na komputerze właściciela, grupowanie nowych pozycji i wydanie kodu. Dane zakupowe poza repozytorium.
 - 28.12.2026 zgoda na naprawę i wydanie zapisu parametrów, wysokości z rysunku, braku pleców po wycenie oraz anulowania. Testy Windows dozwolone.
 - 28.12.2026 właściciel zatwierdził realizację i wydanie jednego pakietu [pomiarów kuchni M06](docs/plans/FURNITURE.md). Bez zdjęć i technologii obróbki.
 - Właściciel zatwierdził 25.12 jeden pakiet oszczędniejszej pracy z dokumentacją i wynikami. Zgoda obejmuje dokumentację. Decyzja o wydaniu pozostaje osobna.
 - 26.12.2026 zgoda na mniejsze logo, postęp startu i aktualizacji, pomiar etapów i odroczenie funkcji niepotrzebnych na Start wraz z wydaniem. Dostęp, potwierdzanie zapisu i ochrona przed aktualizacją w trakcie pracy pozostają obowiązkowe. W poprzednim pakiecie szafek właściciel wyłączył próby na Windowsie.
 
 ## 2. WDROŻONE
-- Na gałęzi `fix/zapis-pomieszczenia-20261228` naprawiono zapis szkicu parametrów, rozpoznawanie braku pleców i powrót z anulowania. [Próba 250 → 249 cm, wycena i restart](tools/reports/pomiary-20261228.md#poprawka-zapisu-28122026). Wynik wydania dotyczy dokładnej rewizji w GitHub Actions.
+- [Prywatny import i grupowanie materiałów](tools/reports/materialy-prywatne-20261228.md) przygotowane. Wynik wydania w Actions, zapis u właściciela sprawdzany oddzielnie.
+- [Poprawka zapisu #256](https://github.com/mebleszek/meble-app/pull/256) opublikowana. Naprawiono zapis szkicu parametrów, rozpoznawanie braku pleców i powrót z anulowania. [Próba 250 → 249 cm, wycena i restart](tools/reports/pomiary-20261228.md#poprawka-zapisu-28122026). Wynik wydania dotyczy dokładnej rewizji w GitHub Actions.
 - [Pomiary #255](https://github.com/mebleszek/meble-app/pull/255), [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/52247791344) dla f1ef0461708ec74430d3d9991fbccf73a4e89c9a. Pakiet obejmuje oba końce obrysu, kąty i skosy, wymiary, odczyty, otwory, instalacje, wariant wstępny i korektę, wydruk oraz powiązanie z zabudową i formatkami. [Zakres i próby](tools/reports/pomiary-20261228.md). Wynik publikacji ustala GitHub dla właściwego SHA.
 - [Dokumentacja #247](https://github.com/mebleszek/meble-app/pull/247) po zgodzie na wydanie. [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/51861446140) potwierdziły publiczne pliki dla 921b84dc3704c8fad4bddcf381c153591350ebf1. Zasady oszczędności w AGENTS §7 i §18 oraz wskazanych procedurach. Audyt 12–25.12 w COLLABORATION.
 - W bazie jest [logistyka i podział wydruków](https://github.com/mebleszek/meble-app/commit/f7dc5850eecf2bf2a11ff781b42645b463a145a8). Wydruk klienta i kosztorys roboczy korzystają z zapisanych kalkulacji. Stan oferty jest zamrożony. Wcześniejsze pakiety obejmują ceny i realizacje ([#244](https://github.com/mebleszek/meble-app/pull/244)), cztery standardy kuchni ([#243](https://github.com/mebleszek/meble-app/pull/243)), zapis wariantów pomieszczenia oraz obsługę montażu, magazynu i kosztów firmy.
@@ -26,7 +28,7 @@ Stan roboczy na 28.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 - **27.12, zgoda na poprawkę i wydanie.** W [bazie 5fd2fea](https://github.com/mebleszek/meble-app/actions/runs/52139654136) wspólny rozmiar Startu i pasek z etapem oraz procentem policzonych zadań, dopasowane „Zaufany” i kółka przy akcjach. Usunięta dodatkowa lista. Po sprawdzeniu katalogu i rejestru przy czystej, potwierdzonej kopii lokalnej P0-B aplikacja udostępnia zwykłe widoki. Sprawdzanie w tle wg ostatniej lokalnej modyfikacji z pierwszeństwem wybranego inwestora i pokoju. Otwarcie nadal wymaga potwierdzenia aktualności i prawa edycji. Zaległe zapisy, odzyskiwanie i świeże instalacje zachowują pełne kontrole. W zaufanym profilu pozostaje start offline z ponownym połączeniem. Rozróżniać widoczność Startu, gotowość widoków i zakończenie synchronizacji. Odbiór telefonu po publikacji.
 
 ## 4. NASTĘPNY RUCH
-Po publikacji sprawdzić na telefonie zapis parametrów i szafki bez pleców po wycenie, a także pomiar od ściany z oknem w obie strony, zapis, ponowne otwarcie i wydruk obu wersji. Pozostaje porównanie pierwszego i kolejnego startu. Kolejność pozostałych prac w [ROADMAP](ROADMAP.md).
+Po wydaniu prywatnego importu sprawdzić podgląd, zapis i synchronizację w aktualnej aplikacji właściciela. Sprawdzić na telefonie zapis parametrów i szafki bez pleców po wycenie, a także pomiar od ściany z oknem w obie strony, zapis, ponowne otwarcie i wydruk obu wersji. Pozostaje porównanie pierwszego i kolejnego startu. Kolejność pozostałych prac w [ROADMAP](ROADMAP.md).
 
 ## 5. WZNOWIENIE I DOWODY
 
