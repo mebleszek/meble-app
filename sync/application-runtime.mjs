@@ -65,16 +65,22 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    scan?.checked.add(scope);
    scan?.waiting.get(scope)?.(true);
   }
+  // The UI can become ready before the scan completes. Only its final
+  // result, never a partial listener wake, may finish the transfer indicator.
+  function reportCycle(ok){
+   if(!closed)try{onDiagnostic({cycleComplete:true,ok:ok===true});}catch(_){/* Read-only observer. */}
+  }
   async function foregroundScan(connection,report){
    const current=scan={checked:new Set(),waiting:new Map()};
    priority.interactive=true;
    report?.('begin');
    try{
     const result=await connection.flush({forceProjects:false,pendingOnly:true});
+    if(connection===sync)reportCycle(result.ok);
     if(!closed&&connection===sync&&!result.ok)state(result);
     return result;
    }catch(error){
-    const failure=safeError(error);if(!closed&&connection===sync)state(failure,error);
+    const failure=safeError(error);if(!closed&&connection===sync){reportCycle(false);state(failure,error);}
     return failure;
    }finally{
     for(const resume of current.waiting.values())resume(false);
@@ -298,7 +304,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
    boundary=installApplicationWriteBoundary({window:w,authority,ensureEditor,localOnly,registry:p0bEnabled?'p0b-rooms-v1':undefined,onExit:deferHandover,preflightAcceptance:p0bEnabled?scopes=>p0b.preflightAcceptance(scopes):undefined,
     offlineQuote,onNavigation:()=>{p0b?.reservationsViewChanged?.();navigation?.update();}});
    navigation=installApplicationHistory(w);
-   manualSync=installManualSync({window:w,getSync:()=>sync,boundary,assertAccess:()=>{if(closed)fail('LF_CLOSED');w.__FC_MAIN_ACCESS__.assert();},
+   manualSync=installManualSync({window:w,getSync:()=>sync,boundary,onResult:reportCycle,assertAccess:()=>{if(closed)fail('LF_CLOSED');w.__FC_MAIN_ACCESS__.assert();},
     cloudAvailable:()=>localOnly||cloudOnline(),reconnect:!localOnly&&reconnectCloud&&(()=>{if(allowQuotaOffline()&&!cloudOnline()&&w.navigator.onLine!==false)return reconnectCloud();})});
    if(localOnly)deletion=installLocalInvestorDeletion({window:w,store,authority,boundary});
    fc.applicationSyncActions.install(createApplicationActionBinding({window:w,authority,onExit:deferHandover,onClose:()=>{closed=true;sync?.close();deletion?.close();p0b?.close();manualSync?.close();navigation?.close();boundary.close();}}));
@@ -382,6 +388,7 @@ export async function startApplicationRuntime({window:w,writer,reader,name,owner
     const pending=interactive?foregroundScan(sync,background.report):sync.flush({forceProjects:false});
     if(interactive)background.bound?.();
     const result=await pending;
+    if(!interactive)reportCycle(result.ok);
     if(!result.ok&&result.code!=='LF_PROJECT_OPERATION_PENDING'
      &&!(result.code==='LF_ACTIVE_RAM_PROTECTED'&&await authority.canResumeProtectedDraft())&&!await p0b?.canRecover(result)){state(result);fail(result.code);}
     await handovers.resume(projectScopes());if(p0b)void p0b.offerRecovery();

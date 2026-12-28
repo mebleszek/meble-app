@@ -111,7 +111,8 @@ test('P0-B quote access: header Sync waits for local completion, deduplicates an
  let local,remote,calls=0,notices=0;const idle=new Promise(resolve=>local=resolve),flush=new Promise(resolve=>remote=resolve);
  const status={textContent:''};let online=true;
  const w={document:{getElementById:id=>id==='main-sync'?button:status},FC:{infoBox:{open(){notices++;}}},addEventListener:(key,fn)=>events.set(key,fn),removeEventListener:key=>events.delete(key)};
- const sync={async flush(){calls++;return flush;}},control=installManualSync({window:w,boundary:{whenIdle:()=>idle},getSync:()=>sync,assertAccess(){},cloudAvailable:()=>online});
+ const outcomes=[];
+ const sync={async flush(){calls++;return flush;}},control=installManualSync({window:w,boundary:{whenIdle:()=>idle},getSync:()=>sync,assertAccess(){},cloudAvailable:()=>online,onResult:ok=>{outcomes.push(ok);throw Error('observer');}});
  assert.equal(status.textContent,'');online=false;events.get('offline')();assert.equal(status.textContent,'LOKALNY');
  online=true;events.get('online')();assert.equal(status.textContent,'');
  const a=listeners.get('click')(),b=listeners.get('click')();assert.equal(calls,0);assert.equal(button.dataset.syncState,'busy');
@@ -123,6 +124,7 @@ test('P0-B quote access: header Sync waits for local completion, deduplicates an
   assert.equal(message.includes(detail),detail==='permission-denied');
  }
  sync.flush=async()=>({ok:true});await listeners.get('click')();assert.equal(button.dataset.syncState,'success');control.reset();assert.equal(button.dataset.syncState,'idle');control.close();assert.equal(button.disabled,true);assert.equal(listeners.size,0);assert.equal(events.size,0);
+ assert.deepEqual(outcomes,[false,false,false,true]);
 });
 
 test('P0-B quote access: historical generation has no editor acquisition and cannot masquerade as room/settings writes',async()=>{
