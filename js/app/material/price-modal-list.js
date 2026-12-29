@@ -41,10 +41,12 @@
     const filtered = ctx.filteredPriceList();
     container.innerHTML = '';
     if(kind === 'accessories' && ctx.renderHardwareQuickFilters) ctx.renderHardwareQuickFilters();
+    if(window.FC.materialGallery?.render(container,kind,filtered)) return;
     if(!filtered.length){
       container.innerHTML = '<div class="muted" style="padding:10px">Brak pozycji dla aktualnych filtrów.</div>';
       return;
     }
+    const onDemand = kind === 'materials' && window.FC.materialGallery?.isStarterCatalog(ctx.currentList());
     filtered.forEach((item)=>{
       if(kind === 'accessories' && ctx.renderHardwareAccessoryRow){
         container.appendChild(ctx.renderHardwareAccessoryRow(item || {}, ()=> ctx.openPriceItemModal(item.id)));
@@ -79,6 +81,8 @@
         });
         right.appendChild(help);
       }
+      const thumb = kind === 'materials' && window.FC.materialGallery?.thumbnail(item,onDemand);
+      if(thumb) row.appendChild(thumb);
       row.appendChild(left); row.appendChild(right); container.appendChild(row);
       editBtn.addEventListener('click', ()=> ctx.openPriceItemModal(item.id));
     });

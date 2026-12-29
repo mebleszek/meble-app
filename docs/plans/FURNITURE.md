@@ -21,6 +21,8 @@ Właściciel zatwierdził wpisanie do planu dziesięciu kierunków z pkt 6 konsu
 
 ### Wspólny fundament i zależności
 
+**M09 · 29.12.2026.** Pliki aplikacji na Dysku Google należą do osobnego folderu Meble-App w głównym katalogu, także przyszłe zdjęcia przypisane do pomiarów. Biblioteka materiałów przechowuje duży wzór raz dla wspólnych wariantów. Dla 3D zachować kierunek usłojenia i skalować po potwierdzeniu rozmiaru fizycznego przedstawionego wzoru. Położenie sęków i żył w projekcie jest poglądowe. Nie odwzorowywać współrzędnych cięcia z ROZRYSU na meblu, bo hurtownia może zmienić rozkład.
+
 **Ustalenie właściciela 10.12.2026.** M03 włączany w istniejącym RYSUNKU 3D. M04, M06, M08, M09 i M10 dopuszczone do implementacji i wydania. M08 obejmuje nieregularną przestrzeń obu nadkoli oraz grupy luźnych elementów z folią. Nawierty M02, optymalizacja M05 i etykiety M07 są odłożone. Po starcie aplikacji dodatkowe moduły przygotowują się w tle i korzystają ze zweryfikowanych plików urządzenia. Zakres poszczególnych wdrożeń znajduje się w CURRENT_STATE.md.
 
 ### M06 · pomiar kuchni 28.12.2026

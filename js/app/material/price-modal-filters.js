@@ -47,7 +47,14 @@
 
   function bindToolbarEvents(){
     const search = ctx.byId('priceSearch');
-    if(search){ search.oninput = ()=> ctx.renderPriceList(); search.onchange = ()=> ctx.renderPriceList(); }
+    if(search){
+      // Replacing a card on blur between pointerdown and click loses the first tap.
+      let rendered = search.value;
+      search.oninput = ()=>{ rendered = search.value; ctx.renderPriceList(); };
+      search.onchange = ()=>{
+        if(ctx.currentListKind() !== 'materials' || search.value !== rendered) search.oninput();
+      };
+    }
     const clearBtn = ctx.byId('clearPriceFiltersBtn');
     if(clearBtn) clearBtn.onclick = ()=>{
       ctx.runtimeState.filters.materialType = '';

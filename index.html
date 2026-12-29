@@ -101,6 +101,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <link href="css/shared-overlays-choice.css?v=20261226_korpusy_szuflady_v1" rel="stylesheet"/>
 <link href="css/rozrys-main.css?v=PAKIET-09" rel="stylesheet"/>
 <link href="css/investor-table-sync.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
+<link href="css/material-gallery.css?v=20261229_decor_gallery_v1" rel="stylesheet"/>
 <link href="css/wycena.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
 <link href="css/wywiad.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
 <link href="css/style.css?v=20260628_drawer_systems_materials_v1" rel="stylesheet"/>
@@ -299,6 +300,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 </div>
 </div>
 <div class="price-toolbar__actions">
+<button class="btn" id="decorGalleryToggle" type="button" hidden aria-pressed="false">Próbnik</button>
 <button class="btn" id="clearPriceFiltersBtn" type="button">Wyczyść filtry</button>
 <button class="btn" id="openHardwareFiltersBtn" style="display:none" type="button">Filtry</button>
 <button class="btn" id="openHardwareSortBtn" style="display:none" type="button">Sortuj</button>
@@ -1252,7 +1254,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="ui-shell" defer="" src="js/app/material/material-registry.js?v=20261108_material_catalog_authority_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-context.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-options.js?v=20261129_surface_materials_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-filters.js?v=20260628_drawer_systems_materials_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-filters.js?v=20261229_decor_gallery_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-manufacturers.js?v=20261101_one_app_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-suppliers.js?v=20261213_wspolne_koszty_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-hardware-dictionaries.js?v=20261101_one_app_v1"></script>
@@ -1268,9 +1270,11 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-field-help.js?v=20261213_wspolne_koszty_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-labor-conditions.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-item-form.js?v=20261213_material_led_gtv_v4"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-list.js?v=20261108_material_catalog_authority_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/material/decor-sources.js?v=20261229_decor_gallery_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/material/material-gallery.js?v=20261229_decor_gallery_v2"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-list.js?v=20261229_decor_gallery_v2"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/material/price-modal-persistence.js?v=20261213_material_led_gtv_v1"></script>
-<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal.js?v=20260628_drawer_systems_materials_v1"></script>
+<script data-load-group="ui-shell" defer="" src="js/app/material/price-modal.js?v=20261229_decor_gallery_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/confirm-box.js?v=20261128_drawing_surfaces_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/choice-box.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="ui-shell" defer="" src="js/app/ui/session-navigation.js?v=20261031_historical_owner_v1"></script>

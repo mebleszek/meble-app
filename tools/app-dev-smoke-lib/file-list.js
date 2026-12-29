@@ -79,6 +79,8 @@ const APP_DEV_SMOKE_FILES = [
   'js/app/material/price-modal-field-help.js',
   'js/app/material/price-modal-labor-conditions.js',
   'js/app/material/price-modal-item-form.js',
+  'js/app/material/decor-sources.js',
+  'js/app/material/material-gallery.js',
   'js/app/material/price-modal-list.js',
   'js/app/material/price-modal-persistence.js',
   'js/app/material/price-modal.js',

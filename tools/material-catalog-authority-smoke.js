@@ -384,6 +384,43 @@ async function main(){
  const localParts=before.parts.map((part,index)=>index?part:{...part,materialId:'local-decor'});
  assert.equal(studio.generate({...pinned,width:1400},nextId,localParts,pinned)[0].materialId,'local-decor');
  count++;
+ {
+ const galleryEnv=vm.createContext({window:{FC:{}}});
+ for(const name of ['decor-sources','material-gallery']){
+   vm.runInContext(fs.readFileSync('js/app/material/'+name+'.js','utf8'),galleryEnv);
+ }
+ const {materialGallery:gallery,decorSources}=galleryEnv.window.FC;
+ const oak=Object.freeze({manufacturer:'Egger',symbol:'H1180 ST37 650x38',materialType:'blat',hasGrain:true});
+ const sample=gallery.lookup(oak);
+ const seed={...oak,id:'seed'};
+ galleryEnv.window.FC.catalogStore={getStarterMaterials:()=>[seed]};
+ assert.equal(gallery.isStarterCatalog([seed]),true);
+ assert.equal(gallery.isStarterCatalog([seed,{...oak,id:'import'}]),false);
+ assert.ok(sample.board && sample.grain && sample.height>1000);
+ assert.equal(sample.repeatMm,null,'A source image is not a calibrated physical repeat');
+ assert.equal(sample.large,gallery.lookup({...oak,materialType:'laminat',symbol:'H1180 ST37'}).large);
+ for(const change of [{symbol:'H1180'},{symbol:'H1180 ST7'},{symbol:'H1180 ST370'},{manufacturer:'Other'},{materialType:'hdf'}]){
+   assert.equal(gallery.lookup({...oak,...change}),null);
+ }
+ count++;
+ const sw={manufacturer:'Swiss Krono',materialType:'blat',symbol:'D4225 OV 1200'};
+ assert.equal(gallery.lookup(sw).large,gallery.lookup({...sw,symbol:'4225 OV',materialType:'laminat'}).large);
+ assert.equal(gallery.lookup({...sw,symbol:'U4225 OV'}),null);
+ assert.equal(gallery.lookup({...sw,symbol:'4225 OW'}),null);
+ assert.match(gallery.lookup({...sw,symbol:'20140 OV'}).large,/20140/);
+ assert.equal(gallery.lookup({...oak,symbol:'W1100',name:'Egger W1100 ST9 Biały'}).code,'W1100 ST9');
+ count++;
+ for(const key of Object.keys(decorSources)){
+   const [brand,code,finish,kind]=key.split(':');
+   const src=gallery.lookup({manufacturer:brand==='E'?'EGGER':'SWISS KRONO',symbol:code+' '+finish,materialType:kind||'laminat'});
+   assert.equal(src.key,key);
+   assert.ok(src.width>0 && src.height>0);
+   for(const url of [src.small,src.large]){
+     assert.ok(['https://cdn.egger.com','https://sklep.swisskrono.pl'].includes(new URL(url).origin));
+   }
+ }
+ count++;
+ }
  console.log('material-catalog-authority smoke: '+count+'/'+count+' PASS');
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});module.exports={main};
