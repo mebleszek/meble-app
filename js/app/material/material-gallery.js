@@ -52,6 +52,15 @@
     btn.addEventListener('click',action);
     return btn;
   }
+  // Detached filter results must not queue work or retain the previous catalogue.
+  const pending = new WeakMap();
+  window.addEventListener?.('online',()=>{
+    for(const node of document.querySelectorAll('.decor-picture[data-offline]')){
+      if(node.closest('.decor-panel') || node.closest('#priceModal')?.style.display === 'flex'){
+        pending.get(node)?.();
+      }
+    }
+  });
   function picture(source,large){
     const wrap = el('span','decor-picture');
     const img = el('img');
@@ -59,10 +68,27 @@
     img.referrerPolicy = 'no-referrer';
     img.decoding = 'async';
     img.loading = large ? 'eager' : 'lazy';
-    const status = el('span','decor-status',large ? 'Wczytywanie…' : '…');
+    const status = el('span','decor-status');
+    function deferOffline(){
+      if(window.navigator?.onLine !== false || source.small.startsWith('data:')) return false;
+      status.textContent = 'Offline';
+      wrap.dataset.offline = 'true';
+      pending.set(wrap,load);
+      return true;
+    }
+    function load(){
+      if(deferOffline()) return;
+      pending.delete(wrap);
+      delete wrap.dataset.offline;
+      status.textContent = large ? 'Wczytywanie…' : '…';
+      retried = false;
+      wrap.classList.remove('decor-low');
+      img.src = large ? source.large : source.small;
+    }
     img.onload = ()=>{ status.remove(); img.classList.add('is-ready'); };
     let retried = false;
     img.onerror = ()=>{
+      if(!wrap.isConnected || deferOffline()) return;
       if(!retried && large){
         retried = true;
         wrap.classList.add('decor-low');
@@ -76,7 +102,7 @@
       }
     };
     wrap.append(img,status);
-    img.src = large ? source.large : source.small;
+    load();
     return wrap;
   }
   function nameOf(row){
@@ -110,12 +136,23 @@
       position:'center',width:'1060px',boxClass:'panel-box--rozrys decor-panel',
       onClose:()=>{ if(trigger.isConnected) trigger.focus({preventScroll:true}); }});
   }
-  function thumbnail(row){
+  // Opening the built-in price list alone must not contact manufacturers.
+  function isStarterCatalog(rows){
+    const starters = FC.catalogStore?.getStarterMaterials?.();
+    if(!starters?.length) return false;
+    const ids = new Set(starters.map(row=>row.id));
+    return rows.every(row=>ids.has(row.id) || !lookup(row));
+  }
+  function thumbnail(row,onDemand){
     const source = lookup(row);
     if(!source) return null;
     const btn = button('decor-thumb','',()=>openPreview([{row,source}],btn));
     btn.setAttribute('aria-label','Pokaż dekor '+source.code+' · '+nameOf(row));
-    btn.append(picture(source,false));
+    if(onDemand){
+      const wrap = el('span','decor-picture');
+      wrap.append(el('span','decor-status','Pokaż wzór'));
+      btn.append(wrap);
+    }else btn.append(picture(source,false));
     return btn;
   }
 
@@ -186,5 +223,5 @@
     if(!entries.size) container.append(el('p','muted','Brak potwierdzonych zdjęć dla tego wyboru.'));
     return true;
   }
-  FC.materialGallery = Object.freeze({lookup,thumbnail,render,reset});
+  FC.materialGallery = Object.freeze({lookup,thumbnail,isStarterCatalog,render,reset});
 })();

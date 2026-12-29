@@ -392,6 +392,10 @@ async function main(){
  const {materialGallery:gallery,decorSources}=galleryEnv.window.FC;
  const oak=Object.freeze({manufacturer:'Egger',symbol:'H1180 ST37 650x38',materialType:'blat',hasGrain:true});
  const sample=gallery.lookup(oak);
+ const seed={...oak,id:'seed'};
+ galleryEnv.window.FC.catalogStore={getStarterMaterials:()=>[seed]};
+ assert.equal(gallery.isStarterCatalog([seed]),true);
+ assert.equal(gallery.isStarterCatalog([seed,{...oak,id:'import'}]),false);
  assert.ok(sample.board && sample.grain && sample.height>1000);
  assert.equal(sample.repeatMm,null,'A source image is not a calibrated physical repeat');
  assert.equal(sample.large,gallery.lookup({...oak,materialType:'laminat',symbol:'H1180 ST37'}).large);
