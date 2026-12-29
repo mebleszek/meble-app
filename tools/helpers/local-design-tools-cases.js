@@ -164,6 +164,11 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await until('!!document.querySelector(".drawing-3d-special button[aria-pressed=true]")');
   await until('document.querySelector(".drawing-3d-special")?.textContent.includes("dostępny jest podgląd 3D")');
   await reviewShot('design-wizualizacja-noc');
+  await byText('.drawing-3d-special button','Teksturowany');
+  await until('Array.from(document.querySelectorAll(".drawing-3d-special button[aria-pressed=true]")).length===2');
+  await until('/Próbki |Brak dopasowanych/.test(document.querySelector(".drawing-3d-special").textContent)');
+  assert.equal(await evaluate('document.querySelector(".drawing-3d-canvas").getContext("webgl").getError()'),0);
+  await byText('.drawing-3d-special button','Teksturowany');
   assert.deepEqual(await evaluate(value),withCabinet);
   await tap(action('view',withCabinet.placements[0].wallId));await ready();
   const marks='[...document.querySelectorAll("[data-opening-direction]")].filter(mark=>mark.style.display!=="none").length';

@@ -1,12 +1,68 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 
+function checkBoards(f,s){
+  const {drawing3dBoards:boards,drawing3dDecor:decor,drawing3dTextures:textures}=f;
+  const oak={name:'Halifax',manufacturer:'Egger',symbol:'H1180 ST37',materialType:'laminat',hasGrain:true};
+  const desc=decor.describe(oak);
+  assert.equal(desc.w,1300);assert.equal(desc.h,2800);
+  assert.equal(desc.scale,'scan');assert.equal(desc.alongX,0);
+  assert.equal(decor.describe({...oak,symbol:'H1180 ST7'}),null);
+  const entries=Object.keys(f.decorSources);
+  for(const key of entries){
+    const [brand,n,st,kind]=key.split(':');
+    const source=decor.describe({manufacturer:brand==='E'?'EGGER':'SWISS KRONO',symbol:n+' '+st,materialType:kind||'laminat'});
+    assert.ok(source.w>0&&source.h>0&&source.offset+source.length<=23787620,key);
+  }
+  const mesh=[],rec=boards.recorder(mesh);
+  const slab={point:(x,y)=>({x:x*600,y})};
+  const cab={frontColor:oak.name};
+  const part={name:'Front',material:'Front: laminat • Halifax',a:60,b:72};
+  const original=f.cabinetCutlist.getCabinetCutList,lookup=f.catalogSelectors.findSheetMaterial;
+  const options=f.materialPartOptions,store=s.localStorage,key=options.STORAGE_KEY;
+  const prev=store.getItem(key);
+  try{
+    f.cabinetCutlist.getCabinetCutList=()=>[part];
+    f.catalogSelectors.findSheetMaterial=name=>name===oak.name?oak:null;
+    for(let i=0;i<2;i++){
+      const start=mesh.length;
+      for(const [x,y] of [[0,0],[600,0],[0,720]])mesh.push(x+600*i,y,0,1,1,1);
+      rec.face(start,slab,cab,oak.name,600,720);
+    }
+    const scene={boards:rec.boards,mesh},before=JSON.stringify(scene);
+    const read=direction=>{
+      store.setItem(key,JSON.stringify({[options.signatureFromPart(part)]:direction}));
+      const result=boards.plan(scene);
+      assert.equal(result.used.size,1);
+      assert.equal(result.groups.length,2);
+      assert.notEqual(result.uv[0],result.uv[9]);
+      return result.uv;
+    };
+    const vertical=read('vertical'),horizontal=read('horizontal');
+    const near=(a,b)=>assert.ok(Math.abs(a-b)<.001,a+' vs '+b);
+    near(Math.abs(vertical[3]-vertical[0])*1300,600);
+    near(Math.abs(vertical[7]-vertical[1])*2800,720);
+    near(Math.abs(horizontal[4]-horizontal[1])*2800,600);
+    near(Math.abs(horizontal[6]-horizontal[0])*1300,720);
+    assert.equal(JSON.stringify(scene),before);
+    const ranges=textures.batches([{first:0,count:9},{first:15,count:3}],[{first:3,count:3,key:1}]);
+    assert.equal(ranges.reduce((n,x)=>n+x.count,0),12);
+    assert.ok(ranges.every(row=>row.first+row.count<=9||row.first>=15));
+  }finally{
+    if(prev===null)store.removeItem(key);else store.setItem(key,prev);
+    f.cabinetCutlist.getCabinetCutList=original;
+    f.catalogSelectors.findSheetMaterial=lookup;
+  }
+  console.log('PASS texture coordinates, overrides, calibration and glass separation');
+}
+
 function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
   for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
     'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','ui/survey-math','ui/kitchen-planner','ui/drawing-layout-library','project/drawing-cut-parts','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
+  checkBoards(f,s);
   const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
     drawing2d:{version:1,walls:[{id:1,length:3200,height:2600}],placements:[],obstacles:[],surfaces:[]}};
   s.projectData[roomId]=room;
