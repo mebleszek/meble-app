@@ -13,6 +13,7 @@
       if(!ok) return false;
     }
     try{ unlockModalScroll(); }catch(_){ }
+    FC.materialGallery?.reset();
     ctx.appUiState().showPriceList = null;
     ctx.persistUi();
     const modal = ctx.byId('priceModal');
@@ -25,6 +26,7 @@
     const kind = ctx.currentListKind();
     const active = String((ctx.appUiState() && ctx.appUiState().showPriceList) || '');
     const wasOpen = modal && modal.style.display === 'flex';
+    if(!active || !wasOpen) FC.materialGallery?.reset();
     if(!active){
       ctx.doClosePriceItemModal();
       if(modal) modal.style.display = 'none';

@@ -1,0 +1,46 @@
+.price-toolbar__actions #decorGalleryToggle[hidden],.decor-bar [hidden]{display:none}
+.decor-thumb,.decor-sample,.decor-zoom{
+  display:block;padding:0;background:white;cursor:zoom-in;overflow:hidden;
+  color:inherit;font:inherit;text-align:left;border:0;min-width:0;
+}
+.decor-thumb{width:72px;height:72px;flex:none;border-radius:12px;border:1px solid #cbd5e1}
+.decor-picture{display:grid;place-items:center;position:relative;width:100%;height:100%;background:#f1f5f9}
+.decor-picture img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0}
+.decor-picture img.is-ready{opacity:1}
+.decor-status{color:#475569;font-size:12px;line-height:1.2;text-align:center;padding:4px}
+.decor-thumb:focus-visible,.decor-sample:focus-visible,.decor-zoom:focus-visible{outline:3px solid #0284c7;outline-offset:-3px}
+.decor-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;background:white;padding:8px 0;position:sticky;top:0;z-index:1}
+.decor-bar strong{margin-right:auto}
+.decor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:14px}
+.decor-card{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-width:0;
+  border:1px solid #dbe5ed;background:white;padding:8px;border-radius:16px}
+.decor-card:has([aria-pressed=true]){border-color:#0284c7;box-shadow:0 0 0 1px #0284c7}
+.decor-card .btn{width:100%;white-space:normal;padding:8px 4px;font-size:13px}
+.decor-sample{border-radius:10px;width:100%;overflow-wrap:anywhere}
+.decor-sample .decor-picture{aspect-ratio:4/3;height:auto;border-radius:10px;overflow:hidden}
+.decor-sample strong,.decor-sample .muted-tag{display:block;margin:7px 3px 3px}
+.decor-mode .muted-tag,.decor-preview .muted-tag{color:#475569}
+.decor-previews{display:flex;gap:12px;margin-bottom:16px}
+.decor-view{min-width:0;flex:1;overflow-wrap:anywhere;display:flex;flex-direction:column}
+.decor-heading{margin-bottom:auto}
+.decor-heading .muted-tag{margin-top:4px}
+.decor-size{min-height:2.6em}
+.decor-viewport{width:100%;overflow:auto;overscroll-behavior:contain;border-radius:12px;margin:12px 0 6px}
+.decor-zoom{height:clamp(190px,52dvh,720px);width:100%}
+.decor-zoom .decor-picture img{object-fit:contain}
+.decor-zoom.is-zoomed{cursor:zoom-out;width:100%;min-width:max-content;height:auto}
+.decor-zoom.is-zoomed .decor-picture img{position:static;width:auto;min-width:100%;max-width:none;height:auto}
+.decor-low:after{content:"Tylko miniatura";position:absolute;bottom:0;background:#fff;padding:6px;color:#334155;font-size:13px}
+@media(max-width:680px){
+  .price-modal-list-row:has(.decor-thumb){display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px}
+  .price-modal-list-row:has(.decor-thumb) .price-modal-list-main{overflow-wrap:anywhere}
+  .price-modal-list-row:has(.decor-thumb) .price-modal-list-actions{grid-column:1/-1;width:100%;justify-content:space-between;flex-wrap:wrap}
+  .decor-thumb{height:58px;width:58px}
+  .decor-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .decor-card{padding:5px;border-radius:12px}
+  .decor-card .btn{font-size:12px}
+  .decor-sample strong,.decor-view strong{font-size:14px}
+  .decor-panel .panel-box__body{padding:12px}
+  .decor-previews{gap:8px}
+  .decor-previews:has(.decor-view + .decor-view) .decor-zoom:not(.is-zoomed){height:36dvh}
+}

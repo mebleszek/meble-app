@@ -3,6 +3,7 @@ Stan roboczy na 29.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 
 ## 1. USTALONE
 - 29.12.2026 zgoda na jeden pakiet Projektanta, pomiar czasu i wycen na kopii pomieszczenia oraz wydanie po pozytywnej weryfikacji.
+- 29.12.2026 właściciel zlecił miniatury w cenniku materiałów, próbnik, prywatną bibliotekę oraz połączenie z Projektantem kuchni z d1271e64 i wydanie. Skala 3D i rozkrój według [M09](docs/plans/FURNITURE.md).
 - 28.12.2026 zgoda na poprawkę synchronizacji, korektę prywatnych cen zakupu, próbę w aplikacji właściciela i wydanie.
 - 28.12.2026 zgoda na prywatny import materiałów na komputerze właściciela, grupowanie nowych pozycji i wydanie kodu. Dane zakupowe poza repozytorium.
 - 28.12.2026 zgoda na naprawę i wydanie zapisu parametrów, wysokości z rysunku, braku pleców po wycenie oraz anulowania. Testy Windows dozwolone.
@@ -12,6 +13,7 @@ Stan roboczy na 29.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 
 ## 2. WDROŻONE
 - Projektant porównuje gotowe układy po kontroli AGD, zabudowy i blatów. [Próba czterech wycen na kopii](tools/reports/projektant-20261229.md). Stan publikacji według Actions dla SHA pakietu.
+- [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) na gałęzi feat/material-gallery-20261229. Lista i porównanie bez zmiany cen ani danych projektów. Testy celowane na Windows. Wynik wydania według GitHub Actions dla właściwego SHA.
 - [Import #257](https://github.com/mebleszek/meble-app/pull/257) i [kontrola rejestru #258](https://github.com/mebleszek/meble-app/actions/runs/52355977385) wydane. [Odbiór Windows i korekta statusu po zakończeniu w tle](tools/reports/materialy-prywatne-20261228.md#korekta-i-synchronizacja). Potwierdzone projekty i zgodność importu. Odbiór drugiego urządzenia osobno.
 - [Poprawka zapisu #256](https://github.com/mebleszek/meble-app/pull/256) opublikowana. Naprawiono zapis szkicu parametrów, rozpoznawanie braku pleców i powrót z anulowania. [Próba 250 → 249 cm, wycena i restart](tools/reports/pomiary-20261228.md#poprawka-zapisu-28122026). Wynik wydania dotyczy dokładnej rewizji w GitHub Actions.
 - [Pomiary #255](https://github.com/mebleszek/meble-app/pull/255), [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/52247791344) dla f1ef0461708ec74430d3d9991fbccf73a4e89c9a. Pakiet obejmuje oba końce obrysu, kąty i skosy, wymiary, odczyty, otwory, instalacje, wariant wstępny i korektę, wydruk oraz powiązanie z zabudową i formatkami. [Zakres i próby](tools/reports/pomiary-20261228.md). Wynik publikacji ustala GitHub dla właściwego SHA.
