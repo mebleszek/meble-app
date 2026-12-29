@@ -464,6 +464,7 @@
   }
 
   function kitchenHinges(cab,row){
+    if(cab.details?.kitchen?.straight&&row.typeId===HINGE_TYPES.OVERLAY_110)row={...row,kitchenStraight:true};
     if(isTipOnOpening(cab))return splitRequirementForTipOn(row);
     const setting=cab.details?.kitchen?.hinges;
     if(!setting||row.typeId!==HINGE_TYPES.OVERLAY_110)return [row];

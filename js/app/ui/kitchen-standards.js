@@ -2,15 +2,72 @@
   'use strict';
   const uid=()=>FC.utils.uid();
   const mm=cm=>Math.round(cm*10);
+  const decor=row=>String(row?.symbol||'').trim().toUpperCase().replace(/\s+(600|650|900|920|1200|1300)(?:X\d+)?$/,'');
+  const brand=row=>String(row?.manufacturer||'').trim().toUpperCase();
+  function profileTop(list,rule){
+    if(!rule)return;
+    const valid=m=>m.materialType==='blat'&&m.sheetWidthMm>0&&m.sheetHeightMm>0&&m.thicknessMm>0&&m.status!=='inactive';
+    const available=list.filter(valid),exact=available.find(m=>m.id===rule.top);
+    if(exact)return exact;
+    // Old starter IDs predate private supplier lists. Never match by a substring of the name.
+    const expected={m_worktop_d4225_ov:['SWISS KRONO','D4225 OV',38],m_worktop_f800_st9:['EGGER','F800 ST9',38],m_kitchen_hpl:['EGGER','F311 ST87',12]}[rule.top];
+    const fallback=FC.programDefaults?.getGeneralDefaults?.()?.countertopMaterialId;
+    const pref=available.find(m=>m.id===fallback);
+    if(pref&&(!expected||pref.thicknessMm===expected[2]))return pref;
+    if(!expected)return;
+    return available.filter(m=>brand(m)===expected[0]&&decor(m)===expected[1]&&m.thicknessMm===expected[2]&&m.sheetHeightMm>=600)
+      .sort((a,b)=>a.sheetHeightMm-b.sheetHeightMm)[0];
+  }
+  function fitWindow(ctx,s,top){
+    let needed=0,longest=0;
+    for(const row of s.sections){
+      let required=row.depth;
+      longest=Math.max(longest,row.length+(row.joinAllowance||0));
+      const openings=(ctx.entry.drawing.obstacles||[]).filter(o=>o.kind==='window'&&o.wallId===row.wallId&&o.detail?.intoWindow&&
+        o.along<row.along+row.length&&o.along+o.width>row.along);
+      if(openings.length)row.windowReturns=[];
+      for(const o of openings.sort((a,b)=>a.along-b.along)){
+        if(ctx.standard==='economy'){ctx.entry.notes.push('Prosty blat bez wejścia we wnękę okna.');continue;}
+        const d=o.detail,level=row.elevation+row.height;
+        const size=FC.surveyMath.windowDepth(o,row.depth);
+        if(!size.complete||!d.recessL||!d.recessR||[d.sillL,d.sillR,d.frameL,d.frameR,d.sashL,d.sashR].some(x=>x==null)){
+          ctx.alerts.push('Okno · sprawdź obie głębokości, parapet, ramę i skrzydło.');ctx.review=true;
+        }
+        if(!size.complete||!d.recessL||!d.recessR)continue;
+        if(Math.min(d.frameL??Infinity,d.frameR??Infinity,d.sashL??Infinity,d.sashR??Infinity)<=level){
+          ctx.invalid='Blat koliduje z ramą lub skrzydłem.';continue;
+        }
+        if(Math.max(d.sillL||0,d.sillR||0)>level&&!d.removeSill){
+          ctx.alerts.push('Parapet wyżej niż blat · ustal demontaż lub wysokość zabudowy.');ctx.review=true;
+        }
+        const start=Math.floor(Math.max(o.along,row.along)),end=Math.ceil(Math.min(o.along+o.width,row.along+row.length));
+        if(start!==o.along||end!==o.along+o.width){ctx.invalid='Odcinek blatu nie obejmuje całej wnęki okna.';continue;}
+        row.windowReturns.push({obstacleId:o.id,along:start-row.along,width:end-start,left:d.recessL,right:d.recessR});
+        required=Math.max(required,size.required);
+        ctx.entry.notes.push('Blat we wnęce · min. '+size.required+' mm z zapasem. '+FC.surveyMath.windowCheck(o,level));
+      }
+      needed=Math.max(needed,required);
+    }
+    const fits=m=>m.sheetHeightMm>=needed&&m.sheetWidthMm>=longest;
+    if(fits(top))return top;
+    const wider=ctx.materials.filter(m=>m.materialType==='blat'&&m.status!=='inactive'&&m.thicknessMm===top.thicknessMm&&
+      brand(m)===brand(top)&&decor(top)&&decor(m)===decor(top)&&fits(m)).sort((a,b)=>a.sheetHeightMm-b.sheetHeightMm)[0];
+    if(!wider)ctx.invalid='Brak pasującego blatu '+top.name+' · wymagane '+longest+' × '+needed+' mm.';
+    else ctx.entry.notes.push('Dobór formatu · '+wider.name+' · '+wider.sheetHeightMm+' mm.');
+    return wider||top;
+  }
   function plan(settings,options,auto,generate,alternative){
-    const out={},cache=new Map();
+    const out={},cache=options.cache||new Map(),templates=options.templates||new Map();
+    const materials=settings.materials||FC.kitchenSettings.materials();
     for(const key of settings.standard==='compare'?FC.kitchenSettings.types:[settings.standard]){
       const rule=settings.rules[settings.sameLayout?'standard':key];
       const width=auto&&!options.dishwasher?rule?.dishwasher:0;
       const use=k=>settings.chosen.includes(k)||rule?.[k]&&!settings.excluded.includes(k);
-      const cargo=!!use('cargo'),pantry=!!use('pantry'),signature=[width,cargo,pantry,rule?.drawers==='axis_pro'].join('/');
+      const top=profileTop(materials,settings.rules[key]);
+      const thickness=top?.thicknessMm;
+      const cargo=!!use('cargo'),pantry=!!use('pantry'),signature=[width,cargo,pantry,rule?.drawers==='axis_pro',thickness,rule?.upper==='standard'].join('/');
       if(!cache.has(signature)){
-        const opts={...options,cargo,pantry,axis:rule?.drawers==='axis_pro',...(width?{dishwasher:{width}}:{})};
+        const opts={...options,templates,materials,thickness,reserveSide:!!rule&&rule.upper!=='standard',shortlist:6,cargo,pantry,axis:rule?.drawers==='axis_pro',...(width?{dishwasher:{width}}:{})};
         let proposals=generate(opts);
         if(!proposals.length&&pantry)proposals=generate({...opts,pantry:false});
         if(!proposals.length&&cargo)proposals=generate({...opts,pantry:false,cargo:false});
@@ -18,6 +75,12 @@
           proposals=alternative(opts);
           if(!proposals.length&&pantry)proposals=alternative({...opts,pantry:false});
           if(!proposals.length&&cargo)proposals=alternative({...opts,pantry:false,cargo:false});
+        }
+        if(!proposals.length&&width===600){
+          const slim={...opts,dishwasher:{width:450},pantry:false,cargo:false};
+          proposals=generate(slim);
+          if(!proposals.length&&alternative&&options.walls.length===3)proposals=alternative(slim);
+          for(const row of proposals)row.notes.push('Brak miejsca na 60 cm · dobrano zmywarkę 45 cm.');
         }
         cache.set(signature,proposals);
       }
@@ -49,7 +112,7 @@
         continue;
       }
       const top={...structuredClone(c),id:uid(),height:split.height/10};
-      const tower=entry.cabinets.find(x=>place(x)?.wallId===p.wallId&&x.type==='stojąca'&&x.height>150);
+      const tower=entry.cabinets.find(x=>place(x)?.wallId===p.wallId&&(x.type==='stojąca'&&x.height>150||x.type==='moduł'&&x.subType==='piekarnikowa'));
       top.depth=tower?(mm(tower.depth)+place(tower).inset)/10:51;
       if(split.flap&&c.subType==='standardowa'){
         const candidate=structuredClone(top);
@@ -88,7 +151,7 @@
       }
     }
     if(!features.has('cargo')||standard!=='comfort')return;
-    const c=free.find(c=>c.width>=30&&c.width<=45);
+    const c=free.filter(c=>c.width>=30&&c.width<=45).sort((a,b)=>a.width-b.width)[0];
     if(!c)return;
     free.splice(free.indexOf(c),1);
     c.frontCount=1;Object.assign(c.details,inner,{innerDrawerCount:2,kitchen:{channel:true}});
@@ -98,8 +161,8 @@
   function equip(ctx){
     const {entry,room,rule,rules,features,standard,done,place,alerts}=ctx;
     const premium=standard==='premium',higher=premium||standard==='comfort';
-    const list=FC.kitchenSettings.materials();
-    const material=k=>list.find(r=>r.id===rule[k]);
+    const list=ctx.materials||FC.kitchenSettings.materials();ctx.materials=list;
+    const material=k=>k==='top'?profileTop(list,rule):list.find(r=>r.id===rule[k]);
     const front=material('front'),body=material('body'),top=material('top'),back=material('back');
     ctx.missing=['body','front','top','back','panel'].filter(k=>rule[k]!=='none'&&!material(k)).map(k=>'Materiał '+rule[k]);
     const model={drawerBottomColor:'white',drawerSystem:'systemowe',drawerBrand:rule.drawers==='axis_pro'?'gtv':'blum',drawerModel:rule.drawers};
@@ -111,10 +174,10 @@
       if(back&&c.backMaterial!=='Brak')c.backMaterial=back.name;
       c.bodyPcvMode=higher?'front':'body';
       k.hinges=standard==='economy'?'gtv':standard==='standard'?'mixed':'soft';
-      if(c.subType==='standardowa'&&!k.channel)c.frontCount=mm(c.width)>rules.doorWidth?2:1;
+      if(['standardowa','okap'].includes(c.subType)&&!k.channel)c.frontCount=mm(c.width)>rules.doorWidth?2:1;
       if(c.subType!=='lodowkowa'||d.fridgeOption==='zabudowa')
         c.openingSystem=k.tier===2&&c.subType!=='rogowa_slepa'?'TIP-ON':upper&&standard!=='economy'?'podchwyt':open[rule.opening];
-      if(c.height>150&&rule.opening==='hexa'&&!upper)(entry.drawing.handleLayouts??={})[c.id]={orientation:'vertical'};
+      if(c.height>150&&rule.opening==='hexa'&&!upper&&!(c.subType==='lodowkowa'&&d.fridgeOption!=='zabudowa'))(entry.drawing.handleLayouts??={})[c.id]={orientation:'vertical'};
       if(c.subType==='zlewowa'&&higher&&features.has('sorter')){
         d.sinkFront='szuflada';d.sinkExtra='brak';c.frontCount=1;d.shelves=0;
         if(features.has('servo')){k.servo=true;done.add('servo');}
@@ -139,7 +202,7 @@
         if(premium&&features.has('led'))d.cabinetLed={left:true,supply:true,switch:'toggle',partitions:[],traverse:0};
       }
       k.mill=rule.opening==='mill'&&c.openingSystem==='korytkowy';
-      k.straight=premium&&['standardowa','rogowa_slepa'].includes(c.subType)&&!k.channel;
+      k.straight=premium&&c.subType==='standardowa'&&!k.channel;
     }
     const finish=front?.materialType==='laminat'?front:list.find(m=>m.id==='m_kitchen_cash')||body;
     const details=[body?.name,front?.name,top?.name,FC.kitchenSettings.systems[rule.drawers]].filter(Boolean);
@@ -148,7 +211,7 @@
       const dw=[...room.cabinets,...entry.cabinets].find(c=>c.id===entry.locations.dishwasher.cabinetId);
       if(dw)entry.notes.push('Zmywarka '+dw.width+' cm');
     }
-    if(finish&&top)surfaces(ctx,finish,top,material('panel'));
+    if(finish)surfaces(ctx,finish,top,material('panel'));
     if(ctx.missing.length)alerts.push('Sprawdź pozycje w cenniku materiałów.');
   }
   function surfaces(ctx,finish,top,panel){
@@ -182,17 +245,9 @@
     };
     for(const s of base){
       if(s.kind==='countertop'){
-        s.materialId=top.id;
-        for(const row of s.sections){
-          row.height=top.thicknessMm;
-          for(const o of draw.obstacles||[]){
-            if(o.kind!=='window'||!o.detail?.intoWindow||o.wallId!==row.wallId||o.along>=row.along+row.length||o.along+o.width<=row.along)continue;
-            const size=FC.surveyMath.windowDepth(o,row.depth);
-            entry.notes.push('Blat we wnęce · min. '+size.required+' mm z zapasem. '+FC.surveyMath.windowCheck(o,row.elevation+row.height));
-            if(!size.complete)ctx.alerts.push('Uzupełnij obie głębokości wnęki okna.');
-            if(top.sheetHeightMm<size.required)ctx.alerts.push('Za płytki format blatu. Wybierz co najmniej '+size.required+' mm.');
-          }
-        }
+        if(!top)continue;
+        for(const row of s.sections)row.height=top.thicknessMm;
+        s.materialId=fitWindow(ctx,s,top).id;
         const fixtures=s.sections.flatMap(row=>Object.keys(row.fixtures||{}));
         const sinks=fixtures.filter(kind=>kind==='sink').length;
         const hobs=fixtures.filter(kind=>kind==='hob').length;
@@ -207,23 +262,28 @@
         if(s.kind==='side-filler'&&fit!=='straight')s.sections[0].cutAllowance={start:18};
       }
     }
+    FC.kitchenPlanner?.finishes(ctx,finish,add);
     const byPosition=(a,b)=>place(a).wallId-place(b).wallId||place(a).along-place(b).along;
-    const runs=[];
+    const runs=[],fascias=[];
     for(const c of [...uppers,...high].sort(byPosition)){
       const p=place(c),height=mm(c.height),depth=mm(c.depth),k=c.details.kitchen;
       const gap=wall(c).height-p.elevation-height;
       if(!economy&&[30,100].includes(gap)&&k.tier){
-        add('top-filler',{wallId:p.wallId,along:p.along,length:mm(c.width),height:gap-3,
-          elevation:p.elevation+height,inset:Math.max(0,depth-18),depth:18},finish.id);
+        const prior=fascias.at(-1),inset=Math.max(0,p.inset+depth-18);
+        if(prior&&prior.wallId===p.wallId&&prior.inset===inset&&prior.along+prior.length===p.along&&prior.height===gap-3)
+          prior.length+=mm(c.width);
+        else fascias.push({wallId:p.wallId,along:p.along,length:mm(c.width),height:gap-3,
+          elevation:p.elevation+height,inset,depth:18});
       }
-      if(k.tier===2||economy&&!features.has('led'))continue;
+      if(c.subType==='okap'||k.tier===2||economy&&!features.has('led'))continue;
       const side=draw.surfaces.some(s=>['side-filler','side','closing-side'].includes(s.kind)&&s.sections.some(r=>r.wallId===p.wallId&&
-        (Math.abs(r.along+r.length-p.along)<4||Math.abs(r.along-p.along-mm(c.width))<4)));
+        (Math.abs(r.along+(s.kind==='closing-side'?r.depth:r.length)-p.along)<4||Math.abs(r.along-p.along-mm(c.width))<4)));
       if(!economy&&c.openingSystem==='podchwyt')k.bottomExtension=side?15:18;
       const prior=runs.at(-1),elevation=p.elevation-18;
       if(prior&&prior.wallId===p.wallId&&prior.along+prior.length===p.along&&prior.elevation===elevation&&prior.depth===depth-18)prior.length+=mm(c.width);
       else runs.push({wallId:p.wallId,along:p.along,length:mm(c.width),elevation,height:18,depth:depth-18,inset:0,cutAllowance:{near:18}});
     }
+    for(const row of fascias)add('top-filler',row,finish.id);
     for(const [i,row] of runs.entries()){
       const enabled=features.has('led');
       add('led',row,finish.id,{kitchenFit:fit,lighting:{enabled,supply:enabled&&!i,switch:enabled&&!i?(premium?'integrated':'toggle'):'none'}},{plane:'horizontal'});
@@ -245,5 +305,5 @@
       }
     }
   }
-  FC.kitchenStandards={plan,division,sizeUppers,storage,equip};
+  FC.kitchenStandards={profileTop,plan,division,sizeUppers,storage,equip};
 })(window.FC);

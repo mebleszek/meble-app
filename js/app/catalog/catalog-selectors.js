@@ -66,6 +66,17 @@
     return match&&(match[1]||match[3])?'hdf:'+Number(match[2].replace(',','.'))+':white':key;
   }
   function findSheetMaterial(query,rows){
+    // Never clone hundreds of unrelated products to return just one match.
+    if(readSnapshot&&!Array.isArray(rows)){
+      if(!readSnapshot.has('getSheetMaterials'))getSheetMaterials();
+      const entry=readSnapshot.get('getSheetMaterials');
+      const cache=entry.matches??=new Map();
+      const key=typeof query==='object'?JSON.stringify([query?.materialId||query?.id,query?.name]):String(query);
+      const group=typeof query==='object'?'object:':'name:';
+      if(!cache.has(group+key))cache.set(group+key,findSheetMaterial(query,entry.rows));
+      const match=cache.get(group+key);
+      return match?clone(match):null;
+    }
     const list=Array.isArray(rows)?rows:getSheetMaterials();
     const id=typeof query==='object'?String(query?.materialId||query?.id||''):String(query||'');
     const byId=list.filter(row=>String(row.id)===id);

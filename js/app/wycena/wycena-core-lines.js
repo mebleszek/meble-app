@@ -361,7 +361,7 @@
   function findMountingPlateForHinge(hingeItem, req, catalogRows){
     const plate=FC.hardwareLiftCatalog?.plateRequirement(req);if(plate)return resolveHardwareRequirement(plate,'','',catalogRows);const system = itemSystem(hingeItem);
     const type = hingeDriverTypeFrom(req, hingeItem);
-    const form = hingeDriverFormFrom(req, hingeItem);
+    const form = req.kitchenStraight?'prosty':hingeDriverFormFrom(req, hingeItem);
     const producer = norm(hingeItem && hingeItem.manufacturer);
     if(!producer || !system || !type) return { item:null, warning:'Nie można dobrać osobnego prowadnika: zawias nie ma producenta, systemu kompatybilności albo wymaganego typu prowadnika.' };
     const rows = (catalogRows || getAccessoryCatalogRows().map(normalizeCandidateItem)).filter((item)=>{

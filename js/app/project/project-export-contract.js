@@ -167,6 +167,7 @@
     offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance,segmentId:ident,
     fixtures:shape({sink:fixture,hob:fixture,'gas-hob':fixture}),
     pcv:shape({left:boolean,right:boolean,rear:boolean,front:boolean,joinStart:boolean,joinEnd:boolean}),
+    windowReturns:array(shape({obstacleId:ident,along:wallOffset,width:wallMeasure,left:extent,right:extent},['obstacleId','along','width','left','right'])),
     windowCut:shape({obstacleId:ident,along:wallOffset,width:wallMeasure,depth:wallMeasure},['obstacleId','along','width','depth'])},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
@@ -498,6 +499,14 @@
         if(surface.kind==='side-filler'&&(section.elevation!==0||section.height!==value.walls.find(row=>row.id===section.wallId).height))bad(p);
         if(![section.along+section.length,section.inset+section.depth,section.elevation+section.height].every(Number.isSafeInteger))bad(p);
         if((section.pcv||section.windowCut)&&surface.kind!=='countertop')bad(p);
+        if(section.windowReturns){
+          if(surface.kind!=='countertop'||section.windowCut&&section.windowReturns.length)bad(p);
+          let end=0;
+          for(const row of section.windowReturns){
+            if(row.along<end||row.along+row.width>section.length)bad(p);
+            end=row.along+row.width;
+          }
+        }
         if(section.windowCut){
           const cut=section.windowCut;
           if(cut.along<=0||cut.along+cut.width>=section.length||cut.depth>=section.depth)bad(p);

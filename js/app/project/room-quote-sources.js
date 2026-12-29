@@ -11,8 +11,9 @@
  function withLayout(roomId,room,read){
   const before=layout;
   try{
-   layout={roomId,room};
-   const result=read();
+   layout={roomId,room,facts:new Map()};
+   const collect=()=>FC.catalogSelectors?.withReadSnapshot?FC.catalogSelectors.withReadSnapshot(read):read();
+   const result=FC.investors?.withLayoutRead?FC.investors.withLayoutRead(collect):collect();
    if(result?.then)fail('LAYOUT_READ_MUST_BE_SYNCHRONOUS');
    return result;
   }finally{layout=before;}
@@ -60,5 +61,14 @@
   assertRevision(rooms,before);return refs.map(ref=>{const pin=pins.find(pin=>pin.projectId===ref.projectId);if(!pin)fail('LF_QUOTE_SOURCE_UNCONFIRMED');return {...ref,revision:clone(pin.head),documentHash:pin.documentHash};});
  }
  function matchesPart(part){const pcv=part?.effectivePcv;if(!pcv?.contributions?.length)return false;return pcv.contributions.every(c=>c.address.projectId===pcv.projectId&&c.address.roomId===pcv.projectId&&context(c.address.projectId,c.address.roomId).ok);}
- FC.roomQuoteSources={withLayout,enabled,capture,captureAll,all,context,input,cutlist,revision,assertRevision,references,matchesPart};
+ // Per-cabinet quantities shared by preparation, assembly, carrying and realization.
+ // This map is private to one synchronous read of one prospective room.
+ function layoutFact(roomId,cabinet,code){
+  if(!layout||layout.roomId!==roomId||!cabinet?.id)return undefined;
+  const key=JSON.stringify(cabinet);
+  if(!layout.facts.has(key))layout.facts.set(key,FC.workQuantityFacts.buildCabinetFactMap(input(roomId),cabinet));
+  const map=layout.facts.get(key);
+  return Object.hasOwn(map,code)?clone(map[code]):null;
+ }
+ FC.roomQuoteSources={layoutFact,withLayout,enabled,capture,captureAll,all,context,input,cutlist,revision,assertRevision,references,matchesPart};
 })();
