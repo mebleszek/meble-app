@@ -210,8 +210,8 @@
     slab(x,x+thickness,start,end,31,40,[.24,.30,.33]);
   }
 
-  function dishwasherDoor(slab,tint,metal,integrated){
-    slab(0,1,0,1,7,23,tint);
+  function dishwasherDoor(slab,tint,metal,integrated,milled=false){
+    if(!milled)slab(0,1,0,1,7,23,tint);
     slab(0,1,.95,1,0,4,metal);
     slab(.79,.90,.96,.985,4,6,display);
     if(!integrated)slab(.29,.71,.83,.88,23,36,graphite);

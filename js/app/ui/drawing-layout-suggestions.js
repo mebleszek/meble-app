@@ -457,7 +457,8 @@
       const eligible=run.filter(row=>row.cabinet.subType!=='zmywarkowa');
       if(!eligible.length)continue;
       const wall=run[0].wall,last=run.at(-1),first=run[0],section=sections[index];
-      const normal=S.onWall('plinth',wall.id,room),plinth={...normal,along:section.along,length:section.length,inset:depth-30-70-normal.depth};
+      const front=Math.max(...eligible.map(({p,dimensions})=>p.inset+dimensions.depth));
+      const plinth={...S.onWall('plinth',wall.id,room),along:section.along,length:section.length,inset:S.plinthInset(front)};
       const lamina=options.materials?FC.catalogSelectors.findSheetMaterial(eligible[0].cabinet.frontColor,options.materials):FC.catalogSelectors?.findSheetMaterial?.(eligible[0].cabinet.frontColor);
       const materialId=FC.drawingMaterials?.accepts('plinth',lamina)?lamina.id:undefined;
       surfaces.push({id:FC.utils.uid(),kind:'plinth',...(materialId?{materialId}:{}),sections:[plinth]});
@@ -466,7 +467,7 @@
         if(gap<20||gap>maxGap)continue;
         const kind=along>0&&along+gap<wall.length?'filler':'side-filler';
         const part={...S.onWall('side-filler',wall.id,room),along,length:gap,inset:depth-30-18};
-        if(kind==='filler'){part.elevation=normal.height;part.height=section.elevation-normal.height;}
+        if(kind==='filler'){part.elevation=plinth.height;part.height=section.elevation-plinth.height;}
         if(part.height<=0)continue;
         const dimensions={span:gap,depth:part.depth,height:part.height},p={...part,cabinetId:'layout-filler'};
         if(G.warnings([{p,wall,dimensions,box:G.planBox(wall,p,dimensions)},...source],obstacles).has(p.cabinetId))continue;

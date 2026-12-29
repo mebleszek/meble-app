@@ -112,17 +112,18 @@
       rim.forEach((v,i)=>push(mesh,[center,v,rim[(i+1)%rim.length]],color,1));
     };
     slab.point=point;
-    slab.profile=(start,end,outline,at,color,radius)=>{
-      const rings=[start,start+radius,end-radius,end].map((along,index)=>outline.map(({x,y})=>
-        at(point,along,index===0||index===3?x*.88:x,y)));
+    slab.profile=(start,end,outline,at,color,radius,shades)=>{
+      const positions=radius?[start,start+radius,end-radius,end]:[start,end];
+      const rings=positions.map((along,index)=>outline.map(({x,y})=>
+        at(point,along,radius&&(index===0||index===3)?x*.88:x,y)));
       for(let j=1;j<rings.length;j++){
         for(let i=0;i<outline.length;i++){
           const next=(i+1)%outline.length, a=rings[j-1], b=rings[j];
-          const shade=j===2?.76+.22*(i/outline.length):.73;
+          const shade=shades?shades[i]:j===2?.76+.22*(i/outline.length):.73;
           push(mesh,[a[i],a[next],b[i],b[i],a[next],b[next]],color,shade);
         }
       }
-      for(const endIndex of [0,3]){
+      for(const endIndex of [0,rings.length-1]){
         const ring=rings[endIndex];
         for(const triangle of triangles(outline)){
           push(mesh,triangle.map(p=>ring[outline.indexOf(p)]),color,.74);
@@ -143,7 +144,6 @@
     if(!result||result.issue)return;
     const {model,orientation,center,cross,kind,edge}=result, vertical=orientation==='vertical';
     const color=[.13,.14,.15];
-    const axisLength=vertical?front.height:front.width;
     const start=center-model.length/2,end=center+model.length/2;
     const coords=(along,across)=>{
       const x=vertical?across:along,y=vertical?along:across;
@@ -170,16 +170,32 @@
       [4.5,overlap-.4],[7,overlap],[7.3,overlap-1.6],[5.3,overlap-2],[3,overlap-3.5],
       [.8,overlap-6],[-1.85,overlap-8],[-1.85,-1.7]
     ].map(([x,y])=>({x,y}));
-    panel.profile(start,end,profile,(point,along,across,outside)=>
-      panel.xyz(point,...coords(along,seatedEdge+sign*across),depth-thickness+outside),color,2);
+    // Round the two exposed tips, keeping the full catalogue length at the mounting edge.
+    const radius=4;
+    panel.profile(start,end,profile,(point,along,across,outside)=>{
+      const rise=Math.max(0,outside-overlap+radius);
+      const trim=radius-Math.sqrt(Math.max(0,radius*radius-rise*rise));
+      const u=along===start?start+trim:along===end?end-trim:along;
+      return panel.xyz(point,...coords(u,seatedEdge+sign*across),depth-thickness+outside);
+    },color,radius,[.7,.74,.72,.84,1,1.35,1.65,1.23,.9,.82,.95,1.3,1.1,.8]);
   }
   function frontThickness(c,part){
     const material=FC.catalogSelectors?.findSheetMaterial?.(part.color||c.frontColor);
     const thickness=Number(material?.thicknessMm??material?.thickness);
     return thickness>=10&&thickness<=35?thickness:18;
   }
+  // Visual J section in the front finish, entirely inside the original panel envelope.
+  function milledFace(panel,height,back,front,color){
+    const depth=front-back, lip=Math.min(24,height/3);
+    const profile=[[0,0],[.28,0],[.28,.6],[.34,.78],[.52,.88],[.7,.8],
+      [.81,.61],[.81,.38],[.94,.38],[1,.44],[1,height/lip],[0,height/lip]];
+    panel.profile(0,1,profile.map(([x,y])=>({x,y})),(point,along,x,y)=>
+      panel.xyz(point,along,1-y*lip/height,back+x*depth),color,0,
+      [1,.51,.55,.63,.79,.91,.85,1,.95,.89,.72,.82]);
+  }
   function hardware(slab,c,kind,mirrored,depth,style){
     const opening=FC.cabinetAppearance.opening(c);
+    if(opening==='mill')return;
     if(!opening||!['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(kind))return;
     const color=style==='contrast'?dark:graphite;
     if(opening==='channel'&&c.details?.channelOrientation==='vertical'){
@@ -326,7 +342,9 @@
         if(part.kind==='dishwasher'&&parts.some(row=>row.kind==='appliance-front'))continue;
         const x=p.mirrored&&!corner?1-part.x-part.w:part.x;
         const from=Math.max(0,x+gap),to=Math.min(1,x+part.w-gap);
-        const top=Math.min(high,high-part.y*height-2), bottom=Math.max(part.kind==='dishwasher'?floor+kick:low,high-(part.y+part.h)*height+2);
+        const overhang=A.faceOverhang(c,part,height);
+        const top=overhang?.top?high+overhang.top:Math.min(high,high-part.y*height-2);
+        const bottom=overhang?low-overhang.bottom:Math.max(part.kind==='dishwasher'?floor+kick:low,high-(part.y+part.h)*height+2);
         if(to<=from||top<=bottom)continue;
         const fill=color(part.color||c.frontColor,[.85,.88,.86]);
         const panel=scaledFront(finishSlab,from,to,bottom,top);
@@ -353,7 +371,9 @@
         }
         if(dishwasher){
           const integrated=part.kind==='appliance-front',metal=finishes(style('dishwasher')).front;
-          E.dishwasherDoor(panel,integrated?fill:metal,metal,integrated);
+          const mill=integrated&&A.opening(c)==='mill';
+          if(mill)milledFace(panel,top-bottom,7,23,fill);
+          E.dishwasherDoor(panel,integrated?fill:metal,metal,integrated,mill);
           if(integrated&&handleFamily&&part.handleKey)purchasedHandle(panel,part,H.resolve(c,part,handleLayout),p.mirrored,23,16);
           else if(integrated)hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
           register(0,{height:Math.min(top-1,Math.max(bottom,floor+kick)),depth:23});
@@ -364,7 +384,9 @@
           continue;
         }
         const thickness=handleFamily&&part.handleKey?frontThickness(c,part):18;
-        finishSlab(from,to,bottom,top,0,thickness,/hob/.test(part.kind)?graphite:fill);
+        if(A.opening(c)==='mill'&&part.handleKey&&!part.handleExcluded)
+          milledFace(panel,top-bottom,0,thickness,fill);
+        else finishSlab(from,to,bottom,top,0,thickness,/hob/.test(part.kind)?graphite:fill);
         if(c.details?.layoutExtra?.kind==='glass'&&to-from>90&&top-bottom>90)
           finishSlab(from+45,to-45,bottom+45,top-45,thickness,thickness+1,[.42,.65,.73]);
         if(details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:[(b.x-a.x)/length,0,(b.y-a.y)/length]});

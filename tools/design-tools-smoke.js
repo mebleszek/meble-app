@@ -57,6 +57,15 @@ function compareProductionSources(){
     assert.equal(Object.keys(selected.best).length,4,JSON.stringify(selected.failures));
     for(const {entry} of Object.values(selected.best)){
       const current=f.layoutOptions.fullRoom(narrow,entry);
+      const kicks=entry.drawing.surfaces.filter(s=>s.kind==='plinth').flatMap(s=>s.sections);
+      assert.ok(kicks.length>=2);
+      const items=f.drawingCanvas.itemsForRoom(current,f.drawingGeometry.walls(entry.drawing));
+      for(const row of kicks){
+        const support=items.find(({p,dimensions})=>p.wallId===row.wallId&&p.elevation===0&&
+          p.along<row.along+row.length&&p.along+dimensions.span>row.along);
+        assert.ok(support);
+        assert.equal(row.inset,support.p.inset+support.dimensions.depth-70,'Plinth behind the front of the feet');
+      }
       assert.equal(entry.cabinets.find(c=>c.subType==='lodowkowa').details.fridgeOption,'wolnostojaca');
       assert.ok(entry.cabinets.some(c=>c.subType==='okap'));
       assert.ok(entry.drawing.surfaces.some(s=>s.sections.some(r=>r.fixtures?.hob)));
