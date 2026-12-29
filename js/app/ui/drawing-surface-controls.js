@@ -402,7 +402,7 @@
           if(!window||cut.along<=0||cut.width<=0||cut.along+cut.width>=next.length||cut.depth<=0||cut.depth>=next.depth
              ||start+cut.width<=window.along||start>=window.along+window.width)
             throw Error('Wcięcie musi leżeć przy wybranym oknie i mieścić się w odcinku blatu.');
-          next.windowCut=cut;
+          delete next.windowReturns;next.windowCut=cut;
         }else delete next.windowCut;
         const fixtures=FC.drawingSurfaceFixtures.readFixtures(data,index,next);
         if(fixtures)next.fixtures=fixtures;

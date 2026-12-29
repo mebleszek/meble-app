@@ -96,7 +96,23 @@
     if(typeof repo.setCurrentId === 'function') repo.setCurrentId(id);
   }
 
+  let quoteRead=null;
+  function withLayoutRead(read){
+    if(quoteRead)return read();
+    quoteRead=new Map();
+    try{
+      const result=read();
+      if(result?.then)throw Error('LAYOUT_READ_MUST_BE_SYNCHRONOUS');
+      for(const [id,value] of quoteRead)if(JSON.stringify(fetchById(id))!==value)throw Error('INVESTOR_READ_CONFLICT');
+      return result;
+    }finally{quoteRead=null;}
+  }
   function getById(id){
+    if(!quoteRead)return fetchById(id);
+    if(!quoteRead.has(id))quoteRead.set(id,JSON.stringify(fetchById(id)));
+    return JSON.parse(quoteRead.get(id));
+  }
+  function fetchById(id){
     if(!id) return null;
     const list = readAll();
     return list.find(x => x && x.id === id) || null;
@@ -192,7 +208,7 @@
     readAll,
     writeAll,
     search,
-    getById,
+    getById,withLayoutRead,
     create,
     update,
     remove,

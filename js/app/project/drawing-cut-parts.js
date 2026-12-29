@@ -24,7 +24,9 @@
     if(!fastening&&delta)blank[1]=Math.max(blank[1],installed[1]+delta);
     if(surface.kind==='countertop'&&drawing){
       const windows=(drawing.obstacles||[]).filter(o=>o.wallId===section.wallId&&o.along<section.along+section.length&&o.along+o.width>section.along);
-      for(const o of windows)if(o.detail?.intoWindow)blank[1]=Math.max(blank[1],FC.surveyMath.windowDepth(o,section.depth).required);
+      if(section.windowReturns){
+        for(const r of section.windowReturns)blank[1]=Math.max(blank[1],Math.ceil(section.depth+Math.max(r.left,r.right)+20));
+      }else for(const o of windows)if(o.detail?.intoWindow)blank[1]=Math.max(blank[1],FC.surveyMath.windowDepth(o,section.depth).required);
     }
     return {installed,blank,fastening,spare};
   }

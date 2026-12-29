@@ -130,6 +130,8 @@
     if(!key) return null;
     try{
       const api = FC.workQuantityFacts || {};
+      const planned=FC.roomQuoteSources?.layoutFact?.(entry?.roomId,entry?.cabinet,key);
+      if(planned!==undefined)return planned;
       if(api && typeof api.getCabinetFact === 'function') return api.getCabinetFact(FC.roomQuoteSources?.input(entry?.roomId)||entry?.roomId, entry && entry.cabinet, key) || null;
     }catch(_){ }
     return null;

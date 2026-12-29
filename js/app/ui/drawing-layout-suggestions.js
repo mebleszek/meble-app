@@ -50,10 +50,14 @@
   }
 
   function makeCabinet(roomId,type,subType,width,options={}){
-    const draft=FC.cabinetModalDraft.buildFreshDraft(roomId,type);
+    // Draft defaults are constant during this synchronous search only.
+    const templates=options.templates;
+    if(templates&&!templates.has(type))templates.set(type,FC.cabinetModalDraft.buildFreshDraft(roomId,type));
+    const draft=templates?structuredClone(templates.get(type)):FC.cabinetModalDraft.buildFreshDraft(roomId,type);
     Object.assign(draft,{id:FC.utils.uid(),width:width/10});
     Object.assign(draft.details,options.details);
     FC.cabinetFronts.applySubTypeRules(roomId,draft,subType);
+    if(subType==='lodowkowa')Object.assign(draft.details,options.details);
     if(options.height)draft.height=options.height/10;
     if(subType==='standardowa')draft.frontCount=width<=500?1:2;
     return draft;
@@ -68,6 +72,9 @@
   }
 
   function proposal(roomId,room,options,wallOrder,reverse,joints,mask,preferredWidth,shiftCooking=false){
+    const draftFor=(type,sub,width,details)=>makeCabinet(roomId,type,sub,width,{...details,templates:options.templates});
+    const thickness=options.thickness||mm(room.settings?.counterThickness,38);
+    if(options.thickness)room={...room,settings:{...room.settings,counterThickness:thickness/10}};
     const G=FC.drawingGeometry,S=FC.drawingSurfaces,draw=room.drawing2d;
     const walls=G.walls(draw),obstacles=G.obstacles(draw,walls),selected=new Set(wallOrder.map(w=>w.id));
     const cabinets=[...room.cabinets],placements=[...draw.placements],newCabinets=[],added=[],tops=[],notes=[],towers=new Set();
@@ -91,7 +98,7 @@
       return drains.every(o=>o.wallId===p.wallId&&!p.rotation&&o.along>=p.along+20&&o.along<=p.along+d.span-20&&
         o.elevation>=G.bottom(p,d)+legs+20&&o.elevation<=p.elevation+d.height-20);
     };
-    const cornerGap=options.rules?(options.oven?options.rules.returnCorner:options.rules.corner):0;
+    const cornerGap=options.rules?(options.wideCorner?options.rules.returnCorner:options.rules.corner):0;
     const corners=joints.map(([a,b],i)=>{
       const start=!!(mask&(1<<i)),wall=start?b:a;
       // The adjacent run starts at the finished worktop edge, not at the back of the door.
@@ -158,10 +165,10 @@
       const width=size||(upper?810:preferredWidth);
       const along=start?0:wall.length-width;
       if(along<(upper?range.upperStart:range.start)||along+width>(upper?range.upperEnd:range.end))return 0;
-      const cab=makeCabinet(roomId,type,'rogowa_slepa',width,{details:{blindPart:cover/10}});
+      const cab=draftFor(type,'rogowa_slepa',width,{details:{blindPart:cover/10}});
       cab.frontCount=1;
       const d=G.size(cab,0,room),base=upper?upperBase:d?.floorOffset||0;
-      if(!d||d.depth>cover||blocked(wall,0,cover,upper?base:0,base+d.height+(upper?0:38))
+      if(!d||d.depth>cover||blocked(wall,0,cover,upper?base:0,base+d.height+(upper?0:thickness))
         .some(b=>spanOf(b,[along,along+width])))return 0;
       if(!add(cab,wall,along,base,upper?0:Math.max(0,depth-30-d.depth),G.isFlipped(cab)!==!start))return 0;
       if(!upper)tops.push(cab.id);
@@ -177,13 +184,15 @@
       const order=pin?.wallId?wallOrder.filter(w=>w.id===pin.wallId):wallOrder;
       for(const wall of order){
         const range=ranges.get(wall.id),margins=role==='fridge'?clearance:0;
-        const height=role==='tower'?upperBase+600:elevation+dim.height+38;
+        const height=role==='tower'?upperBase+600:elevation+dim.height+(role==='fridge'?0:thickness);
         if(height>wall.height)continue;
         const slots=split([range.start,range.end],blocked(wall,0,Math.max(dim.depth,depth),0,height));
         const choices=[];
         for(const [start,end] of slots){
           largest=Math.max(largest,end-start-2*margins);
-          const near=start+margins,far=end-margins-dim.span;
+          const reserve=role==='tower'&&options.reserveSide&&pin?.along==null?18:0;
+          const near=start+margins+(start===0&&wall.id===walls[0].id?reserve:0);
+          const far=end-margins-dim.span-(end===wall.length&&wall.id===walls.at(-1).id?reserve:0);
           if(far<near)continue;
           const preferred=(role==='fridge'||role==='tower')===!reverse?far:near;
           const clamp=x=>Math.max(near,Math.min(far,Math.round(x)));
@@ -193,7 +202,7 @@
           const constrained=role==='sink'&&drains.length;
           const center=constrained?Math.round(drains.reduce((sum,o)=>sum+o.along,0)/drains.length-dim.span/2):0;
           if(constrained)targets.push(clamp(center),...drains.flatMap(o=>[clamp(o.along-20),clamp(o.along+20-dim.span)]));
-          if(role==='hob'||role==='oven')targets.push(clamp((near+far)/2),near+300,far-300,near+450,far-450,near+600,far-600);
+          if(role==='hob'||role==='oven')targets.push(clamp((near+far)/2),near+300,far-300,near+450,far-450,near+500,far-500,near+600,far-600);
           for(const target of new Set(pin?.along!==undefined?[pin.along]:targets)){
             if(target<near||target>far||constrained&&!covers({wallId:wall.id,along:target,elevation},dim,cab))continue;
             const waste=[target-near,far-target].reduce((n,gap)=>n+(gap>maxGap&&gap<300?500:0),0);
@@ -202,7 +211,8 @@
             const cooking=role==='hob'||role==='oven'&&options.hob;
             const margin=Math.min(target-near,far-target);
             const balance=cooking?(shiftCooking?Math.abs(margin-450):Math.abs(near+far-2*target)):0;
-            const cost=waste+balance/4+(socketConflict(role,wall.id,target,dim.span)?350:0)+(internal?1200:0)+(adjacent&&!edges.includes(target)?4000:0)+(constrained?Math.abs(target-center):0)
+            const axisCost=options.axis&&role==='hob'&&![target-near,far-target].some(n=>n>=400&&n<=536)?150:0;
+            const cost=axisCost+waste+balance/4+(socketConflict(role,wall.id,target,dim.span)?350:0)+(internal?1200:0)+(adjacent&&!edges.includes(target)?4000:0)+(constrained?Math.abs(target-center):0)
               +(role==='sink'?0:distance(wall.id,target,dim.span)/5)
               +((role==='hob'||role==='oven')&&Math.min(target-near,far-target)<300?250:0)
               +(role==='hob'&&Math.min(target-near,far-target)<100?300:0);
@@ -241,7 +251,7 @@
       }
       const type=role==='fridge'?{height:equipment.height||2000,details:{fridgeOption:equipment.prior?.details.fridgeOption||'wolnostojaca',fridgeWidth:String(width/10)}}:
         role==='dishwasher'?{details:{dishWasherWidth:String(width/10)}}:{};
-      const cab=saved||makeCabinet(roomId,'stojąca',tower?'standardowa':subType||'standardowa',width,type);
+      const cab=saved||draftFor('stojąca',tower?'standardowa':subType||'standardowa',width,type);
       if(equipment.prior&&!tower){
         for(const key of ['applianceMounting','applianceMountingMode','equipmentDepthsMm','equipmentDepthLocks'])
           if(equipment.prior.details?.[key]!=null)cab.details[key]=structuredClone(equipment.prior.details[key]);
@@ -252,8 +262,9 @@
       if(!p)return null;
       locations[role]=p;
       if(tower){
-        const wall=walls.find(w=>w.id===p.wallId),height=Math.min(1200,wall.height-p.elevation-mm(cab.height,820));
-        const oven=makeCabinet(roomId,'moduł','piekarnikowa',width,{height,
+        const wall=walls.find(w=>w.id===p.wallId),low=p.elevation+mm(cab.height,820);
+        const height=Math.min(1200,wall.height-low);
+        const oven=draftFor('moduł','piekarnikowa',width,{height,
           details:{ovenModule:structuredClone(equipment.prior?.details.ovenModule||{appliances:[{kind:'tall',heightMm:600}],cover:'door'})}});
         if(!add(oven,wall,p.along,p.elevation+mm(cab.height,820),p.inset))return reject(7,'Brakuje miejsca nad dolną szafką na piekarnik w słupku.');
         towers.add(cab.id);
@@ -269,8 +280,9 @@
       if(!fixed&&hob&&selected.has(hob.wallId)){
         const wall=walls.find(w=>w.id===hob.wallId),base=Math.max(upperBase,mm(room.settings?.bottomHeight,820)+mm(room.settings?.counterThickness,38)+(options.hob?.model==='gas-hob'?750:650));
         const height=Math.min(600,wall.height-base);
-        const hood=saved||makeCabinet(roomId,'wisząca','okap',options.hood.width||600,{height});
-        if(height<300||!add(hood,wall,hob.along,base))return reject(8,G.wallName(wall)+' · brakuje miejsca na okap nad płytą.');
+        const hood=saved||draftFor('wisząca','okap',options.hood.width||600,{height});
+        const center=hob.along+mm(cabinets.find(c=>c.id===hob.cabinetId)?.width,600)/2;
+        if(height<300||!add(hood,wall,Math.round(center-mm(hood.width,600)/2),base))return reject(8,G.wallName(wall)+' · brakuje miejsca na okap nad płytą.');
       }else if(!fixed)notes.push('Położenie okapu wymaga określenia miejsca płyty.');
     }
 
@@ -281,7 +293,7 @@
       if(!start||!width)ranges.get(b.id).upperStart+=upperDepth;
     }
     for(const upper of [false,true])for(const wall of wallOrder){
-      const sample=makeCabinet(roomId,upper?'wisząca':'stojąca','standardowa',600);
+      const sample=draftFor(upper?'wisząca':'stojąca','standardowa',600);
       const measure=G.size(sample,0,room);
       if(!measure)continue;
       const base=upper?upperBase:measure.floorOffset||0;
@@ -302,7 +314,7 @@
           if(options.pantry&&!upper&&right-left>=1800&&!newCabinets.some(c=>c.details.kitchen?.pantry)&&
             (left===0||right===wall.length)){
             const x=left===0?0:right-600;
-            const tall=makeCabinet(roomId,'stojąca','standardowa',600,{height:Math.min(wall.height-100,2150)});
+            const tall=draftFor('stojąca','standardowa',600,{height:Math.min(wall.height-100,2150)});
             tall.details.kitchen={pantry:true};
             if(add(tall,wall,x,base,Math.max(0,depth-30-mm(tall.depth,510)))){
               towers.add(tall.id);
@@ -314,7 +326,7 @@
           const reserveAxis=options.axis&&!upper&&right-left>=800&&!newCabinets.some(c=>c.type==='stojąca'&&c.subType==='standardowa'&&c.width>=40&&c.width<=50);
           for(const width of reserveCargo?[300,...modules(right-left-300,false)]:reserveAxis?[500,...modules(right-left-500,false)]:modules(right-left,upper)){
             if(reverse)along-=width;
-            const cab=makeCabinet(roomId,sample.type,'standardowa',width,{height});
+            const cab=draftFor(sample.type,'standardowa',width,{height});
             const inset=upper?0:Math.max(0,depth-30-mm(cab.depth,510));
             if(add(cab,wall,along,base,inset)&&!upper)tops.push(cab.id);
             if(!reverse)along+=width;
@@ -331,6 +343,11 @@
       const opening=G.planBox(wall,{along:p.along,inset:p.inset+d.depth},{span:d.span,depth:role==='dishwasher'?d.height:d.span});
       if(equipmentItems.some(row=>row!==item&&row.wall.id!==wall.id&&G.bottom(row.p,row.dimensions)<p.elevation+d.height&&
         row.p.elevation+row.dimensions.height>p.elevation&&(row.shape?.boxes||[row.box]).some(box=>G.overlapBox(opening,box))))return reject(10,roles[role][0]+' · otwarcie frontu blokuje prostopadła zabudowa.');
+    }
+    if(options.rules&&!options.wideCorner&&options.rules.returnCorner>cornerGap&&locations.oven){
+      const o=locations.oven,edge=ranges.get(o.wallId),w=walls.find(w=>w.id===o.wallId);
+      if(edge.start>0&&o.along===edge.start||edge.end<w.length&&o.along+600===edge.end)
+        return proposal(roomId,room,{...options,wideCorner:true},wallOrder,reverse,joints,mask,preferredWidth,shiftCooking);
     }
     const surfaces=buildSurfaces(arranged(),walls,tops,locations,options,obstacles,notes,ranges);
     if(!surfaces)return reject(11,'Blat koliduje z przeszkodą lub zabudową. Sprawdź wysokość parapetu i szafek.');
@@ -441,7 +458,7 @@
       if(!eligible.length)continue;
       const wall=run[0].wall,last=run.at(-1),first=run[0],section=sections[index];
       const normal=S.onWall('plinth',wall.id,room),plinth={...normal,along:section.along,length:section.length,inset:depth-30-70-normal.depth};
-      const lamina=FC.catalogSelectors?.findSheetMaterial?.(eligible[0].cabinet.frontColor);
+      const lamina=options.materials?FC.catalogSelectors.findSheetMaterial(eligible[0].cabinet.frontColor,options.materials):FC.catalogSelectors?.findSheetMaterial?.(eligible[0].cabinet.frontColor);
       const materialId=FC.drawingMaterials?.accepts('plinth',lamina)?lamina.id:undefined;
       surfaces.push({id:FC.utils.uid(),kind:'plinth',...(materialId?{materialId}:{}),sections:[plinth]});
       const {start,end}=ranges.get(wall.id),atStart=first.p.along-(start?depth:0),atEnd=(end<wall.length?wall.length-depth:end)-last.p.along-last.dimensions.span;
@@ -460,6 +477,7 @@
   }
 
   function propose(roomId,room,options){
+    options={...options,templates:options.templates||new Map()};
     const walls=FC.drawingGeometry.walls(room.drawing2d),ids=new Set(options.walls),selected=walls.filter(w=>ids.has(w.id));
     if(selected.some(w=>!Number.isInteger(w.length)))throw Error('Do rozstawienia szafek podaj długości ścian w pełnych milimetrach.');
     if(!selected.length||selected.length>3)throw Error('Wybierz od jednej do trzech zmierzonych ścian.');
@@ -492,7 +510,8 @@
       const key=JSON.stringify(Object.entries(entry.locations).sort(([a],[b])=>a.localeCompare(b)).map(([role,p])=>[role,p.wallId,p.along]));
       if(!distinct.has(key))distinct.set(key,entry);
     }
-    return [...new Set([...distinct.values(),...variants])].slice(0,3);
+    const limit=options.shortlist||3;
+    return [...new Set([...distinct.values(),...variants])].slice(0,limit);
   }
 
   // A shorter run is a separate proposal, never a change to the survey or to a pinned appliance.

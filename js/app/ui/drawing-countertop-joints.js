@@ -144,6 +144,15 @@
     const left=section.startPath||[[along,inset],[along+(section.frontStart||0),inset+depth]];
     const right=section.endPath||[[end,inset],[end-(section.frontEnd||0),inset+depth]];
     const rear=[left[0],right[0]];
+    if(section.windowReturns?.length){
+      const shape=[];
+      for(const row of section.windowReturns){
+        const x=along+row.along,y=x+row.width;
+        shape.push([x,inset],[x,inset-row.left],[y,inset-row.right],[y,inset]);
+      }
+      rear.splice(1,0,...shape);
+      for(let i=rear.length-1;i>0;i--)if(rear[i][0]===rear[i-1][0]&&rear[i][1]===rear[i-1][1])rear.splice(i,1);
+    }
     const cut=section.windowCut;
     if(cut){
       const start=along+cut.along,stop=start+cut.width,b=inset+cut.depth;

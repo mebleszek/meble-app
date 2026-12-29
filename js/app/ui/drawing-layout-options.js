@@ -103,7 +103,13 @@
     const uppers=entry.cabinets.filter(c=>c.type==='wisząca'&&c.subType!=='okap');
     const high=[];
     if(upper!=='none'&&!uppers.length&&!room.cabinets.some(c=>c.type==='wisząca'&&upperWalls.includes(place(c)?.wallId)))alerts.push('Brak miejsca na górne szafki na wskazanych ścianach.');
-    const ctx={fit:settings.fit,entry,roomId,room,place,wall,walls,obstacles,rule,rules,standard,upper,uppers,high,features,done,alerts,fits};
+    const ctx={templates:settings.templates,materials:settings.materials,upperWalls,requiredHood:settings.requiredHood,chosen,fit:settings.fit,entry,roomId,room,place,wall,walls,obstacles,rule,rules,standard,upper,uppers,high,features,done,alerts,fits};
+    if(settings.profile&&settings.materials){
+      const planned=FC.kitchenStandards.profileTop(settings.materials,rule);
+      const old=entry.drawing.surfaces.find(s=>s.kind==='countertop'&&!room.drawing2d.surfaces?.some(existing=>existing.id===s.id));
+      const delta=planned&&old?planned.thicknessMm-old.sections[0].height:0;
+      if(delta)for(const c of entry.cabinets)if(c.type==='wisząca')place(c).elevation+=delta;
+    }
     if(rule)FC.kitchenStandards.sizeUppers(ctx);
     else if(upper==='double'||upper==='ceiling')for(const cab of uppers){
       const p=place(cab),space=wall(cab).height-p.elevation;
@@ -126,6 +132,7 @@
       }
       entry.added.push(position);high.push(next);
     }
+    if(rule)FC.kitchenPlanner?.towers(ctx);
     const floor=entry.cabinets.filter(c=>c.type==='stojąca');
     const free=floor.filter(c=>c.subType==='standardowa'&&c.id!==entry.locations.oven?.cabinetId&&c.id!==entry.locations.hob?.cabinetId);
     if(rule)FC.kitchenStandards.storage(ctx,free);
@@ -138,7 +145,11 @@
         done.add('cargo');break;
       }
     }
-    const eligible=free.filter(c=>c.subType==='standardowa'&&c.width*10>=(rules?.minimumDrawer||300)&&c.width*10<=(rules?.drawerWidth||900)&&
+    // The base below an oven module is usable even though it carries no worktop.
+    const ovenBase=floor.find(c=>c.id===entry.locations.oven?.cabinetId&&c.subType==='standardowa');
+    const underOven=ovenBase&&entry.cabinets.some(c=>c.type==='moduł'&&c.subType==='piekarnikowa'&&
+      place(c).wallId===place(ovenBase).wallId&&place(c).along===place(ovenBase).along);
+    const eligible=(underOven?[...free,ovenBase]:free).filter(c=>c.subType==='standardowa'&&c.width*10>=(rules?.minimumDrawer||300)&&c.width*10<=(rules?.drawerWidth||900)&&
       (rule?.drawers!=='axis_pro'||c.width*10-36<=500))
       .sort((a,b)=>Math.abs(a.width-60)-Math.abs(b.width-60));
     const wanted=({none:0,one:1,two:2,max:Infinity,auto:rule?.banks===99?Infinity:rule?.banks??count})[drawers];
@@ -149,6 +160,9 @@
     }
     const drawerCount=eligible.filter(c=>c.subType==='szuflady').length;
     if(rule?.drawers==='axis_pro'&&wanted&&!drawerCount)alerts.push('Brak szafki o szerokości pasującej do prowadnic Axis Pro.');
+    if(rule&&drawers==='auto'&&wanted!==Infinity&&wanted>drawerCount)
+      alerts.push('Szafki szufladowe · zmieściło się '+drawerCount+' z '+wanted+'.');
+    if(rule&&features.has('cargo')&&!done.has('cargo')&&!chosen.includes('cargo'))alerts.push('Cargo pominięte · brak pasującego miejsca.');
     const unavailable=drawers!=='auto'&&wanted>drawerCount&&(wanted!==Infinity||!drawerCount);
     if(unavailable)alerts.push('Brak miejsca na wybraną liczbę szafek szufladowych.');
     function supplement(cab,key){
@@ -187,7 +201,8 @@
     entry.fronts=entry.cabinets.flatMap(c=>F.previewFrontsForCabinet(cabinets(),c).map(f=>({...f,id:FC.utils.uid()})));
     FC.projectExportContract.validateDrawing(entry.drawing,cabinets().cabinets);
     const added=cabinets().cabinets;
-    const required=unavailable||chosen.some(key=>!done.has(key))||alerts.some(t=>/górne|sufitu|poziom/.test(t));
+    entry.invalid=ctx.invalid||FC.kitchenPlanner?.validate(ctx)||'';
+    const required=!!entry.invalid||!!ctx.review||unavailable||chosen.some(key=>!done.has(key))||alerts.some(t=>/górne|sufitu|poziom/.test(t));
     entry.summary={title,standard,incomplete:required,alerts:[...new Set(entry.alternative?[entry.alternative,...alerts]:alerts)],extras:[...done].map(key=>names[key]),
       drawerCount:added.filter(c=>c.subType==='szuflady'&&c.type==='stojąca').length,
       missing:[...(ctx.missing||[]),...new Set(extras.filter(e=>!e.item&&!e.price).map(e=>supplements[e.kind]))],
@@ -223,6 +238,11 @@
       const activate=check(group,'appliance',role,label+(initial?' · w projekcie':''),!!initial||role==='sink'&&points.some(o=>['drain','hot','cold'].includes(o.kind)));
       {
         const fields=node('div',{class:'drawing-layout-fields'});
+        if(role==='hob'&&!oldHob&&rows.hood.length){
+          group.append(node('p',{},'W projekcie jest okap. Sprawdź rodzaj i położenie płyty.'));
+          activate.checked=mode.fresh();
+          mode.selector.addEventListener('change',()=>{activate.checked=mode.fresh();});
+        }
         if(role==='dishwasher'){
           if(!known){
             const auto=check(group,'auto-dishwasher','yes','Zmywarka według standardu',true);
@@ -264,10 +284,11 @@
     panel.append(wallPicks,picks);
     FC.layoutOptions.fields(panel,walls,check);
     let compare;
-    const clear=()=>{compare?.clear();compare=null;results.replaceChildren();library.refresh();};
+    let request=0;
+    const clear=()=>{request++;compare?.clear();compare=null;results.replaceChildren();library.refresh();};
     panel.append(node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
     panel.addEventListener('input',clear);
-    panel.onsubmit=event=>{
+    panel.onsubmit=async event=>{
       event.preventDefault();clear();if(!allowed())return;
       try{
         const data=new FormData(panel),options={walls:data.getAll('wall').map(Number)};
@@ -289,10 +310,32 @@
         options.rules=settings.rules;
         options.requiredUpper=data.has('limit-upper')?settings.upperWalls:[];
         const alternative=mode.fresh()&&data.has('allow-l')?opts=>FC.drawingLayoutSuggestions.tryL(roomId,source,opts):null;
-        settings.byStandard=FC.kitchenStandards.plan(settings,options,data.has('auto-dishwasher'),opts=>propose(roomId,source,opts),alternative);
-        const entries=Object.values(settings.byStandard).find(rows=>rows.length)||[];
+        const run=request,live=()=>request===run&&allowed()&&panel.isConnected;
+        const progress=async text=>{
+          results.textContent=text;
+          await new Promise(resolve=>root.setTimeout(resolve,16));
+          return live();
+        };
+        if(options.hood&&!options.hob&&!source.drawing2d.surfaces?.some(s=>s.sections.some(r=>r.fixtures?.hob||r.fixtures?.['gas-hob'])))
+          throw Error('Wybrano okap. Zaznacz też płytę grzewczą i jej rodzaj.');
+        if(!await progress('Przygotowuję materiały i pomiar…'))return;
+        settings.materials=FC.kitchenSettings.materials();
+        settings.requiredHood=!!options.hood;
+        const keys=settings.standard==='compare'?FC.kitchenSettings.types:[settings.standard];
+        settings.byStandard={};settings.templates=new Map();
+        const search={...options,templates:settings.templates,cache:new Map()};
+        for(const [index,key] of keys.entries()){
+          if(!await progress('Układ '+(index+1)+' z '+keys.length+' · '+profiles[key][0]))return;
+          Object.assign(settings.byStandard,FC.kitchenStandards.plan({...settings,standard:key},search,
+            data.has('auto-dishwasher'),opts=>propose(roomId,source,opts),alternative));
+        }
+        if(!await progress('Sprawdzam wyposażenie i kolizje…'))return;
+        const {best,failures}=FC.kitchenPlanner.select(roomId,source,settings.byStandard,settings);
+        settings.selected=best;settings.failures=failures;
+        const entries=settings.standard==='compare'?Object.values(best).map(r=>r.base):settings.byStandard[settings.standard].filter(base=>
+          !FC.layoutOptions.configure(roomId,source,base,settings,settings.standard).invalid).slice(0,3);
         if(!entries.length){
-          results.textContent=diagnostic.message();
+          results.textContent=Object.values(failures)[0]||diagnostic.message();
           scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
           return;
         }

@@ -142,12 +142,12 @@
 
   function carryFixtures(before,after){
     const assigned=new Set();
-    for(const section of before.filter(row=>row.fixtures||row.pcv||row.windowCut||row.segmentId)){
+    for(const section of before.filter(row=>row.fixtures||row.pcv||row.windowCut||row.windowReturns||row.segmentId)){
       const candidates=after.filter(row=>row.wallId===section.wallId
         && (section.cabinetIds.length?row.cabinetIds.some(id=>section.cabinetIds.includes(id)):row.cabinetIds.length===0));
       const match=candidates.length===1?candidates[0]:null;
       if(!match||assigned.has(match))return false;
-      for(const field of ['fixtures','pcv','windowCut','segmentId'])if(section[field])match[field]=structuredClone(section[field]);
+      for(const field of ['fixtures','pcv','windowCut','windowReturns','segmentId'])if(section[field])match[field]=structuredClone(section[field]);
       assigned.add(match);
     }
     return true;
@@ -226,7 +226,7 @@
       if(section.cabinetIds.length&&!supports.some(item=>(item.shape?.boxes||[item.box]).some(box=>intersectsCountertop(box,section,wall))))
         warnings.push(prefix+'Blat stracił podparcie na szafkach.');
       for(const {o,box:obstacle} of obstacles){
-        if(o.kind==='window'&&o.detail?.intoWindow&&section.wallId===o.wallId&&section.along<o.along+o.width&&o.along<section.along+section.length){
+        if(o.kind==='window'&&o.detail?.intoWindow&&section.windowReturns?.length!==0&&section.wallId===o.wallId&&section.along<o.along+o.width&&o.along<section.along+section.length){
           const {sashL,sashR,frameL,frameR}=o.detail;
           if(Math.min(sashL??Infinity,sashR??Infinity,frameL??Infinity,frameR??Infinity)<=section.elevation+section.height)
             warnings.push(prefix+'Blat koliduje z ramą lub skrzydłem.');
@@ -238,6 +238,12 @@
           warnings.push(prefix+'Blat koliduje z przeszkodą: '+G.obstacleNames[o.kind]+'.');
       }
       const source=surface.sections[index];
+      for(const extension of source.windowReturns||[]){
+        const opening=obstacles.find(({o})=>o.id===extension.obstacleId)?.o;
+        if(!opening||opening.wallId!==source.wallId||opening.along!==source.along+extension.along||opening.width!==extension.width||
+          opening.detail?.recessL!==extension.left||opening.detail?.recessR!==extension.right)
+          warnings.push(prefix+'Dopasuj blat do zmienionej wnęki okna.');
+      }
       if(Object.values(source.fixtures||{}).some(row=>!fitsFixture(row,source,section)))
         warnings.push(prefix+'Sprawdź położenie zlewu lub płyty poza blatem.');
     }

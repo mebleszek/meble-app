@@ -9,8 +9,14 @@ Uzupełnienie 23.12.2026: cennik ma jedną regułę aktualności ceny zakupu (90
 Porównanie po pomiarze korzysta z czterech konfigurowalnych profili. Domyślne pary zmywarka / ociekarka to brak / dwa poziomy, 45 cm / jeden, 60 cm / brak, 60 cm / brak. Wymagania użytkownika mają pierwszeństwo. Podział zabudowy Premium zależy od miejsca i kolizji. Początek nadstawek od 2000 mm, wysokość 300–550 mm, preferowany podział równy, próba klapy przy proporcji co najmniej 1,5. Zachować niezależną edycję poprzez zapis wariantu, ręczny dobór i porównanie cen z kalkulatora. Dalsza weryfikacja warsztatowa obejmuje kompletację okuć, wybór dekoru i rzeczywiste oferty dostawców.
 
 
-## Automatyczny układ kuchni • 14.12.2026
+## Automatyczny układ kuchni • 29.12.2026
 
 Przy połączeniu wybranych ścian projektant ma uwzględniać rzeczywistą szafkę narożną i dostęp do frontu. Punkty instalacji podajemy do środka od początku ściany i podłogi. Przy wybranym zlewie odpływy na projektowanych ścianach muszą zmieścić się w szafce zlewowej. Gniazdka wpływają na dobór miejsca urządzeń. Układ wymaga zatwierdzenia przez użytkownika.
 
 W „Zaproponuj układ” standard, wyposażenie, liczba szafek szufladowych, zabudowa górna i limit brutto klienta sterują propozycjami. Budżet służy do porównania, bez zmiany cen ani rezygnowania z wybranych wymagań dla obniżenia kwoty. Tylko kompletnie wycenione propozycje spełniające wymagania mogą otrzymać wyróżnienie. Podgląd obejmuje rzut, ściany i 3D.
+
+Projektant sprawdza krótką listę układów po dodaniu wyposażenia. Ocenia kompletność, sąsiedztwo zlewu i zmywarki, wolny blat, szuflady i dostęp. Wspólny rozstaw wymaga zgodności dolnych szafek i sprzętów. Wycena obejmuje finalistów. Częściową kwotę oznaczamy wraz z brakami. Bez automatycznego zapisu oferty. Przy odczycie wariantu można współdzielić wyniki pośrednie wyłącznie w obrębie jednego synchronicznego odczytu z kontrolą źródeł.
+
+Grubość blatu z profilu obowiązuje już przy rozstawianiu. Przy utraconym ID stosujemy zgodny domyślny blat z ustawień lub jednoznaczny odpowiednik dekoru startowego. Do wnęki wybieramy pasujący format tego samego producenta, dekoru i grubości. Budżet zachowuje prosty blat. Pozostałe standardy przy zaznaczonym wejściu w okno uwzględniają obie strony i 20 mm zapasu w rozkroju. Sprawdzić wysokość parapetu, ramy, skrzydła i armatury. Plan zachowuje niezależne pomiary. Zmiana wnęki wymaga ponownego dopasowania.
+
+Cokoły obejmują podstawy słupków, boki zamykające wymagają wolnej przestrzeni. Przy okapie sprawdzamy ustawienie nad płytą, dostęp do kanału wymaga potwierdzenia na miejscu. Luz przy wolnostojącej lodówce sprawdzić z instrukcją urządzenia. Wyposażenie wymagane przez użytkownika ma pierwszeństwo, brak miejsca na element dobierany automatycznie nie uzasadnia zmiany wymiaru wybranego AGD.

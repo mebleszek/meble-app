@@ -558,6 +558,8 @@
   }
   function getCabinetFact(roomId, cabinet, code){
     const key = text(code);
+    const planned=FC.roomQuoteSources?.layoutFact?.(roomId,cabinet,key);
+    if(planned!==undefined)return planned;
     if(typeof roomId==='object'&&FC.workQuantityPrepared?.canPrepare(roomId,cabinet))return getCabinetFacts(roomId,cabinet).find(fact=>fact&&fact.code===key)||null;
     const derived=derivedWorkFacts(roomId,cabinet);
     if(Array.isArray(derived))return derived.find(fact=>fact&&fact.code===key)||null;

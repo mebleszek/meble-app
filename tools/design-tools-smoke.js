@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
   for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
-    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','material/material-part-options','cabinet/studio-cabinet-import']){
+    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','ui/survey-math','ui/kitchen-planner','ui/drawing-layout-library','project/drawing-cut-parts','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
   const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
@@ -18,7 +18,10 @@ function compareProductionSources(){
   const flags={...config,upper:'auto',rules,excluded:[]};
   const widths=[];
   const samples=f.kitchenStandards.plan(flags,{walls:[1]},true,opt=>{widths.push(opt.dishwasher?.width||0);return [layout];});
-  assert.deepEqual(widths,[0,450,600]);
+  assert.deepEqual(widths,[0,450,600,600]);
+  const products=[{id:'supplier-38',materialType:'blat',manufacturer:'EGGER',symbol:'F800 ST9',sheetHeightMm:600,sheetWidthMm:4100,thicknessMm:38}];
+  assert.equal(f.kitchenStandards.profileTop(products,{top:'m_worktop_f800_st9'}).id,'supplier-38');
+  assert.equal(f.kitchenStandards.profileTop(products,{top:'m_kitchen_hpl'}),undefined);
   const division=f.kitchenStandards.division;
   assert.equal(division(1480,2450,600,false).split,2000);
   assert.equal(division(1480,3000,600,false).height,550);
@@ -50,6 +53,20 @@ function compareProductionSources(){
       f.projectExportContract.validateLocalOwnedRoom(current);
       assert.equal(f.drawingGeometry.warnings(f.drawingCanvas.itemsForRoom(current,f.drawingGeometry.walls(row.drawing)),[]).size,0);
     }
+    const selected=f.kitchenPlanner.select(roomId,narrow,choices,{...automatic,requiredHood:true});
+    assert.equal(Object.keys(selected.best).length,4,JSON.stringify(selected.failures));
+    for(const {entry} of Object.values(selected.best)){
+      const current=f.layoutOptions.fullRoom(narrow,entry);
+      assert.equal(entry.cabinets.find(c=>c.subType==='lodowkowa').details.fridgeOption,'wolnostojaca');
+      assert.ok(entry.cabinets.some(c=>c.subType==='okap'));
+      assert.ok(entry.drawing.surfaces.some(s=>s.sections.some(r=>r.fixtures?.hob)));
+      assert.ok(entry.cabinets.filter(c=>c.subType==='standardowa'&&c.width<=30).every(c=>c.frontCount===1));
+      const saved=f.layoutLibrary.snapshot(current);
+      assert.equal(JSON.stringify(f.layoutLibrary.restore(narrow,JSON.parse(JSON.stringify(saved))).cabinets),JSON.stringify(entry.cabinets));
+    }
+    const common=f.kitchenPlanner.select(roomId,narrow,Object.fromEntries(f.kitchenSettings.types.map(k=>[k,choices.standard])),{...automatic,sameLayout:true});
+    assert.equal(Object.keys(common.best).length,4);
+    assert.equal(new Set(Object.values(common.best).map(row=>row.base)).size,1);
     const constrained={...narrow,drawing2d:{...narrow.drawing2d,obstacles:[{kind:'drain',wallId:3,along:1200,elevation:450}]}};
     assert.equal(f.drawingLayoutSuggestions.tryL(roomId,constrained,{...options,fridge:{...options.fridge,wallId:1}}).length,0);
     assert.equal(narrow.drawing2d.placements.length,0);
@@ -151,6 +168,11 @@ function main(){
   const data=new Map([['wallId','1'],['axisX','end'],['along','100'],['elevation','900'],['width','1500'],['height','1200'],['recessL','190'],['recessR','210'],['swing','left'],['intoWindow','on']]);
   const [windowRow]=O.parse(data,'window','okno',walls);
   assert.equal(windowRow.along,650);assert.equal(M.windowDepth(windowRow).required,830);
+  const surface={kind:'countertop'},piece={wallId:1,depth:600,height:38,inset:0,along:0,length:2250,windowReturns:[]};
+  const source={obstacles:[windowRow]};
+  assert.equal(cut.dimensions(surface,piece,source).blank[1],600);
+  piece.windowReturns=[{obstacleId:windowRow.id,along:650,width:1500,left:190,right:210}];
+  assert.equal(cut.dimensions(surface,piece,source).blank[1],830);
   const measured={version:1,walls:u,placements:[],obstacles:[windowRow],survey:{readings:[read('width',1000,0),read('width',1040,1)],revisions:[2]}};
   const corrected=M.correction(measured);
   corrected.walls=structuredClone(corrected.walls);corrected.walls[1].length=2300;
