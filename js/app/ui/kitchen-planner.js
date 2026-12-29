@@ -74,7 +74,7 @@
       if(tower){
         const h=mm(room.settings?.legHeight??10);
         if(h>0)add('plinth',{wallId:w.id,along:x,length:mm(c.width),height:h,depth:18,elevation:0,
-          inset:Math.max(0,p.inset+mm(c.depth)-88)},material.id,{kitchenSeal:true});
+          inset:FC.drawingSurfaces.plinthInset(p.inset+mm(c.depth))},material.id,{kitchenSeal:true});
       }
       if(standard==='economy'||fridge||!tower&&c.type!=='wisząca')continue;
       const low=tower?mm(room.settings?.legHeight??10):p.elevation;

@@ -129,7 +129,74 @@
     }
   }
 
-  function casework(slab,cab,room,{width,depth,low,high,tint,drawerOnly}){
+  // Keep the glass in the same mesh as its frame for picking and door motion.
+  // Only the two translucent triangles are deferred to the glazing pass.
+  function displayCase(mesh,cab,marks,mirrored){
+    if(cab.details?.layoutExtra?.kind!=='glass')return null;
+    const lighting=cab.details.cabinetLed,bodyStart=mesh.length;
+    const sides=['left','right'].filter(key=>lighting?.[key]).map(key=>(key==='left')!==!!mirrored);
+    function pane(slab,type,points){
+      const start=mesh.length;
+      for(const index of [0,1,2,2,1,3]){
+        const [along,height,depth]=points[index],p=slab.point(along,depth);
+        mesh.push(p.x,height,p.y,.74,.87,.91);
+      }
+      marks.push({start,end:mesh.length,pane:type});
+    }
+    function door(slab,from,to,bottom,top,length,thickness){
+      // Visual aluminium profile, in mm. Only coordinates along the front are fractions.
+      const rim=Math.min(20,(to-from)*length/4,(top-bottom)/4),lip=Math.min(2,rim/4);
+      const l=from+rim/length,r=to-rim/length,b=bottom+rim,t=top-rim;
+      const black=[.10,.115,.125],shine=[.31,.33,.34];
+      slab(from,l,bottom,top,0,thickness,black);
+      slab(r,to,bottom,top,0,thickness,black);
+      slab(l,r,bottom,b,0,thickness,black);
+      slab(l,r,t,top,0,thickness,black);
+      slab(l-lip/length,l,b,t,thickness,thickness+.25,shine);
+      slab(r,r+lip/length,b,t,thickness,thickness+.25,shine);
+      slab(l,r,b-lip,b,thickness,thickness+.25,shine);
+      slab(l,r,t,t+lip,thickness,thickness+.25,shine);
+      const z=thickness-4;
+      pane(slab,'door',[[l,b,z],[r,b,z],[l,t,z],[r,t,z]]);
+    }
+    function shelf(slab,l,r,z,rear){
+      if(rear>=-3)return;
+      const edge=[.36,.60,.59];
+      slab(l,r,z,z+5,-1,0,edge);
+      slab(l,r,z+5,z+6,-1,0,[.83,.96,.96]);
+      slab(l,r,z,z+6,rear,rear+1,edge);
+      pane(slab,'shelf',[[l,z+3,rear],[r,z+3,rear],[l,z+3,0],[r,z+3,0]]);
+    }
+    function illuminate(slab,width,edge,low,high){
+      if(sides.length)marks.push({start:bodyStart,end:mesh.length,low,high,
+        lights:sides.map(left=>slab.point(left?edge:1-edge,-38))});
+      for(const left of sides){
+        const x=left?edge:1-edge,sign=left?1:-1;
+        const strip=(w,back,front,color)=>slab(Math.min(x,x+sign*w/width),Math.max(x,x+sign*w/width),low,high,back,front,color);
+        strip(.25,-46,-30,silver);
+        const start=mesh.length;
+        strip(.5,-44,-32,[1,.93,.70]);
+        marks.push({start,end:mesh.length,led:true});
+      }
+    }
+    return {door,shelf:cab.details.kitchen?.glassShelves?shelf:null,illuminate};
+  }
+
+  function batches(marks,count){
+    const solid=[],panes=[];
+    let first=0;
+    for(const mark of marks||[]){
+      if(!mark.pane||mark.end>count*6)continue;
+      const begin=mark.start/6;
+      if(begin>first)solid.push({first,count:begin-first});
+      panes.push({first:begin,count:mark.end/6-begin});
+      first=mark.end/6;
+    }
+    if(first<count)solid.push({first,count:count-first});
+    return {solid,panes};
+  }
+
+  function casework(slab,cab,room,{width,depth,low,high,tint,drawerOnly,displayCase}){
     const t=Math.min(18,width/4,depth/4,(high-low)/4),edge=t/width;
     const back=FC.cabinetCutlist.backGeometry(cab,room);
     const board=back.ok?back.materialThicknessMm:0;
@@ -142,11 +209,14 @@
     const shelves=drawerOnly?0:FC.cabinetCutlist.shelfCount(cab);
     const zone=FC.ovenModule?.isModule(cab)?FC.cabinetCutlist.ovenShelfZone(cab):null;
     const base=zone?high-zone.height:low;
-    const gap=(high-base-2*t-shelves*t)/(shelves+1);
+    const shelfT=displayCase?.shelf?6:t;
+    const gap=(high-base-2*t-shelves*shelfT)/(shelves+1);
     if(gap>0)for(let i=1;i<=shelves;i++){
-      const z=base+i*(t+gap);
-      slab(edge,1-edge,z,z+t,insideRear+(zone?.rearGapMm??5),0,tint);
+      const z=base+t+i*gap+(i-1)*shelfT,rear=insideRear+(zone?.rearGapMm??5);
+      if(displayCase?.shelf)displayCase.shelf(slab,edge,1-edge,z,rear);
+      else slab(edge,1-edge,z,z+t,rear,0,tint);
     }
+    displayCase?.illuminate(slab,width,edge,low+t,high-t);
   }
 
   function drawerGroups(cab,room){
@@ -210,13 +280,13 @@
     slab(x,x+thickness,start,end,31,40,[.24,.30,.33]);
   }
 
-  function dishwasherDoor(slab,tint,metal,integrated){
-    slab(0,1,0,1,7,23,tint);
+  function dishwasherDoor(slab,tint,metal,integrated,milled=false){
+    if(!milled)slab(0,1,0,1,7,23,tint);
     slab(0,1,.95,1,0,4,metal);
     slab(.79,.90,.96,.985,4,6,display);
     if(!integrated)slab(.29,.71,.83,.88,23,36,graphite);
   }
 
   FC.drawing3dEquipment={palette,finishes,onCounter,round,vertical,horizontal,casework,drawerGroups,drawerBox,
-    dishwasherFrame,dishwasherDoor,freeFridgeDoor};
+    dishwasherFrame,dishwasherDoor,freeFridgeDoor,displayCase,batches};
 })(window);

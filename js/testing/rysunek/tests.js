@@ -105,6 +105,64 @@
           H.assert(detailed.length>plain.length&&detailed.every(Number.isFinite),'Brak geometrii 3D wybranego okucia');
         }
       }),
+      H.makeTest('Rysunek','Witryna 3D','Ruch szyby, wyposażenie korpusu i rozdzielenie szkła od płyty.',()=>{
+        const M=FC.drawing3dScene,G=FC.drawingGeometry;
+        const build=(glassShelves,lights,mirrored=false,count=1)=>{
+          const cabinet={id:'display',type:'wisząca',subType:'standardowa',width:60,height:72,depth:36,frontCount:count,
+            openingSystem:'TIP-ON',backMaterial:'18 mm pod kolor korpusu',details:{shelves:2,backPosition:'internal',
+              kitchen:{glassShelves},cabinetLed:lights,layoutExtra:{kind:'glass',item:'hw_simal_f1_optiwhite'}}};
+          const room={cabinets:[cabinet],fronts:[],settings:{}},walls=G.walls({walls:[{id:1,length:2600,height:2500}]});
+          const wall=walls[0],p={wallId:1,rotation:0,inset:0,along:0,elevation:1500,mirrored},dimensions=G.size(cabinet,0,room);
+          return M.build({room,walls,obstacles:[],surfaces:[],items:[{cabinet,wall,p,dimensions,box:G.planBox(wall,p,dimensions)}]});
+        };
+        const basic=build(false),premium=build(true,{left:true}),pair=build(true,{left:true,right:true},false,2);
+        const panes=(scene,type)=>scene.marks.filter(m=>m.pane===type);
+        const strips=scene=>scene.marks.filter(m=>m.led);
+        H.assert(panes(basic,'door').length===1&&!panes(basic,'shelf').length&&!strips(basic).length,'Witryna bez LED i ze zwykłymi półkami');
+        H.assert(panes(premium,'shelf').length===2&&strips(premium).length===1,'Brak szklanych półek lub lewego LED');
+        const shelf=panes(premium,'shelf')[0];
+        H.assert(Math.abs(premium.mesh[shelf.start+14]-premium.mesh[shelf.start+2]-337)<.01,'Nieprawidłowa głębokość półki szklanej');
+        H.assert(strips(pair).length===2&&panes(pair,'door').length===2,'Dwa osobne skrzydła i dwa piony LED');
+        const flipped=build(true,{left:true},true);
+        H.assert(premium.mesh[strips(premium)[0].start]<flipped.mesh[strips(flipped)[0].start],'Odbicie LED');
+        for(const scene of [basic,premium,pair]){
+          H.assert(scene.mesh.every(Number.isFinite),'Błędna geometria witryny');
+          const ranges=FC.drawing3dEquipment.batches(scene.marks,scene.mesh.length/6);
+          const all=ranges.solid.concat(ranges.panes).sort((a,b)=>a.first-b.first);
+          H.assert(all.every((row,i)=>row.first===(i?all[i-1].first+all[i-1].count:0))&&
+            all.at(-1).first+all.at(-1).count===scene.mesh.length/6,'Niepełna lub podwójna geometria');
+          for(const pane of panes(scene,'door')){
+            const motion=scene.motions.find(m=>m.start<=pane.start&&m.end>=pane.end);
+            H.assert(motion&&pane.end-pane.start===36,'Szyba poza skrzydłem');
+            H.assert(!scene.marks.some(m=>(m.led||m.pane==='shelf')&&m.start<motion.end&&m.end>motion.start),'Wnętrze rusza się z frontem');
+            const left=scene.mesh[pane.start],right=scene.mesh[pane.start+6];
+            for(let i=motion.start;i<motion.end;i+=18){
+              if(i>=pane.start&&i<pane.end)continue;
+              const xs=[0,6,12].map(offset=>scene.mesh[i+offset]);
+              const ys=[1,7,13].map(offset=>scene.mesh[i+offset]);
+              H.assert(Math.max(...xs)<=left||Math.min(...xs)>=right||Math.max(...ys)<=scene.mesh[pane.start+1]||
+                Math.min(...ys)>=scene.mesh[pane.start+13],'Pełny front za szkłem');
+            }
+          }
+        }
+      }),
+      H.makeTest('Rysunek','Podchwyt i frez','Front bez nakładanego uchwytu, frez w grubości płyty.',()=>{
+        const S=FC.cabinetAppearanceSvg, M=FC.drawing3dScene;
+        const upper={id:'grip',type:'wisząca',subType:'standardowa',width:60,height:72,depth:36,frontCount:1,
+          openingSystem:'podchwyt',details:{kitchen:{topExtension:20,bottomExtension:15}}};
+        const room={fronts:[{cabId:upper.id,width:59.6,height:75.5}],settings:{}};
+        const svg=S.preview(upper,{room});
+        H.assert(!svg.querySelector('[data-opening-system]'),'Podchwyt ma fałszywy uchwyt');
+        const door=svg.querySelector('[data-cabinet-piece="door"]');
+        H.assert(Number(door.getAttribute('y'))===-20&&Number(door.getAttribute('height'))===755,'Źle osadzony front wiszący');
+        const model=cabinet=>M.sample({cabinet,appearance:{}}).mesh;
+        const plain={...upper,openingSystem:'TIP-ON',details:{}};
+        H.assert(model({...plain,openingSystem:'podchwyt'}).length===model(plain).length,'Podchwyt wystaje z frontu w 3D');
+        const mill={...plain,type:'stojąca',depth:56,openingSystem:'korytkowy',details:{kitchen:{mill:true}}};
+        const recessed=model(mill);
+        H.assert(recessed.length>model({...mill,openingSystem:'TIP-ON'}).length&&
+          recessed.every((v,i)=>Number.isFinite(v)&&(i%6!==2||v<=578.001)),'Frez musi mieścić się w grubości frontu');
+      }),
       H.makeTest('Rysunek','Kuchnia w L','Wspólny narożnik, osie ściany, kierunek frontu i przyciąganie.',()=>{
         const G = FC.drawingGeometry, [a,b] = G.walls(drawing);
         const end = G.toPlan(a,a.length,0);
@@ -152,10 +210,19 @@
         H.assert(side.elevation===0&&side.height===2500,'Stracono wysokość ściany blendy bocznej');
         H.assert(plinth.map(row=>row.length).join(',')==='1200,600'&&plinth.every(row=>row.elevation===0&&row.height===100),
           'Cokół nie respektuje szerokości korpusów albo poziomu podłogi');
-        H.assert(plinth.every(row=>row.inset+row.depth===550-70),'Cokół nie przylega do nóżek cofniętych o 70 mm');
+        H.assert(plinth.every(row=>row.inset===550-70&&row.inset+row.depth===550-52),'Tył cokołu ma przylegać do nóżek, lico 52 mm od krawędzi');
+        const scene={room,walls:FC.drawingGeometry.walls(room.drawing2d),items:[],obstacles:[],mode:'outline',zoom:100,
+          surfaces:[{id:'p',kind:'plinth',sections:plinth}]};
+        const face=wall=>FC.drawingCanvas.paint(document.createElement('div'),{...scene,wall})
+          .querySelector('.drawing2d-surface-face');
+        H.assert(face(scene.walls[0]).style.fillOpacity==='1'&&!face(null).style.fillOpacity,'Pełny cokół tylko na elewacji');
         const varied={...room,cabinets:cabinets.map(c=>c.id==='b'?{...c,depth:51}:c)};
         const split=M.fit('plinth',varied,cabinets.map(row=>row.id));
-        H.assert(split.map(row=>row.inset+row.depth).join(',')==='480,440,480','Złączono cokoły z różnych płaszczyzn');
+        H.assert(split.map(row=>row.inset).join(',')==='480,440,480','Złączono cokoły z różnych płaszczyzn');
+        const manual=M.withOffsets('plinth',room,[{...plinth[0],inset:492,depth:16}]);
+        const moved={...room,drawing2d:{walls,placements:placements.map(p=>({...p,inset:30}))}};
+        const again=M.refit({kind:'plinth',sections:manual},moved);
+        H.assert(again.sections[0].inset===522&&again.sections[0].depth===16,'Utracono ręczne odsunięcie lub grubość cokołu');
         H.assert(top.map(row=>row.length).join(',')==='1200,600'&&top.every(row=>row.elevation===820&&row.height===1780),
           'Blenda górna nie respektuje wymiarów biegu');
       }),

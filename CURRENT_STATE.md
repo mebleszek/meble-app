@@ -1,7 +1,8 @@
 # CURRENT_STATE — Meble-App
-Stan roboczy na 29.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny ruch. Trwałe reguły mają własne źródła wskazane w [AGENTS](AGENTS.md). Odczyt main za każdym razem odnosi się do daty obserwacji.
+Stan na 29.12.2026. Źródła reguł w [AGENTS](AGENTS.md). Stan main według daty odczytu.
 
 ## 1. USTALONE
+- 29.12.2026 zgoda na korektę cokołu, uchwytów i drobnych błędów rysowania, następnie na witryny 3D. Bez wydania.
 - 29.12.2026 zgoda na jeden pakiet Projektanta, pomiar czasu i wycen na kopii pomieszczenia oraz wydanie po pozytywnej weryfikacji.
 - 29.12.2026 właściciel zlecił miniatury w cenniku materiałów, próbnik, prywatną bibliotekę oraz połączenie z Projektantem kuchni z d1271e64 i wydanie. Skala 3D i rozkrój według [M09](docs/plans/FURNITURE.md).
 - 28.12.2026 zgoda na poprawkę synchronizacji, korektę prywatnych cen zakupu, próbę w aplikacji właściciela i wydanie.
@@ -12,8 +13,9 @@ Stan roboczy na 29.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 - 26.12.2026 zgoda na mniejsze logo, postęp startu i aktualizacji, pomiar etapów i odroczenie funkcji niepotrzebnych na Start wraz z wydaniem. Dostęp, potwierdzanie zapisu i ochrona przed aktualizacją w trakcie pracy pozostają obowiązkowe. W poprzednim pakiecie szafek właściciel wyłączył próby na Windowsie.
 
 ## 2. WDROŻONE
-- Projektant porównuje gotowe układy po kontroli AGD, zabudowy i blatów. [Próba czterech wycen na kopii](tools/reports/projektant-20261229.md). Stan publikacji według Actions dla SHA pakietu.
-- [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) wydany w [#261](https://github.com/mebleszek/meble-app/pull/261). Na zlecenie właściciela z 29.12.2026 gałąź fix/terrazzo-hdf-20261229 uzupełnia Terrazzo Fresco i biały HDF, bez zmiany cen ani danych projektów. Właściciel zlecił wydanie. Testy celowane na Windows, wynik publikacji według Actions dla właściwego SHA.
+- `fix/witryna-3d-20261229` od `13aebaaf` • [witryny, cokoły i fronty](tools/reports/projektant-20261229.md#witryny-3d) • CI_PENDING.
+- Projektant sprawdza AGD, zabudowę i blaty. [Cztery wyceny na kopii](tools/reports/projektant-20261229.md). Publikacja wg Actions.
+- [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) wydany w [#261](https://github.com/mebleszek/meble-app/pull/261). 29.12.2026 właściciel zlecił dodanie i wydanie Terrazzo Fresco i białego HDF bez zmian cen i danych projektów. [Preflight i publikacja](https://github.com/mebleszek/meble-app/actions/runs/52468584634), main `13aebaaf`.
 - [Import #257](https://github.com/mebleszek/meble-app/pull/257) i [kontrola rejestru #258](https://github.com/mebleszek/meble-app/actions/runs/52355977385) wydane. [Odbiór Windows i korekta statusu po zakończeniu w tle](tools/reports/materialy-prywatne-20261228.md#korekta-i-synchronizacja). Potwierdzone projekty i zgodność importu. Odbiór drugiego urządzenia osobno.
 - [Poprawka zapisu #256](https://github.com/mebleszek/meble-app/pull/256) opublikowana. Naprawiono zapis szkicu parametrów, rozpoznawanie braku pleców i powrót z anulowania. [Próba 250 → 249 cm, wycena i restart](tools/reports/pomiary-20261228.md#poprawka-zapisu-28122026). Wynik wydania dotyczy dokładnej rewizji w GitHub Actions.
 - [Pomiary #255](https://github.com/mebleszek/meble-app/pull/255), [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/52247791344) dla f1ef0461708ec74430d3d9991fbccf73a4e89c9a. Pakiet obejmuje oba końce obrysu, kąty i skosy, wymiary, odczyty, otwory, instalacje, wariant wstępny i korektę, wydruk oraz powiązanie z zabudową i formatkami. [Zakres i próby](tools/reports/pomiary-20261228.md). Wynik publikacji ustala GitHub dla właściwego SHA.
@@ -33,12 +35,11 @@ Stan roboczy na 29.12.2026. Jedno miejsce na aktualny wynik, blokadę i kolejny 
 - **27.12, zgoda na poprawkę i wydanie.** W [bazie 5fd2fea](https://github.com/mebleszek/meble-app/actions/runs/52139654136) wspólny rozmiar Startu i pasek z etapem oraz procentem policzonych zadań, dopasowane „Zaufany” i kółka przy akcjach. Usunięta dodatkowa lista. Po sprawdzeniu katalogu i rejestru przy czystej, potwierdzonej kopii lokalnej P0-B aplikacja udostępnia zwykłe widoki. Sprawdzanie w tle wg ostatniej lokalnej modyfikacji z pierwszeństwem wybranego inwestora i pokoju. Otwarcie nadal wymaga potwierdzenia aktualności i prawa edycji. Zaległe zapisy, odzyskiwanie i świeże instalacje zachowują pełne kontrole. W zaufanym profilu pozostaje start offline z ponownym połączeniem. Rozróżniać widoczność Startu, gotowość widoków i zakończenie synchronizacji. Odbiór telefonu po publikacji.
 
 ## 4. NASTĘPNY RUCH
-Na telefonie zmierzyć porównanie czterech wariantów i ocenić rzut, widoki ścian i 3D po ponownym otwarciu. Sprawdzić na telefonie zapis parametrów i szafki bez pleców po wycenie, a także pomiar od ściany z oknem w obie strony, zapis, ponowne otwarcie i wydruk obu wersji. Pozostaje porównanie pierwszego i kolejnego startu. Kolejność pozostałych prac w [ROADMAP](ROADMAP.md).
+Na telefonie zmierzyć czas 4 wariantów, ocenić rzut, ściany i 3D po ponownym otwarciu. Sprawdzić zapis parametrów i szafki bez pleców po wycenie. Pomiar od okna w obie strony, zapis, ponowne otwarcie i wydruk obu wersji. Porównać pierwszy i kolejny start. Dalej [ROADMAP](ROADMAP.md).
 
 ## 5. WZNOWIENIE I DOWODY
 
-Dziennik opisuje stan w chwili przygotowania zmiany. Dokładny HEAD pakietu wskazuje Git tej gałęzi.
-Zastępuj właściwy punkt według [procedury dziennika](docs/agents/COLLABORATION.md). Dla nowego wyniku zachowaj datę, podstawę, dowód i zakres na gałęzi. Nie wstawiaj przewidywanego SHA własnego commita.
+HEAD wskazuje Git gałęzi. Według [procedury dziennika](docs/agents/COLLABORATION.md) zastąp punkt, podając datę, podstawę, dowód i zakres. Nie przewiduj SHA własnego commita.
 
 - [Pełny dziennik do 24.12.2026](docs/archive/CURRENT_STATE_20261225.md). Indeks według dat i tytułów w samym pliku. Zawiera decyzje, zgody, oferty, liczby, źródła PR/CI, porównania urządzeń i wcześniejsze archiwa. Wyszukuj po numerze PR, dacie lub unikalnym komunikacie.
 - Historia [do 09.11](docs/archive/CURRENT_STATE_history_to_20261109.md) i [do 30.10](docs/archive/CURRENT_STATE_history_to_20261030.md). Dawne zgody i polecenia obowiązują tylko w swoich granicach. Przed czynnością wysokiego ryzyka stosuj aktywne bramki.
