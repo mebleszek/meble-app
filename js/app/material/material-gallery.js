@@ -3,10 +3,16 @@
   'use strict';
   const FC = window.FC = window.FC || {};
   const ctx = FC.priceModalContext;
+  const terrazzo = 'assets/decors/d70060-to.webp';
+  const white = 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="100%" height="100%" fill="white"/></svg>');
   const normal = value => String(value || '').toUpperCase().trim().replace(/\s+/g,' ');
   function lookup(row){
     const brand = normal(row.manufacturer), type = normal(row.materialType);
     const symbol = normal(row.symbol);
+    if(brand === 'SWISS KRONO' && type === 'HDF' && symbol === '28-3-24-110'){
+      return {key:'S:28-3-24-110:hdf',code:symbol,small:white,large:white,swatch:true,local:true,
+        width:640,height:480,board:false,repeatMm:null,grain:false};
+    }
     if(!['BLAT','LAMINAT','SPLASHBACK'].includes(type)) return null;
     let key;
     if(brand === 'EGGER'){
@@ -19,6 +25,10 @@
       const match = /^([DKU]?)(\d+) ([A-Z]{2})(?: |$)/.exec(symbol);
       if(!match) return null;
       key = 'S:'+match[2]+':'+match[3]+':'+type.toLowerCase();
+      if(key === 'S:70060:TO:laminat' && (!match[1] || match[1] === 'D')){
+        return {key,code:'D70060 TO',small:terrazzo,large:terrazzo,local:true,width:980,height:664,
+          board:false,repeatMm:null,grain:false};
+      }
       if(match[1] && FC.decorSources?.[key]?.[0] !== match[1]) return null;
     }else return null;
     const catalogue = FC.decorSources;
@@ -70,7 +80,7 @@
     img.loading = large ? 'eager' : 'lazy';
     const status = el('span','decor-status');
     function deferOffline(){
-      if(window.navigator?.onLine !== false || source.small.startsWith('data:')) return false;
+      if(window.navigator?.onLine !== false || source.local || source.small.startsWith('data:')) return false;
       status.textContent = 'Offline';
       wrap.dataset.offline = 'true';
       pending.set(wrap,load);
@@ -89,11 +99,11 @@
     let retried = false;
     img.onerror = ()=>{
       if(!wrap.isConnected || deferOffline()) return;
-      if(!retried && large){
+      if(!retried && large && !source.local){
         retried = true;
         wrap.classList.add('decor-low');
         img.src = source.small;
-      }else if(!retried){
+      }else if(!retried && !source.local){
         retried = true;
         img.src = source.large;
       }else{
@@ -128,7 +138,8 @@
       zoom.append(picture(source,true));
       viewport.append(zoom);
       section.append(viewport,el('div','muted-tag xs decor-size',
-        (source.board ? 'Cała płyta' : 'Próbka dekoru')+' · '+source.width+' × '+source.height+' px'));
+        source.swatch ? 'Próbka koloru · biały' :
+          (source.board ? 'Cała płyta' : 'Próbka dekoru')+' · '+source.width+' × '+source.height+' px'));
       grid.append(section);
     }
     content.append(grid,el('div','muted-tag xs','Dotknij wzoru, aby go powiększyć. Kolor na ekranie jest przybliżony. Skala wzoru jest poglądowa.'));
@@ -148,7 +159,7 @@
     if(!source) return null;
     const btn = button('decor-thumb','',()=>openPreview([{row,source}],btn));
     btn.setAttribute('aria-label','Pokaż dekor '+source.code+' · '+nameOf(row));
-    if(onDemand){
+    if(onDemand && !source.local){
       const wrap = el('span','decor-picture');
       wrap.append(el('span','decor-status','Pokaż wzór'));
       btn.append(wrap);
