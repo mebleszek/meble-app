@@ -175,7 +175,10 @@
     const H=FC.cabinetHandles, settings=handleLayout||H?.get(room,cab);
     const panels=parts||H?.panelParts(cab,room,floorTop??height+leg*(includesLegs?0:1))||A.pieces(cab,room);
     for(const part of panels){
-      const x = left+width*(mirrored?1-part.x-part.w:part.x), y = top+faceHeight*part.y, w = width*part.w, h = faceHeight*part.h;
+      const overhang=A.faceOverhang(cab,part,faceHeight);
+      const x = left+width*(mirrored?1-part.x-part.w:part.x), w = width*part.w;
+      const y = top+faceHeight*part.y-(overhang?.top||0);
+      const h = overhang?faceHeight+overhang.top+overhang.bottom:faceHeight*part.h;
       if(w<=0||h<=0)continue;
       if(Object.hasOwn(A.appliances,part.kind)){
         const preferred = preferences[A.applianceKey(part.kind)];
@@ -204,7 +207,9 @@
       if(H?.series(H.openingCabinet(cab).openingSystem))handle(mark,cab,part,{x,y,w,h,mirrored:part.displayMirrored??mirrored},settings);
       else if(kind&&['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(part.kind)){
         const attrs={'data-opening-system':kind}, t=Math.min(12,w*.04,h*.09);
-        if(kind==='channel'&&cab.details?.channelOrientation==='vertical')
+        if(kind==='mill'){
+          if(!part.handleExcluded)node(mark,'line',{x1:x,x2:x+w,y1:y+t,y2:y+t,...stroke,...attrs});
+        }else if(kind==='channel'&&cab.details?.channelOrientation==='vertical')
           rect(mirrored?x:x+w-t,y+h*.08,t,h*.84,hardwareColor,attrs);
         else if(kind==='channel'||kind==='edge')
           rect(x+w*.04,part.kind==='flap'?y+h-t:y,w*.92,t,hardwareColor,attrs);
@@ -253,7 +258,7 @@
       }
       return;
     }
-    if(!length||!kind||!A.pieces(cab,room).some(p=>['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(p.kind)))return;
+    if(!length||!kind||kind==='mill'||!A.pieces(cab,room).some(p=>['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel'].includes(p.kind)))return;
     const [from,to]=kind==='customer'?[.34,.66]:[.06,.94];
     const p=point(from),q=point(to),offset=kind==='customer'?20:0;
     const x=(b.y-a.y)/length*offset,y=(a.x-b.x)/length*offset;

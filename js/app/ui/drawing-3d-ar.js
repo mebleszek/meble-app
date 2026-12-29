@@ -107,6 +107,7 @@
           if(session!==owner){source.cancel();return;}
           program=pipeline(gl);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
           const model=meters(scene);gl.bufferData(gl.ARRAY_BUFFER,model,gl.STATIC_DRAW);
+          const ranges=FC.drawing3dEquipment.batches(scene.marks,model.length/6);
           for(const [name,offset] of [['p',0],['c',12]]){
             const location=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,3,gl.FLOAT,false,24,offset);
           }
@@ -136,7 +137,15 @@
               const v=layer.getViewport(view);gl.viewport(v.x,v.y,v.width,v.height);
               gl.uniformMatrix4fv(uniforms.projection,false,view.projectionMatrix);gl.uniformMatrix4fv(uniforms.view,false,view.transform.inverse.matrix);
               gl.uniform3fv(uniforms.anchor,anchor);gl.uniform2f(uniforms.yaw,Math.cos(angle),Math.sin(angle));
-              gl.uniform1f(uniforms.scale,scale/100);gl.drawArrays(gl.TRIANGLES,0,model.length/6);
+              gl.uniform1f(uniforms.scale,scale/100);
+              for(const row of ranges.solid)gl.drawArrays(gl.TRIANGLES,row.first,row.count);
+              if(ranges.panes.length){
+                gl.enable(gl.BLEND);gl.blendColor(0,0,0,.18);
+                gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);
+                gl.depthMask(false);
+                for(const row of ranges.panes)gl.drawArrays(gl.TRIANGLES,row.first,row.count);
+                gl.depthMask(true);gl.disable(gl.BLEND);
+              }
             }
           }
           const frameLoop=(time,current)=>{

@@ -40,10 +40,19 @@
   const applianceKey = kind => 'appliance:'+kind;
   function opening(cab){
     const system=String(cab.openingSystem||'').trim().toLowerCase();
-    if(system==='korytkowy')return 'channel';
+    if(system==='korytkowy')return cab.details?.kitchen?.mill?'mill':'channel';
     if(system==='uchwyt klienta')return 'customer';
-    if(system==='ukw'||system==='podchwyt')return 'edge';
+    if(system==='ukw')return 'edge';
     return '';
+  }
+  // The cut front already includes extensions. Distribute that excess only in the views.
+  function faceOverhang(cab,part,height){
+    const k=cab.details?.kitchen;
+    if(!k||cab.type!=='wisząca'||part.kind!=='door'||part.y!==0||part.h<=1)return null;
+    const extra=Math.round((part.h-1)*height);
+    const top=Math.min(extra,k.topExtension||0);
+    const bottom=cab.openingSystem==='podchwyt'?Math.min(extra-top,k.bottomExtension||0):0;
+    return top||bottom?{top,bottom}:null;
   }
   const applianceSubTypes = Object.freeze({
     okap_podszafkowy:'under-hood',okap_teleskopowy:'hood',okap_kominowy:'hood-chimney',okap_wyspowy:'hood-island',
@@ -304,5 +313,5 @@
 
   FC.cabinetAppearance = {styles,appliances,applianceStyles,applianceKey,catalog,key,variant,read,write,pieces,opening,legsMm,heightIncludesLegs,hoodDrawerDefault,
     dimensionKey,dimensionNames,dimensionEntry,presets,equipmentDimensions,applianceKind,equipmentDepth,freeFridgeGrip,
-    applyCabinetSize,depthLimit,legSetbackMm,dishwasherKickMm};
+    applyCabinetSize,depthLimit,legSetbackMm,dishwasherKickMm,faceOverhang};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,6 +13,8 @@
   const mm = (value,fallback)=>Math.round(Number(value)*10)||fallback;
   const horizontal = surface=>surface.kind==='countertop'||surface.kind==='led'&&surface.plane!=='vertical';
   const frontClearanceMm = 30;
+  // Inset locates the rear of the board. Clips hold it in front of the legs.
+  const plinthInset = front=>Math.max(0,front-(FC.cabinetAppearance?.legSetbackMm??70));
   const supportTop = ({p,dim})=>p.elevation+dim.height;
 
   function onWall(kind,wallId,room,plane){
@@ -99,8 +101,7 @@
       if(kind==='top-filler'||kind==='plinth'){
         const wall=room.drawing2d.walls.find(row=>row.id===wallId);
         const front=Math.max(...rows.map(({p,dim})=>p.inset+dim.depth));
-        const setback=kind==='plinth'?(FC.cabinetAppearance?.legSetbackMm??70):0;
-        return {...section,cabinetIds,along,length,inset:Math.max(0,front-setback-section.depth),
+        return {...section,cabinetIds,along,length,inset:kind==='plinth'?plinthInset(front):Math.max(0,front-section.depth),
           ...(kind==='top-filler'?{elevation:top,height:Math.max(1,wall.height-top)}:{})};
       }
       if(!horizontal({kind,plane})) return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,elevation:kind==='led'?bottom:top};
@@ -406,5 +407,5 @@
     })};
   }
 
-  FC.drawingSurfaces = {pruneConnections,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
+  FC.drawingSurfaces = {pruneConnections,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,plinthInset,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
 })(window);

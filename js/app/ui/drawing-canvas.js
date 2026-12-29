@@ -370,7 +370,13 @@
         const points=FC.drawingCountertopJoints.contour(section,support).map(p=>p.x+','+p.y).join(' ');
         svg('polygon',{points,class:'drawing2d-surface-face'},group);
       }else if(box.points)svg('polygon',{points:box.points.map(p=>p.x+','+p.y).join(' '),class:'drawing2d-surface-face'},group);
-      else svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
+      else {
+        const face=svg('rect',{x:left,y:top,width,height,class:'drawing2d-surface-face'},group);
+        if(options.wall&&surface.kind==='plinth'&&!surface.preview){
+          face.style.fill='var(--surface-fill,#dce3e3)';
+          face.style.fillOpacity='1';
+        }
+      }
       if(alerts.length)svg('title',{},group,alerts.join(' '));
       if(options.wall && width>=350 && height>=150) label(group,(left+right)/2,(top+bottom)/2,name);
       const flat=M.horizontal(surface),size=`${section.length} × ${flat?section.depth:section.height} mm`;

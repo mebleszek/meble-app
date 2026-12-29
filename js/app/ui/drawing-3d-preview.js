@@ -75,14 +75,28 @@
         return;
       }
       vec3 color = tint;
+      if (effect.x < -.5) {
+        // A single pane with a soft reflection. Shelves have a polished edge in the mesh.
+        float u = effect.z + effect.w * .44;
+        float glint = 1.0 - smoothstep(.0,.13,abs(u-.48));
+        float sky = smoothstep(.55,1.0,effect.w);
+        float alpha = effect.x < -1.5 ? .26 : .105 + .14 * glint + .12 * sky;
+        if (appearance > 1.5) color *= vec3(.55,.62,.75);
+        gl_FragColor = vec4(color,alpha);
+        return;
+      }
       /*ROOM_LIGHT*/
       if (appearance > .5) {
         float band = effect.z * 183.0 + sin(effect.w * 12.0) * .28 + sin(effect.w * 26.0 + effect.z * 29.0) * .21;
         float pores = sin(band * 5.1 + sin(effect.w * 16.0) * .22);
         float grain = 1.0 + (sin(band) * .048 + pores * .014) * effect.x;
         color *= grain;
-        if (appearance > 1.5) color = mix(color * vec3(.43,.48,.62), vec3(.98,.77,.41), effect.y * .92);
+        if (appearance > 1.5) color = mix(color * vec3(.43,.48,.62), vec3(.98,.77,.41), max(effect.y,0.0) * .92);
         else color = color * vec3(1.02,1.01,.98);
+      }
+      if (effect.y < 0.0) {
+        float spill = effect.y * effect.y;
+        color = mix(color, vec3(1.0,.84,.57), spill * (appearance > 1.5 ? .68 : .32));
       }
       gl_FragColor = vec4(color, 1.0);
     }`;
@@ -122,9 +136,27 @@
       return {buffer,count:mesh.length/6};
     }
     const model=upload(scene.mesh), walls=scene.wallMeshes.map(w=>({...w,...upload(w.mesh)}));
+    const ranges=FC.drawing3dEquipment.batches(scene.marks,model.count);
+    let vertices=scene.mesh;
     const finishBuffer=gl.createBuffer(),finishData=new Float32Array(model.count*4);
-    for(const {start,end,grain,led} of scene.marks||[])for(let i=start/6;i<end/6;i++){
-      finishData[i*4]=Number(!!grain);finishData[i*4+1]=Number(!!led);
+    // Finish channels: grain or negative pane type, emitter or negative light falloff, UV.
+    for(const {start,end,grain,led,pane,lights,low,high} of scene.marks||[])for(let i=start/6;i<end/6;i++){
+      if(lights){
+        const [x,y,z]=scene.mesh.slice(i*6,i*6+3);
+        if(y>=low&&y<=high&&finishData[i*4]>=0){
+          const d=Math.min(...lights.map(p=>Math.hypot(p.x-x,p.y-z)));
+          finishData[i*4+1]=-1/(1+d/235);
+        }
+        continue;
+      }
+      if(pane){
+        const corner=[0,1,2,2,1,3][i-start/6];
+        finishData.set([pane==='door'?-1:-2,0,corner%2,Math.floor(corner/2)],i*4);
+        continue;
+      }
+      if(grain&&(finishData[i*4]<0||finishData[i*4+1]>0))continue;
+      finishData[i*4]=Number(!!grain);
+      if(led)finishData[i*4+1]=1;
       if(Array.isArray(grain)){
         const [x,y,z]=scene.mesh.slice(i*6,i*6+3);
         finishData[i*4+2]=(x*grain[0]+y*grain[1]+z*grain[2])*.001;
@@ -135,11 +167,28 @@
     gl.enable(gl.DEPTH_TEST);
     gl.enableVertexAttribArray(position);
     gl.enableVertexAttribArray(color);
-    function drawBatch({buffer,count}){
+    function bind({buffer}){
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.vertexAttribPointer(position,3,gl.FLOAT,false,24,0);
       gl.vertexAttribPointer(color,3,gl.FLOAT,false,24,12);
-      gl.drawArrays(gl.TRIANGLES,0,count);
+    }
+    function glassPass(forward){
+      if(!ranges.panes.length)return;
+      // Re-evaluate the centres after moving a door. Opaque depth still occludes glass.
+      for(const row of ranges.panes){
+        const a=row.first*6,b=a+(row.count-1)*6;
+        row.depth=forward[0]*(vertices[a]+vertices[b])+forward[1]*(vertices[a+1]+vertices[b+1])+forward[2]*(vertices[a+2]+vertices[b+2]);
+      }
+      ranges.panes.sort((a,b)=>b.depth-a.depth);
+      bind(model);
+      gl.enableVertexAttribArray(finish);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      for(const row of ranges.panes)gl.drawArrays(gl.TRIANGLES,row.first,row.count);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(finish);
     }
     function draw({eye,right,up,forward,focal,aspect},style=0){
       const near=Math.max(1,scene.span/400),far=scene.span*20;
@@ -152,17 +201,21 @@
       gl.uniform3fv(uniforms.ceilingLight,light);
       gl.uniform1f(uniforms.shadowPass,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.enableVertexAttribArray(finish);gl.vertexAttribPointer(finish,4,gl.FLOAT,false,0,0);
-      drawBatch(model);
+      bind(model);
+      for(const row of ranges.solid)gl.drawArrays(gl.TRIANGLES,row.first,row.count);
       gl.disableVertexAttribArray(finish);gl.vertexAttrib4f(finish,0,0,0,0);
       if(scene.floor&&style!==2){
         gl.uniform4fv(uniforms.floorBounds,scene.floor.map(value=>value*.001));
         gl.uniform1f(uniforms.shadowPass,1);
-        drawBatch({...model,count:scene.contentsEnd/6});
+        gl.drawArrays(gl.TRIANGLES,0,scene.contentsEnd/6);
         gl.uniform1f(uniforms.shadowPass,0);
       }
-      for(const wall of walls)if(dot(sub(eye,wall.origin),wall.normal)>0)drawBatch(wall);
+      for(const wall of walls)if(dot(sub(eye,wall.origin),wall.normal)>0){
+        bind(wall);gl.drawArrays(gl.TRIANGLES,0,wall.count);
+      }
+      glassPass(forward);
     }
-    return {draw,replace(mesh){gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));},dispose(){
+    return {draw,replace(mesh){vertices=mesh;gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));},dispose(){
       for(const {buffer} of [model,...walls])gl.deleteBuffer(buffer);
       gl.deleteBuffer(finishBuffer);
       gl.deleteProgram(pipeline);
