@@ -36,6 +36,8 @@
     attribute vec3 position;
     attribute vec3 color;
     attribute vec4 finish;
+    attribute vec3 boardUV;
+    varying vec3 uvShade;
     uniform vec3 eye, right, up, forward;
     uniform vec4 projection;
     uniform mediump vec3 ceilingLight;
@@ -57,6 +59,7 @@
       tint = color;
       surface = world * 0.001;
       effect = finish;
+      uvShade = boardUV;
     }`;
   const fragmentSource=`
     precision mediump float;
@@ -64,6 +67,9 @@
     varying vec3 surface;
     varying vec4 effect;
     uniform float appearance;
+    varying vec3 uvShade;
+    uniform sampler2D boardImage;
+    uniform float useBoard;
     uniform float shadowPass;
     uniform vec3 ceilingLight;
     uniform vec4 floorBounds;
@@ -85,12 +91,13 @@
         gl_FragColor = vec4(color,alpha);
         return;
       }
+      if (useBoard > .5) color = texture2D(boardImage,uvShade.xy).rgb * uvShade.z;
       /*ROOM_LIGHT*/
       if (appearance > .5) {
         float band = effect.z * 183.0 + sin(effect.w * 12.0) * .28 + sin(effect.w * 26.0 + effect.z * 29.0) * .21;
         float pores = sin(band * 5.1 + sin(effect.w * 16.0) * .22);
         float grain = 1.0 + (sin(band) * .048 + pores * .014) * effect.x;
-        color *= grain;
+        if (useBoard < .5) color *= grain;
         if (appearance > 1.5) color = mix(color * vec3(.43,.48,.62), vec3(.98,.77,.41), max(effect.y,0.0) * .92);
         else color = color * vec3(1.02,1.01,.98);
       }
@@ -137,6 +144,7 @@
     }
     const model=upload(scene.mesh), walls=scene.wallMeshes.map(w=>({...w,...upload(w.mesh)}));
     const ranges=FC.drawing3dEquipment.batches(scene.marks,model.count);
+    const textures=FC.drawing3dTextures.create(gl,pipeline,scene,ranges.solid);
     let vertices=scene.mesh;
     const finishBuffer=gl.createBuffer(),finishData=new Float32Array(model.count*4);
     // Finish channels: grain or negative pane type, emitter or negative light falloff, UV.
@@ -190,7 +198,7 @@
       gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(finish);
     }
-    function draw({eye,right,up,forward,focal,aspect},style=0){
+    function draw({eye,right,up,forward,focal,aspect},style=0,textured=false){
       const near=Math.max(1,scene.span/400),far=scene.span*20;
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clearColor(...(style===2?[.16,.19,.25,1]:[.94,.96,.96,1]));
@@ -202,7 +210,7 @@
       gl.uniform1f(uniforms.shadowPass,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.enableVertexAttribArray(finish);gl.vertexAttribPointer(finish,4,gl.FLOAT,false,0,0);
       bind(model);
-      for(const row of ranges.solid)gl.drawArrays(gl.TRIANGLES,row.first,row.count);
+      textures.draw(textured);
       gl.disableVertexAttribArray(finish);gl.vertexAttrib4f(finish,0,0,0,0);
       if(scene.floor&&style!==2){
         gl.uniform4fv(uniforms.floorBounds,scene.floor.map(value=>value*.001));
@@ -215,7 +223,8 @@
       }
       glassPass(forward);
     }
-    return {draw,replace(mesh){vertices=mesh;gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));},dispose(){
+    return {draw,prepare:textures.prepare,replace(mesh){vertices=mesh;gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));},dispose(){
+      textures.dispose();
       for(const {buffer} of [model,...walls])gl.deleteBuffer(buffer);
       gl.deleteBuffer(finishBuffer);
       gl.deleteProgram(pipeline);
@@ -266,6 +275,7 @@
     panToggle.setAttribute('aria-pressed','false');
     section.append(canvas,tools,help);
     let raf=0,style=0,capture=null,mode='',modeRevision=0,disposed=false,ar,motion,openMotion,model=scene.mesh;
+    let textured=false,ready=false,restoreTextures=()=>{};
     function replace(mesh){
       model=mesh;
       painter?.replace(mesh);
@@ -284,23 +294,73 @@
         motion.toggleHit(hit.item,hit.offset);
       };
       stopOpening=()=>{if(mode==='opening')setMode('');};
+      const texture=node('button',{type:'button','aria-pressed':'false'},'Teksturowany');
+      const library=node('button',{type:'button'},'Wczytaj próbnik');
+      const file=node('input',{type:'file',accept:'.html,text/html','aria-label':'Próbnik offline.html'});
+      const status=node('p',{role:'status'},'Kolor i faktura poglądowe.');
+      const screenshot=node('button',{type:'button'},'Zapisz obraz');
+      let busy=false,nightActive=false,summary='';
+      function refresh(){
+        texture.setAttribute('aria-pressed',String(textured));
+        library.hidden=!textured;
+        library.disabled=busy;
+        screenshot.disabled=textured&&busy;
+        status.textContent=!textured?'Kolor i faktura poglądowe.':busy?'Wczytywanie dekorów…':summary;
+        frame();
+      }
+      async function loadTextures(chosen){
+        const target=painter;
+        if(!target||disposed)return;
+        busy=true;refresh();
+        try{
+          const saved=chosen?await FC.drawing3dDecor.install(chosen):true;
+          if(target!==painter||disposed)return;
+          const result=await target.prepare();
+          if(!result||target!==painter||disposed)return;
+          ready=true;
+          const {total,photos,missing,scans,estimated,unknown}=result;
+          summary=total?'Próbki '+photos+'/'+total+'. ':'Brak dopasowanych dekorów. ';
+          if(scans)summary+='EGGER 1:1 przy założeniu 1300 × 2800 mm ('+scans+'). ';
+          if(estimated)summary+='Skala orientacyjna ('+estimated+'). ';
+          if(unknown&&total)summary+='Pozostałe elementy w kolorach projektu. ';
+          if(missing)summary+='Wzory zastępcze ('+missing+'). Wczytaj plik „Próbnik offline.html”. ';
+          if(!saved)summary+='Próbnik dostępny tylko do zamknięcia strony.';
+        }catch(error){
+          summary=chosen?'Nie udało się wczytać próbnika. Wybierz oryginalny plik „Próbnik offline.html”.':
+            'Nie udało się przygotować tekstur. Dostępny jest standardowy widok.';
+        }finally{
+          if(!disposed&&target===painter){busy=false;refresh();}
+        }
+      }
+      restoreTextures=()=>{ready=false;busy=false;if(textured)void loadTextures();};
+      texture.onclick=()=>{
+        textured=!textured;
+        if(textured&&!ready&&!busy)void loadTextures();
+        else refresh();
+      };
+      library.onclick=()=>file.click();
+      file.onchange=()=>{
+        const chosen=file.files[0];file.value='';
+        if(chosen&&!busy)void loadTextures(chosen);
+      };
       function setMode(next){
-        if(mode==='opening'&&next!=='opening')motion?.reset();
+        if(mode==='opening'&&next!=='opening'&&!(textured&&next==='present'))motion?.reset();
         mode=next;modeRevision++;
         const openingActive=mode==='opening',present=mode==='present';
         if(openingActive)panToggle.setAttribute('aria-pressed','false');
         toggleOpening?.setAttribute('aria-pressed',String(openingActive));
-        togglePresent.setAttribute('aria-pressed',String(present));style=present?1:0;frame();
+        if(!present&&!openingActive&&!textured){nightActive=false;motion?.reset();}
+        togglePresent.setAttribute('aria-pressed',String(present));style=present||textured?(nightActive?2:1):0;frame();
         opening.hidden=!openingActive;
         optionsBox.replaceChildren();optionsBox.hidden=!present;if(!present)return;
-        const night=node('button',{type:'button','aria-pressed':'false'},'Tryb nocny');
-        night.onclick=()=>{style=style===2?1:2;night.setAttribute('aria-pressed',String(style===2));frame();};
-        const screenshot=node('button',{type:'button'},'Zapisz obraz');
+        const night=node('button',{type:'button','aria-pressed':String(nightActive)},'Tryb nocny');
+        night.onclick=()=>{nightActive=!nightActive;style=nightActive?2:1;night.setAttribute('aria-pressed',String(nightActive));frame();};
         screenshot.onclick=()=>{capture=()=>canvas.toBlob(blob=>{
           if(!blob)return;
           const link=node('a',{download:'Meble-App-wizualizacja.png',href:URL.createObjectURL(blob)});link.click();root.setTimeout(()=>URL.revokeObjectURL(link.href),1000);
         },'image/png');frame();};
-        optionsBox.append(night,screenshot,node('p',{},'Kolor i faktura poglądowe.'));
+        optionsBox.append(texture,night,screenshot,library,status);
+        refresh();
         void FC.designTools.prepare('ar').then(api=>{
           if(mode!=='present'||disposed)return;
           ar??=api.create(scene);
@@ -326,7 +386,7 @@
         const ratio=Math.min(2,root.devicePixelRatio||1),width=Math.round(canvas.clientWidth*ratio),height=Math.round(canvas.clientHeight*ratio);
         if(!painter||!width||!height)return;
         if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-        painter.draw(camera(width/height),style);
+        painter.draw(camera(width/height),style,textured&&ready);
         if(capture){const finish=capture;capture=null;finish();}
       });
     }
@@ -400,7 +460,7 @@
     canvas.addEventListener('webglcontextrestored',()=>{
       if(!section.isConnected)return;
       painter=painting(gl,canvas,scene);
-      if(painter){help.classList.toggle('drawing-3d-help-sr',!isolated);help.textContent=instructions;replace(model);}
+      if(painter){help.classList.toggle('drawing-3d-help-sr',!isolated);help.textContent=instructions;restoreTextures();replace(model);}
     });
     const observer=new ResizeObserver(frame);
     observer.observe(canvas);
@@ -408,7 +468,7 @@
     return {snapshot(){
       if(disposed||!painter)return '';
       canvas.width=1000;canvas.height=620;
-      painter.draw(camera(1000/620),style);
+      painter.draw(camera(1000/620),style,textured&&ready);
       return canvas.toDataURL('image/jpeg',.91);
     },dispose(){
       disposed=true;ar?.dispose();

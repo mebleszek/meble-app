@@ -201,11 +201,11 @@
     const back=FC.cabinetCutlist.backGeometry(cab,room);
     const board=back.ok?back.materialThicknessMm:0;
     const rear=-depth,insideRear=back.ok?-Math.min(depth,back.usableDepthMm):rear;
-    slab(0,1,low,low+t,rear,0,tint);
-    slab(0,1,high-t,high,rear,0,tint);
-    slab(0,edge,low+t,high-t,rear,0,tint);
-    slab(1-edge,1,low+t,high-t,rear,0,tint);
-    slab(edge,1-edge,low+t,high-t,insideRear-board,insideRear,tint);
+    slab(0,1,low,low+t,rear,0,tint,'body.bottom','flat');
+    slab(0,1,high-t,high,rear,0,tint,'body.top','flat');
+    slab(0,edge,low+t,high-t,rear,0,tint,'body.side.left','side');
+    slab(1-edge,1,low+t,high-t,rear,0,tint,'body.side.right','side');
+    slab(edge,1-edge,low+t,high-t,insideRear-board,insideRear,tint,'body.back','body-back');
     const shelves=drawerOnly?0:FC.cabinetCutlist.shelfCount(cab);
     const zone=FC.ovenModule?.isModule(cab)?FC.cabinetCutlist.ovenShelfZone(cab):null;
     const base=zone?high-zone.height:low;
@@ -214,7 +214,7 @@
     if(gap>0)for(let i=1;i<=shelves;i++){
       const z=base+t+i*gap+(i-1)*shelfT,rear=insideRear+(zone?.rearGapMm??5);
       if(displayCase?.shelf)displayCase.shelf(slab,edge,1-edge,z,rear);
-      else slab(edge,1-edge,z,z+t,rear,0,tint);
+      else slab(edge,1-edge,z,z+t,rear,0,tint,'body.shelves','flat');
     }
     displayCase?.illuminate(slab,width,edge,low+t,high-t);
   }
@@ -250,11 +250,11 @@
       }
       return;
     }
-    slab(left,right,bottomZ,bottomZ+bottomT,rear,front,floorTint);
-    slab(left,left+t,low,low+sideH,rear,front,sides);
-    slab(right-t,right,low,low+sideH,rear,front,sides);
-    slab(left+trim,right-trim,bottomZ+bottomT,Math.min(high,low+(back?back.b*10:sideH)),rear,rear+backT,tint);
-    if(cross)slab(left+t,right-t,bottomZ+bottomT,Math.min(high,bottomZ+bottomT+cross.b*10),front-cross.materialThicknessMm,front,tint);
+    slab(left,right,bottomZ,bottomZ+bottomT,rear,front,floorTint,bottom,'flat');
+    slab(left,left+t,low,low+sideH,rear,front,sides,side,'drawer-side');
+    slab(right-t,right,low,low+sideH,rear,front,sides,side,'drawer-side');
+    slab(left+trim,right-trim,bottomZ+bottomT,Math.min(high,low+(back?back.b*10:sideH)),rear,rear+backT,tint,back,'drawer-back');
+    if(cross)slab(left+t,right-t,bottomZ+bottomT,Math.min(high,bottomZ+bottomT+cross.b*10),front-cross.materialThicknessMm,front,tint,cross,'drawer-front');
     return geometry?.lengthMm||boxDepth;
   }
 
@@ -280,13 +280,40 @@
     slab(x,x+thickness,start,end,31,40,[.24,.30,.33]);
   }
 
-  function dishwasherDoor(slab,tint,metal,integrated,milled=false){
+  function dishwasherDoor(slab,tint,metal,integrated,milled=false,faceDone){
     if(!milled)slab(0,1,0,1,7,23,tint);
+    faceDone?.();
     slab(0,1,.95,1,0,4,metal);
     slab(.79,.90,.96,.985,4,6,display);
     if(!integrated)slab(.29,.71,.83,.88,23,36,graphite);
   }
 
-  FC.drawing3dEquipment={palette,finishes,onCounter,round,vertical,horizontal,casework,drawerGroups,drawerBox,
+  function studioMesh(push,mesh,model,transform,color,selected,ranges,decor){
+    const api=FC.studioFurniture,materials=FC.catalogSelectors?.getSheetMaterials?.()||[];
+    for(const part of model.parts){
+      if(![part.x,part.y,part.z,part.a,part.b,part.thickness].every(Number.isFinite))continue;
+      const start=mesh.length;
+      const tint=part.id===selected?[.40,.73,.68]:color(materials.find(row=>row.id===part.materialId)?.name,[.64,.71,.70]);
+      const axes=[...part.plane,'xyz'.replace(new RegExp('['+part.plane+']','g'),'')];
+      const point=([a,b],offset)=>{
+        const values={x:part.x,y:part.y,z:part.z};
+        [a,b,offset].forEach((value,i)=>{values[axes[i]]+=value;});
+        return transform(values.x,values.y,values.z);
+      };
+      for(const [a,b,c,d] of api.tiles(part)){
+        for(const depth of [0,part.thickness]){
+          const vertices=[a,b,c,a,c,d].map(p=>point(p,depth));
+          push(mesh,vertices,tint,depth?.68:1);
+        }
+      }
+      for(const outline of api.outlines(part))outline.forEach((a,i)=>{
+        const b=outline[(i+1)%outline.length],t=part.thickness;
+        push(mesh,[point(a,0),point(b,0),point(a,t),point(a,t),point(b,0),point(b,t)],tint,.80);
+      });
+      decor?.studio(start,point,part,materials.find(row=>row.id===part.materialId));
+      ranges?.push({id:part.id,start,end:mesh.length});
+    }
+  }
+  FC.drawing3dEquipment={studioMesh,palette,finishes,onCounter,round,vertical,horizontal,casework,drawerGroups,drawerBox,
     dishwasherFrame,dishwasherDoor,freeFridgeDoor,displayCase,batches};
 })(window);

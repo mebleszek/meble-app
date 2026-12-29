@@ -34,10 +34,13 @@ const versions = Object.freeze({
   "js/app/ui/drawing-surfaces.js":"20261229_cokol_1",
   "js/app/ui/drawing-storage.js":"warianty_v1",
   "js/app/ui/drawing-canvas.js":"20261229_cokol_1",
-  "js/app/ui/drawing-3d-equipment.js":"20261229_witryna_1",
-  "js/app/ui/drawing-3d-scene.js":"20261229_witryna_1",
+  "js/app/ui/drawing-3d-decor.js":"20261230_texture_1",
+  "js/app/ui/drawing-3d-boards.js":"20261230_texture_1",
+  "js/app/ui/drawing-3d-textures.js":"20261230_texture_1",
+  "js/app/ui/drawing-3d-equipment.js":"20261230_texture_1",
+  "js/app/ui/drawing-3d-scene.js":"20261230_texture_1",
   "js/app/ui/design-tools-loader.js":"20261229_witryna_1",
-  "js/app/ui/drawing-3d-preview.js":"20261229_witryna_1",
+  "js/app/ui/drawing-3d-preview.js":"20261230_texture_1",
   "js/app/ui/drawing-mobile.js":"20261207_countertop_workflow_v1",
   "js/app/ui/survey-math.js":"20261228_pomiary_1",
   "js/app/ui/survey-fields.js":"20261228_pomiary_1",
@@ -224,7 +227,7 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-tab-shell.js":"20261227_compact_sync_v1"
 });
 const authVersions=Object.freeze({
-  "js/app/cloud/main-business-loader.js":"20261226_start_progress_v2",
+  "js/app/cloud/main-business-loader.js":"20261230_texture_1",
   "js/app/cloud/application-release.js":"20261121_p0b_signed_release_v1",
   "js/app/cloud/application-sync-actions.js":"20261118_room_quote_v1",
   "js/app/cloud/auth-access-gate.js": "20261113_incremental_access_v3",
