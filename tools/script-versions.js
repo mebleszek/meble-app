@@ -191,7 +191,7 @@ const versions = Object.freeze({
   "js/app/material/price-modal-item-form.js":"20261213_material_led_gtv_v4",
   "js/app/material/price-modal-filters.js":"20261229_decor_gallery_v1",
   "js/app/material/decor-sources.js":"20261229_decor_gallery_v1",
-  "js/app/material/material-gallery.js":"20261229_decor_gallery_v2",
+  "js/app/material/material-gallery.js":"20261229_decor_gallery_v3",
   "js/app/material/price-modal-list.js":"20261229_decor_gallery_v2",
   "js/app/material/price-modal.js":"20261229_decor_gallery_v1",
   "js/app/cabinet/cabinet-cutlist.js": "20261226_korpusy_szuflady_v2",

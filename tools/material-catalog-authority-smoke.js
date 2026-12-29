@@ -408,6 +408,29 @@ async function main(){
  assert.equal(gallery.lookup({...sw,symbol:'U4225 OV'}),null);
  assert.equal(gallery.lookup({...sw,symbol:'4225 OW'}),null);
  assert.match(gallery.lookup({...sw,symbol:'20140 OV'}).large,/20140/);
+ const stone={...sw,symbol:'70060 TO',materialType:'laminat'};
+ const tile=gallery.lookup(stone);
+ assert.equal(tile.large,'assets/decors/d70060-to.webp');
+ assert.equal(tile.small,tile.large);
+ assert.equal(gallery.lookup({...stone,symbol:'D70060 TO'}).key,tile.key);
+ assert.ok(tile.local && !tile.swatch && tile.repeatMm===null);
+ const bytes=fs.readFileSync(tile.large);
+ assert.equal(bytes.toString('ascii',8,16),'WEBPVP8 ');
+ assert.equal(bytes.readUInt16LE(26)&16383,tile.width);
+ assert.equal(bytes.readUInt16LE(28)&16383,tile.height);
+ assert.ok(bytes.length<100000 && tile.width===980 && tile.height===664);
+ for(const change of [{symbol:'U70060 TO'},{symbol:'70060 OV'},{materialType:'blat'},{manufacturer:'Other'}]){
+   assert.equal(gallery.lookup({...stone,...change}),null);
+ }
+ const hdf={...sw,symbol:'28-3-24-110',materialType:'hdf'};
+ const white=gallery.lookup(hdf);
+ assert.ok(white.local && white.swatch && !white.grain && white.repeatMm===null);
+ assert.equal(white.small,white.large);
+ assert.match(decodeURIComponent(white.small),/^data:image\/svg\+xml,.*fill="white"/);
+ for(const change of [{symbol:'28-3-24-111'},{materialType:'laminat'},{manufacturer:'Kronospan'}]){
+   assert.equal(gallery.lookup({...hdf,...change}),null);
+ }
+ count+=2;
  assert.equal(gallery.lookup({...oak,symbol:'W1100',name:'Egger W1100 ST9 Biały'}).code,'W1100 ST9');
  count++;
  for(const key of Object.keys(decorSources)){
