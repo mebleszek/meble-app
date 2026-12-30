@@ -979,9 +979,9 @@
     const defs=laborDefs(),rates=hourlyRates(defs);
     return enumerateSelectedCabinets(selectedRooms).map(entry=>build(entry,defs,rates)).filter(Boolean);
   }
-  const collectCabinetLabor=rooms=>collectLines(rooms,buildCabinetLaborLine);
-  const collectProjectPreparationLines=rooms=>collectLines(rooms,buildCabinetProjectLine);
-  const collectCarryingLines=rooms=>collectLines(rooms,buildCabinetCarryingLine);
+  function collectCabinetLabor(rooms){return collectLines(rooms,buildCabinetLaborLine);}
+  function collectProjectPreparationLines(rooms){return collectLines(rooms,buildCabinetProjectLine);}
+  function collectCarryingLines(rooms){return collectLines(rooms,buildCabinetCarryingLine);}
 
   // The three calculations for a cabinet share its facts within one synchronous read.
   function* layoutLabor(rooms){

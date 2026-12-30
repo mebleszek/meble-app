@@ -64,6 +64,8 @@ W izolowanym Chrome na Windows dla zamodelowanych ścian 2950 / 2250 / 2350 mm i
 
 W próbie kontrolnej U bez limitu kwoty 30 149,59 zł i 89 150,76 zł pozostały takie same. Najdłuższe zadanie przeglądarki w pomiarze obu wycen spadło z ok. 1,95 s do 0,21 s. Nie jest to czas całej optymalizacji ani pomiar na telefonie. Test Rysunku sprawdza pierwszą cenę i przełączanie podglądów podczas liczenia, powrót po zamknięciu, brak zmiany projektu przed wyborem, zastosowanie i Cofnij. Dane syntetyczne, bez konta właściciela.
 
+[Próba wydania #270](https://github.com/mebleszek/meble-app/actions/runs/52709135254/job/163126944535) zatrzymała się na kontroli osobnej pozycji wnoszenia. Kolektor pozostał oddzielny, ale po zmianie deklaracji na funkcję strzałkową test nie znajdował nazwy w kodzie. Przywrócono deklaracje nazwane i zachowano oryginalny test. Lokalnie przeszły kontrole wnoszenia, przygotowania projektu, Projektanta oraz statyczny Preflight.
+
 ### Wynik po połączeniu z wykończeniami
 
 [W pierwszej próbie #269](https://github.com/mebleszek/meble-app/actions/runs/52670291255/job/163005299008) testy przeszły, a publikację zatrzymała zmiana podstawy na 301b1d2a z [#265](https://github.com/mebleszek/meble-app/pull/265). Właściciel zlecił połączenie obu zmian, testy i wydanie. Uzgodniono wersje modułów i manifest oraz połączono testy szuflad i bocznych cokołów. Nowy Start i elementy wykończenia pozostają w wersji z main.

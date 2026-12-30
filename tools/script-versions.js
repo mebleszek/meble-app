@@ -219,7 +219,7 @@ const versions = Object.freeze({
   "js/app/quote/quote-pdf.js":"20261230_fittings_1",
   "js/app/wycena/wycena-core-offer.js":"20261224_quote_logistics_documents_v2",
   "js/app/wycena/wycena-core-lines.js":"20261230_session_1",
-  "js/app/wycena/wycena-core-labor.js":"20261230_session_1",
+  "js/app/wycena/wycena-core-labor.js":"20261230_session_2",
   "js/app/wycena/wycena-core.js":"20261230_session_1",
   "js/app/quote/quote-snapshot-store.js":"20261205_quote_delete_order_v1",
   "js/app/wycena/wycena-tab-selection-version.js":"20260628_drawer_systems_materials_v1",
