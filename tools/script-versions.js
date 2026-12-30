@@ -35,13 +35,14 @@ const versions = Object.freeze({
   "js/app/ui/drawing-surfaces.js":"20261230_fittings_1",
   "js/app/ui/drawing-storage.js":"20261230_fittings_1",
   "js/app/ui/drawing-canvas.js":"20261230_fittings_1",
-  "js/app/ui/drawing-3d-decor.js":"20261230_texture_1",
+  "js/app/ui/drawing-3d-decor.js":"20261230_drive_1",
+  "js/app/ui/drawing-3d-drive.js":"20261230_drive_1",
   "js/app/ui/drawing-3d-boards.js":"20261230_fittings_1",
   "js/app/ui/drawing-3d-textures.js":"20261230_texture_1",
   "js/app/ui/drawing-3d-equipment.js":"20261230_fittings_1",
   "js/app/ui/drawing-3d-scene.js":"20261230_fittings_1",
   "js/app/ui/design-tools-loader.js":"20261230_fittings_1",
-  "js/app/ui/drawing-3d-preview.js":"20261230_texture_1",
+  "js/app/ui/drawing-3d-preview.js":"20261230_drive_1",
   "js/app/ui/drawing-mobile.js":"20261207_countertop_workflow_v1",
   "js/app/ui/survey-math.js":"20261228_pomiary_1",
   "js/app/ui/survey-fields.js":"20261228_pomiary_1",
@@ -195,7 +196,7 @@ const versions = Object.freeze({
   "js/app/material/price-modal-item-form.js":"20261213_material_led_gtv_v4",
   "js/app/material/price-modal-filters.js":"20261229_decor_gallery_v1",
   "js/app/material/decor-sources.js":"20261229_decor_gallery_v1",
-  "js/app/material/material-gallery.js":"20261229_decor_gallery_v3",
+  "js/app/material/material-gallery.js":"20261230_drive_1",
   "js/app/material/price-modal-list.js":"20261229_decor_gallery_v2",
   "js/app/material/price-modal.js":"20261229_decor_gallery_v1",
   "js/app/cabinet/cabinet-cutlist.js": "20261226_korpusy_szuflady_v2",
@@ -228,7 +229,8 @@ const versions = Object.freeze({
   "js/app/wycena/wycena-tab-shell.js":"20261227_compact_sync_v1"
 });
 const authVersions=Object.freeze({
-  "js/app/cloud/main-business-loader.js":"20261230_texture_1",
+  "js/app/cloud/cloud-auth.js":"20261230_drive_1",
+  "js/app/cloud/main-business-loader.js":"20261230_drive_1",
   "js/app/cloud/application-release.js":"20261121_p0b_signed_release_v1",
   "js/app/cloud/application-sync-actions.js":"20261118_room_quote_v1",
   "js/app/cloud/auth-access-gate.js": "20261113_incremental_access_v3",
@@ -236,7 +238,7 @@ const authVersions=Object.freeze({
   "js/app/cloud/offline-shell.js": "20261224_catalog_start_v1",
   "js/app/cloud/local-access-profile.js": "20261206_ordinary_local_session_v1",
   "js/app/cloud/application-bootstrap.js":"20261230_fittings_1",
-  "js/main-login.js":"20261227_compact_sync_v1"
+  "js/main-login.js":"20261230_drive_1"
 });
 function assertHtmlVersions(index, dev){
   const sources=Array.from(index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),m=>m[1]);

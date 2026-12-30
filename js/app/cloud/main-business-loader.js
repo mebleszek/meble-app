@@ -107,7 +107,7 @@
         // Presentation of sheet layouts is only consumed after businessFeatures.prepare().
         const drawings=/^js\/app\/rozrys\/rozrys-(sheet-model|sheet-helpers|sheet-draw|lists|render|summary|print-layout)\.js$/;
         const supplemental=entry=>!needsFeatures&&(entry.group==='optimizer-and-stock'||drawings.test(path(entry)));
-        const three=entry=>/^js\/app\/ui\/drawing-3d-(decor|boards|textures|equipment|scene|preview)\.js$/.test(path(entry));
+        const three=entry=>/^js\/app\/ui\/drawing-3d-(decor|drive|boards|textures|equipment|scene|preview)\.js$/.test(path(entry));
         FC.businessFeatures=background(manifest.filter(supplemental));
         FC.presentationFeatures=background(manifest.filter(three));
         const essential=manifest.filter(entry=>!supplemental(entry)&&!three(entry));

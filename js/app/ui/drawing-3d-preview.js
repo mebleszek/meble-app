@@ -275,7 +275,7 @@
     panToggle.setAttribute('aria-pressed','false');
     section.append(canvas,tools,help);
     let raf=0,style=0,capture=null,mode='',modeRevision=0,disposed=false,ar,motion,openMotion,model=scene.mesh;
-    let textured=false,ready=false,restoreTextures=()=>{};
+    let textured=false,ready=false,unsubscribe,restoreTextures=()=>{};
     function replace(mesh){
       model=mesh;
       painter?.replace(mesh);
@@ -295,17 +295,22 @@
       };
       stopOpening=()=>{if(mode==='opening')setMode('');};
       const texture=node('button',{type:'button','aria-pressed':'false'},'Teksturowany');
+      const drive=node('button',{type:'button'},'Połącz Dysk Google');
       const library=node('button',{type:'button'},'Wczytaj próbnik');
       const file=node('input',{type:'file',accept:'.html,text/html','aria-label':'Próbnik offline.html'});
       const status=node('p',{role:'status'},'Kolor i faktura poglądowe.');
       const screenshot=node('button',{type:'button'},'Zapisz obraz');
-      let busy=false,nightActive=false,summary='';
+      let busy=false,pending=false,nightActive=false,summary='';
       function refresh(){
         texture.setAttribute('aria-pressed',String(textured));
         library.hidden=!textured;
-        library.disabled=busy;
+        const sync=FC.decorDrive?.status();
+        drive.hidden=!textured||!sync;
+        drive.disabled=busy||!!sync?.busy;
+        drive.textContent=sync?.message?.startsWith('Próbnik aktualny')?'Sprawdź aktualizacje':'Połącz Dysk Google';
+        library.disabled=busy||!!sync?.busy;
         screenshot.disabled=textured&&busy;
-        status.textContent=!textured?'Kolor i faktura poglądowe.':busy?'Wczytywanie dekorów…':summary;
+        status.textContent=!textured?'Kolor i faktura poglądowe.':busy?'Wczytywanie dekorów…':summary+(sync?.message||'');
         frame();
       }
       async function loadTextures(chosen){
@@ -323,13 +328,17 @@
           if(scans)summary+='EGGER 1:1 przy założeniu 1300 × 2800 mm ('+scans+'). ';
           if(estimated)summary+='Skala orientacyjna ('+estimated+'). ';
           if(unknown&&total)summary+='Pozostałe elementy w kolorach projektu. ';
-          if(missing)summary+='Wzory zastępcze ('+missing+'). Wczytaj plik „Próbnik offline.html”. ';
+          if(missing&&!FC.decorDrive?.status())summary+='Wzory zastępcze ('+missing+'). Wczytaj plik „Próbnik offline.html”. ';
+          if(missing&&FC.decorDrive?.status())summary+='Wzory zastępcze ('+missing+'). ';
           if(!saved)summary+='Próbnik dostępny tylko do zamknięcia strony.';
         }catch(error){
           summary=chosen?'Nie udało się wczytać próbnika. Wybierz oryginalny plik „Próbnik offline.html”.':
             'Nie udało się przygotować tekstur. Dostępny jest standardowy widok.';
         }finally{
-          if(!disposed&&target===painter){busy=false;refresh();}
+          if(!disposed&&target===painter){
+            busy=false;refresh();
+            if(pending){pending=false;restoreTextures();}
+          }
         }
       }
       restoreTextures=()=>{ready=false;busy=false;if(textured)void loadTextures();};
@@ -338,6 +347,15 @@
         if(textured&&!ready&&!busy)void loadTextures();
         else refresh();
       };
+      unsubscribe=FC.decorDrive?.subscribe(updated=>{
+        if(disposed)return;
+        if(updated){
+          if(busy)pending=true;
+          else restoreTextures();
+        }
+        refresh();
+      });
+      drive.onclick=()=>void FC.decorDrive.connect();
       library.onclick=()=>file.click();
       file.onchange=()=>{
         const chosen=file.files[0];file.value='';
@@ -359,7 +377,7 @@
           if(!blob)return;
           const link=node('a',{download:'Meble-App-wizualizacja.png',href:URL.createObjectURL(blob)});link.click();root.setTimeout(()=>URL.revokeObjectURL(link.href),1000);
         },'image/png');frame();};
-        optionsBox.append(texture,night,screenshot,library,status);
+        optionsBox.append(texture,night,screenshot,drive,library,status);
         refresh();
         void FC.designTools.prepare('ar').then(api=>{
           if(mode!=='present'||disposed)return;
@@ -471,7 +489,7 @@
       painter.draw(camera(1000/620),style,textured&&ready);
       return canvas.toDataURL('image/jpeg',.91);
     },dispose(){
-      disposed=true;ar?.dispose();
+      disposed=true;unsubscribe?.();ar?.dispose();
       observer.disconnect();root.cancelAnimationFrame(raf);
       painter?.dispose();section.remove();
       gl.getExtension('WEBGL_lose_context')?.loseContext();

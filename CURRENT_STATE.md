@@ -2,8 +2,7 @@
 Stan na 30.12.2026. Źródła reguł w [AGENTS](AGENTS.md). Stan main według daty odczytu.
 
 ## 1. USTALONE
-- 30.12 zgoda na [Start i wykończenia](tools/reports/projektant-20261229.md#start-i-wykończenia) oraz wydanie.
-- 30.12.2026 właściciel zlecił tryb teksturowany w Projektancie kuchni, kierunek słojów, skalę 1:1 tam, gdzie jest znana, oraz wydanie z poprawkami.
+- 30.12 zgoda na tekstury 3D z kierunkiem słojów i skalą 1:1, gdy znana, automatyczną aktualizację grafik z wybranego pliku Dysku, połączenie z pakietem Start i wykończenia oraz wydanie.
 - 29.12.2026 zgoda na korektę cokołu, uchwytów i drobnych błędów rysowania, następnie na witryny 3D. Bez wydania.
 - 29.12.2026 zgoda na jeden pakiet Projektanta, pomiar czasu i wycen na kopii pomieszczenia oraz wydanie po pozytywnej weryfikacji.
 - 29.12.2026 właściciel zlecił miniatury w cenniku materiałów, próbnik, prywatną bibliotekę oraz połączenie z Projektantem kuchni z d1271e64 i wydanie. Skala 3D i rozkrój według [M09](docs/plans/FURNITURE.md).
@@ -15,7 +14,7 @@ Stan na 30.12.2026. Źródła reguł w [AGENTS](AGENTS.md). Stan main według da
 - 26.12.2026 zgoda na mniejsze logo, postęp startu i aktualizacji, pomiar etapów i odroczenie funkcji niepotrzebnych na Start wraz z wydaniem. Dostęp, potwierdzanie zapisu i ochrona przed aktualizacją w trakcie pracy pozostają obowiązkowe. W poprzednim pakiecie szafek właściciel wyłączył próby na Windowsie.
 
 ## 2. WDROŻONE
-- Start i wykończenia od [#264](https://github.com/mebleszek/meble-app/pull/264) z [teksturami](tools/reports/projektant-20261229.md#tekstury-3d). Chrome Windows na danych testowych. Publikacja według Actions.
+- [Start i wykończenia](tools/reports/projektant-20261229.md#start-i-wykończenia) z [próbnikiem z Dysku](tools/reports/projektant-20261229.md#próbnik-z-dysku-google) od 88e28b37. Wydanie według Actions.
 - Projektant sprawdza AGD, zabudowę i blaty. [Cztery wyceny na kopii](tools/reports/projektant-20261229.md). Publikacja wg Actions.
 - [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) wydany w [#261](https://github.com/mebleszek/meble-app/pull/261). 29.12.2026 właściciel zlecił dodanie i wydanie Terrazzo Fresco i białego HDF bez zmian cen i danych projektów. [Preflight i publikacja](https://github.com/mebleszek/meble-app/actions/runs/52468584634), main `13aebaaf`.
 - [Import #257](https://github.com/mebleszek/meble-app/pull/257) i [kontrola rejestru #258](https://github.com/mebleszek/meble-app/actions/runs/52355977385) wydane. [Odbiór Windows i korekta statusu po zakończeniu w tle](tools/reports/materialy-prywatne-20261228.md#korekta-i-synchronizacja). Potwierdzone projekty i zgodność importu. Odbiór drugiego urządzenia osobno.

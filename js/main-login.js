@@ -203,7 +203,9 @@
         try{window.performance?.measure?.('Meble-App / Start',{start:originTime,duration});}catch(_){}
       }
       stopStartupObservation();
-    }
+      const session=localSession.identity(),check=()=>{assert();localSession.assert(session.uid);if(localSession.identity().epoch!==session.epoch)throw Error('AUTH_ACCESS_REVOKED');};
+      void Promise.resolve(FC.presentationFeatures?.prepare(false)).then(()=>{check();FC.decorDrive?.start(auth,session.uid,check);}).catch(()=>{});
+    }else FC.decorDrive?.stop();
     document.body.classList.toggle('app-authorized',visible);
     document.documentElement.classList.toggle('auth-blocked',!visible);
     shell.hidden=visible;el('main-auth-bar').hidden=!visible;trustControls();

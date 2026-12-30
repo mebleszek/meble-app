@@ -176,59 +176,134 @@
   }
   const slots=[...new Map(Object.values(table).map(entry=>[entry[0],entry])).values()];
   const url=offset=>new URL('assets/decors/book-'+digest+'/'+offset,root.location.href).href;
+  const invalid='Wybierz oryginalny plik „Próbnik offline.html” z biblioteki Meble-App.';
+  const hashPattern=/^[a-f0-9]{64}$/;
   let temporary,importing=false;
+  async function stored(hash){
+    if(!hashPattern.test(hash))return null;
+    const cache=await root.caches.open('meble-decor-'+hash);
+    if((await (await cache.match(url('complete')))?.text())!==hash)return null;
+    return {hash,cache};
+  }
   async function open(){
     if(temporary)return temporary;
     if(!root.caches)return null;
     try{
-      const cache=await root.caches.open(cacheName);
-      if(await cache.match(url('complete')))return cache;
-    }catch(_){ /* Optional browser cache may be disabled. */ }
-    return null;
+      const meta=await root.caches.open(cacheName);
+      const active=await (await meta.match(url('active')))?.text();
+      return active&&await stored(active)||await stored(digest);
+    }catch(_){return null;}
   }
-  function extract(file,offset,length){
-    return file.slice(offset,offset+length).text().then(value=>{
-      if(!value.startsWith('data:image/webp;base64,'))throw Error('Nieprawidłowy obraz w próbniku.');
-      const bytes=Uint8Array.from(atob(value.slice(23)),ch=>ch.charCodeAt(0));
-      return new Blob([bytes],{type:'image/webp'});
-    });
+  async function current(hash){
+    const book=await open();
+    if(book?.hash!==hash)return false;
+    if(book.images)return true;
+    const keys=new Set((await book.cache.keys()).map(key=>key.url));
+    return slots.every(([offset])=>keys.has(url(offset)));
   }
-  async function install(file){
+  function decode(value){
+    if(typeof value!=='string'||value.length>3000000||!value.startsWith('data:image/webp;base64,'))throw Error(invalid);
+    const bytes=Uint8Array.from(atob(value.slice(23)),ch=>ch.charCodeAt(0));
+    return new Blob([bytes],{type:'image/webp'});
+  }
+  // New revisions must cover the existing catalogue. Parse only the two JSON
+  // literals. No HTML, URLs, scripts, prices or descriptions enter the app.
+  function revised(text){
+    function read(start,end){
+      const index=text.indexOf(start),from=index+start.length,to=text.indexOf(end,from);
+      if(index<0||to<from)throw Error(invalid);
+      return JSON.parse(text.slice(from,to));
+    }
+    const photos=read('<script>const photos=',',cards=');
+    const sources=read('window.FC={decorSources:',',priceModalContext:');
+    if(!Array.isArray(photos)||photos.length>2000)throw Error(invalid);
+    const ids=new Map();
+    for(const [key,[offset]] of Object.entries(table)){
+      const entry=sources[key],id=entry?.[1];
+      if(!Array.isArray(entry)||entry[0]!== (key==='S:70060:TO:laminat'?'D':FC.decorSources?.[key]?.[0])||!Number.isInteger(id)||id<0||id>=photos.length||
+        ids.has(offset)&&ids.get(offset)!==id)throw Error(invalid);
+      ids.set(offset,id);
+    }
+    return async offset=>{
+      const blob=decode(photos[ids.get(offset)]);
+      const head=new DataView(await blob.slice(0,30).arrayBuffer());
+      // Bound static VP8 and VP8X (alpha) images before decoding.
+      if(head.byteLength<30||head.getUint32(0)!==0x52494646||head.getUint32(4,true)+8!==blob.size||
+        head.getUint32(8)!==0x57454250)throw Error(invalid);
+      const format=head.getUint32(12);
+      if(format===0x56503820){
+        if((head.getUint16(26,true)&16383)>2048||(head.getUint16(28,true)&16383)>2048)throw Error(invalid);
+      }else if(format!==0x56503858||(head.getUint8(20)&2)||
+        (head.getUint32(24,true)&0xffffff)>=2048||(head.getUint32(26,true)>>>8)>=2048)throw Error(invalid);
+      const image=await root.createImageBitmap(blob);
+      image.close();
+      return blob;
+    };
+  }
+  async function save(file,hash,check){
+    if(file.size>48000000||!hashPattern.test(hash)||hash===digest&&file.size!==23787620)throw Error(invalid);
+    const bytes=await file.arrayBuffer();
+    const actual=await root.crypto.subtle.digest('SHA-256',bytes);
+    if(Array.from(new Uint8Array(actual),n=>n.toString(16).padStart(2,'0')).join('')!==hash)throw Error(invalid);
+    check();
+    const read=hash===digest?async (offset,length)=>decode(await file.slice(offset,offset+length).text()):revised(await file.text());
+    const images=new Map();
+    for(let i=0;i<slots.length;i+=4){
+      check();
+      await Promise.all(slots.slice(i,i+4).map(async ([offset,length])=>images.set(offset,await read(offset,length))));
+    }
+    check();
+    let cache,meta,previous;
+    try{
+      meta=await root.caches.open(cacheName);
+      previous=await (await meta.match(url('active')))?.text();
+      cache=hash===digest?meta:await root.caches.open('meble-decor-'+hash);
+      for(let i=0;i<slots.length;i+=6){
+        check();
+        await Promise.all(slots.slice(i,i+6).map(([offset])=>cache.put(url(offset),new Response(images.get(offset)))));
+      }
+      check();
+      await cache.put(url('complete'),new Response(hash));
+      check();
+      await meta.put(url('active'),new Response(hash));
+    }catch(_){
+      check();
+      temporary={hash,images};
+      return false;
+    }
+    temporary=null;
+    if(hashPattern.test(previous)&&previous!==digest&&previous!==hash){
+      await root.caches.delete('meble-decor-'+previous).catch(()=>{});
+    }
+    return true;
+  }
+  async function installDrive(file,hash,check){
     if(importing)throw Error('Trwa wczytywanie próbnika.');
     importing=true;
     try{
-      const invalid='Wybierz oryginalny plik „Próbnik offline.html” z biblioteki Meble-App.';
-      if(file.size!==23787620)throw Error(invalid);
-      const bytes=await file.arrayBuffer();
-      const hash=await root.crypto.subtle.digest('SHA-256',bytes);
-      if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error(invalid);
-      // Read fixed ranges from the checked snapshot. Never parse markup or run scripts.
-      const snapshot=new Blob([bytes]);
-      try{
-        const cache=await root.caches.open(cacheName);
-        for(let i=0;i<slots.length;i+=6)await Promise.all(slots.slice(i,i+6).map(async([start,len])=>{
-          const blob=await extract(snapshot,start,len);
-          await cache.put(url(start),new Response(blob));
-        }));
-        await cache.put(url('complete'),new Response(digest));
-        temporary=null;
-        return true;
-      }catch(_){
-        temporary=snapshot;
-        return false;
-      }
+      const write=()=>save(file,hash,check);
+      const saved=await (root.navigator?.locks?.request?root.navigator.locks.request('meble-decor-install',write):write());
+      check();
+      root.dispatchEvent?.(new Event('meble-decor-updated'));
+      return saved;
     }finally{importing=false;}
   }
+  function install(file){return installDrive(file,digest,()=>{});}
   async function photo(desc,book){
+    if(book&&desc.offset){
+      if(book.images)return book.images.get(desc.offset);
+      const response=await book.cache.match(url(desc.offset));
+      if(response)return response.blob();
+    }
     if(desc.local){
       const response=await root.fetch(desc.local);
       if(response.ok)return response.blob();
-    }else if(book&&desc.offset){
-      if(book instanceof Blob)return extract(book,desc.offset,desc.length);
-      const response=await book.match(url(desc.offset));
-      if(response)return response.blob();
     }
     return null;
   }
-  FC.drawing3dDecor={describe,install,open,photo};
+  async function byKey(key,book){
+    if(!table[key])return null;
+    return photo({offset:table[key][0]},book);
+  }
+  FC.drawing3dDecor={describe,install,open,photo,byKey,current,installDrive};
 })(window);
