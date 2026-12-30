@@ -40,7 +40,7 @@ const versions = Object.freeze({
   "js/app/ui/drawing-3d-textures.js":"20261230_texture_1",
   "js/app/ui/drawing-3d-equipment.js":"20261230_texture_1",
   "js/app/ui/drawing-3d-scene.js":"20261230_texture_1",
-  "js/app/ui/design-tools-loader.js":"20261230_budget_1",
+  "js/app/ui/design-tools-loader.js":"20261230_runs_1",
   "js/app/ui/drawing-3d-preview.js":"20261230_drive_1",
   "js/app/ui/drawing-mobile.js":"20261207_countertop_workflow_v1",
   "js/app/ui/survey-math.js":"20261228_pomiary_1",

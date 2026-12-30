@@ -236,7 +236,7 @@
           summary.append(start,fit,report);
           fit.onclick=async()=>{
             const source=sources[start.selectedIndex],key=source.entry.summary.standard;
-            const cheap=settings.rules.economy;
+            const cheap=settings.rules.economy,guard=FC.kitchenBudget.safeguards(source.entry,settings);
             const changes={lighting:{led:false,pantryLed:false},glass:{glass:false},servo:{servo:false},
               corner:{nerka:false,magic_corner:false},cargo:{cargo:false},system:{drawers:cheap.drawers},
               quantity:{banks:1},top:{top:cheap.top},front:{front:cheap.front,opening:cheap.opening},body:{body:cheap.body}};
@@ -251,7 +251,7 @@
                 if(!change||Object.keys(change).some(k=>settings.chosen.includes(k))||Object.keys(change).every(k=>change[k]===profile[k]))continue;
                 const candidate={...profile,...change};
                 const entry=configure(roomId,room,source.base,{...source.opts,profile:candidate},key);
-                if(entry.invalid||entry.summary.incomplete||entry.summary.missing.length)continue;
+                if(!guard.valid(entry))continue;
                 const label=FC.kitchenSettings.stages[stage];report.textContent='Sprawdzam · '+label;
                 let result;
                 try{result=await FC.wycenaCore.estimateLayout(roomId,fullRoom(room,entry),check);}
