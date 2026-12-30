@@ -31,9 +31,9 @@
     function face(start,slab,cab,name,width,height){
       add(start,axes(slab),{cab,name,width,height,plane:'front'});
     }
-    function surface(start,wall,kind,material){
+    function surface(start,wall,kind,material,flat=false){
       const along=[wall.dx,0,wall.dy],depth=[-wall.dy,0,wall.dx];
-      add(start,kind==='countertop'?[along,depth]:[kind==='closing-side'?depth:along,up],
+      add(start,flat||kind==='countertop'?[along,depth]:[kind==='closing-side'?depth:along,up],
         {material,plane:kind});
     }
     function studio(start,point,part,material){

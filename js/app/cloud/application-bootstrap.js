@@ -193,7 +193,7 @@
    else queueMicrotask(()=>{if(button.disabled)busyButton(button,label,true);});
  },run(button,label,operation){
    if(pendingButtons.has(button))return false;
-   const end=busyButton(button,label);
+   const end=busyButton(button,label,true);
    try{
      const result=operation();
      if(result?.then)return Promise.resolve(result).finally(end);
@@ -230,7 +230,7 @@
   return {report,bound:ready,close(){ready();connecting=null;report.active=false;hideSync();}};
  }
  let selected=null,receiving=false,connecting=null;
- const priority=()=>selected;
+ const priority=()=>selected||(localStart?.view.investorsFirst?{contacts:true}:null);
  function dismissLocalStart(ready){
   const current=localStart;localStart=null;
   const choice=current?.view.close();
@@ -362,7 +362,7 @@
    localStartMs=Math.max(0,Date.now()-beginAt);
   },
   connecting:()=>connecting,
-  prioritize(investorId,roomId){selected={investorId,roomId};},
+  prioritize(investorId,roomId,contacts=false){selected={investorId,roomId,contacts};},
   paintLocalStart(key,max,value){
    if(!localStart||receiving||bootStats?.phase==='pass'&&bootStats.items>bootStats.completed)return;
    paintSync(labels[key]||'Start',max,value);

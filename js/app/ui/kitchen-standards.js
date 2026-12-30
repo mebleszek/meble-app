@@ -244,7 +244,18 @@
     const add=(kind,section,materialId,work={},more={})=>{
       if(section.height<=0||section.length<=0)return;
       const parts=segments({cabinetIds:[],...section},kind==='wall'?panel:finish);
-      if(kind==='wall'&&work.sockets&&parts.length>1){
+      if(kind==='led'){
+        // Keep each cut independent. Only bind whole supports, never duplicate a cabinet across cuts.
+        for(const [index,row] of parts.entries()){
+          row.cabinetIds=uppers.filter(c=>{
+            const p=place(c);
+            return p.wallId===row.wallId&&p.elevation===row.elevation+row.height&&p.along>=row.along&&
+              p.along+mm(c.width)<=row.along+row.length&&c.subType!=='okap';
+          }).map(c=>c.id);
+          const current={...room,cabinets:entry.cabinets,drawing2d:draw};
+          draw.surfaces.push({id:uid(),kind,materialId,sections:FC.drawingSurfaces.withOffsets(kind,current,[row],more.plane),work:index?{...work,lighting:{...work.lighting,supply:false,switch:'none'}}:work,...more});
+        }
+      }else if(kind==='wall'&&work.sockets&&parts.length>1){
         for(const row of parts){
           const sockets=draw.obstacles.filter(o=>o.kind==='socket'&&o.wallId===row.wallId&&o.along>=row.along&&o.along<row.along+row.length&&o.elevation>=row.elevation&&o.elevation<=row.elevation+row.height).length;
           draw.surfaces.push({id:uid(),kind,materialId,sections:[row],work:{...work,sockets}});
@@ -267,7 +278,7 @@
       else if(s.kind==='side-filler'&&economy)draw.surfaces.splice(draw.surfaces.indexOf(s),1);
       else if(['side-filler','filler'].includes(s.kind)){
         s.materialId=finish.id;s.work={kitchenFit:s.kind==='filler'?'corner':fit};
-        if(s.kind==='side-filler'&&fit!=='straight')s.sections[0].cutAllowance={start:18};
+        if(s.sections[0].stripDepth)s.work={kitchenSide:true};
       }
     }
     FC.kitchenPlanner?.finishes(ctx,finish,add);
@@ -284,12 +295,12 @@
           elevation:p.elevation+height,inset,depth:18});
       }
       if(c.subType==='okap'||k.tier===2||economy&&!features.has('led'))continue;
-      const side=draw.surfaces.some(s=>['side-filler','side','closing-side'].includes(s.kind)&&s.sections.some(r=>r.wallId===p.wallId&&
-        (Math.abs(r.along+(s.kind==='closing-side'?r.depth:r.length)-p.along)<4||Math.abs(r.along-p.along-mm(c.width))<4)));
-      if(!economy&&c.openingSystem==='podchwyt')k.bottomExtension=side?15:18;
-      const prior=runs.at(-1),elevation=p.elevation-18;
-      if(prior&&prior.wallId===p.wallId&&prior.along+prior.length===p.along&&prior.elevation===elevation&&prior.depth===depth-18)prior.length+=mm(c.width);
-      else runs.push({wallId:p.wallId,along:p.along,length:mm(c.width),elevation,height:18,depth:depth-18,inset:0,cutAllowance:{near:18}});
+      const S=FC.drawingSurfaces;
+      k.bottomExtension=S.panelExtension(draw,p,mm(c.width));
+      const prior=runs.at(-1),elevation=p.elevation-18,d=S.panelDepth(c,depth);
+      if(prior&&prior.wallId===p.wallId&&prior.along+prior.length===p.along&&prior.elevation===elevation&&prior.depth===d&&prior.inset===p.inset)
+        prior.length+=mm(c.width);
+      else runs.push({wallId:p.wallId,along:p.along,length:mm(c.width),elevation,height:18,depth:d,inset:p.inset,cutAllowance:{near:18}});
     }
     for(const row of fascias)add('top-filler',row,finish.id);
     for(const [i,row] of runs.entries()){

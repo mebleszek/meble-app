@@ -77,6 +77,7 @@
         drawing=FC.drawingSurfaces.pruneConnections(drawing);
         FC.projectExportContract.validateDrawing(drawing,next[room].cabinets);
         next[room].drawing2d = structuredClone(drawing);
+        FC.drawingSurfaces.panelFronts?.(next[room],root.projectData[room].drawing2d);
       }
       if(session.begin(room) !== true) fail(session.lastError?.code || 'LF_DRAWING_BEGIN_FAILED');
       const result = FC.project.saveConfirmed(next,{expectedRecord:record,draft:!!expected.writer});

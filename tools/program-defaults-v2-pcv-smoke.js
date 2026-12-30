@@ -229,13 +229,13 @@ test('23 LED inherits the selected laminate zone and saves explicit overrides',a
   const material=(s=surface)=>r.FC.drawingMaterials.material(s,live())?.id;
   assert.equal(material(),upper.id);
   let form=r.room();
-  await pick(r,field(form,'Wybierz: Domyślny materiał panelu LED'),'lower');save(form);
+  await pick(r,field(form,'Wybierz: Domyślny materiał panelu podszafkowego'),'lower');save(form);
   assert.equal(material(),lower.id);
   assert.equal(material({...surface,materialId:upper.id}),upper.id);
   r.update(d=>{d.zones.lower.frontMaterial='akryl';});
   assert.equal(material(),undefined,'Acrylic front requires explicit compatible material');
   form=r.room();
-  await pick(r,field(form,'Wybierz: Domyślny materiał panelu LED'),'catalog:'+upper.id);save(form);
+  await pick(r,field(form,'Wybierz: Domyślny materiał panelu podszafkowego'),'catalog:'+upper.id);save(form);
   assert.equal(material(),upper.id);
   assert.equal(live().preferences.surfaceMaterials.led,upper.id);
   assert.equal(live().preferences.ledPanelMaterialZone,undefined);

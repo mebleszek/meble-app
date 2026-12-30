@@ -95,6 +95,10 @@ async function checkBudget(f,roomId,room,base,flags){
       assert.ok(result.entry.summary.lower<7&&result.entry.summary.upper<5);
       assert.equal(result.entry.summary.incomplete,false);
       assert.ok(result.entry.summary.drawerCount>=1&&result.entry.summary.upper>=1);
+      const kick=result.entry.drawing.surfaces.filter(s=>s.kind==='plinth').flatMap(s=>s.sections);
+      const sides=kick.filter(s=>s.returnSide);
+      assert.ok(sides.length>0&&sides.every(s=>kick.some(r=>!r.returnSide&&s.wallId===r.wallId&&s.length===r.inset)),
+        'Budget fit must cap exposed ends of the shortened runs · '+key);
       assert.equal(await fit(key,null),undefined);
       assert.equal(count,0);
     }
@@ -190,6 +194,8 @@ async function compareProductionSources(){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
   checkBoards(f,s);
+  const create=s.document.createElement.bind(s.document);
+  s.document.createElement=tag=>tag==='canvas'?{getContext:()=>null}:create(tag);
   const room={cabinets:[],fronts:[],sets:[],settings:{legHeight:10,bottomHeight:82,roomHeight:260,counterThickness:3.8,gapHeight:55},
     drawing2d:{version:1,walls:[{id:1,length:3200,height:2600}],placements:[],obstacles:[],surfaces:[]}};
   s.projectData[roomId]=room;
@@ -207,6 +213,25 @@ async function compareProductionSources(){
   assert.equal(f.kitchenStandards.profileTop(products,{top:'m_worktop_f800_st9'}).id,'supplier-38');
   assert.equal(f.kitchenStandards.profileTop(products,{top:'m_kitchen_hpl'}),undefined);
   const division=f.kitchenStandards.division;
+  {
+    const carry=f.drawingSurfaces.carryAllowances,panel={kind:'led',plane:'horizontal'};
+    const part=(cabinetIds,near)=>({wallId:1,cabinetIds,...(near?{cutAllowance:{near}}:{})});
+    const change=(near,extra={})=>f.drawingSurfaces.carrySupportAllowances(
+      {kind:'led',plane:'vertical',wallId:1,sections:[part([])],...extra},[part([],near)],'horizontal',room);
+    assert.ok(change(18)&&change(0));
+    assert.equal(change(18,{id:'saved'}),false);
+    assert.equal(change(18,{allowanceEdited:true}),false);
+    assert.equal(change(25),false);
+    for(const n of [0,18,26]){
+      const split=[part(['a'],18),part(['b'],18)],joined=part(['a','b'],18);
+      assert.ok(carry([part(['a','b'],n)],split,panel));
+      assert.ok(split.every(row=>(row.cutAllowance?.near||0)===n));
+      assert.ok(carry(split,[joined],panel));
+      assert.equal(joined.cutAllowance?.near||0,n);
+    }
+    assert.equal(carry([part(['a'],18),part(['b'],0)],[part(['a','b'])],panel),false);
+    assert.equal(carry([{...part(['a','b']),cutAllowance:{end:30}}],[part(['a']),part(['b'])],panel),false);
+  }
   assert.equal(division(1480,2450,600,false).split,2000);
   assert.equal(division(1480,3000,600,false).height,550);
   assert.equal(division(1480,2300,600,false),null);
@@ -215,6 +240,20 @@ async function compareProductionSources(){
     assert.ok(row.cabinets.length);
     f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(room,row));
     assert.ok(row.cabinets.every(c=>!!c.details.kitchen));
+    const {drawing:d}=row,panels=d.surfaces.filter(s=>s.kind==='led');
+    const returns=d.surfaces.filter(s=>s.kind==='plinth'&&s.sections[0].returnSide);
+    assert.ok(returns.length>0,'Open end without a plinth return · '+key);
+    const current=f.layoutOptions.fullRoom(room,row),walls=f.drawingGeometry.walls(d);
+    const scene=f.drawing3dScene.build({room:current,walls,surfaces:d.surfaces,items:f.drawingCanvas.itemsForRoom(current,walls),obstacles:[]});
+    assert.ok(scene.mesh.every(Number.isFinite));
+    assert.equal(scene.marks.filter(m=>m.led&&m.start>=scene.cabinetRanges.at(-1).end).length,panels.filter(s=>s.work.lighting.enabled).length);
+    for(const panel of panels)for(const r of panel.sections){
+      assert.ok(r.cabinetIds.length);
+      const c=row.cabinets.find(c=>c.id===r.cabinetIds[0]);
+      assert.equal(r.depth,Math.round(c.depth*10)-(c.openingSystem==='podchwyt'?18:0));
+      assert.ok([15,18].includes(c.details.kitchen.bottomExtension));
+      assert.equal(r.cutAllowance.near,18);
+    }
     assert.equal(JSON.stringify(layout),before);
   }
   {
@@ -245,6 +284,11 @@ async function compareProductionSources(){
       assert.ok(kicks.length>=2);
       const items=f.drawingCanvas.itemsForRoom(current,f.drawingGeometry.walls(entry.drawing));
       for(const row of kicks){
+        if(row.returnSide){
+          assert.equal(row.inset,0);
+          assert.ok(kicks.some(r=>r.wallId===row.wallId&&r.inset===row.length&&!r.returnSide));
+          continue;
+        }
         const support=items.find(({p,dimensions})=>p.wallId===row.wallId&&p.elevation===0&&
           p.along<row.along+row.length&&p.along+dimensions.span>row.along);
         assert.ok(support);
@@ -264,6 +308,40 @@ async function compareProductionSources(){
     assert.equal(f.drawingLayoutSuggestions.tryL(roomId,constrained,{...options,fridge:{...options.fridge,wallId:1}}).length,0);
     assert.equal(narrow.drawing2d.placements.length,0);
   }
+  const S=f.drawingSurfaces;
+  const panelRoom={...room,fronts:[{cabId:'upper',height:72}],cabinets:[{id:'upper',width:60,height:72,depth:36,type:'wisząca',openingSystem:'uchwyt klienta'}],
+    drawing2d:{...room.drawing2d,placements:[{cabinetId:'upper',wallId:1,rotation:0,along:0,inset:0,elevation:1400}]}};
+  const led={id:'light',kind:'led',plane:'horizontal',sections:S.withOffsets('led',panelRoom,S.fit('led',panelRoom,['upper'],'horizontal'),'horizontal')};
+  panelRoom.drawing2d.surfaces=[led];
+  S.panelFronts(panelRoom);
+  assert.equal(panelRoom.fronts[0].height,73.8);
+  assert.equal(led.sections[0].depth,360);
+  assert.equal(f.drawingCutParts.dimensions(led,led.sections[0]).blank[1],378);
+  const c=panelRoom.cabinets[0];
+  assert.equal(f.cabinetFronts.previewFrontsForCabinet(panelRoom,{...c,subType:'standardowa',frontCount:1})[0].height,73.8);
+  c.openingSystem='podchwyt';
+  const recess=S.refit(led,panelRoom);
+  assert.equal(recess.sections[0].depth,342);
+  assert.equal(f.drawingCutParts.dimensions(led,recess.sections[0]).blank[1],360);
+  delete recess.sections[0].cutAllowance;
+  assert.equal(S.refit(recess,panelRoom).sections[0].cutAllowance,undefined);
+  const strip=S.sideFiller({...S.onWall('side-filler',1,room),length:18,along:600},360,{lip:-5});
+  const filler={id:'trim',kind:'side-filler',sections:[strip]};
+  assert.equal(S.pieces(filler,strip)[0].inset,255);
+  panelRoom.drawing2d.surfaces.push(filler);
+  S.panelFronts(panelRoom);
+  assert.equal(panelRoom.fronts[0].height,73.5);
+  f.projectExportContract.validateDrawing(JSON.parse(JSON.stringify(panelRoom.drawing2d)),[c]);
+  const L=S.sideFiller({...strip,length:40},360,{baseLip:-3});
+  const [face,base]=S.pieces(filler,L);
+  assert.equal(face.inset+face.depth,382);assert.equal(base.inset+base.depth,357);
+  assert.equal(f.drawingCutParts.dimensions(filler,L).blank[0],150);
+  for(const [profilePosition,start] of [['front',10],['middle',163],['back',316],['custom',7]])
+    assert.equal(S.profile({depth:342},{profilePosition,profileOffset:7}).start,start);
+  assert.equal(S.profile({depth:25},{}).fits,false);
+  const hood={...panelRoom,cabinets:[{...c,subType:'okap',details:{equipmentDepthsMm:{'under-hood':300}}}]};
+  S.checkProfile(recess.sections[0],{profilePosition:'front'},hood);
+  assert.throws(()=>S.checkProfile(recess.sections[0],{profilePosition:'back'},hood),/okapu/);
   const simple=customize({});
   assert.equal(simple.summary.drawerCount,1);
   assert.equal(simple.cabinets.find(c=>c.subType==='szuflady').frontCount,3);
@@ -384,6 +462,7 @@ async function main(){
   assert.throws(()=>M.jog(measured,1,100,100,100,1));
   assert.equal(M.jog({version:1,placements:[],walls:rows},1,100,100,100,1).walls.length,5);
   const section={length:40,wallId:1,along:0,height:2300};
+  assert.equal(cut.dimensions({kind:'side-filler'},{...section,length:18,stripDepth:100}).blank[0],100);
   assert.equal(cut.dimensions({kind:'side-filler'},section).blank[0],150);
   assert.equal(cut.dimensions({kind:'side-filler'},section,measured).blank[0],160);
   assert.equal(cut.dimensions({kind:'top-filler'},{...section,height:100}).blank[1],210);

@@ -21,6 +21,18 @@ Grubość blatu z profilu obowiązuje już przy rozstawianiu. Przy utraconym ID 
 
 Cokoły obejmują podstawy słupków, boki zamykające wymagają wolnej przestrzeni. Przy okapie sprawdzamy ustawienie nad płytą, dostęp do kanału wymaga potwierdzenia na miejscu. Luz przy wolnostojącej lodówce sprawdzić z instrukcją urządzenia. Wyposażenie wymagane przez użytkownika ma pierwszeństwo, brak miejsca na element dobierany automatycznie nie uzasadnia zmiany wymiaru wybranego AGD.
 
-Przy automatycznym dopasowaniu tył cokołu na klipsach styka się z przednią krawędzią nóżek 70 mm za krawędzią korpusu. Grubość płyty odkładamy ku frontom, więc dla 18 mm lico jest cofnięte o 52 mm. Zachowujemy ręczne położenia. Podchwyt pokazujemy przez wydłużenie frontu zgodne z projektem. Frez J jest częścią frontu, a HEXA osobnym profilem krawędziowym.
+Przy automatycznym dopasowaniu tył cokołu na klipsach styka się z przednią krawędzią nóżek 70 mm za krawędzią korpusu. Grubość płyty odkładamy ku frontom, więc dla 18 mm lico jest cofnięte o 52 mm. Zachowujemy ręczne położenia. Frez J jest częścią frontu, a HEXA osobnym profilem krawędziowym.
+
+### Panel, blendy i boczny cokół · 30.12.2026
+
+Panel podszafkowy jest jedną płytą z włączanym wyposażeniem LED. Dla korpusu 360 mm panel z uchwytem ma 360 mm, a z podchwytem 342 mm. Przed rozkrojem dochodzi 18 mm od ściany, edytowalne do zera. W obu przypadkach front szafki powiązanej z panelem zachodzi na niego o 18 mm albo 15 mm przy boku wnęki. Przy zmianie sposobu otwierania sprawdź proponowane dopasowanie odcinków. Naddatki nie zwiększają głębokości na rysunku.
+
+Zmiana orientacji nowego panelu odrzuca tylko niewybraną ręcznie sugestię naddatku. Po rozdzieleniu szafek każdy powstały odcinek przejmuje naddatek od ściany. Różnych wartości nie łączymy automatycznie. Naddatki na końcach wymagają jednoznacznego przypisania.
+
+Frez LED 16 mm domyślnie zaczyna się 10 mm od przodu. Możliwy jest środek, tył albo własna odległość od przedniej krawędzi. Przyjęty obrys profilu 20 mm z kołnierzem jest poglądowy. Automat rozdziela odcinki przy okapie. Ręczne przejście wymaga sprawdzenia miejsca na profil i rzeczywistej zabudowy urządzenia. Wyłączenie LED pozostawia płytę i jej montaż.
+
+Blenda 18 mm to pasek równoległy do boku, przykręcony, głębokość domyślnie 100 mm, co najmniej 42 mm. Szersza blenda L ma bazówkę 55 mm i lico. Domyślne wysunięcia od korpusu to 22 mm dla paska i lica oraz 3 mm dla bazówki. Zero licuje element, liczba ujemna go cofa. Bazówka z rzazem zajmuje 60 mm, zapas na dopasowanie 50 mm rośnie przy krzywiznach do co najmniej 20 mm pozostałego zapasu. Pióro HDF 3 × 20 mm, klejenie, początek nuta i frezu 10 mm od krawędzi, szerokość 3 mm i głębokość 12 mm. Blenda narożna pozostaje odrębna.
+
+Projektant zamyka odsłonięty bok przy braku ściany dodatkowym odcinkiem od ściany tylnej do cokołu przedniego. Wykorzystuje położenie nóżek i pomija styki odcinków, ścianę boczną, sąsiedni korpus i wolnostojącą lodówkę. Każdy odcinek jest edytowalnym elementem rozkroju i wyceny.
 
 Witryna w 3D ma czarną aluminiową ramkę i przezroczystą szybę otwieraną razem z ramką. Korpus zachowuje półki i oświetlenie. Podgląd odczytuje liczbę półek z projektu, szkło 6 mm z `kitchen.glassShelves`, a piony LED z `cabinetLed.left/right`. W Komforcie domyślne są półki płytowe bez wewnętrznych LED, w Premium szklane i przy włączonym oświetleniu jeden pion po lewej. Przekrój profilu i oświetlenie są poglądowe.

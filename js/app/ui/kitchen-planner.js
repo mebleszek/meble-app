@@ -97,6 +97,36 @@
         else add('closing-side',row,material.id,{kitchenSide:true});
       }
     }
+    const plinths=draw.surfaces.filter(s=>s.kind==='plinth');
+    const runs=plinths.flatMap(s=>s.sections).filter(r=>!r.returnSide);
+    const old=new Set(room.drawing2d.surfaces?.map(s=>s.id));
+    for(const s of plinths.filter(s=>!old.has(s.id)))for(const r of s.sections){
+      if(r.returnSide||r.inset<=0)continue;
+      const support=walls.find(w=>w.id===r.wallId);
+      for(const left of [true,false]){
+        const end=r.along+(left?0:r.length),outside=end+(left?-1:1);
+        const boundary=G.toPlan(support,end,r.inset);
+        if(walls.some(w=>{
+          if(w===support)return false;
+          const point=G.fromPlan(w,boundary);
+          return point.along>=-1&&point.along<=w.length+1&&Math.abs(point.inset)<=18;
+        }))continue;
+        if(runs.some(q=>q!==r&&q.wallId===r.wallId&&q.along<=outside&&q.along+q.length>=outside))continue;
+        if(all.some(({p,dimensions})=>p.wallId===r.wallId&&p.elevation<r.height&&p.along<=outside&&p.along+dimensions.span>=outside))continue;
+        const item=all.find(({p,dimensions})=>p.wallId===r.wallId&&p.elevation<r.height&&
+          Math.abs(p.along+(left?0:dimensions.span)-end)<=18);
+        if(!item||item.cabinet.subType==='lodowkowa')continue;
+        const adjacent=G.planBox(support,{along:left?end-2:end,inset:0},{span:2,depth:r.inset});
+        if(all.some(it=>it.wall.id!==r.wallId&&it.p.elevation<r.height&&
+          (it.shape?.boxes||[it.box]).some(box=>G.overlapBox(adjacent,box))))continue;
+        const margin=Math.floor(Math.min(42,(item.dimensions.span-64)/3));
+        if(margin<18)continue;
+        const along=item.p.along+(left?margin-18:item.dimensions.span-margin);
+        if(plinths.some(other=>other.sections.some(q=>q.returnSide&&q.wallId===r.wallId&&q.along===along)))continue;
+        add('plinth',{wallId:r.wallId,along,length:r.inset,inset:0,depth:18,height:r.height,elevation:0,returnSide:true},
+          material.id,{kitchenSeal:true});
+      }
+    }
   }
 
   function validate(ctx){

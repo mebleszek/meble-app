@@ -52,7 +52,24 @@ Weryfikacja lokalna #266 objęła 44 przypadki logowania i uprawnień, w tym obc
 
 Na wybranych zmierzonych ścianach sprawdza m.in. dwa przeciwległe ciągi zamiast U, krótsze L, dwa osobne blaty bez szafki narożnej zamiast L i jedną ścianę. Uwzględnia przejście, dostępny blat roboczy, odległości od płyty, przypisane AGD i przyłącza. Pomiar pozostaje ten sam. Zmiana układu dotyczy projektowania od nowa. Przy wspólnym rozstawie lub uzupełnianiu istniejącej kuchni nie przenosi ciągów. Do dziesięciu dodatkowych wycen na wariant, bez gwarancji optimum. Gdy nie ma wyniku pod limitem, pokazuje przekroczenie. Bez limitu i przy wystarczającej kwocie nie skraca zabudowy. W słupku bez zgodnego zestawu wewnętrznego nadal stosuje opisane półki zgodnie z #268.
 
-### Koszt różnych układów
+### Wynik po połączeniu z wykończeniami
+
+[W pierwszej próbie #269](https://github.com/mebleszek/meble-app/actions/runs/52670291255/job/163005299008) testy przeszły, a publikację zatrzymała zmiana podstawy na 301b1d2a z [#265](https://github.com/mebleszek/meble-app/pull/265). Właściciel zlecił połączenie obu zmian, testy i wydanie. Uzgodniono wersje modułów i manifest oraz połączono testy szuflad i bocznych cokołów. Nowy Start i elementy wykończenia pozostają w wersji z main.
+
+Odizolowany Chrome na Windows potwierdził Start, panele, naddatki, rozdzielenie elementów, ceny, zastosowanie propozycji, Cofnij, widok 3D i restart offline. Na tym samym sztucznym pomiarze L w formularzu aplikacji otrzymano poniższe kwoty brutto. W nawiasie podano liczbę szafek dolnych, górnych i szufladowych wśród dolnych.
+
+| Standard | Limit 15 000 zł | Limit 32 000 zł |
+|---|---:|---:|
+| Budżetowa | 14 129,64 (5 / 4 / 1) | 23 012,37 (8 / 8 / 1) |
+| Standardowa | 14 296,48 (5 / 1 / 2) | 31 551,40 (8 / 7 / 2) |
+| Komfortowa | 14 505,19 (3 / 2 / 1) | 31 036,43 (7 / 6 / 1) |
+| Premium | 20 430,61 (3 / 1 / 1) | 31 980,44 (6 / 4 / 1) |
+
+Premium zgłosiła przekroczenie niższego limitu o 5 430,61 zł. Przy wyższym limicie sprawdzono dokument przed drukiem, cztery zgodne kwoty, rzuty oraz obrazy 3D.
+
+Na trzech ścianach 3200, 2400 i 2900 mm Budżetowa przy 28 000 zł wybrała równoległe ciągi za 27 217,34 zł zamiast U za 30 149,59 zł. Komfortowa przy 40 000 zł przeszła z U za 54 159,85 zł na L za 39 184,52 zł. Na dwóch ścianach Komfortowa przy 32 000 zł rozdzieliła blaty i uzyskała 31 216,07 zł. W trzech próbach ponowna wycena potwierdziła cenę. Zachowano położenie zlewu i boczne cokoły. To próby syntetyczne, bez zapisu w projekcie klienta.
+
+### Koszt różnych układów przed połączeniem
 
 Porównanie pełnych standardów w odizolowanym Chrome na Windows. Syntetyczne ściany 3200, 2400 i 2900 mm, zlew na ścianie A od 750 mm, zmywarka 450 mm, piekarnik, płyta, okap i lodówka. Kwoty w zł według kalkulatora aplikacji, zaokrąglone osobno. Razem obejmuje również inne pozycje wyceny, w tym usługi. Zmiana dotyczy całej kuchni, łącznie z liczbą szafek i wyposażeniem.
 
@@ -73,8 +90,30 @@ Porównanie pełnych standardów w odizolowanym Chrome na Windows. Syntetyczne �
 
 W Budżetowej dominowała robocizna, w pozostałych materiały. W Premium przy dwóch równoległych ciągach największa z trzech różnic dotyczyła akcesoriów. W Komfortowej równoległa zabudowa miała droższe akcesoria niż U. W oddzielnych próbach na tym samym U Komfortowym pozostawienie jednej z trzech szafek szufladowych dało ok. 1 792 zł oszczędności, pominięcie cargo i nerki 1 697 zł, LED i witryny 2 266 zł, sortera i wkładu 563 zł. Wyników odrębnych prób nie należy sumować.
 
-### Kontrola dopasowania
+### Kontrola dopasowania przed połączeniem
 
 Przy 28 000 zł Budżetowa wybrała dwa równoległe ciągi za 27 205,05 zł. Przy 40 000 zł Komfortowa wybrała krótsze L za 39 163,59 zł. Przy dwóch ścianach i 32 000 zł Komfortowa rozdzieliła blaty i uzyskała 31 191,49 zł. Kontrola w module obejmuje również brak rozwiązania, blokady, wymagane i wyłączone wyposażenie, anulowanie, brak cen, grosze i zachowanie pomiarów.
 
 Na osobnym przykładzie L 3200 × 2400 mm w formularzu aplikacji przy 15 000 zł w kolejności od Budżetowej do Premium uzyskano 14 999,80 / 14 284,19 / 14 480,61 / 20 406,03 zł. W Premium jeden poziom zamiast dwóch obniżył wynik o 2 144,91 zł. Cztery kwoty potwierdzono w dokumencie przed wydrukiem z rzutami i obrazami 3D. Po zmianie limitu na 32 000 zł wyniki wyniosły 22 987,79 / 31 526,82 / 31 966,62 / 31 955,86 zł. Zachowano co najmniej jedną szafkę szufladową oraz górną we wszystkich ośmiu wynikach. Testy na danych syntetycznych nie obejmują oryginalnego pomiaru właściciela ani odbioru na telefonie.
+
+Dla porównania w [#268](https://github.com/mebleszek/meble-app/pull/268) wyniki były następujące. Na syntetycznej kuchni L 3200 × 2400 mm w odizolowanym Chrome z kalkulatorem aplikacji, przy 15 000 zł brutto, po kolei od Budżetowej do Premium uzyskano 14 208,21 / 14 901,04 / 14 959,68 / 14 316,29 zł. Potwierdzono wybór, zastosowanie i Cofnij. Test modułu obejmuje m.in. różne limity, grosze, brak rozwiązania, blokady, wymagane wyposażenie, niepełne ceny, anulowanie, brak mutacji i zapis kopii. To nie jest pomiar ze zrzutu ani odbiór fizycznego telefonu.
+
+## Start i wykończenia
+
+30.12.2026, baza 19d9a2f8. Właściciel zatwierdził pierwszy pakiet i wydanie, w tym jednakowe zakrycie panelu przez oba rodzaje frontu. [Geometria i rozkrój](../../docs/plans/KITCHEN.md#panel-blendy-i-boczny-cokół--30122026). Bez biblioteki modeli, zmian cen jednostkowych lub migracji zapisanych ofert.
+
+Start lokalny odkładał całe wejście w Projekty meblowe do końca inicjalizacji. Teraz podczas oczekiwania na dostępne dane udostępnia menu, zapamiętuje ostatni wybór, pokazuje pracę przycisku i po potwierdzeniu dostępu przekazuje wybór do zwykłej nawigacji. Lista inwestorów daje pierwszeństwo oczekującym kontaktom, pojedynczy wybór zawęża je do inwestora i pokoju. Nie przerywa bieżącej operacji ani sprawdzenia katalogu.
+
+W teście przed poprawką pasek 100 mm dawał 128 mm do rozkroju. Po poprawce 100 mm. Regresje obejmują 4 warianty na danych syntetycznych, geometrię scen i świecące profile, odcinki boczne, zmianę wysunięcia na −5 mm, naddatek 0, położenie frezu i sprawdzenie okapu. Oddzielny Chrome Windows z tymczasowym profilem i atrapą połączenia potwierdził lokalny Start, wybór listy przed gotowością, jednokrotne otwarcie i zachowanie danych. Sprawdzono także formularze rysunku, kolejkę, normy i preferencje. Pełny wynik wydania według Actions dla SHA. Czas na fizycznym telefonie i dopasowanie do konkretnego okapu pozostają do odbioru.
+
+[Próba 1, kontrola 20](https://github.com/mebleszek/meble-app/actions/runs/52644409639/job/162914115992) zatrzymała wydanie w `android-globals-recovery-smoke.js`. Po zmianie kontraktu projektu wygenerowany pakiet zawierał poprzedni skrót pliku. Odświeżono go generatorem i odtworzono manifest. Porównanie całych sekcji modelu i reguł potwierdziło ich identyczność. Zmiana dotyczy tylko metadanych źródeł. Test odzyskiwania przeszedł lokalnie.
+
+[Próba 2](https://github.com/mebleszek/meble-app/actions/runs/52645347461) zakończyła Preflight, bieżące testy Firebase, historyczne CLOUD i bramkę źródeł. Zmiana podstawy przez [#266](https://github.com/mebleszek/meble-app/pull/266) wstrzymała publikację (APPROVED_HEAD_BASE_OR_STATE_CHANGED). Właściciel zatwierdził połączenie obu pakietów na bazie 88e28b37 i ponowne wydanie w [#265](https://github.com/mebleszek/meble-app/pull/265).
+
+Właściciel potwierdził zachowanie dobowej kontroli próbnika [#267](https://github.com/mebleszek/meble-app/pull/267) i dopasowania kuchni do budżetu [#268](https://github.com/mebleszek/meble-app/pull/268) oraz wspólne wydanie z bazy 2189dbd4. Połączone moduły standardów, generatora propozycji i ich ładowania otrzymały wspólną nową wersję.
+
+W izolowanym Chrome Windows przy limicie 15 000 zł brutto w tym samym syntetycznym przypadku L uzyskano 14 232,79 / 14 925,62 / 14 984,26 / 14 340,87 zł. Warianty mają odpowiednio 9, 7, 6 i 3 szafki oraz po dwa cokoły boczne. Przedstawione kwoty uwzględniają różny zakres zabudowy. W próbie po naprawie podziału wykonano 29 kalkulacji w ok. 21 s od otwarcia propozycji do czterech wycen. To pomiar lokalny, bez gwarancji czasu na telefonie.
+
+Próba rysunku ujawniła blokadę zmiany orientacji nowego panelu oraz brak podziału po odsunięciu szafki. Obie wynikały z traktowania 18 mm jak niepodzielnego naddatku. Sprawdzono zmianę orientacji, ochronę edycji, podział 1412 mm na 612 i 800 mm z zachowaniem naddatków oraz Cofnij. Test modułu obejmuje także zero, 26 mm, różne wartości i naddatek końcowy.
+
+Windows, Chrome z tymczasowym profilem i lokalnym adapterem uruchomienia. Pierwsza próba restartu zatrzymała się na połączeniu z poprzednim portem testowym. Po odłożeniu starego pliku portu w profilu testowym pełna próba `android-local-first-browser-smoke --drawing-only` zakończona pomyślnie. Powtórzenie czterech wycen dało te same ceny w ok. 29 s. Codzienną kontrolę próbnika pokrywa test z symulacją Dysku. Bez połączenia z kontem właściciela.

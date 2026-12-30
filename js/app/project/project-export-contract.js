@@ -165,12 +165,14 @@
   const surfaceSection=shape({...fields('wallId length depth height',wallMeasure),
     ...fields('along inset elevation',millimeters),cabinetIds:array(ident),
     offsets:shape(surfaceGeometry,Object.keys(surfaceGeometry)),cutAllowance,segmentId:ident,
+    stripDepth:wallMeasure,baseDepth:wallMeasure,lip:millimeters,baseLip:millimeters,baseRight:boolean,returnSide:boolean,
     fixtures:shape({sink:fixture,hob:fixture,'gas-hob':fixture}),
     pcv:shape({left:boolean,right:boolean,rear:boolean,front:boolean,joinStart:boolean,joinEnd:boolean}),
     windowReturns:array(shape({obstacleId:ident,along:wallOffset,width:wallMeasure,left:extent,right:extent},['obstacleId','along','width','left','right'])),
     windowCut:shape({obstacleId:ident,along:wallOffset,width:wallMeasure,depth:wallMeasure},['obstacleId','along','width','depth'])},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
+    profilePosition:oneOf(['front','middle','back','custom']),profileOffset:wallOffset,
     kitchenFit:oneOf(['straight','comfort','precise','uneven','wave','corner']),kitchenSide:boolean,kitchenSeal:boolean,kitchenHpl:boolean,
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),
     sockets:count,ready:boolean,sinkCuts:count,hobCuts:count,sinks:count,sinkUndermounts:count,hobMounts:count,gasHobMounts:count,silicone:numeric,lighting:led,
@@ -498,6 +500,11 @@
           ||!!section.offsets!==!!section.cabinetIds.length)fail('EXPORT_INVALID_REFERENCE',p);
         if(surface.kind==='side-filler'&&(section.elevation!==0||section.height!==value.walls.find(row=>row.id===section.wallId).height))bad(p);
         if(![section.along+section.length,section.inset+section.depth,section.elevation+section.height].every(Number.isSafeInteger))bad(p);
+        if(section.returnSide&&surface.kind!=='plinth')bad(p);
+        if(section.stripDepth!=null||section.baseDepth!=null||section.lip!=null||section.baseRight!=null||section.baseLip!=null){
+          if(surface.kind!=='side-filler'||section.lip==null|| (section.length===18?
+            !(section.stripDepth>=42)||section.baseDepth!=null:!(section.baseDepth>=14)||section.stripDepth!=null||section.baseLip==null))bad(p);
+        }
         if((section.pcv||section.windowCut)&&surface.kind!=='countertop')bad(p);
         if(section.windowReturns){
           if(surface.kind!=='countertop'||section.windowCut&&section.windowReturns.length)bad(p);

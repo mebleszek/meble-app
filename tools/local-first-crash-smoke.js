@@ -61,7 +61,8 @@ async function schedulerCheck(){
     const getPriority=()=>selection;getPriority.interactive=true;
     const channel=(scope,kind,investorId)=>({kind,scope,investorId,guard(){},async readHead(){
       assert.ok(locked);order.push(scope);
-      if(scope==='latest')selection={investorId:'B'};
+      if(scope==='latest')selection={contacts:true};
+      if(scope==='contactA')selection={investorId:'B'};
       if(scope==='contactB')selection={investorId:'B',roomId:'B2'};
       return base;
     }});
@@ -69,12 +70,12 @@ async function schedulerCheck(){
       store:{exclusive:async fn=>{assert.equal(locked,false);locks++;locked=true;try{return await fn();}finally{locked=false;}},
         snapshot:async()=>({replica:{base},operations:[]})},
       channels:[channel('globals','globals'),channel('latest','project','A'),channel('next','project','A'),
-        channel('B1','project','B'),channel('quote','quote','B'),channel('contactB','contact','B'),channel('B2','project','B')]});
+        channel('B1','project','B'),channel('quote','quote','B'),channel('contactA','contact','A'),channel('contactB','contact','B'),channel('B2','project','B')]});
     try{
       assert.equal((await sync.flush({catalogOnly:true,forceProjects:false})).ok,true);
       assert.deepEqual(order,['globals']);
       assert.equal((await sync.flush({pendingOnly:true,forceProjects:false})).ok,true);
-      assert.deepEqual(order,['globals','latest','contactB','B2','B1','next','quote']);
+      assert.deepEqual(order,['globals','latest','contactA','contactB','B2','B1','next','quote']);
       assert.equal(locks,order.length);
     }finally{await sync.close();}
   }
