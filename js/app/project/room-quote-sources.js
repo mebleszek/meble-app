@@ -8,10 +8,10 @@
  const fail=code=>{throw Object.assign(Error(code),{code});};
  // Only synchronous quote reads can see a layout. Never hold a substituted source across an await.
  let layout=null;
- function withLayout(roomId,room,read){
+ function withLayout(roomId,room,read,facts=new Map()){
   const before=layout;
   try{
-   layout={roomId,room,facts:new Map()};
+   layout={roomId,room,facts};
    const collect=()=>FC.catalogSelectors?.withReadSnapshot?FC.catalogSelectors.withReadSnapshot(read):read();
    const result=FC.investors?.withLayoutRead?FC.investors.withLayoutRead(collect):collect();
    if(result?.then)fail('LAYOUT_READ_MUST_BE_SYNCHRONOUS');
@@ -62,7 +62,7 @@
  }
  function matchesPart(part){const pcv=part?.effectivePcv;if(!pcv?.contributions?.length)return false;return pcv.contributions.every(c=>c.address.projectId===pcv.projectId&&c.address.roomId===pcv.projectId&&context(c.address.projectId,c.address.roomId).ok);}
  // Per-cabinet quantities shared by preparation, assembly, carrying and realization.
- // This map is private to one synchronous read of one prospective room.
+ // A detached estimate may reuse facts for its immutable copy across synchronous reads.
  function layoutFact(roomId,cabinet,code){
   if(!layout||layout.roomId!==roomId||!cabinet?.id)return undefined;
   const key=JSON.stringify(cabinet);

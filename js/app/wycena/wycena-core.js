@@ -94,7 +94,8 @@
       throw createQuoteValidationError('active_edit', 'Najpierw zakończ edycję', 'Zapisz lub anuluj edycję przed obliczeniem nowej wyceny.');
     }
     options=FC.projectPcvGuard.calculationOptions(options);
-    const read=fn=>layoutRoom?FC.roomQuoteSources.withLayout(options.layoutRoomId,layoutRoom,fn):fn();
+    const facts=layoutRoom?new Map():null;
+    const read=fn=>layoutRoom?FC.roomQuoteSources.withLayout(options.layoutRoomId,layoutRoom,fn,facts):fn();
     const totalStart = perfNow();
     const deps = requireDeps();
     const perf = {
@@ -148,52 +149,77 @@
     }
 
     sectionStart = perfNow();
+    // Yield only outside isolated source, catalog and PCV reads. One estimate owns its iterators.
+    const yieldUI=async()=>{
+      if(window.scheduler?.yield)await window.scheduler.yield();
+      else await new Promise(resolve=>window.setTimeout(resolve,0));
+      assertCurrent();
+    };
+    if(layoutRoom)calculationOptions.yieldUI=yieldUI;
     const aggregate = read(()=>deps.source.getSelectedAggregate(normalizedSelection,calculationOptions));
+    if(layoutRoom)await yieldUI();
     const materialLines = await deps.materialPlan.collectMaterialLines(aggregate, normalizedSelection,calculationOptions);
     assertCurrent();
     perf.timingsMs.materials = roundMs(perfNow() - sectionStart);
 
-    // Share only synchronous reads. Both source and catalog witnesses finish
-    // before the later revision-pin await or any offer write.
-    const collectRemaining = ()=>{
-    sectionStart = perfNow();
-    const elementLines = deps.lines.collectElementLines(normalizedSelection);
-    let accessoryCatalog;
-    const accessoryLines = deps.lines.collectAccessories(selectedRooms,rows=>{accessoryCatalog=rows;});
-    const agdLines = deps.lines.collectBuiltInAppliances(selectedRooms);
-    const deliveryVehicle=FC.quoteOfferStore?.deliveryVehicle?.(draft,normalizedSelection);
-    const transport=FC.investorTransport?.getCurrentTransportContext?.(deliveryVehicle);
-    const quoteRateLines = deps.offer.collectQuoteRateLines(transport);
-    perf.timingsMs.accessories = roundMs(perfNow() - sectionStart);
+    function* collectRemaining(){
+      sectionStart = perfNow();
+      const elementLines = deps.lines.collectElementLines(normalizedSelection);
+      if(layoutRoom)yield;
+      let accessoryCatalog;
+      const catalogRead=rows=>{accessoryCatalog=rows;};
+      const accessoryLines=layoutRoom ? yield* deps.lines.accessorySteps(selectedRooms,catalogRead,null,true)
+        : deps.lines.collectAccessories(selectedRooms,catalogRead);
+      const agdLines = deps.lines.collectBuiltInAppliances(selectedRooms);
+      const deliveryVehicle=FC.quoteOfferStore?.deliveryVehicle?.(draft,normalizedSelection);
+      const transport=FC.investorTransport?.getCurrentTransportContext?.(deliveryVehicle);
+      const quoteRateLines = deps.offer.collectQuoteRateLines(transport);
+      perf.timingsMs.accessories = roundMs(perfNow() - sectionStart);
 
-    sectionStart = perfNow();
-    const projectLines = deps.labor && typeof deps.labor.collectProjectPreparationLines === 'function' ? deps.labor.collectProjectPreparationLines(selectedRooms) : [];
-    perf.timingsMs.project = roundMs(perfNow() - sectionStart);
+      sectionStart = perfNow();
+      let projectLines,laborLines,carryingLines;
+      if(layoutRoom){
+        yield;
+        ({projectLines,laborLines,carryingLines}=yield* deps.labor.layoutLabor(selectedRooms));
+      }else{
+        projectLines = deps.labor && typeof deps.labor.collectProjectPreparationLines === 'function' ? deps.labor.collectProjectPreparationLines(selectedRooms) : [];
+        perf.timingsMs.project = roundMs(perfNow() - sectionStart);
 
-    sectionStart = perfNow();
-    const laborLines = deps.labor.collectCabinetLabor(selectedRooms);
-    const carryingLines = deps.labor && typeof deps.labor.collectCarryingLines === 'function' ? deps.labor.collectCarryingLines(selectedRooms) : [];
-    perf.timingsMs.labor = roundMs(perfNow() - sectionStart);
+        sectionStart = perfNow();
+        laborLines = deps.labor.collectCabinetLabor(selectedRooms);
+        carryingLines = deps.labor && typeof deps.labor.collectCarryingLines === 'function' ? deps.labor.collectCarryingLines(selectedRooms) : [];
+      }
+      perf.timingsMs.labor = roundMs(perfNow() - sectionStart);
 
-    const catalog=FC.catalogSelectors?.getQuoteRates?.()||[];
-    const extra=FC.realizationQuote?.collect({selectedRooms,project:deps.source.project?.(),materialScope:normalizedSelection.materialScope,
-      materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial,services:draft.services,transport,stock:catalog,toolsDaily:draft.commercial?.toolsDaily===true,
-      packaging:FC.quoteOfferStore?.deliveryPackages?.(draft,normalizedSelection)});
-    if(extra){quoteRateLines.push(...extra.work);accessoryLines.push(...extra.bought);}
-    const procurement=FC.realizationQuote?.procurementLines?.({materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial});
-    if(procurement)quoteRateLines.push(...procurement);
-    const workPlan = deps.workPlan.build({selectedRooms,
-      collections:{labor:laborLines,project:projectLines,carrying:carryingLines,agdServices:agdLines,quoteRates:quoteRateLines},
-      catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours:draft.helperHours,
-      deliveryTrips:FC.quoteOfferStore?.deliveryTrips?.(draft,normalizedSelection),services:draft.services,
-      billBreaks:draft.commercial?.billBreaks!==false,materialScope:normalizedSelection.materialScope});
-    return {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan};
+      const catalog=FC.catalogSelectors?.getQuoteRates?.()||[];
+      const extra=FC.realizationQuote?.collect({selectedRooms,project:deps.source.project?.(),materialScope:normalizedSelection.materialScope,
+        materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial,services:draft.services,transport,stock:catalog,toolsDaily:draft.commercial?.toolsDaily===true,
+        packaging:FC.quoteOfferStore?.deliveryPackages?.(draft,normalizedSelection)});
+      if(extra){quoteRateLines.push(...extra.work);accessoryLines.push(...extra.bought);}
+      const procurement=FC.realizationQuote?.procurementLines?.({materialLines,accessoryLines,accessoryCatalog,settings:realization?.initial});
+      if(procurement)quoteRateLines.push(...procurement);
+      const workPlan = deps.workPlan.build({selectedRooms,
+        collections:{labor:laborLines,project:projectLines,carrying:carryingLines,agdServices:agdLines,quoteRates:quoteRateLines},
+        catalog,transport,between:extra?.between,carryDaily:extra?.carryDaily,helperHours:draft.helperHours,
+        deliveryTrips:FC.quoteOfferStore?.deliveryTrips?.(draft,normalizedSelection),services:draft.services,
+        billBreaks:draft.commercial?.billBreaks!==false,materialScope:normalizedSelection.materialScope});
+      return {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan};
+    }
+    const steps=collectRemaining();
+    const advance=()=>{
+      const start=perfNow();
+      let result;
+      do{result=steps.next();}while(!result.done&&perfNow()-start<20);
+      return result;
     };
     const collectCatalogRemaining = ()=> FC.catalogSelectors?.withReadSnapshot
-      ? FC.catalogSelectors.withReadSnapshot(collectRemaining) : collectRemaining();
+      ? FC.catalogSelectors.withReadSnapshot(advance) : advance();
     const collectSources=()=>FC.projectPcvOverrides.withCalculationRead(collectCatalogRemaining);
-    const {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan}=read(()=>FC.roomQuoteSources?.enabled()
+    const nextChunk=()=>read(()=>FC.roomQuoteSources?.enabled()
       ? (FC.workQuantityPrepared?.withCalculationRead?FC.workQuantityPrepared.withCalculationRead(collectSources):collectSources()) : collectCatalogRemaining());
+    let chunk=nextChunk();
+    while(!chunk.done){await yieldUI();chunk=nextChunk();}
+    const {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan}=chunk.value;
     const incomplete=[laborLines,projectLines,carryingLines,agdLines,quoteRateLines].flat().flatMap(row=>Array.isArray(row.details)?row.details:[row]).filter(row=>row.sourceKind==='automatic-blocked');
     if(incomplete.length)throw createQuoteValidationError('labor_automation_incomplete','Niekompletna automatyka','Nie zapisano nowej wyceny. Uzupełnij dane lub rozstrzygnij konflikt: '+incomplete.map(row=>row.name).join(', '));
     const commercial = deps.offer.collectCommercialDraft(draft);

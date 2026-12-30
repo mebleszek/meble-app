@@ -63,12 +63,12 @@
       plan();panel.append(caption);
       return ()=>{model?.dispose();model=null;};
   }
-  function create({results,scroll,roomId,room,walls,save,allowed,preview,replace,library}){
+  function create({results,scroll,roomId,room,walls,save,allowed,preview,replace,library,discard}){
     const {configure,fullRoom,money}=FC.layoutOptions,{node}=FC.drawingEditorControls,G=FC.drawingGeometry;
-    let generation=0,observer;
+    let generation=0;
     const cleanups=[],group={};
     const clear=()=>{
-      generation++;observer?.disconnect();
+      generation++;group.close=null;
       for(const dispose of cleanups.splice(0))dispose();
       results.replaceChildren();delete results.dataset.ready;
     };
@@ -111,103 +111,142 @@
       }
       const apply=replace?confirm:choose;
       apply.onclick=async()=>{if(!allowed()||missing.length)return;apply.disabled=true;cancel.disabled=true;try{
-        if(await save(entry.drawing,()=>{},undefined,{cabinets:entry.cabinets,fronts:entry.fronts,replace})){clear();FC.panelBox.close();}
+        if(await save(entry.drawing,()=>{},undefined,{cabinets:entry.cabinets,fronts:entry.fronts,replace})){discard();FC.panelBox.close();}
       }finally{apply.disabled=false;cancel.disabled=false;}};
       panel.append(warning,choose,confirmation);
       const acceptPrice=library.attach(panel,current,title);
       return {entry,panel,current,amount,warning,choose,acceptPrice,dispose};
     }
-    function show(entries,settings,cargo){
+    function show(entries,settings){
       const token=generation,budget=settings.budget,multi=settings.standard==='compare';
       const status=node('strong',{},'Porównanie · ceny brutto za pomieszczenie');
       const table=node('table',{class:'layout-table'}),header=node('tr');
       for(const label of ['Wariant','Dół','Góra','Szufl.','Brutto'])header.append(node('th',{scope:'col'},label));
       table.append(header);
-      const hint=node('p',{},'Szufl. = liczba szafek szufladowych. '+(replace?'Cena dotyczy nowej zabudowy.':'Cena obejmuje też istniejące elementy pomieszczenia.')+' Podgląd nie zapisuje oferty.');
+      const hint=node('p',{},'Wybierz gotowy wariant, aby go obejrzeć. Szufl. = liczba szafek szufladowych. '+(replace?'Cena dotyczy nowej zabudowy.':'Cena obejmuje też istniejące elementy pomieszczenia.')+' Możesz zamknąć okno i wrócić w tym rysunku. Podgląd nie zapisuje oferty.');
       if(multi&&settings.sameLayout)hint.textContent='Wspólny rozstaw szafek i sprzętów. '+hint.textContent;
-      const summary=node('div',{class:'layout-summary'});summary.append(status,table,hint);results.append(summary);
-      const rows=[];
+      const summary=node('div',{class:'layout-summary'});summary.append(status,table,hint);results.replaceChildren(summary);
+      const rows=[],detail=node('div'),tools=node('div',{class:'layout-views'});
+      results.append(detail,tools);
+      let active;
+      const current=()=>token===generation&&allowed();
+      const check=()=>{if(!current())throw Error('Zamknięto porównanie.');};
+      function select(row){
+        if(!current()||row.link.disabled)return;
+        if(active!==row){
+          for(const dispose of cleanups.splice(0))dispose();
+          group.close=null;
+          const view=card(row.entry,rows.indexOf(row));
+          view.amount.textContent=row.amount;
+          if(row.warning)view.warning.textContent=row.warning;
+          view.acceptPrice(row.total??row.partial??null,row.gaps);
+          detail.replaceChildren(view.panel);
+          if(results.dataset.ready==='yes')library.ready(results);
+          active=row;
+          for(const other of rows)other.link.setAttribute('aria-pressed',String(other===row));
+        }
+        scroll.scrollTop+=detail.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+      }
       function add(base,key,opts=settings,customTitle,prepared){
         const entry=prepared||configure(roomId,room,base,opts,key),s=entry.summary;
         if(customTitle)s.title=customTitle;
-        const row=card(entry,rows.length),tr=node('tr'),link=node('button',{type:'button'},(rows.length+1)+'. '+s.title);
-        link.onclick=()=>{scroll.scrollTop+=row.panel.getBoundingClientRect().top-scroll.getBoundingClientRect().top;};
+        const tr=node('tr'),link=node('button',{type:'button'},(rows.length+1)+'. '+s.title);
+        link.disabled=true;
         const name=node('td');name.append(link);tr.append(name);
-        for(const value of [s.lower,s.upper,s.drawerCount])tr.append(node('td',{},String(value)));
-        const price=node('td',{},'…');tr.append(price);table.append(tr);
-        if(budget)row.choose.disabled=true;
-        results.append(row.panel);rows.push({...row,tr,price,base,opts});return rows.at(-1);
+        for(let i=0;i<3;i++)tr.append(node('td',{},'–'));
+        const price=node('td',{},'Czeka');tr.append(price);table.append(tr);
+        const row={entry,current:fullRoom(room,entry),tr,price,link,base,opts};
+        link.onclick=()=>select(row);
+        tr.onclick=e=>{if(e.target!==link)select(row);};
+        rows.push(row);
+        return row;
       }
+      const seen=new Set(),signature=FC.kitchenBudget.signature;
+      const pending=[];
       if(multi){
-        for(const [index,key] of ['economy','standard','comfort','premium'].entries()){
-          if(settings.selected){
-            const winner=settings.selected[key];
-            if(winner)add(winner.base,key,settings,null,winner.entry);
-            else summary.append(node('p',{},FC.layoutOptions.profiles[key][0]+' · '+(settings.failures[key]||'brak miejsca na wymagane sprzęty.')));
-            continue;
-          }
-          if(settings.sameLayout){
-            add(entries[0],key);
-            continue;
-          }
-          const variants=key==='premium'&&!settings.chosen.includes('cargo')?cargo():entries;
-          const suited=key==='premium'?variants.find(v=>v.cabinets.some(c=>c.type==='stojąca'&&c.subType==='standardowa'&&c.width===30)):null;
-          add(suited||variants[index%variants.length]||entries[0],key);
+        for(const key of FC.kitchenSettings.types){
+          const winner=settings.selected[key];
+          if(winner)add(winner.base,key,settings,null,winner.entry);
+          else summary.append(node('p',{},FC.layoutOptions.profiles[key][0]+' · '+(settings.failures[key]||'brak miejsca na wymagane sprzęty.')));
         }
-      }else for(const base of entries)add(base,settings.standard);
-      observer=new MutationObserver(()=>{if(!results.isConnected)clear();});
-      observer.observe(scroll.ownerDocument.body,{childList:true,subtree:true});
+      }else{
+        pending.push(...entries);
+        add(pending.shift(),settings.standard,settings,null,settings.selected[settings.standard].entry);
+      }
       scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
-      const current=()=>token===generation&&results.isConnected&&allowed();
-      const check=()=>{if(!current())throw Error('Zamknięto porównanie.');};
-      function update(row,fit){
-        const index=rows.indexOf(row),next=card(fit.entry,index);
-        row.dispose();row.panel.replaceWith(next.panel);
-        Object.assign(row,next,{base:fit.base,opts:fit.options});
-        const s=fit.entry.summary;
+      function finish(row,total,gaps,error){
+        const s=row.entry.summary;
+        if(!multi&&!row.manual){
+          const id=signature(row.entry);
+          if(seen.has(id)){row.tr.remove();rows.pop();return;}
+          seen.add(id);
+        }
         [s.lower,s.upper,s.drawerCount].forEach((value,i)=>row.tr.children[i+1].textContent=String(value));
+        row.gaps=gaps;
+        if(error){
+          row.price.textContent='Do kontroli';row.amount='Nie udało się obliczyć ceny';
+          row.warning=error;
+        }else if(gaps.length){
+          row.partial=total;row.price.textContent=money(total)+' (częściowo)';row.amount='Częściowo · '+money(total);
+          row.warning='Brak cen · '+gaps.join(', ')+'. Uzupełnij cennik lub dopłaty do wyposażenia.';
+        }else{
+          row.total=total;row.price.textContent=money(total)+(s.incomplete?' *':'');
+          if(s.incomplete)hint.textContent=hint.textContent.split(' *')[0]+' * Niespełnione wymagania opisano przy wariancie.';
+          row.amount=money(total)+' brutto'+(!budget?'':total>budget?' · przekroczono o '+money(total-budget):' · zostaje '+money(budget-total));
+          if(budget&&total>budget)row.tr.className='layout-over';
+        }
+        row.link.disabled=false;
       }
       async function quote(row,auto=false){
+        row.price.textContent='Liczę…';
         await new Promise(resolve=>root.setTimeout(resolve,16));
         if(!current())return;
         try{
           let {total,missing}=await FC.wycenaCore.estimateLayout(roomId,row.current,check);
-          if(!current())return;
+          check();
           if(!Number.isFinite(total)||total<=0)throw Error('Sprawdź zakres wyceny.');
           const gaps=[...new Set([...row.entry.summary.missing,...missing.map(t=>t?.replace(/ · dopłata$/,''))])];
+          const others=[];
           if(auto&&budget&&!gaps.length&&total>budget){
             let trial=0;
             const pause=async()=>{
-              row.amount.textContent='Dopasowuję do '+money(budget)+' · próba '+(++trial);
-              status.textContent=row.entry.summary.title+' · '+row.amount.textContent;
+              status.textContent=row.entry.summary.title+' · dopasowuję do '+money(budget)+' · próba '+(++trial);
               await new Promise(resolve=>root.setTimeout(resolve,16));
             };
-            const fit=await FC.kitchenBudget.fit({roomId,room,base:row.base,entry:row.entry,total,settings,check,pause});
+            const fit=await FC.kitchenBudget.fit({roomId,room,base:row.base,entry:row.entry,total,settings,check,pause,
+              yieldUI:()=>new Promise(resolve=>root.setTimeout(resolve,0)),
+              collect:multi?null:other=>others.push(other)});
             check();
-            if(fit){update(row,fit);total=fit.total;}
+            if(fit){
+              Object.assign(row,{entry:fit.entry,base:fit.base,opts:fit.options,current:fullRoom(room,fit.entry)});
+              total=fit.total;
+            }
+            // One search already priced the alternative footprints for this standard.
+            if(!multi&&(others.length||fit?.entry.alternative||total>budget))pending.length=0;
           }
-          row.acceptPrice(total,gaps);
-          if(gaps.length){
-            row.price.textContent=money(total)+' (częściowo)';row.amount.textContent='Częściowo · '+money(total);
-            row.warning.textContent='Brak cen · '+gaps.join(', ')+'. Uzupełnij cennik lub dopłaty do wyposażenia.';return;
+          finish(row,total,gaps);
+          for(const other of others){
+            if(rows.length>=3)break;
+            const next=add(other.base,settings.standard,other.options,null,other.entry);
+            finish(next,other.total,[]);
           }
-          row.total=total;row.price.textContent=money(total)+(row.entry.summary.incomplete?' *':'');
-          if(row.entry.summary.incomplete)hint.textContent=hint.textContent.split(' *')[0]+' * Niespełnione wymagania opisano przy wariancie.';
-          row.amount.textContent=money(total)+' brutto'+(!budget?'':total>budget?' · przekroczono o '+money(total-budget):' · zostaje '+money(budget-total));
-          if(budget&&total>budget)row.tr.className='layout-over';
         }catch(e){
           if(!current())return;
-          row.acceptPrice(null,[e.message||'Sprawdź dane wyceny.']);
-          row.price.textContent='Do kontroli';row.amount.textContent='Nie udało się obliczyć ceny';
-          row.warning.textContent=[row.warning.textContent,e.message].filter(Boolean).join(' ');
-        }finally{if(current())row.choose.disabled=!!row.entry.summary.missing.length;}
+          const message=e.message||'Sprawdź dane wyceny.';
+          finish(row,null,[message],message);
+        }
       }
       const eligible=()=>rows.filter(r=>r.total&&!r.entry.summary.incomplete);
       const affordable=()=>eligible().filter(r=>r.total<=budget);
       async function priceAll(){
-        for(const [i,row] of rows.entries()){
-          status.textContent='Wyceniam · '+row.entry.summary.title+' · ukończono '+i+' z '+rows.length;
+        for(const row of rows.slice()){
+          status.textContent='Wyceniam · '+row.entry.summary.title;
           await quote(row,true);if(!current())return;
+        }
+        while(pending.length&&rows.length<3){
+          const base=pending.shift();
+          if(seen.has(signature(base)))continue;
+          await quote(add(base,settings.standard),true);if(!current())return;
         }
         status.textContent='Porównanie · ceny brutto za pomieszczenie';
         if(budget){
@@ -226,14 +265,14 @@
           try{await FC.kitchenComparisonPrint.open({rows,walls,roomId,room,preview,check});}
           catch(error){if(current())status.textContent=error.message;}finally{print.disabled=false;}
         };
-        summary.append(print);
+        tools.append(print);
         const sources=eligible().filter(row=>settings.rules?.[row.entry.summary.standard]&&row.total>budget);
         if(budget&&sources.length){
           const fit=node('button',{type:'button',class:'btn btn-primary'},'Dopasuj do budżetu');
           const start=node('select',{'aria-label':'Wariant do dopasowania'});
           for(const [i,row] of sources.entries())start.append(node('option',{value:i},row.entry.summary.title+' · '+money(row.total)));
           const report=node('p',{role:'status'});
-          summary.append(start,fit,report);
+          tools.append(start,fit,report);
           fit.onclick=async()=>{
             const source=sources[start.selectedIndex],key=source.entry.summary.standard;
             const cheap=settings.rules.economy,guard=FC.kitchenBudget.safeguards(source.entry,settings);
@@ -262,9 +301,10 @@
               check();
               if(!savings.length){report.textContent='Brak potwierdzonych oszczędności przy wybranych blokadach.';return;}
               const row=add(source.base,key,{...source.opts,profile},source.entry.summary.title+' · dopasowana');
+              row.manual=true;row.entry.notes.push(savings.join(' · '));
               await quote(row);check();
               report.textContent=row.total?'Oszczędność '+money(source.total-row.total)+(row.total>budget?' · nadal ponad budżetem':' · w budżecie'):'Wymaga uzupełnienia cen.';
-              row.panel.append(node('p',{},savings.join(' · ')));
+              if(results.isConnected)select(row);
               library.refresh();
             }catch(error){if(current())report.textContent=error.message;}
             finally{fit.disabled=start.disabled=print.disabled=false;}
@@ -278,7 +318,7 @@
         if(current()){status.textContent=e.message;results.dataset.ready='error';library.refresh();}
       });
     }
-    return {clear,show};
+    return {clear,show,suspend:()=>group.close?.()};
   }
   FC.layoutComparison={preview,create,mountPreview};
 })(window);

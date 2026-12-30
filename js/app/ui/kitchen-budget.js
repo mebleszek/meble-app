@@ -23,7 +23,35 @@
   }
 
   const shared=settings=>settings.sameLayout&&settings.standard==='compare';
-  const shelves=entry=>entry.cabinets.filter(c=>c.type==='wisząca'&&c.subType!=='okap'&&c.details.kitchen?.tier!==2);
+  // Geometry, appliance positions and real cabinet divisions, independent of IDs, finishes and price.
+  function signature(entry){
+    const roles=Object.entries(entry.locations);
+    const places=new Map(entry.added.map(p=>[p.cabinetId,p]));
+    return JSON.stringify(entry.cabinets.filter(c=>c.type==='stojąca').map(c=>{
+      const p=places.get(c.id);
+      return [p.wallId,p.along,p.inset,Math.round(c.width*10),!!p.mirrored,c.subType==='rogowa_slepa',
+        !!c.details.kitchen?.pantry,roles.filter(([,a])=>a?.cabinetId===c.id).map(([k])=>k).sort()];
+    }).sort());
+  }
+  // An extractor may bridge a run. It is not storage, nor are tall cabinet caps.
+  function upperRun(entry){
+    const tops=entry.drawing.surfaces.filter(s=>s.kind==='countertop').flatMap(s=>s.sections);
+    const units=entry.cabinets.filter(c=>c.type==='wisząca'&&c.details.kitchen?.tier!==2).map(c=>{
+      const p=entry.added.find(p=>p.cabinetId===c.id);
+      return {id:p.wallId,left:p.along,right:p.along+Math.round(c.width*10),storage:c.subType!=='okap'};
+    }).sort((a,b)=>a.left-b.left);
+    let best=0;
+    for(const t of tops){
+      let end=-1,count=0;
+      for(const u of units){
+        if(t.wallId!==u.id||u.right<=t.along||u.left>=t.along+t.length)continue;
+        if(u.left>end)count=0;
+        if(u.storage)count++;
+        best=Math.max(best,count);end=u.right;
+      }
+    }
+    return best;
+  }
   const targetDrawers=(settings,key)=>settings.drawers==='auto'&&settings.rules[key]?.banks!==0;
   function safeguards(entry,settings){
     const {chosen,drawers,locks=[]}=settings;
@@ -32,17 +60,17 @@
     if(fixed.has('servo'))fixed.add('sorter');
     const count=drawerCount(entry),keepBanks=locks.includes('quantity')||drawers!=='auto';
     const minimum=keepBanks?count:Number(count>0||fixed.has('cutlery'));
-    const upper=shelves(entry).length>0;
+    const upper=Math.min(2,upperRun(entry));
     const required=Object.keys(entry.locations);
     const valid=row=>!row.invalid&&!row.summary.incomplete&&!row.summary.missing.length&&
-      drawerCount(row)>=minimum&&(!upper||shelves(row).length>0)&&required.every(k=>row.locations[k])&&
+      drawerCount(row)>=minimum&&(!upper||upperRun(row)>=upper)&&required.every(k=>row.locations[k])&&
       [...fixed].every(k=>row.summary.extras.includes(FC.layoutOptions.names[k]));
     return {fixed,minimum,keepBanks,valid};
   }
 
   // Reuse the original equipment sizes, pins, worktop and selected walls. Never infer
   // an opposite wall from an L-shaped survey, or take an unselected wall into use.
-  function alternatives(roomId,room,base,entry,settings,guard){
+  async function alternatives(roomId,room,base,entry,settings,guard,tick){
     const G=FC.drawingGeometry,S=FC.drawingLayoutSuggestions,recipe=S.recipe(base);
     if(!recipe||settings.replan===false||shared(settings)||room.cabinets.length||room.drawing2d.placements.length||
       room.drawing2d.surfaces?.length||recipe.walls.length<2)return [];
@@ -69,7 +97,8 @@
       return !workspace(next,settings.rules).some((n,i)=>n<original[i]);
     }
     const options=[];
-    function propose(group,title,openCorner){
+    async function propose(group,title,openCorner){
+      await tick();
       const use=group.map(w=>w.id);
       if([...needs].some(id=>!use.includes(id)))return;
       if(recipe.requiredUpper?.length&&!use.some(id=>recipe.requiredUpper.includes(id)))return;
@@ -97,10 +126,10 @@
         const ends=[G.fromPlan(a,b),G.fromPlan(a,G.toPlan(b,b.length,0))];
         if(Math.min(...ends.map(p=>p.inset))<1200+settings.rules.clearance||
           Math.max(...ends.map(p=>p.along))<=0||Math.min(...ends.map(p=>p.along))>=a.length)continue;
-        propose([w,other],'Dwa równoległe ciągi bez narożników');
+        await propose([w,other],'Dwa równoległe ciągi bez narożników');
       }
       if(settings.allowL!==false)for(const pair of joints.sort(([a,b],[c,d])=>c.length+d.length-a.length-b.length)){
-        if(propose(pair,'Krótszy układ L'))break;
+        if(await propose(pair,'Krótszy układ L'))break;
       }
     }else if(joints.length===1){
       // End one run before the other, leaving the full configured passage
@@ -110,25 +139,25 @@
         const cuts=[{wallId:b.id,interval:[0,gap],free:b.length-gap},
           {wallId:a.id,interval:[a.length-gap,a.length],free:a.length-gap}];
         for(const cut of cuts.sort((x,y)=>y.free-x.free)){
-          if(cut.free>=600&&propose([a,b],'Dwa osobne blaty bez szafki narożnej',cut))break;
+          if(cut.free>=600&&await propose([a,b],'Dwa osobne blaty bez szafki narożnej',cut))break;
         }
       }
     }
     if(options.length<2)for(const wall of selected.sort((a,b)=>b.length-a.length)){
-      if(propose([wall],'Jeden prosty ciąg'))break;
+      if(await propose([wall],'Jeden prosty ciąg'))break;
     }
     return options;
   }
 
   // Use only profile options, never substitute a cheaper material or drawer system.
-  function optionsFor(roomId,room,plan,settings,guard){
+  async function optionsFor(roomId,room,plan,settings,guard,tick){
     const {entry,base}=plan,{rules,locks=[]}=settings,key=entry.summary.standard;
     const {fixed,minimum,keepBanks}=guard,banks=drawerCount(entry);
     const list=[],steps=new Set();
     let options=settings;
     const save=(part,layout=base)=>{
       options={...options,...part};
-      list.push({base:layout,options});
+      list.push({base:layout,options,track:plan.base});
     };
     const equipment=(name,value)=>{
       steps.add(name);
@@ -153,6 +182,8 @@
       entry.cabinets.some(c=>c.details.kitchen?.tier===2)){
       save({upper:'standard'});
     }
+    if(settings.upper==='auto'&&['ceiling','fascia'].includes(rules[key]?.upper)&&
+      entry.cabinets.some(c=>c.details.kitchen?.tier===2))save({omitCaps:true});
     const initial=workspace(base,rules),placed=new Map(base.drawing.placements.map(p=>[p.cabinetId,p]));
     const protectedIds=new Set(Object.values(base.locations).filter(Boolean).map(p=>p.cabinetId));
     const included=new Set(entry.cabinets.map(c=>c.id)),omit=new Set();
@@ -164,9 +195,18 @@
     const existing=room.cabinets.filter(c=>placed.has(c.id));
     const optional=c=>c.subType==='standardowa'&&!protectedIds.has(c.id)&&
       (!c.details.kitchen?.pantry||!fixed.has('pantry')&&!fixed.has('pantryLed'));
+    // Protect the run directly above the sink and its dishwasher where geometry allows it.
+    // These small units are often the only cupboards between a window and a tall block.
+    const wet=[base.locations.sink,base.locations.dishwasher].filter(Boolean).map(p=>{
+      const c=rows.find(c=>c.id===p.cabinetId);
+      return c&&{wall:p.wallId,left:p.along,right:p.along+Math.round(c.width*10)};
+    }).filter(Boolean);
+    const wetUnits=rows.filter(c=>storage(c)&&wet.some(r=>r.wall===line(c)&&
+      placed.get(c.id).along<r.right&&placed.get(c.id).along+Math.round(c.width*10)>r.left));
+    if(wetUnits.length>=2)for(const c of wetUnits)protectedIds.add(c.id);
     const baseCount=rows.filter(floor).length,upperCount=rows.filter(storage).length;
     // Alternate ends of the two rows, keeping the longest useful worktop
-    // and at least one real upper cupboard (a hood or tower cap doesn't count).
+    // and a continuous row over a counter, never digging holes between appliances.
     while(true){
       const active=rows.filter(c=>!omit.has(c.id));
       const cupboards=active.filter(storage),bottom=active.filter(floor);
@@ -184,6 +224,7 @@
       ends.sort((a,b)=>order(a)-order(b)||a.width-b.width);
       let reduced=false;
       for(const c of ends){
+        await tick();
         const next=FC.drawingLayoutSuggestions.trim(room,base,new Set([...omit,c.id]));
         if(!next||floor(c)&&workspace(next,rules).some((n,i)=>n<initial[i]))continue;
         const row=FC.layoutOptions.configure(roomId,room,next,options,key);
@@ -195,20 +236,28 @@
     return {list,steps};
   }
 
-  async function fit({roomId,room,base,entry,total,settings,check,pause}){
+  async function fit({roomId,room,base,entry,total,settings,check,pause,collect,yieldUI}){
     const limit=cents(settings.budget),key=entry.summary.standard;
     if(!limit||cents(total)<=limit||entry.invalid||entry.summary.incomplete||entry.summary.missing.length)return;
     check();
     const guard=safeguards(entry,settings),{configure,fullRoom}=FC.layoutOptions;
     const full={entry,base,total,options:settings,index:-1};
+    const finalists=new Map([[base,full]]);
+    let last=Date.now();
+    const tick=async()=>{
+      if(yieldUI&&Date.now()-last>=24){
+        await yieldUI();
+        check();last=Date.now();
+      }
+    };
     let best=full,quotes=0;
     const wantsDrawer=targetDrawers(settings,key);
-    function better(row){
-      const price=cents(row.total),prior=cents(best.total);
+    function better(row,priorRow=best){
+      const price=cents(row.total),prior=cents(priorRow.total);
       if(price>=cents(total))return false;
       if((price<=limit)!==(prior<=limit))return price<=limit;
-      if(wantsDrawer&&!!drawerCount(row.entry)!==!!drawerCount(best.entry))return !!drawerCount(row.entry);
-      if(price===prior)return row.index<best.index;
+      if(wantsDrawer&&!!drawerCount(row.entry)!==!!drawerCount(priorRow.entry))return !!drawerCount(row.entry);
+      if(price===prior)return row.index<priorRow.index;
       return price<=limit?price>prior:price<prior;
     }
     async function trial(recipe,index,restore){
@@ -225,6 +274,8 @@
       check();
       if(quote.missing.length||!Number.isFinite(quote.total)||quote.total<=0)return;
       const row={...recipe,entry:candidate,index,total:quote.total};
+      const track=recipe.track||recipe.base;
+      if(!finalists.has(track)||better(row,finalists.get(track)))finalists.set(track,row);
       if(better(row))best=row;
       return row;
     }
@@ -232,7 +283,8 @@
     // include board rounding, corner hardware, labour and finishing services.
     const plans=[full];
     await pause();check();
-    for(const recipe of alternatives(roomId,room,base,entry,settings,guard)){
+    const variants=await alternatives(roomId,room,base,entry,settings,guard,tick);
+    for(const recipe of variants){
       const row=await trial(recipe,-1);
       if(row)plans.push(row);
       if(cents(best.total)===limit)break;
@@ -242,7 +294,7 @@
     for(const plan of over){
       if(cents(best.total)===limit||quotes>=6)break;
       check();
-      const {list,steps}=optionsFor(roomId,room,plan,settings,guard);
+      const {list,steps}=await optionsFor(roomId,room,plan,settings,guard,tick);
       if(!list.length)continue;
       const ladder={list,steps,high:plan,plan,limit:list.length};
       ladders.push(ladder);
@@ -273,7 +325,7 @@
       if(cents(row.total)>limit)current.high=row;
       else current.low=row;
     }
-    if(best===full)return;
+    if(best===full&&!collect)return;
     // Use spare budget for equipment and extra drawers, keeping all locks.
     const original=settings.rules[key],budgetLeft=()=>quotes<10&&cents(best.total)<limit;
     const source=ladders.find(l=>l.list.some(r=>r?.options===best.options));
@@ -288,18 +340,32 @@
       const profile=best.options.profile;
       if(!profile||profile[k]===original[k])continue;
       const restored={...profile,[k]:k==='banks'?profile.banks+1:original[k]};
-      const recipe={base:best.base,options:{...best.options,profile:restored}};
+      const recipe={base:best.base,track:best.track,options:{...best.options,profile:restored}};
       const row=await trial(recipe,best.index,k);
       if(k==='banks'&&row===best&&restored.banks<original.banks)restore.push(k);
     }
-    const diff=['lower','upper','drawerCount'].map(k=>entry.summary[k]-best.entry.summary[k]);
-    const labels=['dół','góra','szafki szufladowe'];
-    const changed=diff.flatMap((n,i)=>n>0?[labels[i]+' −'+n]:[]);
-    for(const name of entry.summary.extras)if(!best.entry.summary.extras.includes(name))changed.push('− '+name);
-    if(settings.upper==='auto'&&best.options.upper==='standard'&&original?.upper==='double')
-      best.entry.notes.push('Jeden rząd górnych szafek zamiast dwóch. Materiały pozostają zgodne ze standardem.');
-    best.entry.notes.push('Dopasowanie do budżetu · '+[...changed,'oszczędność '+FC.layoutOptions.money(total-best.total)].join(' · ')+'.');
-    return best;
+    function describe(best){
+      const diff=['lower','upper','drawerCount'].map(k=>entry.summary[k]-best.entry.summary[k]);
+      const labels=['dół','góra','szafki szufladowe'];
+      const changed=diff.flatMap((n,i)=>n>0?[labels[i]+' −'+n]:[]);
+      for(const name of entry.summary.extras)if(!best.entry.summary.extras.includes(name))changed.push('− '+name);
+      if(settings.upper==='auto'&&best.options.upper==='standard'&&original?.upper==='double')
+        best.entry.notes.push('Jeden rząd górnych szafek zamiast dwóch. Materiały pozostają zgodne ze standardem.');
+      best.entry.notes.push('Dopasowanie do budżetu · '+[...changed,'oszczędność '+FC.layoutOptions.money(total-best.total)].join(' · ')+'.');
+    }
+    if(best!==full)describe(best);
+    if(collect){
+      const seen=new Set([signature(best.entry)]);
+      for(const row of [...finalists.values()].sort((a,b)=>a.total-b.total)){
+        const key=signature(row.entry);
+        if(seen.has(key)||row.total>total)continue;
+        if(cents(row.total)>limit&&cents(best.total)<=limit)continue;
+        seen.add(key);
+        if(row!==full&&row.total<total)describe(row);
+        collect(row);
+      }
+    }
+    return best===full?undefined:best;
   }
-  FC.kitchenBudget={fit,safeguards};
+  FC.kitchenBudget={fit,safeguards,signature,upperRun};
 })(window.FC);

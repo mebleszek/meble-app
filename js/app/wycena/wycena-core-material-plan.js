@@ -414,6 +414,7 @@
     const lines = [];
     let drawingEdgeMeters=0;
     for(const material of materialsOrdered){
+      if(opts.yieldUI)await opts.yieldUI();
       assertCurrent();
       const group = aggregate && aggregate.groups ? aggregate.groups[material] : null;
       const selectedParts = FC.rozrysScope && typeof FC.rozrysScope.getGroupPartsForScope === 'function'

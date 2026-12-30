@@ -37,6 +37,7 @@
         alerts.push('Okap · sprawdź kanał i dostęp do wentylacji.');
         continue;
       }
+      if(ctx.omitCaps)continue;
       const clearance=fridge&&c.details.fridgeOption!=='zabudowa'?50:0;
       const bottom=p.elevation+mm(c.height)+clearance;
       if(clearance)alerts.push('Nad lodówką zaplanowano 50 mm luzu. Sprawdź instrukcję i odprowadzenie powietrza.');
@@ -187,13 +188,44 @@
     const span=p=>mm(entry.cabinets.find(c=>c.id===p.cabinetId)?.width||0);
     const adjacent=!sink||!dw||sink.wallId===dw.wallId&&(sink.along+span(sink)===dw.along||dw.along+span(dw)===sink.along);
     return [+!s.incomplete,+!s.missing.length,+adjacent,+(continuous>=(settings.rules?.worktop||600)),
-      +(!wanted||!!actual),Math.min(wanted,actual),equipment,entry.score||0,s.upper,
+      +(!wanted||!!actual),settings.budget?Math.min(2,FC.kitchenBudget?.upperRun(entry)||0):0,Math.min(wanted,actual),equipment,entry.score||0,s.upper,
       -new Set(entry.cabinets.map(c=>c.width)).size];
   }
   function better(a,b){
     for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]>b[i];
     return false;
   }
+  // Move an entire free end block, including the oven module, before generating wall units.
+  // Never move a fixed appliance, change a connection or close the fridge ventilation allowance.
+  function joinTowers({items,locations,added,options,towers,obstacles,ranges,socketConflict}){
+    const G=FC.drawingGeometry;
+    const rows=items(),floor=rows.filter(r=>r.cabinet.type==='stojąca');
+    const end=r=>r.p.along+r.dimensions.span;
+    const role=r=>r.p===locations.fridge?'fridge':towers.has(r.cabinet.id)?'oven':'';
+    for(const id of new Set(floor.map(r=>r.wall.id))){
+      const line=floor.filter(r=>r.wall.id===id).sort((a,b)=>a.p.along-b.p.along);
+      for(const dir of [1,-1]){
+        const ordered=dir>0?line:line.slice().reverse();
+        const i=ordered.findIndex(r=>!role(r));
+        if(i<1)continue;
+        const block=ordered.slice(0,i),near=block.at(-1),anchor=ordered[i],range=ranges.get(id);
+        if(block.some(r=>!added.includes(r.p)||options[role(r)]?.along!=null))continue;
+        const outer=block[0];
+        if(dir>0?outer.p.along-range.start>100:range.end-end(outer)>100)continue;
+        const gap=dir>0?anchor.p.along-end(near):near.p.along-end(anchor);
+        const delta=dir*(gap-(role(near)==='fridge'?20:0));
+        if(gap>=300||dir*delta<=0)continue;
+        const moving=rows.filter(r=>r.wall.id===id&&added.includes(r.p)&&block.some(b=>b.p.along===r.p.along));
+        if(block.some(r=>socketConflict(role(r)==='oven'?'tower':'fridge',id,r.p.along+delta,r.dimensions.span)))continue;
+        if(obstacles.some(({o})=>o.wallId===id&&!G.isConnection(o)&&o.along<(dir>0?anchor.p.along:near.p.along)&&
+          o.along+o.width>(dir>0?end(near):end(anchor))))continue;
+        for(const r of moving)r.p.along+=delta;
+        const warnings=G.warnings(items(),obstacles);
+        if(moving.some(r=>warnings.has(r.cabinet.id)))for(const r of moving)r.p.along-=delta;
+      }
+    }
+  }
+
   function select(roomId,room,choices,settings){
     const best={},failures={},shared=new Map();
     const signature=row=>JSON.stringify([Object.entries(row.locations).sort().map(([k,p])=>[k,p.wallId,p.along]),
@@ -226,5 +258,5 @@
     for(const key of Object.keys(best))delete failures[key];
     return {best,failures};
   }
-  FC.kitchenPlanner={towers,finishes,validate,select};
+  FC.kitchenPlanner={joinTowers,towers,finishes,validate,select};
 })(window.FC);

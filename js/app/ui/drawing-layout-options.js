@@ -132,7 +132,7 @@
       }
       entry.added.push(position);high.push(next);
     }
-    if(rule)FC.kitchenPlanner?.towers(ctx);
+    if(rule)FC.kitchenPlanner?.towers({...ctx,omitCaps:settings.omitCaps});
     const floor=entry.cabinets.filter(c=>c.type==='stojąca');
     const free=floor.filter(c=>c.subType==='standardowa'&&c.id!==entry.locations.oven?.cabinetId&&c.id!==entry.locations.hob?.cabinetId);
     if(rule)FC.kitchenStandards.storage(ctx,free);
@@ -209,10 +209,14 @@
       lower:added.filter(c=>c.type==='stojąca').length,upper:added.filter(c=>c.type==='wisząca').length};
     return entry;
   }
+  // One detached panel for the active drawing. No storage, project property or sync payload.
+  let session;
   function open({walls,room,roomId,allowed,save,saveLibrary,getRoom},{mm,existing,roles,propose}){
     const {preview}=FC.layoutComparison;
     const {node,field}=FC.drawingEditorControls;
     if(!walls.length)return;
+    if(session?.roomId===roomId&&session.allowed())return session.show();
+    session?.discard();
     const body=node('div',{class:'panel-box-form drawing-layout'}),scroll=node('div',{class:'panel-box-form__scroll'});
     const panel=node('form',{class:'drawing-layout-form'}),results=node('div',{class:'drawing-layout-results',role:'status'});
     const library=FC.layoutLibrary.create({roomId,scroll,getRoom,saveLibrary,allowed,save,preview});
@@ -284,7 +288,27 @@
     panel.append(wallPicks,picks);
     FC.layoutOptions.fields(panel,walls,check);
     let compare;
-    let request=0;
+    let request=0,disposed=false;
+    const valid=allowed;
+    allowed=()=>!disposed&&valid();
+    const observer=new MutationObserver(()=>{
+      if(!body.isConnected&&!allowed())discard();
+    });
+    function discard(){
+      if(disposed)return;
+      disposed=true;request++;
+      observer.disconnect();
+      compare?.clear();
+      library.suspend();
+      if(session?.discard===discard)session=null;
+    }
+    function show(){
+      FC.panelBox.open({title:'Zaproponuj układ',contentNode:body,boxClass:'panel-box--rozrys',dismissOnOverlay:false,
+        onClose:()=>{compare?.suspend();library.suspend();}});
+      if(results.textContent&&!results.hidden)root.requestAnimationFrame(()=>{
+        if(body.isConnected)scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+      });
+    }
     const clear=()=>{request++;compare?.clear();compare=null;results.replaceChildren();library.refresh();};
     panel.append(node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
     panel.addEventListener('input',clear);
@@ -311,7 +335,7 @@
         options.requiredUpper=data.has('limit-upper')?settings.upperWalls:[];
         settings.replan=mode.fresh();settings.allowL=data.has('allow-l');
         const alternative=settings.replan&&settings.allowL?opts=>FC.drawingLayoutSuggestions.tryL(roomId,source,opts):null;
-        const run=request,live=()=>request===run&&allowed()&&panel.isConnected;
+        const run=request,live=()=>request===run&&allowed();
         const progress=async text=>{
           results.textContent=text;
           await new Promise(resolve=>root.setTimeout(resolve,16));
@@ -322,6 +346,7 @@
         if(!await progress('Przygotowuję materiały i pomiar…'))return;
         settings.materials=FC.kitchenSettings.materials();
         settings.requiredHood=!!options.hood;
+        if(settings.standard!=='compare')settings.sameLayout=false;
         const keys=settings.standard==='compare'?FC.kitchenSettings.types:[settings.standard];
         settings.byStandard={};settings.templates=new Map();
         const search={...options,templates:settings.templates,cache:new Map()};
@@ -333,20 +358,31 @@
         if(!await progress('Sprawdzam wyposażenie i kolizje…'))return;
         const {best,failures}=FC.kitchenPlanner.select(roomId,source,settings.byStandard,settings);
         settings.selected=best;settings.failures=failures;
-        const entries=settings.standard==='compare'?Object.values(best).map(r=>r.base):settings.byStandard[settings.standard].filter(base=>
-          !FC.layoutOptions.configure(roomId,source,base,settings,settings.standard).invalid).slice(0,3);
+        const entries=Object.values(best).map(r=>r.base);
+        if(settings.standard!=='compare'&&entries.length){
+          const seen=new Set(entries.map(FC.kitchenBudget.signature));
+          for(const base of settings.byStandard[settings.standard]){
+            const id=FC.kitchenBudget.signature(base);
+            if(seen.has(id)||FC.layoutOptions.configure(roomId,source,base,settings,settings.standard).invalid)continue;
+            entries.push(base);seen.add(id);
+            if(entries.length===3)break;
+          }
+        }
         if(!entries.length){
           results.textContent=Object.values(failures)[0]||diagnostic.message();
           scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
           return;
         }
-        compare=FC.layoutComparison.create({results,scroll,roomId,room:source,walls,save,allowed,preview,replace,library});
-        compare.show(entries,settings,()=>propose(roomId,source,{...options,cargo:true}));
+        compare=FC.layoutComparison.create({results,scroll,roomId,room:source,walls,save,allowed,preview,replace,library,discard});
+        compare.show(entries,settings);
       }catch(error){results.textContent=error.message;}
     };
-    library.mount(panel,results,clear);
+    library.mount(panel,results,()=>compare?.suspend());
     scroll.append(panel,results);
-    body.append(scroll);FC.panelBox.open({title:'Zaproponuj układ',contentNode:body,boxClass:'panel-box--rozrys',dismissOnOverlay:false});
+    body.append(scroll);
+    session={roomId,allowed,show,discard};
+    observer.observe(root.document.body,{childList:true,subtree:true});
+    show();
   }
   FC.layoutOptions={open,profiles,names,fields,settings,configure,fullRoom,money};
 })(window);
