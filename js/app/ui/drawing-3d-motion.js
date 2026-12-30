@@ -82,21 +82,45 @@
   }
   function controls(scene,options,update,input){
     const opened=new Set(),collisions=new Map();
-    let percent=100;
-    function apply(){
+    let percent=100,frame=0,positions=new Map();
+    function render(next){
+      positions=next;
       const mesh=scene.mesh.slice();
       input.title='';
-      for(const index of opened){
+      for(const [index,t] of positions){
         const row=scene.motions[index];
-        const distance=(row.travel||90)*percent/100;
+        const distance=(row.travel||90)*t;
         const collision=collisions.get(index);
         if(collision&&distance>=collision.value)input.title='Możliwy styk: '+collision.label;
         vertices(scene.mesh,row,distance).forEach(({x,y,height},i)=>{
           const offset=row.start+i*6;mesh[offset]=x;mesh[offset+2]=y;
           if(height!==undefined)mesh[offset+1]=height;
         });
+        if(row.travel&&row.item.cabinet?.details?.kitchen?.channel){
+          for(const {start,end} of row.assembly?.insideBoxes||[])for(let i=start;i<end;i+=6){
+            mesh[i]+=(row.outside.x-row.origin.x)*distance;
+            mesh[i+2]+=(row.outside.y-row.origin.y)*distance;
+          }
+        }
       }
+      scene.fittings=positions.size?FC.drawing3dFittings?.build(scene,positions,options.room||scene.textureRoom):null;
       update(mesh);
+    }
+    function apply(animate=false){
+      if(frame)root.cancelAnimationFrame(frame);
+      frame=0;
+      const target=new Map([...opened].map(i=>[i,percent/100]));
+      if(!animate||!input.isConnected||!root.requestAnimationFrame||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return render(target);
+      const start=root.performance.now(),from=positions,keys=new Set([...from.keys(),...target.keys()]);
+      function step(now){
+        frame=0;
+        const t=Math.max(0,(now-start)/380);
+        if(t>=1)return render(target);
+        const k=t*t*(3-2*t);
+        render(new Map([...keys].map(i=>[i,(from.get(i)||0)*(1-k)+(target.get(i)||0)*k])));
+        frame=root.requestAnimationFrame(step);
+      }
+      frame=root.requestAnimationFrame(step);
     }
     function toggle(index){
       if(index<0||!scene.motions[index])return;
@@ -106,14 +130,14 @@
         if(!collisions.has(index))collisions.set(index,limits(scene.mesh,row,[...blockers(options,row.item),...(scene.fixturesBlocking||[])],row.travel||90));
         opened.add(index);
       }
-      apply();
+      apply(true);
     }
     input.oninput=()=>{
       if(input.value!==''&&input.validity.valid){percent=Number(input.value);apply();}
     };
     input.onchange=()=>{input.value=String(percent);};
     input.oninput();
-    return {reset(){if(opened.size){opened.clear();apply();}},toggleHit(item,offset){
+    return {dispose(){if(frame)root.cancelAnimationFrame(frame);},reset(){if(opened.size||frame){opened.clear();apply();}},toggleHit(item,offset){
       let index=scene.motions.findIndex(row=>row.item===item&&offset>=row.start&&offset<row.end);
       if(index<0)index=scene.motions.findIndex((row,i)=>row.item===item&&opened.has(i));
       if(index<0)index=scene.motions.findIndex(row=>row.item===item);

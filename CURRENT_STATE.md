@@ -1,7 +1,8 @@
 # CURRENT_STATE — Meble-App
-Stan na 30.12.2026. Źródła reguł w [AGENTS](AGENTS.md). Stan main według daty odczytu.
+Stan na 31.12.2026. [Reguły](AGENTS.md).
 
 ## 1. USTALONE
+- 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty z Windows i wydanie.
 - 30.12.2026 zgoda na tekstury 3D 1:1 ze słojami przy znanej skali, próbnik raz na dobę oraz wspólne wydanie Startu, wykończeń i doboru blatów do budżetu z ochroną szufladówki. Zgoda na poprawki propozycji i wydanie.
 - 29.12.2026 zgoda na korektę cokołu, uchwytów i drobnych błędów rysowania, następnie na witryny 3D. Bez wydania.
 - 29.12.2026 zgoda na pakiet Projektanta, pomiar i wyceny na kopii oraz wydanie po testach.
@@ -40,7 +41,7 @@ Na telefonie zmierzyć czas 4 wariantów, ocenić rzut, ściany i 3D po ponownym
 
 ## 5. WZNOWIENIE I DOWODY
 
-HEAD wskazuje Git gałęzi. Według [procedury dziennika](docs/agents/COLLABORATION.md) zastąp punkt, podając datę, podstawę, dowód i zakres. Nie przewiduj SHA własnego commita.
+Aktualizuj [dziennik](docs/agents/COLLABORATION.md) z datą, podstawą, dowodem i zakresem. SHA z Git.
 
 - [Pełny dziennik do 24.12.2026](docs/archive/CURRENT_STATE_20261225.md). Indeks według dat i tytułów w samym pliku. Zawiera decyzje, zgody, oferty, liczby, źródła PR/CI, porównania urządzeń i wcześniejsze archiwa. Wyszukuj po numerze PR, dacie lub unikalnym komunikacie.
 - Historia [do 09.11](docs/archive/CURRENT_STATE_history_to_20261109.md) i [do 30.10](docs/archive/CURRENT_STATE_history_to_20261030.md). Dawne zgody i polecenia obowiązują tylko w swoich granicach. Przed czynnością wysokiego ryzyka stosuj aktywne bramki.

@@ -11,7 +11,11 @@
       import(moduleUrl('ui/drawing-layout-library.js?v=20261230_session_1')),
       import(moduleUrl('ui/drawing-layout-mode.js?v=kuchnie_1')),import(moduleUrl('ui/drawing-layout-suggestions.js?v=20261230_session_1')),
       import(moduleUrl('ui/drawing-layout-options.js?v=20261230_session_1')),import(moduleUrl('ui/drawing-layout-comparison.js?v=20261230_session_1'))]).then(()=>FC.drawingLayoutSuggestions),
-    motion:()=>import(moduleUrl('ui/drawing-3d-motion.js?v=20261211_projektant_kuchni_v1')).then(()=>FC.drawing3dMotion),
+    motion:()=>Promise.all([import(moduleUrl('ui/drawing-3d-motion.js?v=20261231_mechanisms_1')),
+      prepare('fittings')]).then(()=>FC.drawing3dMotion),
+    fittings:()=>Promise.all([import(moduleUrl('ui/fitting-shapes.js?v=20261231_mechanisms_1')),
+      import(moduleUrl('ui/fitting-models.js?v=20261231_mechanisms_1')),
+      import(moduleUrl('ui/drawing-3d-fittings.js?v=20261231_mechanisms_1'))]).then(()=>FC.drawing3dFittings),
     ar:()=>import(moduleUrl('ui/drawing-3d-ar.js?v=20261229_witryna_1')).then(()=>FC.drawingRoomAr),
   };
   const requests=new Map();let warming=false;
@@ -25,7 +29,7 @@
   function warm(){
     if(warming)return;
     FC.presentationFeatures?.warm();
-    const remaining=Object.keys(sources);warming=true;
+    const remaining=Object.keys(sources).filter(key=>key!=='motion'&&key!=='fittings');warming=true;
     function next(){
       if(!allowed()||!remaining.length){warming=false;return;}
       void prepare(remaining.shift()).catch(()=>{}).finally(()=>idle(next));
@@ -45,5 +49,16 @@
     }).catch(()=>{if(active)loading.textContent='Podgląd 3D jest obecnie niedostępny.';});
     return {dispose(){active=false;loading.remove();preview?.dispose();}};
   }
-  FC.designTools={warm,prepare,open,withPresentation,mount3d:(host,options,pose)=>withPresentation(host,()=>FC.drawing3dPreview.mount(host,options,pose))};
+  let gallery;
+  function fittingPreview(host,item){
+    gallery?.dispose();gallery=null;
+    if(!host||!item?.id)return;
+    const active={};
+    gallery=active;
+    active.dispose=()=>active.view?.dispose();
+    void import(moduleUrl('ui/fitting-gallery.js?v=20261231_mechanisms_1')).then(()=>{
+      if(gallery===active&&allowed())active.view=FC.fittingGallery.mount(host,item);
+    }).catch(()=>{ /* A preview must never block the price form. */ });
+  }
+  FC.designTools={warm,prepare,open,withPresentation,fittingPreview,mount3d:(host,options,pose)=>withPresentation(host,()=>FC.drawing3dPreview.mount(host,options,pose))};
 })(window);

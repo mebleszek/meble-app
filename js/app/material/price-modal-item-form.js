@@ -785,7 +785,6 @@
     if(ctx.byId('formServicePrice')) ctx.byId('formServicePrice').value=shownPrice;
     if(kind === 'quoteRates') applyLaborFormState(item || defaultServiceDraft(kind));
   }
-
   function renderItemModal(){
     const kind = ctx.currentListKind();
     const cfg = ctx.currentConfig();
@@ -798,6 +797,7 @@
     if(ctx.byId('priceFormTitle')) ctx.byId('priceFormTitle').textContent = isEdit ? 'Edytuj pozycję' : cfg.addLabel;
     if(ctx.byId('materialFormFields')) ctx.byId('materialFormFields').style.display = (cfg.formKind === 'material' || cfg.formKind === 'accessory') ? '' : 'none';
     if(hardwareFields()) hardwareFields().style.display = cfg.formKind === 'accessory' ? '' : 'none';
+    FC.designTools?.fittingPreview?.(hardwareFields(),cfg.formKind==='accessory'?item:null);
     if(ctx.byId('serviceFormFields')) ctx.byId('serviceFormFields').style.display = cfg.formKind === 'service' ? '' : 'none';
     const laborWrap = laborFields();
     if(laborWrap) laborWrap.style.display = (cfg.formKind === 'service' && kind === 'quoteRates') ? '' : 'none';
@@ -836,7 +836,6 @@
     ctx.runtimeState.itemInitialSignature = currentItemSignature();
     updateItemActionState();
   }
-
   function openPriceItemModal(id){
     const modal = ctx.byId('priceItemModal');
     if(!modal) return;
@@ -849,6 +848,7 @@
     renderItemModal();
   }
   function doClosePriceItemModal(options){
+    FC.designTools?.fittingPreview?.(hardwareFields(),null);
     ctx.runtimeState.itemModalOpen = false;
     ctx.runtimeState.itemInitialSignature = '';
     ctx.appUiState().editingId = null;

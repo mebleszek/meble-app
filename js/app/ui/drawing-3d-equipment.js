@@ -246,7 +246,8 @@
     return Array.from(groups.values()).filter(group=>group.bottom);
   }
 
-  function drawerBox(slab,parts,{from,to,low,high,length,depth,tint,floorTint=tint,front=0,railsOnly=false}){
+  function drawerBox(slab,parts,view){
+    const {from,to,low,high,length,depth,tint,floorTint=tint,front=0,railsOnly=false}=view;
     const bottom=parts?.bottom,back=parts?.back,side=parts?.side,cross=parts?.['construction-front'];
     const geometry=bottom?.drawerAssembly.geometry;
     const bottomT=bottom?.materialThicknessMm||10,sideT=side?.materialThicknessMm||10;
@@ -267,6 +268,7 @@
       }
       return;
     }
+    view.box={left:left*length,right:right*length,bottom:bottomZ+bottomT,top:low+sideH,front,rear,sideT,system:!side};
     slab(left,right,bottomZ,bottomZ+bottomT,rear,front,floorTint,bottom,'flat');
     slab(left,left+t,low,low+sideH,rear,front,sides,side,'drawer-side');
     slab(right-t,right,low,low+sideH,rear,front,sides,side,'drawer-side');
