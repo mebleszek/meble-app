@@ -35,7 +35,7 @@ const versions = Object.freeze({
   "js/app/ui/drawing-storage.js":"warianty_v1",
   "js/app/ui/drawing-canvas.js":"20261229_cokol_1",
   "js/app/ui/drawing-3d-decor.js":"20261230_drive_1",
-  "js/app/ui/drawing-3d-drive.js":"20261230_drive_1",
+  "js/app/ui/drawing-3d-drive.js":"20261230_drive_daily_1",
   "js/app/ui/drawing-3d-boards.js":"20261230_texture_1",
   "js/app/ui/drawing-3d-textures.js":"20261230_texture_1",
   "js/app/ui/drawing-3d-equipment.js":"20261230_texture_1",
