@@ -63,7 +63,26 @@
     return btn;
   }
   // Detached filter results must not queue work or retain the previous catalogue.
-  const pending = new WeakMap();
+  const pending = new WeakMap(), pictures = new WeakMap();
+  let opening;
+  async function localPhoto(source){
+    const api=FC.drawing3dDecor;
+    if(!api?.byKey||source.small.startsWith('data:'))return null;
+    // A render of the whole sample book shares one cache lookup.
+    const book=await (opening??=api.open().finally(()=>{opening=null;}));
+    if(!book)return null;
+    const blob=await api.byKey(source.key,book);
+    if(!blob)return null;
+    return new Promise(resolve=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  }
+  window.addEventListener?.('meble-decor-updated',()=>{
+    for(const node of document.querySelectorAll('.decor-picture'))pictures.get(node)?.();
+  });
   window.addEventListener?.('online',()=>{
     for(const node of document.querySelectorAll('.decor-picture[data-offline]')){
       if(node.closest('.decor-panel') || node.closest('#priceModal')?.style.display === 'flex'){
@@ -86,14 +105,22 @@
       pending.set(wrap,load);
       return true;
     }
-    function load(){
-      if(deferOffline()) return;
+    let revision=0;
+    async function load(){
+      const id=++revision;
+      let cached;
+      if(FC.drawing3dDecor?.byKey&&!source.swatch){
+        try{cached=await localPhoto(source);}catch(_){ /* Manufacturer fallback. */ }
+        if(id!==revision)return;
+      }
+      if(!cached&&deferOffline()) return;
       pending.delete(wrap);
       delete wrap.dataset.offline;
       status.textContent = large ? 'Wczytywanie…' : '…';
       retried = false;
       wrap.classList.remove('decor-low');
-      img.src = large ? source.large : source.small;
+      if(!img.parentNode)wrap.append(img);
+      img.src = cached || (large ? source.large : source.small);
     }
     img.onload = ()=>{ status.remove(); img.classList.add('is-ready'); };
     let retried = false;
@@ -111,6 +138,7 @@
         status.textContent = 'Brak zdjęcia';
       }
     };
+    pictures.set(wrap,load);
     wrap.append(img,status);
     load();
     return wrap;
