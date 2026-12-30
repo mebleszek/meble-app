@@ -1,6 +1,7 @@
 (function(root){
   'use strict';
   const FC=root.FC=root.FC||{};
+  const geometry=new WeakMap();
   const roles={sink:['Zlew','zlewowa'],dishwasher:['Zmywarka','zmywarkowa'],oven:['Piekarnik','piekarnikowa'],
     hob:['Płyta grzewcza',''],fridge:['Lodówka wolnostojąca','lodowkowa'],hood:['Okap','okap']};
   const widths=[300,400,450,500,600,800,900];
@@ -414,7 +415,32 @@
       for(const [a,b] of split([r.start,r.end],base.map(it=>[it.p.along,it.p.along+it.dimensions.span])))
         if(b-a>maxGap&&b-a<300)score-=500;
     }
-    return {added,cabinets:newCabinets,fronts,drawing,locations,notes,score};
+    const result={added,cabinets:newCabinets,fronts,drawing,locations,notes,score};
+    geometry.set(result,{tops,ranges,thickness,hob:options.hob,materials:options.materials});
+    return result;
+  }
+
+  // Rebuild only the proposed runs. Keep the survey, existing surfaces and linked placements intact.
+  function trim(room,base,omit){
+    if(!omit.size)return base;
+    const plan=geometry.get(base);
+    if(!plan||[...omit].some(id=>!base.cabinets.some(c=>c.id===id)))return null;
+    const next=structuredClone(base),keep=p=>!omit.has(p.cabinetId);
+    next.added=next.added.filter(keep);
+    next.cabinets=next.cabinets.filter(c=>!omit.has(c.id));
+    next.fronts=[]; // configure regenerates fronts after selecting equipment
+    next.drawing.placements=next.drawing.placements.filter(keep);
+    if(plan.tops.some(id=>omit.has(id))){
+      const G=FC.drawingGeometry,walls=G.walls(next.drawing);
+      next.drawing.surfaces=structuredClone(room.drawing2d.surfaces||[]);
+      const current={...room,settings:{...room.settings,counterThickness:plan.thickness/10},
+        cabinets:[...room.cabinets,...next.cabinets],drawing2d:next.drawing};
+      const surfaces=buildSurfaces(current,walls,plan.tops.filter(id=>!omit.has(id)),next.locations,
+        plan,G.obstacles(next.drawing,walls),next.notes,plan.ranges);
+      if(!surfaces)return null;
+      next.drawing.surfaces.push(...surfaces);
+    }
+    return next;
   }
 
   function buildSurfaces(room,walls,tops,locations,options,obstacles,notes,ranges){
@@ -537,5 +563,5 @@
     return [];
   }
   function open(options){return FC.layoutOptions.open(options,{mm,existing,roles,propose});}
-  FC.drawingLayoutSuggestions={propose,open,tryL};
+  FC.drawingLayoutSuggestions={propose,open,tryL,trim};
 })(window);

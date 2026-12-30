@@ -139,12 +139,20 @@
     }
   }
 
-  function storage({rule,standard,features,done,entry},free){
+  function storage({rule,standard,features,done,entry,roomId},free){
     const inner={drawerBottomColor:'white',insideMode:'szuflady_wew',innerDrawerType:'systemowe',innerDrawerBrand:rule.drawers==='axis_pro'?'gtv':'blum',innerDrawerModel:rule.drawers,shelves:0};
     const pantry=entry.cabinets.find(c=>c.details.kitchen?.pantry);
     if(pantry){
       if(free.includes(pantry))free.splice(free.indexOf(pantry),1);done.add('pantry');
-      Object.assign(pantry.details,inner,{innerDrawerCount:4});
+      const spec=FC.cabinetDrawerRequirements.canonicalSystemTechnical(roomId,
+        {system:inner.innerDrawerType,brand:inner.innerDrawerBrand,model:inner.innerDrawerModel,usage:'wewnętrzna'});
+      const supported=FC.hardwareDrawerCatalog.allSpecs().some(s=>s.complete&&s.productKind==='system'&&
+        s.usage===spec.usage&&s.family===spec.drawerSystemKey);
+      if(supported)Object.assign(pantry.details,inner,{innerDrawerCount:4});
+      else{
+        Object.assign(pantry.details,{insideMode:'polki',shelves:4,innerDrawerType:'brak',innerDrawerCount:0});
+        entry.notes.push('Słupek spiżarniany · 4 półki. W katalogu brakuje szuflad wewnętrznych dla wybranego systemu.');
+      }
       if(features.has('pantryLed')){
         pantry.details.cabinetLed={left:true,supply:true,switch:'front',partitions:[],traverse:0};
         done.add('pantryLed');
