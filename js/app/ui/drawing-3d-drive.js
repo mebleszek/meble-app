@@ -4,7 +4,8 @@
   const FC=root.FC=root.FC||{};
   const file='1GWijjsP-UenSGQ5NOhj4p0zRGa4ajFPN',folder='12Q9oEOn35uG2gN9q-PjRHt2DbzEK66lc';
   const endpoint='https://www.googleapis.com/drive/v3/files/'+file;
-  const interval=15*60000;
+  const day=24*60*60*1000;
+  const checkKey='assets/decors/drive-checked-v1';
   const listeners=new Set();
   let active,pickerLibrary;
   function notify(updated=false){
@@ -82,28 +83,69 @@
       !/^[a-f0-9]{64}$/.test(hash))throw Error('invalid');
     if(await api.current(hash)){
       const temporary=(await api.open())?.images;
-      return {message:temporary?'Próbnik dostępny do zamknięcia strony.':'Próbnik aktualny.'};
+      return {hash,message:temporary?'Próbnik dostępny do zamknięcia strony.':'Próbnik aktualny.'};
     }
     session.message='Pobieranie próbnika z Dysku Google…';notify();
     const blob=await read(session,token,true);
     if(blob.size!==size)throw Error('invalid');
     session.check();
     const saved=await api.installDrive(blob,hash,session.check);
-    return {updated:true,message:saved?'Próbnik aktualny. Dostępny offline.':'Próbnik dostępny do zamknięcia strony.'};
+    return {hash,updated:true,message:saved?'Próbnik aktualny. Dostępny offline.':'Próbnik dostępny do zamknięcia strony.'};
+  }
+  function remaining(checked){
+    const age=Date.now()-checked;
+    return checked>0&&age>=0&&age<day?day-age:0;
+  }
+  async function checkBook(session,interactive){
+    const api=FC.drawing3dDecor;
+    session.check();
+    if(!interactive){
+      // The marker belongs to this exact local revision. An incomplete book
+      // must still be repaired even if it was checked earlier today.
+      const book=await api.open();
+      if(book?.cache){
+        let checked;
+        try{
+          const stamp=await book.cache.match(checkKey);
+          if(stamp)checked=Number(await stamp.text());
+        }catch(_){ /* No usable marker. */ }
+        if(remaining(checked)&&await api.current(book.hash)){
+          session.checked=checked;
+          return {message:'Próbnik aktualny.'};
+        }
+      }
+    }
+    const result=await sync(session,interactive);
+    session.check();
+    session.checked=Date.now();
+    // Never persist a failed attempt, a credential or an account identifier.
+    try{
+      const book=await api.open();
+      session.check();
+      if(book?.cache&&book.hash===result.hash)await book.cache.put(checkKey,new Response(String(session.checked)));
+    }catch(_){ /* Use the session timestamp when browser storage is full. */ }
+    return result;
   }
   function run(interactive=false){
     const session=active;
-    if(!session||session.busy)return;
+    if(!session||session.busy||(!interactive&&remaining(session.checked)))return;
     if(root.navigator.onLine===false){
       session.message='Offline. Aktualizacja po powrocie sieci.';notify();return;
     }
-    session.busy=true;session.last=Date.now();
+    session.busy=true;
     session.message='Sprawdzanie próbnika…';notify();
-    return sync(session,interactive).then(result=>{
+    // Serialize the automatic read and marker update across tabs. Keep manual
+    // authorization in the click stack so the Google popup is not blocked.
+    const check=()=>checkBook(session,interactive);
+    const pending=!interactive&&root.navigator.locks?.request
+      ?root.navigator.locks.request('meble-decor-daily-check',check):check();
+    return pending.then(result=>{
       session.check();
+      session.failedAt=0;
       session.message=result.message;
       return result.updated;
     }).catch(error=>{
+      session.failedAt=remaining(session.checked)?0:Date.now();
       const code=error?.message;
       session.reconnect=['401','403','auth'].includes(code);
       session.message=session.reconnect?'Potwierdź dostęp do Dysku Google.':
@@ -111,13 +153,17 @@
         'Nie udało się zaktualizować próbnika. Sprawdź połączenie i plik na Dysku.';
     }).then(updated=>{
       session.busy=false;session.setup=false;
-      if(session===active)notify(!!updated);
+      if(session===active){
+        root.clearTimeout(session.timer);
+        session.timer=root.setTimeout(checkVisible,remaining(session.checked)||day);
+        notify(!!updated);
+      }
     });
   }
   function stop(){
     const old=active;active=null;
     if(!old)return;
-    root.clearInterval(old.timer);
+    root.clearTimeout(old.timer);
     old.notice?.remove();
     old.controller?.abort();old.dismiss?.();
     if(old.own)void old.own.close().catch(()=>{});
@@ -126,7 +172,7 @@
   function start(auth,uid,assert){
     stop();
     if(root.location?.origin!=='https://mebleszek.github.io'||root.FC_AUTH_TEST_OPTIONS?.target!=='live-auth')return;
-    const session={last:0,busy:false,message:'',
+    const session={checked:0,busy:false,message:'',
       check(){if(session!==active)throw Error('closed');assert();},
       async access(renew){
         session.check();
@@ -154,11 +200,10 @@
       root.document.getElementById('main-auth-bar')?.append(session.notice);
     }
     active=session;
-    session.timer=root.setInterval(checkVisible,interval);
     return run();
   }
   function checkVisible(){
-    if(active&&!root.document.hidden&&Date.now()-active.last>=interval)void run();
+    if(active&&!root.document.hidden&&!remaining(active.failedAt))void run();
   }
   root.addEventListener?.('online',()=>void run());
   root.document?.addEventListener?.('visibilitychange',checkVisible);
