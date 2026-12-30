@@ -23,6 +23,12 @@ Cokoły obejmują podstawy słupków, boki zamykające wymagają wolnej przestrz
 
 Przy automatycznym dopasowaniu tył cokołu na klipsach styka się z przednią krawędzią nóżek 70 mm za krawędzią korpusu. Grubość płyty odkładamy ku frontom, więc dla 18 mm lico jest cofnięte o 52 mm. Zachowujemy ręczne położenia. Frez J jest częścią frontu, a HEXA osobnym profilem krawędziowym.
 
+### Okucia na rysunku i w cenniku
+
+Wyposażenie wynika z konfiguracji istniejącej szafki. Otwieranie w widoku 3D wykorzystuje kierunek, zakres ruchu, wymiary i liczbę elementów. Cargo na dwóch szufladach ma jeden wysuw. Nerka i Magic Corner pokazują poglądowy ruch koszy. Bez potwierdzenia kompletu szuflad dla cargo pokazujemy obrys z ostrzeżeniem, o ile znany jest układ. Dobór technologiczny i wycena pozostają niezależne od wizualizacji.
+
+W edycji rozpoznanej pozycji okuć dostępny jest obracany podgląd tej samej rodziny mechanizmu. Modele poglądowe powstają lokalnie, bez zapisu geometrii do projektu, cennika lub chmury. Nie stanowią dokumentacji montażowej ani testu kolizji osprzętu.
+
 ### Panel, blendy i boczny cokół · 30.12.2026
 
 Panel podszafkowy jest jedną płytą z włączanym wyposażeniem LED. Dla korpusu 360 mm panel z uchwytem ma 360 mm, a z podchwytem 342 mm. Przed rozkrojem dochodzi 18 mm od ściany, edytowalne do zera. W obu przypadkach front szafki powiązanej z panelem zachodzi na niego o 18 mm albo 15 mm przy boku wnęki. Przy zmianie sposobu otwierania sprawdź proponowane dopasowanie odcinków. Naddatki nie zwiększają głębokości na rysunku.

@@ -319,12 +319,14 @@
       for(const x of [.07,.88])frontSlab(x,x+.045,high-35,high-12,-depth-3,-depth,steel);
     }
     if(shared)return;
-    const drawers=E.drawerGroups(c,room),faceDrawers=drawers.filter(row=>row.bottom.drawerAssembly.front?.bottomMm===undefined);
+    const drawers=E.drawerGroups(c,room),faceDrawers=drawers.filter(row=>row.bottom.drawerAssembly.front?.bottomMm===undefined),insideBoxes=[];
     for(const row of drawers.filter(row=>row.bottom.drawerAssembly.front?.bottomMm!==undefined)){
       const {bottomMm,heightMm}=row.bottom.drawerAssembly.front;
       const interior={from:0,to:1,low:low+18+bottomMm,high:Math.min(high,low+18+bottomMm+heightMm),
         length:c.width*10,depth,tint:body,floorTint:color(row.bottom.material,body),front:-20};
-      E.drawerBox(frontSlab,row,interior);E.drawerBox(frontSlab,row,{...interior,railsOnly:true});
+      const start=mesh.length,travel=E.drawerBox(frontSlab,row,interior);
+      insideBoxes.push({start,end:mesh.length,travel,box:interior.box});
+      E.drawerBox(frontSlab,row,{...interior,railsOnly:true});
     }
     let drawerIndex=0;
     const blindView=c.subType==='rogowa_slepa';
@@ -358,7 +360,8 @@
         const drawerView={from,to,low:bottom,high:top,length,depth,tint:body,floorTint:color(boxParts?.bottom.material,body)};
         if(boxParts)E.drawerBox(finishSlab,boxParts,{...drawerView,railsOnly:true});
         const start=mesh.length;
-        const register=(travel=depth,hinge)=>details?.record(item,part,start,mesh.length,finishSlab,from,to,bottom,top,travel,hinge);
+        const register=(travel=depth,hinge)=>details?.record(item,part,start,mesh.length,finishSlab,from,to,bottom,top,travel,hinge,
+          {kind:part.kind,key:part.handleKey,insideBoxes,box:drawerView.box,depth,length,left:from*length,right:to*length,low,high});
         if(part.ghost){
           const hoodHeight=Math.min(44,high-low);
           const hood=scaledFront(finishSlab,from,to,low-hoodHeight,low);
@@ -447,7 +450,7 @@
   }
   function build({walls,items,obstacles,room,surfaces,kitchen=true}){
     const mesh=[],G=FC.drawingGeometry,J=FC.drawingCountertopJoints,color=colors();
-    const grainCache=new Map(),details={decor:FC.drawing3dBoards?.recorder(mesh),marks:[],motions:[],record(item,part,start,end,slab,from,to,bottom,top,depth,hinge){
+    const grainCache=new Map(),details={decor:FC.drawing3dBoards?.recorder(mesh),marks:[],motions:[],record(item,part,start,end,slab,from,to,bottom,top,depth,hinge,assembly){
       let axis=FC.cabinetHandles?.movement(item.cabinet,part,room,item.p.mirrored)?.axis;
       if(!axis)return;
       if(item.shape?.fronts.length===2&&item.cabinet.subType==='narozna_l'){
@@ -455,9 +458,16 @@
         if(elbow){const p=slab.point(from,0),q=slab.point(to,0);
           axis=Math.hypot(p.x-elbow.x,p.y-elbow.y)>Math.hypot(q.x-elbow.x,q.y-elbow.y)?'left':'right';}
       }
+      if(assembly&&item.cabinet.details?.kitchen?.channel&&part.kind==='door'){
+        axis='slide';depth=Math.min(depth-20,...assembly.insideBoxes.map(r=>r.travel));
+      }
       const a=axis==='right'?to:from,b=a===from?to:from;
       const at=hinge?.depth||0;
-      this.motions.push({item,start,end,origin:slab.point(a,at),far:slab.point(b,at),outside:slab.point(a,at+1),
+      if(assembly&&part.kind==='cargo'){
+        const spec=FC.hardwareCargoCatalog?.specs?.find(s=>s.model===item.cabinet.details?.cargoModel&&s.width===Math.round(item.cabinet.width*10));
+        if(spec)depth=Math.min(depth,spec.depth);
+      }
+      this.motions.push({item,start,end,assembly,origin:slab.point(a,at),far:slab.point(b,at),outside:slab.point(a,at+1),
         bottom,top,axis,travel:axis==='slide'?depth:0,pivotHeight:hinge?.height});
     },grained(name){
       if(!grainCache.has(name))grainCache.set(name,FC.catalogSelectors?.findSheetMaterial?.(name)?.hasGrain===true);

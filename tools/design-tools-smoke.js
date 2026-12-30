@@ -234,6 +234,7 @@ async function compareProductionSources(){
   s.projectData[roomId]=room;
   const [layout]=f.drawingLayoutSuggestions.propose(roomId,room,{walls:[1],sink:{},dishwasher:{width:450},oven:{},hob:{}});
   s.structuredClone=structuredClone;
+  const checkFittings=require('./helpers/fitting-cases')(s,f);
   const before=JSON.stringify(layout),config={upperWalls:[1],upper:'standard',standard:'compare',chosen:[],prices:{},drawers:'auto'};
   const customize=override=>f.layoutOptions.configure(roomId,room,layout,{...config,...override},'economy');
   const rules=f.kitchenSettings.factory();
@@ -278,6 +279,7 @@ async function compareProductionSources(){
     assert.ok(returns.length>0,'Open end without a plinth return · '+key);
     const current=f.layoutOptions.fullRoom(room,row),walls=f.drawingGeometry.walls(d);
     const scene=f.drawing3dScene.build({room:current,walls,surfaces:d.surfaces,items:f.drawingCanvas.itemsForRoom(current,walls),obstacles:[]});
+    checkFittings(scene,current);
     assert.ok(scene.mesh.every(Number.isFinite));
     assert.equal(scene.marks.filter(m=>m.led&&m.start>=scene.cabinetRanges.at(-1).end).length,panels.filter(s=>s.work.lighting.enabled).length);
     for(const panel of panels)for(const r of panel.sections){

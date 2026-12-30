@@ -26,6 +26,11 @@
 
   function pickRoom(scene,mesh,eye,direction){
     const hit=rayHit(mesh,eye,direction);
+    if(scene.fittings?.mesh?.length){
+      const extra=rayHit(scene.fittings.mesh,eye,direction);
+      const link=extra.depth<hit.depth&&scene.fittings.hits.find(r=>extra.offset>=r.start&&extra.offset<r.end);
+      if(link){hit.depth=extra.depth;hit.offset=link.offset;}
+    }
     const cabinet=scene.cabinetRanges.find(({start,end})=>hit.offset>=start&&hit.offset<end);
     if(!cabinet)return null;
     const hidden=scene.wallMeshes.some(wall=>dot(sub(eye,wall.origin),wall.normal)>0&&rayHit(wall.mesh,eye,direction).depth<hit.depth);
@@ -143,6 +148,7 @@
       return {buffer,count:mesh.length/6};
     }
     const model=upload(scene.mesh), walls=scene.wallMeshes.map(w=>({...w,...upload(w.mesh)}));
+    const fittings={buffer:gl.createBuffer(),count:0};
     const ranges=FC.drawing3dEquipment.batches(scene.marks,model.count);
     const textures=FC.drawing3dTextures.create(gl,pipeline,scene,ranges.solid);
     let vertices=scene.mesh;
@@ -221,11 +227,20 @@
       for(const wall of walls)if(dot(sub(eye,wall.origin),wall.normal)>0){
         bind(wall);gl.drawArrays(gl.TRIANGLES,0,wall.count);
       }
+      if(fittings.count){bind(fittings);gl.drawArrays(gl.TRIANGLES,0,fittings.count);}
       glassPass(forward);
     }
-    return {draw,prepare:textures.prepare,replace(mesh){vertices=mesh;gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));},dispose(){
+    return {draw,prepare:textures.prepare,replace(mesh){
+      vertices=mesh;gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(mesh));
+      const extra=scene.fittings?.mesh;
+      fittings.count=extra?.length/6||0;
+      if(fittings.count){
+        gl.bindBuffer(gl.ARRAY_BUFFER,fittings.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(extra),gl.DYNAMIC_DRAW);
+      }
+    },dispose(){
       textures.dispose();
-      for(const {buffer} of [model,...walls])gl.deleteBuffer(buffer);
+      for(const {buffer} of [model,fittings,...walls])gl.deleteBuffer(buffer);
       gl.deleteBuffer(finishBuffer);
       gl.deleteProgram(pipeline);
     }};
@@ -244,7 +259,7 @@
     const canvas=node('canvas',{class:'drawing-3d-canvas',tabindex:'0','aria-label':isolated?'Model 3D elementu':'Model 3D pomieszczenia','aria-describedby':isolated?'cabinet-pattern-3d-help':'drawing-3d-help'});
     const gl=canvas.getContext('webgl',{alpha:false,antialias:true});
     const scene=gl&&(options.studio?FC.drawing3dScene.studioSample(options.studio,options.selectedPartId):
-      options.sample?FC.drawing3dScene.sample(options.sample):FC.drawing3dScene.build(options));
+      options.sample?options.sample.fittingScene||FC.drawing3dScene.sample(options.sample):FC.drawing3dScene.build(options));
     let painter=gl&&painting(gl,canvas,scene);
     if(!painter){
       note(isolated?'Podgląd 3D wymaga WebGL. Możesz wrócić do widoku 2D.':'Podgląd 3D wymaga WebGL. Rzut z góry i widoki ścian są dostępne.');
@@ -276,8 +291,16 @@
     section.append(canvas,tools,help);
     let raf=0,style=0,capture=null,mode='',modeRevision=0,disposed=false,ar,motion,openMotion,model=scene.mesh;
     let textured=false,ready=false,unsubscribe,restoreTextures=()=>{};
+    const fittingNote=node('p',{class:'drawing-3d-message',role:'status'});
+    fittingNote.hidden=true;
     function replace(mesh){
       model=mesh;
+      const message=scene.fittings?.unavailable?'Część okuć nie ma dostępnego podglądu.':
+        scene.fittings?.approximate?'Uproszczony obrys cargo. Sprawdź dobór szuflad w wycenie.':'';
+      if(fittingNote.textContent!==message){
+        fittingNote.textContent=message;
+        fittingNote.hidden=!message;
+      }
       painter?.replace(mesh);
       frame();
     }
@@ -289,6 +312,7 @@
       const opening=node('label',{class:'drawing-3d-opening',hidden:''});
       opening.append(percent,node('span',{'aria-hidden':'true'},'%'));
       if(scene.motions.length)section.append(opening);
+      if(scene.motions.length)section.append(fittingNote);
       openMotion=(api,hit)=>{
         motion??=api.controls(scene,options,replace,percent);
         motion.toggleHit(hit.item,hit.offset);
@@ -489,7 +513,7 @@
       painter.draw(camera(1000/620),style,textured&&ready);
       return canvas.toDataURL('image/jpeg',.91);
     },dispose(){
-      disposed=true;unsubscribe?.();ar?.dispose();
+      disposed=true;unsubscribe?.();ar?.dispose();motion?.dispose?.();
       observer.disconnect();root.cancelAnimationFrame(raf);
       painter?.dispose();section.remove();
       gl.getExtension('WEBGL_lose_context')?.loseContext();

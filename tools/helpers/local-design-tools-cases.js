@@ -94,6 +94,7 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
     const api=await window.FC.designTools.prepare('motion'),controls=api.controls;
     api.controls=(scene,options,replace,input)=>controls(scene,options,mesh=>{
       window.designMotionChange=mesh.some((n,i)=>n!==scene.mesh[i]);
+      window.designHardwareVisible=!!scene.fittings?.mesh.length&&!scene.fittings.unavailable;
       replace(mesh);
     },input);
   })()`);
@@ -134,8 +135,10 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
     const observed=await evaluate(`({changed:window.designMotionChange,target:document.elementFromPoint(${point.x},${point.y})?.outerHTML.slice(0,200),motion:typeof FC.drawing3dMotion})`);
     throw Error(JSON.stringify({point,observed}),{cause:error});
   }
+  assert.equal(await evaluate('window.designHardwareVisible'),true);
   await clickCabinet();
   await until('window.designMotionChange===false');
+  assert.equal(await evaluate('window.designHardwareVisible'),false);
   await fill(percentField,35);
   await clickCabinet();
   await until('window.designMotionChange===true');
