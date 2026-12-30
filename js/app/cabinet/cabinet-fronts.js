@@ -724,7 +724,7 @@ function generateFrontsForCabinet(room, cab, preview, options){
       h=legacyHeight||!ns.cabinetCutlist?.bodyHeightCm?Math.max(0,h-legacyLeg):ns.cabinetCutlist.bodyHeightCm(cab,roomData);
     }
     const k=cab.details?.kitchen;
-    const extra=cab.type==='wisząca'?((k?.topExtension||0)+(cab.openingSystem==='podchwyt'?k?.bottomExtension||0:0))/10:0;
+    const extra=cab.type==='wisząca'?((k?.topExtension||0)+(k?.bottomExtension||0))/10:0;
     return hoodFrontHeight(cab,h)+extra;
   }
   if(drawerGeometry){

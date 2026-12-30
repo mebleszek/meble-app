@@ -173,10 +173,10 @@ export function createDurableSynchronizer({store,channels,eventTarget,online=()=
         const selection=interactive||typeof request==='string'?request:null;
         const target=typeof selection==='string'?selection:selection?.roomId;
         const owner=byScope.get(target)?.investorId||selection?.investorId;
-        if((target||owner)&&['project','contact'].includes(byScope.get(order[index]).kind)){
+        if((target||owner||selection?.contacts)&&['project','contact'].includes(byScope.get(order[index]).kind)){
           const rank=scope=>{
             const ch=byScope.get(scope);
-            if(owner&&ch.investorId===owner&&ch.kind==='contact')return 0;
+            if(ch.kind==='contact'&&(selection?.contacts||owner&&ch.investorId===owner))return 0;
             if(ch.kind==='project'&&scope===target)return 1;
             return ch.kind==='project'&&owner&&ch.investorId===owner?2:3;
           };

@@ -43,6 +43,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     document.querySelector('style').textContent=${JSON.stringify(css)};
     document.getElementById('main-auth-bar').outerHTML=${JSON.stringify(bar+'<span id="main-trust-status"></span>')};
     document.getElementById('business-template').innerHTML=${JSON.stringify('<header><div class="left"></div><div></div></header><div class="container"><div id="homeView">'+home+'</div>')};
+    ${fs.readFileSync("js/app/ui/work-mode-hub.js","utf8")}
     window.startRows={fc_investors_v1:'[{"id":"i","name":"Demo"}]',fc_projects_v1:JSON.stringify([
      {id:'r',investorId:'i',meta:{roomProject:{roomId:'r'}},projectData:{meta:{assignedInvestorId:'i',roomDefs:{r:{id:'r',name:'Kitchen'}}},r:{cabinets:[]}}}])};
     return true;
@@ -116,14 +117,17 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.equal(await device.evaluate('document.querySelectorAll("#local-start .card").length'),1);
   assert.equal(await device.evaluate('document.getElementById("auth-signout").getClientRects().length'),0);
   await click('#local-start .home-actions button');
+  assert.equal(await device.evaluate('document.querySelectorAll("#local-start .home-actions button").length'),5);
+  await click('#local-start .home-actions button:nth-child(4)');
   assert.equal(await device.evaluate('!!document.querySelector("#local-start [aria-busy=true] .work-spin")'),true);
+  assert.equal(await device.evaluate('document.querySelector("#local-start [aria-busy=true]").textContent.includes("Lista inwestorów")'),false);
   assert.equal(await device.evaluate('startupCalls.runtime'),0);
-  await device.evaluate('startupRelease();true');await until('startupCalls.opened?.length===1');
+  await device.evaluate('startupRelease();true');await until('startupCalls.opened?.length===2');
   assert.equal(await device.evaluate('startupCalls.interactive'),true);
   assert.equal(await device.evaluate('document.querySelector("#background-sync span").textContent'),'Projekty 25%');
   assert.equal(await device.evaluate('document.body.dataset.businessState==="ready"'),true);
   assert.equal(await device.evaluate('document.querySelector("#main-auth-bar label").offsetHeight+document.getElementById("main-sync").offsetHeight'),0);
-  assert.deepEqual(await device.evaluate('startupCalls.opened'),['open-furniture-hub']);
+  assert.deepEqual(await device.evaluate('startupCalls.opened'),['open-furniture-hub','open-investors-list']);
   assert.equal(await device.evaluate('!!document.getElementById("local-start")'),false);
   await device.evaluate('finishStart();true');await until('document.getElementById("background-sync").hidden');
   assert.deepEqual(await geometry('#homeView'),early);

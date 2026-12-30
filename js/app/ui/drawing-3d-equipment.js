@@ -205,7 +205,7 @@
     slab(0,1,high-t,high,rear,0,tint,'body.top','flat');
     slab(0,edge,low+t,high-t,rear,0,tint,'body.side.left','side');
     slab(1-edge,1,low+t,high-t,rear,0,tint,'body.side.right','side');
-    slab(edge,1-edge,low+t,high-t,insideRear-board,insideRear,tint,'body.back','body-back');
+    if(board>0)slab(edge,1-edge,low+t,high-t,insideRear-board,insideRear,tint,'body.back','body-back');
     const shelves=drawerOnly?0:FC.cabinetCutlist.shelfCount(cab);
     const zone=FC.ovenModule?.isModule(cab)?FC.cabinetCutlist.ovenShelfZone(cab):null;
     const base=zone?high-zone.height:low;
@@ -217,6 +217,23 @@
       else slab(edge,1-edge,z,z+t,rear,0,tint,'body.shelves','flat');
     }
     displayCase?.illuminate(slab,width,edge,low+t,high-t);
+  }
+
+  function panelLight(mesh,prism,wallBox,wall,surface,section,marks){
+    if(surface.work&&!surface.work.lighting?.enabled)return;
+    const {along,length,inset,depth,elevation,height}=section;
+    const vertical=surface.plane==='vertical';
+    const profile=FC.drawingSurfaces.profile(vertical?{depth:height}:section,surface.work);
+    if(!profile.fits)return;
+    const center=(vertical?elevation+height:inset+depth)-profile.start-profile.width/2;
+    const band=(half,a,b,tint)=>{
+      const box=wallBox(wall,along,along+length,vertical?inset+depth+a:center-half,vertical?inset+depth+b:center+half);
+      prism(mesh,box,vertical?center-half:elevation-b,vertical?center+half:elevation-a,tint);
+    };
+    band(profile.flange/2,0,1,[.57,.60,.61]);
+    const start=mesh.length;
+    band(profile.width/2,1,1.5,[.97,.94,.86]);
+    marks.push({start,end:mesh.length,led:true});
   }
 
   function drawerGroups(cab,room){
@@ -314,6 +331,6 @@
       ranges?.push({id:part.id,start,end:mesh.length});
     }
   }
-  FC.drawing3dEquipment={studioMesh,palette,finishes,onCounter,round,vertical,horizontal,casework,drawerGroups,drawerBox,
+  FC.drawing3dEquipment={panelLight,studioMesh,palette,finishes,onCounter,round,vertical,horizontal,casework,drawerGroups,drawerBox,
     dishwasherFrame,dishwasherDoor,freeFridgeDoor,displayCase,batches};
 })(window);

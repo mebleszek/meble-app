@@ -94,11 +94,12 @@
   const E=FC.drawing3dEquipment;
   const {steel,graphite,glass,dark,display}=E.palette;
   const {finishes}=E;
-  function frontVolume(mesh,edge){
+  function frontVolume(mesh,edge,offset=0){
     const [b,a]=edge, width=Math.hypot(b.x-a.x,b.y-a.y);
     if(!width)return null;
     const normal={x:(a.y-b.y)/width,y:(b.x-a.x)/width};
     const point=(ratio,depth)=>{
+      depth+=offset;
       const p=interpolate(a,b,ratio);
       return {x:p.x+normal.x*depth,y:p.y+normal.y*depth};
     };
@@ -340,7 +341,7 @@
       const midpoint=interpolate(a,b,.5);
       const outward={x:midpoint.x+(a.y-b.y)/length,y:midpoint.y+(b.x-a.x)/length};
       const inside=corner&&shape.boxes.some(r=>outward.x>r.left&&outward.x<r.right&&outward.y>r.top&&outward.y<r.bottom);
-      const finishSlab=boardSlab(inside?frontVolume(mesh,[a,b]):slab);
+      const finishSlab=boardSlab(frontVolume(mesh,inside?[a,b]:edge,dishwasher?0:3));
       const partForEdge=parts[1-index];
       const panels=corner?(partForEdge?[{...partForEdge,x:0,y:0,w:1,h:1,width:length}]:[]):parts;
       for(const part of panels.filter(row=>row.kind!=='open'&&(!row.ghost||['hood','under-hood'].includes(row.kind)))){
@@ -475,18 +476,20 @@
       const material=FC.drawingMaterials.material(surface,room);
       const countertop=surface.kind==='countertop',side=surface.kind==='closing-side';
       const tint=color(material?.name,countertop?[.70,.52,.33]:surface.kind==='led'?[.94,.84,.57]:[.76,.81,.79]);
-      for(const section of mapped.get(surface.id).pieces){
+      for(const section of mapped.get(surface.id).pieces.flatMap(row=>FC.drawingSurfaces.pieces(surface,row))){
         const wall=supports.get(section.wallId);
         if(!wall)continue;
         const {along,inset,length,depth,elevation,height}=section;
-        const outline=countertop?J.contour(section,wall):wallBox(wall,along,along+(side?depth:length),inset,inset+(side?length:depth));
+        const cross=side||section.returnSide;
+        const outline=countertop?J.contour(section,wall):wallBox(wall,along,along+(cross?depth:length),inset,inset+(cross?length:depth));
         if(countertop||side)fixturesBlocking.push({label:countertop?'blat':'bok zamykający',low:elevation,high:elevation+height,
           box:{left:Math.min(...outline.map(p=>p.x)),right:Math.max(...outline.map(p=>p.x)),top:Math.min(...outline.map(p=>p.y)),bottom:Math.max(...outline.map(p=>p.y))}});
         const start=mesh.length;
         prism(mesh,outline,elevation,elevation+height,tint);
-        if(surface.kind!=='led')details.decor?.surface(start,wall,surface.kind,material);
-        if(surface.kind==='led'||material?.hasGrain)details.marks.push({start,end:mesh.length,grain:material?.hasGrain&&
-          (countertop?[-wall.dy,0,wall.dx]:[wall.dx,0,wall.dy]),led:surface.kind==='led'});
+        const flat=FC.drawingSurfaces.horizontal(surface);
+        details.decor?.surface(start,wall,cross||section.stripDepth||section.basePiece?'closing-side':surface.kind,material,flat);
+        if(material?.hasGrain)details.marks.push({start,end:mesh.length,grain:flat||cross?[-wall.dy,0,wall.dx]:[wall.dx,0,wall.dy]});
+        if(surface.kind==='led')E.panelLight(mesh,prism,wallBox,wall,surface,section,details.marks);
       }
       if(countertop)for(const section of surface.sections){
         const wall=supports.get(section.wallId);

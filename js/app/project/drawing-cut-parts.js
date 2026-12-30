@@ -11,8 +11,11 @@
     const delta=drawing&&FC.surveyMath?FC.surveyMath.trim(drawing,surface,section):0;
     const horizontal=surface.kind==='countertop'||surface.kind==='led'&&surface.plane!=='vertical';
     const installed=[section.length,horizontal?section.depth:section.height];
-    const fastening=blend(surface.kind)?60:0, spare=blend(surface.kind)?50+delta:0;
+    const single=surface.kind==='side-filler'&&section.length===18&&section.stripDepth;
+    const angle=blend(surface.kind)&&!single;
+    const fastening=angle?(section.baseDepth??55)+5:0, spare=angle?50+delta:0;
     const allowance=section.cutAllowance, nominal=installed.slice();
+    if(single)nominal[0]=section.stripDepth;
     if(surface.work?.kitchenFit==='corner'){
       const input=root.document?.getElementById?.('rozK'),scale=root.document?.getElementById?.('rozUnit')?.value==='mm'?1:10;
       const kerf=Number(input?.value)*scale||4;
@@ -21,7 +24,7 @@
     nominal[surface.kind==='side-filler'?0:1]+=fastening+spare;
     nominal[0]+=section.joinAllowance||0;
     const blank=allowance?FC.cutAllowance.blank(...nominal,allowance):nominal;
-    if(!fastening&&delta)blank[1]=Math.max(blank[1],installed[1]+delta);
+    if(!fastening&&!single&&delta)blank[1]=Math.max(blank[1],installed[1]+delta);
     if(surface.kind==='countertop'&&drawing){
       const windows=(drawing.obstacles||[]).filter(o=>o.wallId===section.wallId&&o.along<section.along+section.length&&o.along+o.width>section.along);
       if(section.windowReturns){
@@ -40,7 +43,7 @@
       for(const surface of surfaces){
         const id=FC.drawingMaterials.reference(surface,room);
         if(!id&&(surface.kind==='countertop'||surface.kind==='led'||FC.drawingSurfaces.isFittingPart(surface.kind)||surface.sections?.some(row=>row.cutAllowance)))
-          fail('DRAWING_MATERIAL_REQUIRED',surface.kind==='led'?'Wybierz płytę laminowaną do panelu LED w RYSUNKU lub w preferencjach pomieszczenia.':'Wybierz materiał formatki w RYSUNKU.');
+          fail('DRAWING_MATERIAL_REQUIRED',surface.kind==='led'?'Wybierz płytę laminowaną do panelu podszafkowego w RYSUNKU lub w preferencjach pomieszczenia.':'Wybierz materiał formatki w RYSUNKU.');
         if(!id)continue;
         const item=FC.catalogSelectors.findSheetMaterial({materialId:id});
         if(!FC.drawingMaterials.accepts(surface.kind,item)||item.id!==id)
@@ -60,7 +63,9 @@
           const source={roomId,surfaceId:surface.id,wallId:section.wallId,index,materialId:id};
           const sourceSig='rysunek|'+JSON.stringify(source);
           const name=(FC.drawingSurfaces?.names[surface.kind]||(countertop?'Blat':'Panel ścienny'))+' • '+FC.drawingGeometry.wallName(section.wallId,drawing.walls);
-          const note=allowance?FC.cutAllowance.note(allowance,FC.cutAllowance.drawingLabels(flat)):'';
+          const joint=section.stripDepth?'Pasek przykręcany':section.baseDepth||surface.kind==='top-filler'?
+            'L · bazówka '+(section.baseDepth??55)+' mm · frez i nut 3 × 12 od 10 mm · klejone pióro HDF 3 × 20 mm':'';
+          const note=[joint,allowance&&FC.cutAllowance.note(allowance,FC.cutAllowance.drawingLabels(flat))].filter(Boolean).join(' • ');
           result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:note?name+' • '+note:name,
             w:blank[0],h:blank[1],qty:1,sourceSig,grainMode:'default',
             drawingSource:source,...(allowance?{cutAllowance:allowance}:{}),

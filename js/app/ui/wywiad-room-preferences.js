@@ -283,7 +283,7 @@
           .map(row=>({value:'catalog:'+row.value,label:row.label})),
       ];
       const led=makeChoiceField({
-        label:'Domyślny materiał panelu LED',emptyLabel:'Jak górne fronty',
+        label:'Domyślny materiał panelu podszafkowego',emptyLabel:'Jak górne fronty',
         get:ledValue,choices:ledChoices,
         format:value=>ledChoices().find(row=>row.value===value)?.label||'Jak górne fronty',
         set:(d,value)=>{

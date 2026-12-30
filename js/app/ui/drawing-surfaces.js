@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   const FC = root.FC = root.FC || {};
-  const names = Object.freeze({countertop:'Blat',led:'Panel LED',wall:'Panel ścienny',filler:'Blenda',
+  const names = Object.freeze({countertop:'Blat',led:'Panel podszafkowy',wall:'Panel ścienny',filler:'Blenda',
     'side-filler':'Blenda boczna','top-filler':'Blenda górna',plinth:'Cokół',side:'Bok obcy','closing-side':'Bok zakańczający',
     panel:'Formatka montażowa'});
   const isFittingPart=kind=>['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(kind);
@@ -26,7 +26,7 @@
     if(kind==='top-filler'||kind==='plinth')return {wallId,cabinetIds:[],along:0,inset:0,elevation:kind==='plinth'?0:Math.max(0,(height||2500)-50),
       length:600,depth:18,height:kind==='plinth'?mm(room.settings?.legHeight,100):50};
     return {wallId,cabinetIds:[],along:0,inset:0,elevation:kind==='led'?bottom+550:bottom,
-      length:600,depth:across?(kind==='led'?300:600):18,
+      ...(kind==='led'&&across?{cutAllowance:{near:18}}:{}),length:600,depth:across?(kind==='led'?300:600):18,
       height:across?(kind==='led'?18:mm(room.settings?.counterThickness,38)):(kind==='led'?300:500)};
   }
 
@@ -38,9 +38,68 @@
       const cab = cabinets.get(p.cabinetId), dim = cab && G.size(cab,p.rotation,room);
       if(!dim) continue;
       if(!groups.has(p.wallId)) groups.set(p.wallId,[]);
-      groups.get(p.wallId).push({p,dim});
+      groups.get(p.wallId).push({p,dim,cab});
     }
     return room.drawing2d.walls.flatMap(wall=>groups.has(wall.id)?[[wall.id,groups.get(wall.id)]]:[]);
+  }
+
+  const panelDepth=(cab,depth)=>depth-(cab.openingSystem==='podchwyt'?18:0);
+  function panelExtension(draw,p,width){
+    return draw.surfaces?.some(s=>['side-filler','side','closing-side'].includes(s.kind)&&s.sections.some(r=>
+      r.wallId===p.wallId&&r.elevation<=p.elevation&&r.elevation+r.height>p.elevation-18&&
+      (Math.abs(r.along+(s.kind==='closing-side'?r.depth:r.length)-p.along)<4||Math.abs(r.along-p.along-width)<4)))?15:18;
+  }
+  function panelFronts(room,previous){
+    const draw=room.drawing2d;
+    const linked=(d,id)=>d?.surfaces?.some(s=>s.kind==='led'&&horizontal(s)&&s.sections.some(r=>r.cabinetIds.includes(id)));
+    for(const cab of room.cabinets||[]){
+      if(cab.type!=='wisząca')continue;
+      const p=draw.placements.find(row=>row.cabinetId===cab.id);
+      const has=p&&linked(draw,cab.id);
+      if(!has&&!linked(previous,cab.id))continue;
+      const size=has&&FC.drawingGeometry.size(cab,p.rotation,room);
+      if(has&&!size)continue;
+      const extension=has?panelExtension(draw,p,size.span):0;
+      const old=cab.details?.kitchen?.bottomExtension||0;
+      if(old===extension)continue;
+      ((cab.details??={}).kitchen??={}).bottomExtension=extension;
+      for(const front of room.fronts||[])if(front.cabId===cab.id)
+        front.height=Math.round(front.height*10+extension-old)/10;
+    }
+  }
+  // Distances measured to the beginning of the groove, from the finished front edge.
+  function profile(section,work){
+    const depth=section.depth;
+    const start=({front:10,back:depth-26,middle:(depth-16)/2,custom:work?.profileOffset})[work?.profilePosition]??10;
+    return {start,width:16,flange:20,fits:start>=2&&start+18<=depth};
+  }
+  function checkProfile(row,work,room){
+    const profileSize=profile(row,work);
+    if(!profileSize.fits)throw Error('Profil LED z kołnierzem 20 mm wychodzi poza panel. Zmień położenie frezu.');
+    for(const p of room.drawing2d.placements){
+      if(p.wallId!==row.wallId||p.elevation!==row.elevation+row.height)continue;
+      const cab=room.cabinets.find(c=>c.id===p.cabinetId);
+      if(cab?.subType!=='okap'||p.along>=row.along+row.length||p.along+mm(cab.width,600)<=row.along)continue;
+      const type=cab.details?.hoodVariant==='z_szufladka'?'hood':'under-hood';
+      const occupied=FC.cabinetAppearance.equipmentDepth(cab,type,FC.cabinetAppearance.read());
+      const roomForLed=row.inset+row.depth-p.inset-occupied;
+      if(!(roomForLed>=profileSize.start+profileSize.width+2))
+        throw Error('Profil LED koliduje z głębokością okapu. Sprawdź wymiary lub rozdziel panel.');
+    }
+  }
+  function sideFiller(row,body,options={}){
+    const {baseDepth,stripDepth,baseLip,baseRight,...section}=row;
+    const lip=options.lip??22;
+    const geometry={...section,inset:body+lip-section.depth,lip};
+    if(section.length===18)return {...geometry,stripDepth:options.stripDepth??100};
+    return {...geometry,baseDepth:options.baseDepth??55,baseLip:options.baseLip??3,baseRight:options.baseRight??section.along===0};
+  }
+  function pieces(surface,row){
+    if(surface.kind!=='side-filler')return [row];
+    if(row.stripDepth)return [{...row,inset:row.inset+row.depth-row.stripDepth,depth:row.stripDepth}];
+    if(!row.baseDepth)return [row];
+    return [row,{...row,along:row.along+(row.baseRight?row.length-row.depth:0),length:row.depth,
+      inset:row.inset+row.depth-row.lip+row.baseLip-row.baseDepth,depth:row.baseDepth,basePiece:true}];
   }
 
   function ledRuns(rows){
@@ -48,7 +107,8 @@
     let end = -Infinity;
     for(const row of sorted){
       let run = groups.at(-1);
-      if(!run || run[0].p.elevation!==row.p.elevation || row.p.along>end){
+      if(!run || run[0].p.elevation!==row.p.elevation || row.p.along>end||row.p.inset!==run[0].p.inset||
+        panelDepth(row.cab,row.dim.depth)!==panelDepth(run[0].cab,run[0].dim.depth)){
         run = [];
         groups.push(run);
         end = -Infinity;
@@ -105,7 +165,7 @@
           ...(kind==='top-filler'?{elevation:top,height:Math.max(1,wall.height-top)}:{})};
       }
       if(!horizontal({kind,plane})) return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,elevation:kind==='led'?bottom:top};
-      return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,inset,depth,
+      return {...section,cabinetIds:rows.map(({p})=>p.cabinetId),along,length,inset,depth:kind==='led'?panelDepth(rows[0].cab,depth):depth,
         elevation:kind==='led'?bottom-section.height:top};
     });
     // A perpendicular run starting at the same corner meets the face of the first run.
@@ -128,7 +188,36 @@
     return [...new Set(surface.sections.flatMap(section=>section.cabinetIds))];
   }
 
-  function carryAllowances(before,after){
+  function carrySupportAllowances(draft,before,previousPlane,room){
+    const samePlane=previousPlane===draft.plane;
+    const wasPanel=draft.kind==='led'&&horizontal({kind:draft.kind,plane:previousPlane});
+    // The automatic suggestion follows a new panel's orientation until edited.
+    if(wasPanel&&!draft.id&&!draft.allowanceEdited){
+      const expected=onWall(draft.kind,draft.wallId,room,previousPlane).cutAllowance;
+      if(before.every(r=>alike(r.cutAllowance,expected)))return true;
+    }
+    if(!before.some(r=>r.cutAllowance)&&!(wasPanel&&samePlane))return true;
+    return samePlane&&carryAllowances(before,draft.sections,draft);
+  }
+
+  function carryAllowances(before,after,surface){
+    // A wall-edge allowance follows the whole depth of each new panel piece.
+    // Never infer how to join different values or distribute end allowances.
+    if(surface?.kind==='led'&&horizontal(surface)&&before.length&&after.length
+      &&before.every(r=>r.cabinetIds.length&&Object.keys(r.cutAllowance||{}).every(k=>k==='near'))
+      &&after.every(r=>r.cabinetIds.length)){
+      const sources=after.map(r=>before.filter(old=>old.cabinetIds.some(id=>r.cabinetIds.includes(id))));
+      if(before.every(r=>sources.some(group=>group.includes(r)))){
+        for(const [index,group] of sources.entries()){
+          if(!group.length)continue;
+          const near=group[0].cutAllowance?.near;
+          if(group.some(r=>r.cutAllowance?.near!==near))return false;
+          if(near)after[index].cutAllowance={near};
+          else delete after[index].cutAllowance;
+        }
+        return true;
+      }
+    }
     const used=new Set();
     for(const section of before.filter(row=>row.cutAllowance)){
       const candidates=after.filter(row=>row.wallId===section.wallId
@@ -291,6 +380,7 @@
     for(const section of sections){
       const previous = surface.sections.find(row=>row.wallId===section.wallId && row.cabinetIds.some(id=>section.cabinetIds.includes(id)))
         || surface.sections.find(row=>row.cabinetIds.some(id=>section.cabinetIds.includes(id)));
+      if(previous&&!previous.cutAllowance)delete section.cutAllowance;
       if(previous?.offsets){
         section.offsets = {...previous.offsets};
         if(surface.kind==='countertop'){
@@ -311,7 +401,7 @@
     for(const id of ids) if(!supported.has(id)) sections[0].cabinetIds.push(id);
     const loose=surface.sections.filter(section=>!section.cabinetIds.length).map(section=>({...section}));
     const next = {...surface,sections:[...sections,...loose]};
-    if(!carryAllowances(surface.sections,next.sections)||!carryFixtures(surface.sections,next.sections))return null;
+    if(!carryAllowances(surface.sections,next.sections,surface)||!carryFixtures(surface.sections,next.sections))return null;
     return surface.kind==='countertop' ? FC.drawingCountertopJoints.retainWork(surface,next,room.drawing2d.walls) : next;
   }
 
@@ -407,5 +497,5 @@
     })};
   }
 
-  FC.drawingSurfaces = {pruneConnections,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,plinthInset,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
+  FC.drawingSurfaces = {pruneConnections,panelDepth,panelExtension,panelFronts,profile,checkProfile,sideFiller,pieces,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carrySupportAllowances,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,plinthInset,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
 })(window);

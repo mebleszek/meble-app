@@ -16,7 +16,8 @@ export function installApplicationWriteBoundary({window:w,authority,ensureEditor
  }
  const run=(operation,kind='auto')=>reserve(async()=>{if(kind==='project'||kind==='offer-draft')await ensureEditor();return authority.transaction(kind,operation);});
  const refused=error=>{if(fc.projectRecovery&&['LF_EDITOR_BUSY_OR_HEAD_CHANGED','LF_EDITOR_RECOVERY_BLOCKED','LF_P0B_EDITOR_CONFLICT','LF_LOCAL_PROJECT_NOT_READY'].includes(error?.code)){void fc.projectRecovery.open({projectId:error.recoveryScope,roomId:error.recoveryRoomId||w.uiState?.roomType}).catch(cause=>fc.infoBox?.open({title:'Odzyskiwanie wstrzymane',message:cause?.code||'LF_PROJECT_RECOVERY_UNCONFIRMED',okOnly:true}));return false;}fc.infoBox?.open({title:'Operacja wstrzymana',message:error?.code==='LF_APPLICATION_BUSY'?'Trwa poprzednia operacja. Poczekaj na jej zakończenie.':error?.code==='LF_STARTUP_RECEIVE_PENDING'?'Nie udało się potwierdzić aktualności projektu. Sprawdź połączenie i spróbuj ponownie.':'Zachowano dane. '+(error?.code || (/^(LF_|SESSION_|GLOBAL_|CLOUD_)[A-Z0-9_]+$/.test(error?.message) ? error.message : 'LF_APPLICATION_UNCONFIRMED')),okOnly:true});return false;};
- const titles={'open-investor':'Otwieranie…','open-room':'Otwieranie…','open-furniture-hub':'Wczytywanie…',
+ const titles={'open-sheet-materials':'Wczytywanie…','open-accessories':'Wczytywanie…','open-quote-rates':'Wczytywanie…','new-investor':'Otwieranie…',
+  'open-investor':'Otwieranie…','open-room':'Otwieranie…','open-furniture-hub':'Wczytywanie…',
   'open-investors-list':'Wczytywanie…','open-workshop-hub':'Wczytywanie…','open-studio-furniture':'Wczytywanie…',
   'session-save':'Zapisywanie…','session-cancel':'Anulowanie…','price-item-save':'Zapisywanie…',
   'save-material':'Zapisywanie…','save-service':'Zapisywanie…',tab:'Wczytywanie…'};
@@ -25,7 +26,7 @@ export function installApplicationWriteBoundary({window:w,authority,ensureEditor
    const el=context.element,perform=()=>{
     if(action==='open-investor')fc.applicationStartup?.prioritize?.(el?.getAttribute('data-inv-id'));
     if(action==='open-room')fc.applicationStartup?.prioritize?.(fc.investors?.getCurrentId?.(),el?.getAttribute('data-room'));
-    if(['back-investors','open-investors-list','open-home'].includes(action))fc.applicationStartup?.prioritize?.();
+    if(['back-investors','open-investors-list','open-home'].includes(action))fc.applicationStartup?.prioritize?.(undefined,undefined,action==='open-investors-list');
     return dispatch(action,operation,context);
    };
    return fc.buttonWork&&titles[action]&&el?.isConnected?fc.buttonWork.run(el,titles[action],perform):perform();

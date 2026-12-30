@@ -603,6 +603,17 @@ async function main(){
    await tap('.drawing2d-menu summary[aria-label="Widok"]');
    await tap(action('view',0));
    assert.deepEqual(led.sections[0].cabinetIds,[cabinetIds[0],cabinetIds[2]]);
+   assert.deepEqual(led.sections[0].cutAllowance,{near:18});
+   assert.equal(wallLed.sections[0].cutAllowance,undefined);
+   assert.equal(await browser.evaluate(`(()=>{
+    const F=window.FC,room=projectData[uiState.roomType],controls=F.drawingSurfaceControls;
+    const saved=controls.edit(room.drawing2d.surfaces.find(s=>s.id==='${led.id}'));
+    const data=new FormData();data.set('plane','vertical');data.set('source','wall');
+    return [saved,{...saved,id:undefined,allowanceEdited:true}].every(d=>{
+      try{controls.setSupports(d,room,data);return false;}
+      catch(error){return error.message.includes('Wyzeruj naddatek')&&d.sections[0].cutAllowance.near===18;}
+    });
+   })()`),true);
    assert.equal(wallPanel.sections[0].wallId,3);
    assert.equal(wallPanel.sections[0].length,1250);
    assert.equal(wallLed.plane,'vertical');assert.equal(wallLed.sections[0].wallId,4);
@@ -638,6 +649,7 @@ async function main(){
    assert.equal(await browser.evaluate(value+'.surfaces[0].sections[0].length'),1600);
    assert.deepEqual(await browser.evaluate(value+'.surfaces[1].sections.map(row=>[row.along,row.length,row.cabinetIds])'),
      [[1600,612,[cabinetIds[0]]],[2400,800,[cabinetIds[2]]]],'Odcinki LED są rozdzielone po powstaniu przerwy między szafkami');
+   assert.deepEqual(await browser.evaluate(value+'.surfaces[1].sections.map(r=>r.cutAllowance)'),[{near:18},{near:18}]);
    await tap(action('undo'));await ready();assert.deepEqual(await browser.evaluate(value),withSurfaces);
    await tap(action('view',2));await selectCabinet(cabinetIds[1]);
    await tap('.drawing2d-menu summary[aria-label="Więcej"]');await tap('.drawing2d-more '+action('edit'));

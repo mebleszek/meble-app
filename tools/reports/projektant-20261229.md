@@ -55,3 +55,23 @@ Przy przekroczeniu limitu automat sprawdza tańsze wyposażenie w ramach standar
 Test wykazał brak wewnętrznego LEGRABOX w katalogu zestawów. Powodował odmowę wyceny Premium przy wyznaczaniu formatek do PCV. Gdy system nie ma żadnego takiego zestawu, proponowany słupek otrzymuje cztery półki z opisem. Wewnętrzny MERIVOBOX pozostał. Żadnej zmiany cennika ani istniejących szafek.
 
 Na syntetycznej kuchni L 3200 × 2400 mm w odizolowanym Chrome z kalkulatorem aplikacji, przy 15 000 zł brutto, po kolei od Budżetowej do Premium uzyskano 14 208,21 / 14 901,04 / 14 959,68 / 14 316,29 zł. Potwierdzono wybór, zastosowanie i Cofnij. Test modułu obejmuje m.in. różne limity, grosze, brak rozwiązania, blokady, wymagane wyposażenie, niepełne ceny, anulowanie, brak mutacji i zapis kopii. To nie jest pomiar ze zrzutu ani odbiór fizycznego telefonu.
+
+## Start i wykończenia
+
+30.12.2026, baza 19d9a2f8. Właściciel zatwierdził pierwszy pakiet i wydanie, w tym jednakowe zakrycie panelu przez oba rodzaje frontu. [Geometria i rozkrój](../../docs/plans/KITCHEN.md#panel-blendy-i-boczny-cokół--30122026). Bez biblioteki modeli, zmian cen jednostkowych lub migracji zapisanych ofert.
+
+Start lokalny odkładał całe wejście w Projekty meblowe do końca inicjalizacji. Teraz podczas oczekiwania na dostępne dane udostępnia menu, zapamiętuje ostatni wybór, pokazuje pracę przycisku i po potwierdzeniu dostępu przekazuje wybór do zwykłej nawigacji. Lista inwestorów daje pierwszeństwo oczekującym kontaktom, pojedynczy wybór zawęża je do inwestora i pokoju. Nie przerywa bieżącej operacji ani sprawdzenia katalogu.
+
+W teście przed poprawką pasek 100 mm dawał 128 mm do rozkroju. Po poprawce 100 mm. Regresje obejmują 4 warianty na danych syntetycznych, geometrię scen i świecące profile, odcinki boczne, zmianę wysunięcia na −5 mm, naddatek 0, położenie frezu i sprawdzenie okapu. Oddzielny Chrome Windows z tymczasowym profilem i atrapą połączenia potwierdził lokalny Start, wybór listy przed gotowością, jednokrotne otwarcie i zachowanie danych. Sprawdzono także formularze rysunku, kolejkę, normy i preferencje. Pełny wynik wydania według Actions dla SHA. Czas na fizycznym telefonie i dopasowanie do konkretnego okapu pozostają do odbioru.
+
+[Próba 1, kontrola 20](https://github.com/mebleszek/meble-app/actions/runs/52644409639/job/162914115992) zatrzymała wydanie w `android-globals-recovery-smoke.js`. Po zmianie kontraktu projektu wygenerowany pakiet zawierał poprzedni skrót pliku. Odświeżono go generatorem i odtworzono manifest. Porównanie całych sekcji modelu i reguł potwierdziło ich identyczność. Zmiana dotyczy tylko metadanych źródeł. Test odzyskiwania przeszedł lokalnie.
+
+[Próba 2](https://github.com/mebleszek/meble-app/actions/runs/52645347461) zakończyła Preflight, bieżące testy Firebase, historyczne CLOUD i bramkę źródeł. Zmiana podstawy przez [#266](https://github.com/mebleszek/meble-app/pull/266) wstrzymała publikację (APPROVED_HEAD_BASE_OR_STATE_CHANGED). Właściciel zatwierdził połączenie obu pakietów na bazie 88e28b37 i ponowne wydanie w [#265](https://github.com/mebleszek/meble-app/pull/265).
+
+Właściciel potwierdził zachowanie dobowej kontroli próbnika [#267](https://github.com/mebleszek/meble-app/pull/267) i dopasowania kuchni do budżetu [#268](https://github.com/mebleszek/meble-app/pull/268) oraz wspólne wydanie z bazy 2189dbd4. Połączone moduły standardów, generatora propozycji i ich ładowania otrzymały wspólną nową wersję.
+
+W izolowanym Chrome Windows przy limicie 15 000 zł brutto w tym samym syntetycznym przypadku L uzyskano 14 232,79 / 14 925,62 / 14 984,26 / 14 340,87 zł. Warianty mają odpowiednio 9, 7, 6 i 3 szafki oraz po dwa cokoły boczne. Przedstawione kwoty uwzględniają różny zakres zabudowy. W próbie po naprawie podziału wykonano 29 kalkulacji w ok. 21 s od otwarcia propozycji do czterech wycen. To pomiar lokalny, bez gwarancji czasu na telefonie.
+
+Próba rysunku ujawniła blokadę zmiany orientacji nowego panelu oraz brak podziału po odsunięciu szafki. Obie wynikały z traktowania 18 mm jak niepodzielnego naddatku. Sprawdzono zmianę orientacji, ochronę edycji, podział 1412 mm na 612 i 800 mm z zachowaniem naddatków oraz Cofnij. Test modułu obejmuje także zero, 26 mm, różne wartości i naddatek końcowy.
+
+Windows, Chrome z tymczasowym profilem i lokalnym adapterem uruchomienia. Pierwsza próba restartu zatrzymała się na połączeniu z poprzednim portem testowym. Po odłożeniu starego pliku portu w profilu testowym pełna próba `android-local-first-browser-smoke --drawing-only` zakończona pomyślnie. Powtórzenie czterech wycen dało te same ceny w ok. 29 s. Codzienną kontrolę próbnika pokrywa test z symulacją Dysku. Bez połączenia z kontem właściciela.
