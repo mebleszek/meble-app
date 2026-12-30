@@ -971,34 +971,32 @@
     };
   }
 
-  function collectCabinetLabor(selectedRooms){
+  function collectLines(selectedRooms,build){
     try{
       const factsApi = FC.cabinetDerivedFacts || null;
       if(!FC.roomQuoteSources?.enabled() && factsApi && typeof factsApi.ensureForRooms === 'function') factsApi.ensureForRooms(selectedRooms || [], { persist:false, recalculate:true });
     }catch(_){ }
-    const defs = laborDefs();
-    const rates = hourlyRates(defs);
-    return enumerateSelectedCabinets(selectedRooms).map((entry)=> buildCabinetLaborLine(entry, defs, rates)).filter(Boolean);
+    const defs=laborDefs(),rates=hourlyRates(defs);
+    return enumerateSelectedCabinets(selectedRooms).map(entry=>build(entry,defs,rates)).filter(Boolean);
   }
+  const collectCabinetLabor=rooms=>collectLines(rooms,buildCabinetLaborLine);
+  const collectProjectPreparationLines=rooms=>collectLines(rooms,buildCabinetProjectLine);
+  const collectCarryingLines=rooms=>collectLines(rooms,buildCabinetCarryingLine);
 
-  function collectProjectPreparationLines(selectedRooms){
-    try{
-      const factsApi = FC.cabinetDerivedFacts || null;
-      if(!FC.roomQuoteSources?.enabled() && factsApi && typeof factsApi.ensureForRooms === 'function') factsApi.ensureForRooms(selectedRooms || [], { persist:false, recalculate:true });
-    }catch(_){ }
-    const defs = laborDefs();
-    const rates = hourlyRates(defs);
-    return enumerateSelectedCabinets(selectedRooms).map((entry)=> buildCabinetProjectLine(entry, defs, rates)).filter(Boolean);
-  }
-
-  function collectCarryingLines(selectedRooms){
-    try{
-      const factsApi = FC.cabinetDerivedFacts || null;
-      if(!FC.roomQuoteSources?.enabled() && factsApi && typeof factsApi.ensureForRooms === 'function') factsApi.ensureForRooms(selectedRooms || [], { persist:false, recalculate:true });
-    }catch(_){ }
-    const defs = laborDefs();
-    const rates = hourlyRates(defs);
-    return enumerateSelectedCabinets(selectedRooms).map((entry)=> buildCabinetCarryingLine(entry, defs, rates)).filter(Boolean);
+  // The three calculations for a cabinet share its facts within one synchronous read.
+  function* layoutLabor(rooms){
+    const defs=laborDefs(),rates=hourlyRates(defs);
+    const projectLines=[],laborLines=[],carryingLines=[];
+    for(const entry of enumerateSelectedCabinets(rooms)){
+      const project=buildCabinetProjectLine(entry,defs,rates);
+      const labor=buildCabinetLaborLine(entry,defs,rates);
+      const carrying=buildCabinetCarryingLine(entry,defs,rates);
+      if(project)projectLines.push(project);
+      if(labor)laborLines.push(labor);
+      if(carrying)carryingLines.push(carrying);
+      yield;
+    }
+    return {projectLines,laborLines,carryingLines};
   }
 
   function collectApplianceLabor(entry){
@@ -1026,7 +1024,7 @@
     cabinetVolumeM3,
     cabinetBodyHeightCm,
     cabinetBodyVolumeM3,
-    collectCabinetLabor,studioSourceWork,
+    collectCabinetLabor,layoutLabor,studioSourceWork,
     collectProjectPreparationLines,
     collectCarryingLines,
   };

@@ -25,16 +25,38 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.equal(await evaluate('document.querySelector(".drawing-layout-form [name=layout-mode]").value'),'new');
   await fill('.drawing-layout-form [name=budget]','15000');
   await tap('.panel-box [name=appliance][value=dishwasher]');await byText('.panel-box button','Pokaż propozycje');
-  await until('document.querySelector(".panel-box")?.textContent.includes("Wariant 1")');
+  await until('!!document.querySelector(".layout-table button:enabled")',90000);
+  assert.equal(await evaluate('document.querySelectorAll(".drawing-layout-variant").length'),0);
+  assert.equal(await evaluate('!!document.querySelector(".layout-table button:disabled")'),true);
+  const firstPrice=await evaluate('document.querySelector(".layout-table tr:nth-child(2) td:last-child").textContent');
+  await tap('.layout-table tr:nth-child(2) button');
   assert.equal(await evaluate('document.querySelectorAll(".layout-table tr").length>=5'),true);
   await tap('.drawing-layout-variant .layout-views button:nth-child(2)');
   await until('!!document.querySelector(".drawing-layout-variant .drawing2d-canvas")');
   await tap('.drawing-layout-variant .layout-views button:first-child');
   assert.deepEqual(await evaluate(value),withSurvey);
-  // Standards are priced sequentially, including the complete alternative quotes.
-  for(let i=2;i<=5;i++)await until(`document.querySelector(".layout-table tr:nth-child(${i}) td:last-child")?.textContent.includes("zł")`);
+  await tap('.drawing-layout-variant .layout-views button:last-child');
+  await until('!!document.querySelector(".drawing-layout-variant .drawing-3d-canvas")');
+  assert.equal(await evaluate('!!document.querySelector(".layout-table button:disabled")'),true);
+  await tap('.panel-box__close');await until('!document.querySelector(".panel-box")');
+  await tap(action('suggest-layout'));await until('!!document.querySelector(".layout-table button:enabled")');
+  assert.equal(await evaluate('document.querySelector(".layout-table tr:nth-child(2) td:last-child").textContent'),firstPrice);
+  assert.equal(await evaluate('document.querySelector(".drawing-layout-form [name=budget]").value'),'15000');
+  // Keep the first view mounted while the remaining quotes arrive.
+  await tap('.drawing-layout-variant .layout-views button:last-child');
+  await until('!!document.querySelector(".drawing-layout-variant .drawing-3d-canvas")');
+  for(let i=2;i<=5;i++)await until(`document.querySelector(".layout-table tr:nth-child(${i}) td:last-child")?.textContent.includes("zł")`,90000);
   await until('document.querySelector(".layout-table")?.parentElement.parentElement.dataset.ready==="yes"');
-  const prices=await evaluate('Array.from(document.querySelectorAll(".drawing-layout-variant .layout-amount"),el=>el.textContent)');
+  assert.equal(await evaluate('!!document.querySelector(".drawing-layout-variant .drawing-3d-canvas")'),true);
+  const prices=[];
+  for(let i=2;i<=5;i++){
+    await tap('.layout-table tr:nth-child('+i+') button');
+    assert.equal(await evaluate('document.querySelectorAll(".drawing-layout-variant").length'),1);
+    assert.equal(await evaluate('document.querySelector(".drawing-layout-variant").textContent.includes("Dopasowanie do budżetu")'),true);
+    prices.push(await evaluate('document.querySelector(".drawing-layout-variant .layout-amount").textContent'));
+  }
+  await tap('.layout-table tr:nth-child(2) button');
+  assert.equal(await evaluate('document.querySelector(".layout-save-as").disabled'),false);
   assert.equal(prices.length,4);
   assert.equal(new Set(prices).size,4);
   assert.ok(prices.every(price=>price.includes('zł brutto')));
@@ -43,7 +65,6 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   const equipment=await evaluate('Array.from(document.querySelectorAll(".layout-table tr")).slice(1).map(row=>Array.from(row.cells).slice(1,4).map(cell=>Number(cell.textContent)))');
   assert.ok(equipment.every(([lower,upper,drawers])=>lower>0&&upper>=1&&drawers>=1));
   assert.ok(equipment[0][1]>1,'Budget profile retained multiple wall cabinets');
-  assert.equal(await evaluate('Array.from(document.querySelectorAll(".drawing-layout-variant")).filter(p=>p.textContent.includes("Dopasowanie do budżetu")).length'),4);
   const counts=equipment[0];
   assert.deepEqual(await evaluate(value),withSurvey);
   await reviewShot('design-wariant-kuchni');
@@ -51,6 +72,9 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.deepEqual(await evaluate(value),withSurvey);
   await tap('.drawing-layout-variant .layout-confirm .btn-success');await ready();
   await until('!document.querySelector(".panel-box")');
+  await tap(action('suggest-layout'));await until('!!document.querySelector(".drawing-layout-form")');
+  assert.equal(await evaluate('!!document.querySelector(".layout-summary")'),false);
+  await tap('.panel-box__close');await until('!document.querySelector(".panel-box")');
   const planned=await evaluate(value);
   assert.deepEqual(planned.survey,withSurvey.survey);
   assert.deepEqual(await evaluate(`(()=>{const cabinets=projectData[uiState.roomType].cabinets;

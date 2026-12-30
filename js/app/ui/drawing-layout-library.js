@@ -48,6 +48,7 @@
     const detail=node('div',{class:'layout-saved-detail'});
     const status=node('div',{role:'status',class:'layout-library-status'});
     const rows=()=>getRoom().layoutVariants||[];
+    const group={};
     let busy=false,dispose,showLibrary=false,toggleLibrary;
     const refresh=()=>{
       list.textContent=showLibrary?'Wróć do projektowania':'Zapisane ('+rows().length+')';
@@ -165,7 +166,7 @@
           p.along<=center&&p.along+10*plan.cabinets.find(c=>c.id===p.cabinetId).width>center);
       }
       detail.append(panel);
-      dispose=FC.layoutComparison.mountPreview({panel,current,entry,room:current,walls,roomId,preview});
+      dispose=FC.layoutComparison.mountPreview({panel,current,entry,room:current,walls,roomId,preview,group});
       const apply=button('Ustaw jako aktualny','btn-success layout-activate');
       const remove=button('Usuń wariant','layout-delete');
       const confirmation=node('div',{class:'layout-confirm'});
@@ -219,15 +220,10 @@
         }
       });
     }
-    function mount(panel,results,clear){
+    function mount(panel,results,suspend){
       controls.append(list,saveCurrent);
       section.append(controls,status,detail);
       scroll.append(section);
-      const observer=new MutationObserver(()=>{
-        if(section.isConnected)return;
-        observer.disconnect();dispose?.();
-      });
-      observer.observe(root.document.body,{childList:true,subtree:true});
       saveCurrent.onclick=()=>{
         if(!busy&&!section.querySelector('.layout-name'))showEditor(section,getRoom(),'Układ obecny');
       };
@@ -235,13 +231,13 @@
       toggleLibrary=()=>{
         showLibrary=!showLibrary;
         panel.hidden=results.hidden=showLibrary;
-        if(showLibrary){clear();render();}
+        if(showLibrary){suspend();render();}
         else{dispose?.();dispose=null;detail.replaceChildren();}
         refresh();scroll.scrollTop=0;
       };
       refresh();
     }
-    return {mount,attach,ready,refresh};
+    return {mount,attach,ready,refresh,suspend:()=>group.close?.()};
   }
   FC.layoutLibrary={create,matches,restore,snapshot};
 })(window);

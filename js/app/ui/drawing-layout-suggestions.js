@@ -272,6 +272,7 @@
       }else if(role!=='fridge')tops.push(cab.id);
     }
 
+    if(towers.size||locations.fridge)FC.kitchenPlanner?.joinTowers({items,locations,added,options,towers,obstacles,ranges,socketConflict});
     if(options.hood){
       const saved=appliance.hood.find(c=>draw.placements.some(p=>p.cabinetId===c.id))||appliance.hood[0];
       const fixed=saved&&draw.placements.find(p=>p.cabinetId===saved.id);

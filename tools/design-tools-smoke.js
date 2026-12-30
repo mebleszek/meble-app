@@ -91,7 +91,8 @@ async function checkBudget(f,roomId,room,base,flags){
     }
     for(const key of f.kitchenSettings.types){
       const result=await fit(key,15000);
-      assert.ok(result.total<=15000&&result.total>=14500);
+      assert.equal(result.total,16130); // Keep two adjacent cupboards even if only one would fit the cap.
+      assert.equal(f.kitchenBudget.upperRun(result.entry),2);
       assert.ok(result.entry.summary.lower<7&&result.entry.summary.upper<5);
       assert.equal(result.entry.summary.incomplete,false);
       assert.ok(result.entry.summary.drawerCount>=1&&result.entry.summary.upper>=1);
@@ -115,8 +116,8 @@ async function checkBudget(f,roomId,room,base,flags){
     const bigger=await fit('economy',18000);
     assert.ok(bigger.total>15000&&bigger.total<=18000);
     assert.ok(bigger.entry.summary.lower+bigger.entry.summary.upper>7);
-    assert.equal((await fit('economy',14980)).total,14980);
-    assert.equal((await fit('economy',14979.99)).total,14980); // one grosz short of the usable minimum
+    assert.equal((await fit('economy',16130)).total,16130);
+    assert.equal((await fit('economy',16129.99)).total,16130); // one grosz short of the usable minimum
     assert.equal((await fit('economy',21999)).total,21730);
     assert.equal(await fit('economy',22000),undefined);
     assert.equal(count,0);
@@ -157,7 +158,13 @@ async function checkBudget(f,roomId,room,base,flags){
         trace.push([use,corners.length]);
         return {total:match?20000:26000,missing:[]};
       };
-      const result=await f.kitchenBudget.fit({roomId,room:shaped,base,entry,total:30000,settings,check(){},async pause(){}});
+      const others=[];
+      const result=await f.kitchenBudget.fit({roomId,room:shaped,base,entry,total:30000,settings,check(){},async pause(){},collect:r=>others.push(r)});
+      if(extra.budget===100){
+        const all=[result,...others];
+        assert.ok(all.length>=2&&all.length<=3);
+        assert.equal(new Set(all.map(r=>f.kitchenBudget.signature(r.entry))).size,all.length);
+      }
       assert.ok(trace.length<=10);
       if(!expected)return {trace,result};
       assert.equal(result.total,20000);
@@ -174,6 +181,7 @@ async function checkBudget(f,roomId,room,base,flags){
       assert.equal(row.invalid,'');
       return row;
     }
+    await shape([1,2,3],null,{budget:100});
     const parallel=await shape([1,2,3],'1,3');
     assert.match(parallel.alternative,/równoległe/);
     const separate=await shape([1,2],'1,2');
@@ -182,6 +190,31 @@ async function checkBudget(f,roomId,room,base,flags){
     const first=sections.find(s=>s.wallId===1),second=sections.find(s=>s.wallId===2);
     assert.ok(Math.max(3200-first.along-first.length,second.along)>=600+flags.rules.clearance);
     assert.ok((await shape([1,2,3],null,{replan:false})).trace.every(([use])=>use==='1,2,3'));
+    const small={...room,drawing2d:{...room.drawing2d,walls:[2950,2250,2350].map((length,i)=>({id:i+1,length,height:2600}))}};
+    const walls=[1,3],request={walls,rules:flags.rules,sink:{wallId:3,along:0},dishwasher:{width:450},
+      oven:{model:'tower',wallId:3},hob:{wallId:1},hood:{},fridge:{wallId:3,width:600,height:2000}};
+    const options={...flags,standard:'economy',upperWalls:walls,requiredHood:true,budget:18000};
+    const choose=opts=>{
+      const choices=f.kitchenStandards.plan(options,opts,false,opt=>f.drawingLayoutSuggestions.propose(roomId,small,opt));
+      return f.kitchenPlanner.select(roomId,small,choices,options).best.economy;
+    };
+    const plan=choose(request);
+    assert.equal(plan.entry.locations.dishwasher.along,600);
+    assert.equal(plan.entry.locations.oven.along,1050);
+    const module=plan.entry.cabinets.find(c=>c.type==='moduł'&&c.subType==='piekarnikowa');
+    assert.equal(plan.entry.added.find(p=>p.cabinetId===module.id).along,1050);
+    assert.equal(choose({...request,oven:{...request.oven,along:1130}}).entry.locations.oven.along,1130);
+    const signature=f.kitchenBudget.signature;
+    assert.equal(signature(plan.entry),signature(choose(request).entry));
+    assert.notEqual(signature(plan.entry),signature(parallel));
+    f.wycenaCore.estimateLayout=async(id,current)=>({total:price(current),missing:[]});
+    const result=await f.kitchenBudget.fit({roomId,room:small,...plan,total:price(plan.entry),settings:options,check(){},async pause(){}});
+    assert.ok(result.entry.summary.drawerCount>=1);
+    const upper=result.entry.cabinets.filter(c=>c.type==='wisząca'&&c.details.kitchen?.tier!==2&&
+      result.entry.added.find(p=>p.cabinetId===c.id).wallId===3);
+    assert.ok(upper.length>=2);
+    assert.equal(upper.reduce((n,c)=>n+c.width*10,0),1050);
+    f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(small,result.entry));
     assert.equal(JSON.stringify(shaped),shapeBefore);
     console.log('PASS kitchen budgets: 4 standards, 15k, cents, infeasible cap, locks, appliances, fronts, missing prices and cancellation');
   }finally{f.wycenaCore=original;}

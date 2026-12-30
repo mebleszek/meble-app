@@ -623,20 +623,20 @@
     });
   }
 
-  function collectAccessories(selectedRooms,onCatalogRead,cabinetId){
-    const parent=technicalRead,definitions=getHardwareTechnicalDefinitions();
-    technicalRead=FC.hardwareTechnicalParams?.createReadSnapshot?.(definitions)||null;
-    try{ return collectAccessoriesCurrent(selectedRooms,onCatalogRead,cabinetId); }
-    finally{ technicalRead=parent; }
-  }
-  function collectAccessoriesCurrent(selectedRooms,onCatalogRead,cabinetId){
-    const rows = new Map();
-    const definitions=getHardwareTechnicalDefinitions(),context={hardwareTechnicalParams:definitions,hardwareSuppliers:[],describeTechnical:FC.hardwareTechnicalParams?.createLegacyDescriber?.(definitions)}; // One synchronous snapshot, never retained across edits/await.
+  function collectAccessories(...args){return accessorySteps(...args).next().value;}
+  function* accessorySteps(selectedRooms,onCatalogRead,cabinetId,split=false){
+    const rows=new Map(),definitions=getHardwareTechnicalDefinitions();
+    const snapshot=FC.hardwareTechnicalParams?.createReadSnapshot?.(definitions)||null;
+    const read=fn=>{
+      const parent=technicalRead;
+      try{technicalRead=snapshot;return fn();}finally{technicalRead=parent;}
+    };
+    const context={hardwareTechnicalParams:definitions,hardwareSuppliers:[],describeTechnical:FC.hardwareTechnicalParams?.createLegacyDescriber?.(definitions)};
     const sourceCatalog = getAccessoryCatalogRows();
     onCatalogRead?.(sourceCatalog);
-    const catalogRows = sourceCatalog.map(row=>normalizeCandidateItem(row,context));
+    const catalogRows = read(()=>sourceCatalog.map(row=>normalizeCandidateItem(row,context)));
     const cabs = source.selectedCabinets(selectedRooms).filter(row=>!cabinetId||row.cabinet.id===cabinetId);
-    cabs.forEach(({ roomId, roomLabel:rl, cabinet })=>{
+    const append=({ roomId, roomLabel:rl, cabinet })=>{
       const extra=cabinet.details?.layoutExtra;
       if(extra){
         const names={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
@@ -659,11 +659,9 @@
       }
       const parts = collectAccessoryPartsForCabinet(roomId, cabinet);
       parts.forEach((part)=>{
-        const a = Number(part && part.a) || 0;
-        const b = Number(part && part.b) || 0;
+        const a=Number(part?.a)||0,b=Number(part?.b)||0;
         const mat = String(part && (part.material || part.name) || '').trim();
-        if(a > 0 && b > 0) return;
-        if(!mat) return;
+        if(!mat||a>0&&b>0)return;
         const req = part && part.hardwareRequirement && typeof part.hardwareRequirement === 'object' ? part.hardwareRequirement : null;
         if(req?.fitIssue){
           const cabinetLabel = [cabinet.type,cabinet.subType,`${cabinet.width} × ${cabinet.height} cm`].filter(Boolean).join(' · ');
@@ -742,11 +740,13 @@
           prev.noteParts.add('Pokrycie: gotowy komplet zawias + prowadnik');
         }
       });
-    });
-    return Array.from(rows.values()).filter(row=>!row.sharedExpense).map((row)=> Object.assign({}, row, {
-      rooms:Array.from(row.rooms).join(', '),
-      note:Array.from(row.noteParts || []).join(' • '),
-      warnings:Array.from(new Set(row.warnings || [])),
+    };
+    for(const cab of cabs){
+      read(()=>append(cab));
+      if(split)yield;
+    }
+    return Array.from(rows.values()).filter(row=>!row.sharedExpense).map(row=>({...row,rooms:Array.from(row.rooms).join(', '),
+      note:Array.from(row.noteParts || []).join(' • '),warnings:Array.from(new Set(row.warnings || [])),
     }));
   }
 
@@ -991,7 +991,7 @@
   }
 
   FC.wycenaCoreLines = {
-    collectAccessories,
+    collectAccessories,accessorySteps,
     studioSourceHardware:(roomId,cabinetId)=>collectAccessories([roomId],null,cabinetId),
     studioDrawerHardware:parts=>parts.map(({hardwareRequirement:req,material,qty})=>{
       const {item}=resolveHardwareRequirement(req,'',material);
