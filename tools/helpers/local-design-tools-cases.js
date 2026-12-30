@@ -23,7 +23,7 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.equal(withSurvey.survey.readings[0].value,2998);assert.deepEqual(withSurvey.survey.revisions,[1]);
   await tap(action('suggest-layout'));await until('!!document.querySelector(".panel-box [name=appliance]")');
   assert.equal(await evaluate('document.querySelector(".drawing-layout-form [name=layout-mode]").value'),'new');
-  await fill('.drawing-layout-form [name=budget]','32000');
+  await fill('.drawing-layout-form [name=budget]','15000');
   await tap('.panel-box [name=appliance][value=dishwasher]');await byText('.panel-box button','Pokaż propozycje');
   await until('document.querySelector(".panel-box")?.textContent.includes("Wariant 1")');
   assert.equal(await evaluate('document.querySelectorAll(".layout-table tr").length>=5'),true);
@@ -31,11 +31,17 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await until('!!document.querySelector(".drawing-layout-variant .drawing2d-canvas")');
   await tap('.drawing-layout-variant .layout-views button:first-child');
   assert.deepEqual(await evaluate(value),withSurvey);
+  // Standards are priced sequentially, including the complete alternative quotes.
+  for(let i=2;i<=5;i++)await until(`document.querySelector(".layout-table tr:nth-child(${i}) td:last-child")?.textContent.includes("zł")`);
   await until('document.querySelector(".layout-table")?.parentElement.parentElement.dataset.ready==="yes"');
   const prices=await evaluate('Array.from(document.querySelectorAll(".drawing-layout-variant .layout-amount"),el=>el.textContent)');
   assert.equal(prices.length,4);
   assert.equal(new Set(prices).size,4);
   assert.ok(prices.every(price=>price.includes('zł brutto')));
+  assert.ok(prices.every(price=>price.includes('zostaje')));
+  assert.equal(await evaluate('Array.from(document.querySelectorAll(".drawing-layout-variant")).filter(p=>p.textContent.includes("Dopasowanie do budżetu")).length'),4);
+  const counts=await evaluate('Array.from(document.querySelectorAll(".layout-table tr:nth-child(2) td")).slice(1,4).map(el=>Number(el.textContent))');
+  assert.deepEqual(await evaluate(value),withSurvey);
   await reviewShot('design-wariant-kuchni');
   await byText('.panel-box button','Zastosuj wariant');await ready();
   assert.deepEqual(await evaluate(value),withSurvey);
@@ -43,6 +49,9 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await until('!document.querySelector(".panel-box")');
   const planned=await evaluate(value);
   assert.deepEqual(planned.survey,withSurvey.survey);
+  assert.deepEqual(await evaluate(`(()=>{const cabinets=projectData[uiState.roomType].cabinets;
+    const floor=cabinets.filter(c=>c.type==='stojąca');
+    return [floor.length,cabinets.filter(c=>c.type==='wisząca').length,floor.filter(c=>c.subType==='szuflady').length];})()`),counts);
   assert.ok((await evaluate('projectData[uiState.roomType].cabinets.map(c=>c.id)')).every(id=>!cabinetIds.includes(id)));
   assert.ok(planned.placements.length>2&&planned.surfaces.some(s=>s.kind==='countertop'));
   assert.equal(await evaluate('projectData[uiState.roomType].cabinets.some(c=>c.subType==="zmywarkowa"&&c.width===45)'),true);

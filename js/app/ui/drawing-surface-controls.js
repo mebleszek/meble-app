@@ -260,6 +260,7 @@
         allowance.append(node('legend',{},'Naddatek do docinki'));
         const labels=FC.cutAllowance.drawingLabels(horizontal);
         FC.cutAllowance.edges.forEach((edge,i)=>field(allowance,labels[i],'cut'+index+edge,section.cutAllowance?.[edge]||0,0));
+        if(draft.kind==='led'&&!draft.id)allowance.addEventListener('input',()=>{draft.allowanceEdited=true;});
         group.append(allowance);
         if(M.isBlend(draft.kind)||draft.kind==='filler')group.append(blendDimensions(form,section,index,draft,room));
       }
@@ -342,7 +343,7 @@
   function applySupports(draft,room,data){
     const M = FC.drawingSurfaces;
     if(FC.realizationDrawingView&&!M.isFittingPart(draft.kind))draft.work=FC.realizationDrawingView.readSurface(draft,data);
-    const before=draft.sections;
+    const before=draft.sections,previousPlane=draft.plane;
     draft.source = data.get('source')||'wall';
     const plane = data.get('plane') || undefined, keepPlane = draft.plane===plane;
     if(data.has('frontClearance'))draft.frontClearanceMm=Math.round(Number(data.get('frontClearance'))*10);
@@ -366,7 +367,7 @@
         ? draft.sections : previous && !previous.cabinetIds.length && keepPlane
         ? [{...previous,wallId:draft.wallId}] : [M.onWall(draft.kind,draft.wallId,room,draft.plane)];
     }
-    if(before.some(section=>section.cutAllowance)&&(!keepPlane||!M.carryAllowances(before,draft.sections)))
+    if(!M.carrySupportAllowances(draft,before,previousPlane,room))
       throw Error('Wyzeruj naddatek albo zachowaj dotychczasowe odcinki i orientację.');
     if(before.some(section=>section.fixtures||section.pcv||section.windowCut||section.segmentId)&&!M.carryFixtures(before,draft.sections))
       throw Error('Aby zmienić przypisanie odcinka, usuń z niego zlew lub płytę.');

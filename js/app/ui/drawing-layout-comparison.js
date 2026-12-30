@@ -61,7 +61,7 @@
         };
       }
       plan();panel.append(caption);
-      return ()=>model?.dispose();
+      return ()=>{model?.dispose();model=null;};
   }
   function create({results,scroll,roomId,room,walls,save,allowed,preview,replace,library}){
     const {configure,fullRoom,money}=FC.layoutOptions,{node}=FC.drawingEditorControls,G=FC.drawingGeometry;
@@ -78,7 +78,8 @@
       const amount=node('strong',{class:'layout-amount'},'Obliczam…');
       panel.append(node('legend',{},'Wariant '+(index+1)+' · '+title),amount);
       const current=fullRoom(room,entry),items=FC.drawingCanvas.itemsForRoom(current,walls);
-      cleanups.push(mountPreview({panel,current,entry,room,walls,roomId,preview,group}));
+      const dispose=mountPreview({panel,current,entry,room,walls,roomId,preview,group});
+      cleanups.push(dispose);
       for(const w of walls){
         const parts=items.filter(i=>i.wall.id===w.id).sort((a,b)=>a.p.along-b.p.along||a.p.elevation-b.p.elevation);
         const list=upper=>parts.filter(i=>i.cabinet.type!=='moduł'&&(i.cabinet.type==='wisząca')===upper).map(({cabinet:c,p})=>{
@@ -114,7 +115,7 @@
       }finally{apply.disabled=false;cancel.disabled=false;}};
       panel.append(warning,choose,confirmation);
       const acceptPrice=library.attach(panel,current,title);
-      return {entry,panel,current,amount,warning,choose,acceptPrice};
+      return {entry,panel,current,amount,warning,choose,acceptPrice,dispose};
     }
     function show(entries,settings,cargo){
       const token=generation,budget=settings.budget,multi=settings.standard==='compare';
@@ -134,7 +135,8 @@
         const name=node('td');name.append(link);tr.append(name);
         for(const value of [s.lower,s.upper,s.drawerCount])tr.append(node('td',{},String(value)));
         const price=node('td',{},'…');tr.append(price);table.append(tr);
-        results.append(row.panel);rows.push({...row,tr,price,base});return rows.at(-1);
+        if(budget)row.choose.disabled=true;
+        results.append(row.panel);rows.push({...row,tr,price,base,opts});return rows.at(-1);
       }
       if(multi){
         for(const [index,key] of ['economy','standard','comfort','premium'].entries()){
@@ -158,14 +160,32 @@
       scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
       const current=()=>token===generation&&results.isConnected&&allowed();
       const check=()=>{if(!current())throw Error('Zamknięto porównanie.');};
-      async function quote(row){
+      function update(row,fit){
+        const index=rows.indexOf(row),next=card(fit.entry,index);
+        row.dispose();row.panel.replaceWith(next.panel);
+        Object.assign(row,next,{base:fit.base,opts:fit.options});
+        const s=fit.entry.summary;
+        [s.lower,s.upper,s.drawerCount].forEach((value,i)=>row.tr.children[i+1].textContent=String(value));
+      }
+      async function quote(row,auto=false){
         await new Promise(resolve=>root.setTimeout(resolve,16));
         if(!current())return;
         try{
-          const {total,missing}=await FC.wycenaCore.estimateLayout(roomId,row.current,check);
+          let {total,missing}=await FC.wycenaCore.estimateLayout(roomId,row.current,check);
           if(!current())return;
           if(!Number.isFinite(total)||total<=0)throw Error('Sprawdź zakres wyceny.');
           const gaps=[...new Set([...row.entry.summary.missing,...missing.map(t=>t?.replace(/ · dopłata$/,''))])];
+          if(auto&&budget&&!gaps.length&&total>budget){
+            let trial=0;
+            const pause=async()=>{
+              row.amount.textContent='Dopasowuję do '+money(budget)+' · próba '+(++trial);
+              status.textContent=row.entry.summary.title+' · '+row.amount.textContent;
+              await new Promise(resolve=>root.setTimeout(resolve,16));
+            };
+            const fit=await FC.kitchenBudget.fit({roomId,room,base:row.base,entry:row.entry,total,settings,check,pause});
+            check();
+            if(fit){update(row,fit);total=fit.total;}
+          }
           row.acceptPrice(total,gaps);
           if(gaps.length){
             row.price.textContent=money(total)+' (częściowo)';row.amount.textContent='Częściowo · '+money(total);
@@ -180,14 +200,14 @@
           row.acceptPrice(null,[e.message||'Sprawdź dane wyceny.']);
           row.price.textContent='Do kontroli';row.amount.textContent='Nie udało się obliczyć ceny';
           row.warning.textContent=[row.warning.textContent,e.message].filter(Boolean).join(' ');
-        }
+        }finally{if(current())row.choose.disabled=!!row.entry.summary.missing.length;}
       }
       const eligible=()=>rows.filter(r=>r.total&&!r.entry.summary.incomplete);
       const affordable=()=>eligible().filter(r=>r.total<=budget);
       async function priceAll(){
         for(const [i,row] of rows.entries()){
           status.textContent='Wyceniam · '+row.entry.summary.title+' · ukończono '+i+' z '+rows.length;
-          await quote(row);if(!current())return;
+          await quote(row,true);if(!current())return;
         }
         status.textContent='Porównanie · ceny brutto za pomieszczenie';
         if(budget){
@@ -220,17 +240,17 @@
             const changes={lighting:{led:false,pantryLed:false},glass:{glass:false},servo:{servo:false},
               corner:{nerka:false,magic_corner:false},cargo:{cargo:false},system:{drawers:cheap.drawers},
               quantity:{banks:1},top:{top:cheap.top},front:{front:cheap.front,opening:cheap.opening},body:{body:cheap.body}};
-            let profile={...settings.rules[key]},price=source.total;
+            let profile={...(source.opts.profile||settings.rules[key])},price=source.total;
             const savings=[];
             fit.disabled=start.disabled=print.disabled=true;
             try{
               for(const stage of settings.rules.order){
                 check();if(price<=budget)break;
-                if(settings.locks.includes(stage)||stage==='quantity'&&(settings.drawers!=='auto'||!profile.banks))continue;
+                if(settings.locks.includes(stage)||stage==='quantity'&&(settings.drawers!=='auto'||profile.banks<=1))continue;
                 const change=changes[stage];
                 if(!change||Object.keys(change).some(k=>settings.chosen.includes(k))||Object.keys(change).every(k=>change[k]===profile[k]))continue;
                 const candidate={...profile,...change};
-                const entry=configure(roomId,room,source.base,{...settings,profile:candidate},key);
+                const entry=configure(roomId,room,source.base,{...source.opts,profile:candidate},key);
                 if(entry.invalid||entry.summary.incomplete||entry.summary.missing.length)continue;
                 const label=FC.kitchenSettings.stages[stage];report.textContent='Sprawdzam · '+label;
                 let result;
@@ -241,7 +261,7 @@
               }
               check();
               if(!savings.length){report.textContent='Brak potwierdzonych oszczędności przy wybranych blokadach.';return;}
-              const row=add(source.base,key,{...settings,profile},source.entry.summary.title+' · dopasowana');
+              const row=add(source.base,key,{...source.opts,profile},source.entry.summary.title+' · dopasowana');
               await quote(row);check();
               report.textContent=row.total?'Oszczędność '+money(source.total-row.total)+(row.total>budget?' · nadal ponad budżetem':' · w budżecie'):'Wymaga uzupełnienia cen.';
               row.panel.append(node('p',{},savings.join(' · ')));

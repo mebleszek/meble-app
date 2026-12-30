@@ -220,7 +220,7 @@ test('Drive consent is bound to the current account and login, outside Auth stat
 test('Drive reads one pinned file, selects only on request, skips unchanged bytes and fails closed',async()=>{
  const file='1GWijjsP-UenSGQ5NOhj4p0zRGa4ajFPN',folder='12Q9oEOn35uG2gN9q-PjRHt2DbzEK66lc';
  const meta={id:file,name:'Próbnik offline.html',trashed:false,parents:[folder],mimeType:'text/html',size:'4',sha256Checksum:'a'.repeat(64)};
- let denied=true,picks=0,downloads=0,installed,requests=0,valid=true,choose=file,renewals=0,fail=0,notify,lose=false;
+ let now=Date.now(),denied=true,picks=0,downloads=0,installed,requests=0,valid=true,choose=file,renewals=0,fail=0,notify,lose=false;
  const s={location:{origin:'https://mebleszek.github.io'},FC_AUTH_TEST_OPTIONS:{target:'live-auth'},
    FC:{drawing3dDecor:{
      current:async hash=>installed===hash,open:async()=>({}),
@@ -247,7 +247,7 @@ test('Drive reads one pinned file, selects only on request, skips unchanged byte
      if(parsed.searchParams.get('alt')==='media'){downloads++;if(lose)valid=false;return {ok:true,blob:async()=>({size:4})};}
      return {ok:true,json:async()=>meta};
    }};
- new Function('window',fs.readFileSync(path.join(__dirname,'../js/app/ui/drawing-3d-drive.js'),'utf8'))(s);
+ new Function('window','Date',fs.readFileSync(path.join(__dirname,'../js/app/ui/drawing-3d-drive.js'),'utf8'))(s,{now:()=>now});
  const api=s.FC.decorDrive,check=()=>{if(!valid)throw Error('locked');};
  const auth={decorAccess:async(uid,renew)=>{assert.equal(uid,'owner');if(renew)renewals++;return 'synthetic';}};
  await api.start(auth,'owner',check);
@@ -259,11 +259,69 @@ test('Drive reads one pinned file, selects only on request, skips unchanged byte
  await api.connect();assert.equal(downloads,1);assert.equal(installed,saved);
  meta.parents=[folder];s.navigator.onLine=false;const before=requests;
  await api.connect();assert.equal(requests,before);
- s.navigator.onLine=true;notify();await tick();assert.equal(installed,meta.sha256Checksum);
+ s.navigator.onLine=true;notify();await tick();assert.equal(requests,before);
+ now+=86400000;notify();await tick();assert.equal(installed,meta.sha256Checksum);
  fail=401;await api.start(auth,'owner',check);assert.equal(renewals,0);
  fail=0;await api.connect();assert.equal(renewals,1);
  meta.sha256Checksum='c'.repeat(64);lose=true;await api.connect();assert.equal(installed,'b'.repeat(64));
  api.stop();assert.equal(api.status(),null);
+});
+test('Drive automatically checks a complete swatch book once per rolling day across tabs and restarts',async()=>{
+ const day=86400000,hash='d'.repeat(64),cache=new Map();
+ let now=day*100,requests=0,fail=false,complete=true,writeDenied=false,lock=Promise.resolve();
+ const book={hash,cache:{
+   match:async key=>cache.get(key)?.clone(),
+   put:async(key,value)=>{if(writeDenied)throw Error('quota');cache.set(key,value);}
+ }};
+ const source=fs.readFileSync(path.join(__dirname,'../js/app/ui/drawing-3d-drive.js'),'utf8');
+ function tab(){
+   const timers=new Map(),events={};
+   const s={location:{origin:'https://mebleszek.github.io'},FC_AUTH_TEST_OPTIONS:{target:'live-auth'},
+     FC:{drawing3dDecor:{open:async()=>book,current:async value=>complete&&value===hash,
+       installDrive:async()=>{complete=true;return true;}}},
+     navigator:{onLine:true,locks:{request(key,fn){const run=lock.then(fn);lock=run.catch(()=>{});return run;}}},
+     setInterval(fn,ms){timers.set(fn,ms);return fn;},clearInterval(fn){timers.delete(fn);},
+     setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout(fn){timers.delete(fn);},
+     document:{hidden:false,addEventListener(key,fn){events[key]=fn;}},
+     addEventListener(key,fn){events[key]=fn;},
+     async fetch(url){
+       if(url.includes('alt=media'))return {ok:true,blob:async()=>({size:4})};
+       requests++;
+       return {ok:!fail,status:fail?503:200,json:async()=>({
+         id:'1GWijjsP-UenSGQ5NOhj4p0zRGa4ajFPN',parents:['12Q9oEOn35uG2gN9q-PjRHt2DbzEK66lc'],
+         name:'Próbnik offline.html',mimeType:'text/html',size:'4',sha256Checksum:hash,trashed:false})};
+     }};
+   new Function('window','Date',source)(s,{now:()=>now});
+   const api=s.FC.decorDrive;
+   return {s,api,events,timers,start:()=>api.start({decorAccess:async()=>'synthetic'},'owner',()=>{})};
+ }
+ const first=tab(),second=tab();
+ await Promise.all([first.start(),second.start()]);
+ assert.equal(requests,1,'two tabs share the same daily check');
+ assert.deepEqual([...first.timers.values()],[day]);
+ first.api.stop();second.api.stop();assert.equal(first.timers.size,0);
+ now+=day-1;
+ const again=tab();
+ await again.start();again.events.online();again.events.visibilitychange();await tick();
+ assert.equal(requests,1,'restart, connectivity and visibility before 24h');
+ assert.deepEqual([...again.timers.values()],[1]);
+ now++;
+ const [fire]=again.timers.keys();
+ again.s.document.hidden=true;fire();await tick();assert.equal(requests,1);
+ again.s.document.hidden=false;again.events.visibilitychange();await tick();
+ assert.equal(requests,2,'first visible opportunity after 24h');
+ now+=100;
+ await again.api.connect();assert.equal(requests,3,'manual refresh works at once');
+ now+=day-1;await again.start();assert.equal(requests,3,'manual success starts next 24h');
+ now++;again.s.navigator.onLine=false;await again.start();assert.equal(requests,3);
+ again.s.navigator.onLine=true;fail=true;again.events.online();await tick();assert.equal(requests,4);
+ again.events.visibilitychange();await tick();assert.equal(requests,4,'no repeated failures on every tab switch');
+ fail=false;await again.start();assert.equal(requests,5,'failed check is not marked successful');
+ complete=false;await again.start();assert.equal(requests,6,'missing images still recover');
+ now-=day;writeDenied=true;await again.start();assert.equal(requests,7,'clock rollback cannot block checks');
+ assert.match(again.api.status().message,/aktualny/);
+ again.events.online();await tick();assert.equal(requests,7,'in-memory fallback if timestamp write fails');
+ again.api.stop();
 });
 test('Private swatches reject changed bytes, missing catalogue entries and invalid WebP before cache writes',async()=>{
  const crypto=require('node:crypto'),s={FC:{},crypto:crypto.webcrypto,location:{href:'https://fixture.invalid/'},caches:{open(){throw Error('unexpected write');}}};

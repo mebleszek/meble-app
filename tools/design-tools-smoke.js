@@ -56,10 +56,92 @@ function checkBoards(f,s){
   console.log('PASS texture coordinates, overrides, calibration and glass separation');
 }
 
-function compareProductionSources(){
+async function checkBudget(f,roomId,room,base,flags){
+  // Controlled prices isolate the search from the separate full browser calculator test.
+  const baseline=JSON.stringify([room,base,flags]),original=f.wycenaCore;
+  const price=current=>current.cabinets.reduce((n,c)=>n+(c.type==='stojąca'?2150:1150)+
+    (c.subType==='szuflady'?930:0)+(c.details.layoutExtra?270:0)+(c.details.cabinetLed?250:0)+(c.subType==='cargo'?700:0),0);
+  let count,missing=false;
+  try{
+    f.wycenaCore={estimateLayout:async(id,current)=>{
+      assert.equal(id,roomId);
+      assert.ok(++count<=8);
+      f.projectExportContract.validateLocalOwnedRoom(current);
+      return {total:price(current),missing:missing?['brak']:[]};
+    }};
+    async function fit(key,budget,overrides={},check=()=>{}){
+      count=0;
+      const settings={...flags,budget,...overrides};
+      const entry=f.layoutOptions.configure(roomId,room,base,settings,key),total=price(entry);
+      const result=await f.kitchenBudget.fit({roomId,room,base,settings,entry,total,check,async pause(){}});
+      if(!result)return;
+      assert.ok(count<=8);
+      assert.equal(result.total,price(result.entry));
+      assert.ok(result.total<total);
+      assert.equal(result.entry.summary.standard,key);
+      assert.deepEqual(result.entry.locations,entry.locations);
+      const current=f.layoutOptions.fullRoom(room,result.entry);
+      f.projectExportContract.validateLocalOwnedRoom(current);
+      const saved=f.layoutLibrary.snapshot(current);
+      assert.equal(JSON.stringify(f.layoutLibrary.restore(room,saved).cabinets),JSON.stringify(current.cabinets));
+      assert.ok(current.drawing2d.surfaces.filter(s=>s.kind==='countertop').every(s=>
+        s.sections.every(r=>r.cabinetIds.every(id=>current.cabinets.some(c=>c.id===id)))));
+      assert.equal(result.entry.invalid,'');
+      return result;
+    }
+    for(const key of f.kitchenSettings.types){
+      const result=await fit(key,15000);
+      assert.ok(result.total<=15000&&result.total>=14500);
+      assert.ok(result.entry.summary.lower<7&&result.entry.summary.upper<5);
+      assert.equal(result.entry.summary.incomplete,false);
+      const kick=result.entry.drawing.surfaces.filter(s=>s.kind==='plinth').flatMap(s=>s.sections);
+      const sides=kick.filter(s=>s.returnSide);
+      assert.ok(sides.length>0&&sides.every(s=>kick.some(r=>!r.returnSide&&s.wallId===r.wallId&&s.length===r.inset)),
+        'Budget fit must cap exposed ends of the shortened runs · '+key);
+      assert.equal(await fit(key,null),undefined);
+      assert.equal(count,0);
+    }
+    for(const key of ['comfort','premium']){
+      const pantry={details:{kitchen:{pantry:true}}},entry={cabinets:[pantry],notes:[]};
+      f.kitchenStandards.storage({rule:flags.rules[key],standard:key,features:new Set(),done:new Set(),entry,roomId},[pantry]);
+      if(key==='comfort')assert.equal(pantry.details.innerDrawerCount,4);
+      else{
+        assert.equal(pantry.details.innerDrawerCount,0);
+        assert.equal(pantry.details.shelves,4);
+        assert.match(entry.notes[0],/4 półki/);
+      }
+    }
+    const bigger=await fit('economy',18000);
+    assert.ok(bigger.total>15000&&bigger.total<=18000);
+    assert.equal(bigger.entry.summary.lower,7);
+    assert.equal((await fit('economy',14980)).total,14980);
+    assert.ok((await fit('economy',14979.99)).total<14980);
+    assert.equal((await fit('economy',21999)).total,21730);
+    assert.equal(await fit('economy',22000),undefined);
+    assert.equal(count,0);
+    const impossible=await fit('standard',100);
+    assert.ok(impossible.total>100);
+    assert.equal(impossible.entry.summary.drawerCount,0);
+    const fixed=await fit('standard',15000,{locks:['cargo','quantity']});
+    assert.equal(fixed.entry.summary.drawerCount,2);
+    assert.ok(fixed.entry.summary.extras.includes('Cargo'));
+    assert.equal((await fit('standard',15000,{drawers:'two'})).entry.summary.drawerCount,2);
+    assert.ok((await fit('standard',15000,{chosen:['rack']})).entry.summary.extras.includes('Ociekarka'));
+    const same=await fit('standard',15000,{sameLayout:true});
+    assert.deepEqual(same.entry.drawing.placements,structuredClone(base.drawing.placements));
+    missing=true;
+    assert.equal(await fit('economy',15000),undefined);
+    let checks=0;
+    await assert.rejects(fit('economy',15000,{},()=>{if(++checks>2)throw Error('closed');}),/closed/);
+    assert.equal(JSON.stringify([room,base,flags]),baseline);
+    console.log('PASS kitchen budgets: 4 standards, 15k, cents, infeasible cap, locks, appliances, fronts, missing prices and cancellation');
+  }finally{f.wycenaCore=original;}
+}
+
+async function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
   for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
-    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','ui/survey-math','ui/kitchen-planner','ui/drawing-layout-library','project/drawing-cut-parts','material/material-part-options','cabinet/studio-cabinet-import']){
+    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','ui/survey-math','ui/kitchen-planner','ui/kitchen-budget','ui/drawing-layout-library','project/drawing-cut-parts','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
   checkBoards(f,s);
@@ -74,6 +156,7 @@ function compareProductionSources(){
   const customize=override=>f.layoutOptions.configure(roomId,room,layout,{...config,...override},'economy');
   const rules=f.kitchenSettings.factory();
   const flags={...config,upper:'auto',rules,excluded:[]};
+  await checkBudget(f,roomId,room,layout,flags);
   const widths=[];
   const samples=f.kitchenStandards.plan(flags,{walls:[1]},true,opt=>{widths.push(opt.dishwasher?.width||0);return [layout];});
   assert.deepEqual(widths,[0,450,600,600]);
@@ -81,6 +164,25 @@ function compareProductionSources(){
   assert.equal(f.kitchenStandards.profileTop(products,{top:'m_worktop_f800_st9'}).id,'supplier-38');
   assert.equal(f.kitchenStandards.profileTop(products,{top:'m_kitchen_hpl'}),undefined);
   const division=f.kitchenStandards.division;
+  {
+    const carry=f.drawingSurfaces.carryAllowances,panel={kind:'led',plane:'horizontal'};
+    const part=(cabinetIds,near)=>({wallId:1,cabinetIds,...(near?{cutAllowance:{near}}:{})});
+    const change=(near,extra={})=>f.drawingSurfaces.carrySupportAllowances(
+      {kind:'led',plane:'vertical',wallId:1,sections:[part([])],...extra},[part([],near)],'horizontal',room);
+    assert.ok(change(18)&&change(0));
+    assert.equal(change(18,{id:'saved'}),false);
+    assert.equal(change(18,{allowanceEdited:true}),false);
+    assert.equal(change(25),false);
+    for(const n of [0,18,26]){
+      const split=[part(['a'],18),part(['b'],18)],joined=part(['a','b'],18);
+      assert.ok(carry([part(['a','b'],n)],split,panel));
+      assert.ok(split.every(row=>(row.cutAllowance?.near||0)===n));
+      assert.ok(carry(split,[joined],panel));
+      assert.equal(joined.cutAllowance?.near||0,n);
+    }
+    assert.equal(carry([part(['a'],18),part(['b'],0)],[part(['a','b'])],panel),false);
+    assert.equal(carry([{...part(['a','b']),cutAllowance:{end:30}}],[part(['a']),part(['b'])],panel),false);
+  }
   assert.equal(division(1480,2450,600,false).split,2000);
   assert.equal(division(1480,3000,600,false).height,550);
   assert.equal(division(1480,2300,600,false),null);
@@ -252,7 +354,7 @@ function compareProductionSources(){
   console.log('PASS production parity: manual + suggested + Studio cabinet share their physical BOM and labor calculation');
 }
 
-function main(){
+async function main(){
   const context={window:{FC:{}},structuredClone};
   for(const name of ['ui/drawing-geometry.js','ui/survey-math.js','ui/survey-fields.js','ui/survey-grid.js','ui/survey-obstacles.js','ui/survey-view.js','project/drawing-cut-parts.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-library.js','ui/drawing-layout-suggestions.js',
     'ui/drawing-3d-motion.js','ui/drawing-3d-ar.js','investor/delivery-simulator.js']){
@@ -450,7 +552,7 @@ function main(){
   const lookingDown={matrix:[1,0,0,0,0,0,-1,0,0,1,0,0,0,0,0,1]};
   assert.ok(Math.abs(drawingRoomAr.heading(lookingDown))<1e-12);
   console.log('PASS design tools: survey references/revisions, collision-free layout, wheel arches and wrapped bundles, door sweep and AR scale');
-  compareProductionSources();
+  await compareProductionSources();
 }
-if(require.main===module)main();
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});
 module.exports={main};

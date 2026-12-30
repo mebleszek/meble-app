@@ -548,11 +548,14 @@ async function main(){
    const [counter,led,wallPanel,wallLed]=withSurfaces.surfaces;
    assert.deepEqual(counter.sections.map(({wallId,along,length,depth})=>[wallId,along,length,depth]),[[1,1788,1412,520],[2,520,180,600]]);
    assert.deepEqual(counter.sections[0].cutAllowance,{end:50});
-   assert.match(await browser.evaluate(`[...document.querySelectorAll('[data-surface="${counter.id}"] title')].map(e=>e.textContent).join(' ')`),/Koniec odcinka \+50 mm/);
+   // The plan uses installed dimensions. The allowance belongs to properties and production.
+   const counterTitle=await browser.evaluate(`[...document.querySelectorAll('[data-surface="${counter.id}"] title')].map(e=>e.textContent).join(' ')`);
+   assert.match(counterTitle,/1412 × 520 mm/);assert.doesNotMatch(counterTitle,/Koniec odcinka|1462/);
    assert.equal(await browser.evaluate(`window.FC.drawingCutParts.parts(projectData,[uiState.roomType]).find(p=>p.drawingSource.surfaceId==='${counter.id}'&&p.cutAllowance).w`),1462);
    phase='countertop fit, geometry and cabinet filtering';
    const formValue=name=>browser.evaluate(`document.querySelector('[data-drawing-form=surface] [name=${name}]').value`);
    await tap(action('surface-list'));await tap(action('edit-surface',counter.id));
+   assert.equal(await formValue('cut0end'),'50');
    await fill(surfaceForm+' [name=right0]','300');assert.equal(await formValue('along0'),'1488');
    await fill(surfaceForm+' [name=right0]','9999');assert.equal(await formValue('right0'),'300');
    await fill(surfaceForm+' [name=depth0]','386 mm + 0,8 cm + 3 cm');assert.equal(await formValue('depth0'),'424');
@@ -600,6 +603,17 @@ async function main(){
    await tap('.drawing2d-menu summary[aria-label="Widok"]');
    await tap(action('view',0));
    assert.deepEqual(led.sections[0].cabinetIds,[cabinetIds[0],cabinetIds[2]]);
+   assert.deepEqual(led.sections[0].cutAllowance,{near:18});
+   assert.equal(wallLed.sections[0].cutAllowance,undefined);
+   assert.equal(await browser.evaluate(`(()=>{
+    const F=window.FC,room=projectData[uiState.roomType],controls=F.drawingSurfaceControls;
+    const saved=controls.edit(room.drawing2d.surfaces.find(s=>s.id==='${led.id}'));
+    const data=new FormData();data.set('plane','vertical');data.set('source','wall');
+    return [saved,{...saved,id:undefined,allowanceEdited:true}].every(d=>{
+      try{controls.setSupports(d,room,data);return false;}
+      catch(error){return error.message.includes('Wyzeruj naddatek')&&d.sections[0].cutAllowance.near===18;}
+    });
+   })()`),true);
    assert.equal(wallPanel.sections[0].wallId,3);
    assert.equal(wallPanel.sections[0].length,1250);
    assert.equal(wallLed.plane,'vertical');assert.equal(wallLed.sections[0].wallId,4);
@@ -635,6 +649,7 @@ async function main(){
    assert.equal(await browser.evaluate(value+'.surfaces[0].sections[0].length'),1600);
    assert.deepEqual(await browser.evaluate(value+'.surfaces[1].sections.map(row=>[row.along,row.length,row.cabinetIds])'),
      [[1600,612,[cabinetIds[0]]],[2400,800,[cabinetIds[2]]]],'Odcinki LED są rozdzielone po powstaniu przerwy między szafkami');
+   assert.deepEqual(await browser.evaluate(value+'.surfaces[1].sections.map(r=>r.cutAllowance)'),[{near:18},{near:18}]);
    await tap(action('undo'));await ready();assert.deepEqual(await browser.evaluate(value),withSurfaces);
    await tap(action('view',2));await selectCabinet(cabinetIds[1]);
    await tap('.drawing2d-menu summary[aria-label="Więcej"]');await tap('.drawing2d-more '+action('edit'));

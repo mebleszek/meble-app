@@ -188,7 +188,36 @@
     return [...new Set(surface.sections.flatMap(section=>section.cabinetIds))];
   }
 
-  function carryAllowances(before,after){
+  function carrySupportAllowances(draft,before,previousPlane,room){
+    const samePlane=previousPlane===draft.plane;
+    const wasPanel=draft.kind==='led'&&horizontal({kind:draft.kind,plane:previousPlane});
+    // The automatic suggestion follows a new panel's orientation until edited.
+    if(wasPanel&&!draft.id&&!draft.allowanceEdited){
+      const expected=onWall(draft.kind,draft.wallId,room,previousPlane).cutAllowance;
+      if(before.every(r=>alike(r.cutAllowance,expected)))return true;
+    }
+    if(!before.some(r=>r.cutAllowance)&&!(wasPanel&&samePlane))return true;
+    return samePlane&&carryAllowances(before,draft.sections,draft);
+  }
+
+  function carryAllowances(before,after,surface){
+    // A wall-edge allowance follows the whole depth of each new panel piece.
+    // Never infer how to join different values or distribute end allowances.
+    if(surface?.kind==='led'&&horizontal(surface)&&before.length&&after.length
+      &&before.every(r=>r.cabinetIds.length&&Object.keys(r.cutAllowance||{}).every(k=>k==='near'))
+      &&after.every(r=>r.cabinetIds.length)){
+      const sources=after.map(r=>before.filter(old=>old.cabinetIds.some(id=>r.cabinetIds.includes(id))));
+      if(before.every(r=>sources.some(group=>group.includes(r)))){
+        for(const [index,group] of sources.entries()){
+          if(!group.length)continue;
+          const near=group[0].cutAllowance?.near;
+          if(group.some(r=>r.cutAllowance?.near!==near))return false;
+          if(near)after[index].cutAllowance={near};
+          else delete after[index].cutAllowance;
+        }
+        return true;
+      }
+    }
     const used=new Set();
     for(const section of before.filter(row=>row.cutAllowance)){
       const candidates=after.filter(row=>row.wallId===section.wallId
@@ -372,7 +401,7 @@
     for(const id of ids) if(!supported.has(id)) sections[0].cabinetIds.push(id);
     const loose=surface.sections.filter(section=>!section.cabinetIds.length).map(section=>({...section}));
     const next = {...surface,sections:[...sections,...loose]};
-    if(!carryAllowances(surface.sections,next.sections)||!carryFixtures(surface.sections,next.sections))return null;
+    if(!carryAllowances(surface.sections,next.sections,surface)||!carryFixtures(surface.sections,next.sections))return null;
     return surface.kind==='countertop' ? FC.drawingCountertopJoints.retainWork(surface,next,room.drawing2d.walls) : next;
   }
 
@@ -468,5 +497,5 @@
     })};
   }
 
-  FC.drawingSurfaces = {pruneConnections,panelDepth,panelExtension,panelFronts,profile,checkProfile,sideFiller,pieces,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,plinthInset,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
+  FC.drawingSurfaces = {pruneConnections,panelDepth,panelExtension,panelFronts,profile,checkProfile,sideFiller,pieces,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carrySupportAllowances,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,plinthInset,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
 })(window);
