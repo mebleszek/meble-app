@@ -309,7 +309,8 @@
         options.cargo=settings.chosen.includes('cargo');
         options.rules=settings.rules;
         options.requiredUpper=data.has('limit-upper')?settings.upperWalls:[];
-        const alternative=mode.fresh()&&data.has('allow-l')?opts=>FC.drawingLayoutSuggestions.tryL(roomId,source,opts):null;
+        settings.replan=mode.fresh();settings.allowL=data.has('allow-l');
+        const alternative=settings.replan&&settings.allowL?opts=>FC.drawingLayoutSuggestions.tryL(roomId,source,opts):null;
         const run=request,live=()=>request===run&&allowed()&&panel.isConnected;
         const progress=async text=>{
           results.textContent=text;

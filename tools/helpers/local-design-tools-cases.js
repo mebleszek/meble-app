@@ -38,9 +38,13 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.equal(prices.length,4);
   assert.equal(new Set(prices).size,4);
   assert.ok(prices.every(price=>price.includes('zł brutto')));
-  assert.ok(prices.every(price=>price.includes('zostaje')));
+  assert.ok(prices.slice(0,3).every(price=>price.includes('zostaje')));
+  assert.ok(prices[3].includes('przekroczono'),'Premium must report the shortfall for a usable minimum');
+  const equipment=await evaluate('Array.from(document.querySelectorAll(".layout-table tr")).slice(1).map(row=>Array.from(row.cells).slice(1,4).map(cell=>Number(cell.textContent)))');
+  assert.ok(equipment.every(([lower,upper,drawers])=>lower>0&&upper>=1&&drawers>=1));
+  assert.ok(equipment[0][1]>1,'Budget profile retained multiple wall cabinets');
   assert.equal(await evaluate('Array.from(document.querySelectorAll(".drawing-layout-variant")).filter(p=>p.textContent.includes("Dopasowanie do budżetu")).length'),4);
-  const counts=await evaluate('Array.from(document.querySelectorAll(".layout-table tr:nth-child(2) td")).slice(1,4).map(el=>Number(el.textContent))');
+  const counts=equipment[0];
   assert.deepEqual(await evaluate(value),withSurvey);
   await reviewShot('design-wariant-kuchni');
   await byText('.panel-box button','Zastosuj wariant');await ready();

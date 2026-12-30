@@ -118,7 +118,7 @@
       const stack=[...items().flatMap(item=>(item.shape?.boxes||[item.box]).map(box=>({box,low:G.bottom(item.p,item.dimensions),high:item.p.elevation+item.dimensions.height}))),
         ...surfaceBoxes.map(({row,box})=>({box,low:row.elevation,high:row.elevation+row.height})),
         ...obstacles.filter(({o})=>o.depth).map(({box,o})=>({box,low:o.elevation,high:o.elevation+o.height}))];
-      return [...stack.flatMap(row=>{
+      return [...(options.openCorner?.wallId===wall.id?[options.openCorner.interval]:[]),...stack.flatMap(row=>{
         if(!spanOf([low,high],[row.low,row.high]))return [];
         const [a,b]=corners(row.box);
         if(!spanOf([inset,reach],[a.inset,b.inset].sort((a,b)=>a-b)))return [];
@@ -416,7 +416,7 @@
         if(b-a>maxGap&&b-a<300)score-=500;
     }
     const result={added,cabinets:newCabinets,fronts,drawing,locations,notes,score};
-    geometry.set(result,{tops,ranges,thickness,hob:options.hob,materials:options.materials});
+    geometry.set(result,{tops,ranges,thickness,hob:options.hob,materials:options.materials,options});
     return result;
   }
 
@@ -517,7 +517,7 @@
       &&(o.along>wall.length||o.elevation>wall.height)))throw Error('Popraw punkt instalacji leżący poza ścianą.');
     const frontKeys=new Set(),variants=[];
     const orders=[selected,[...selected].reverse(),[...selected].sort((a,b)=>b.length-a.length)];
-    const joints=junctions(walls,ids),plans=new Set(),recipes=new Map();
+    const joints=options.openCorner?[]:junctions(walls,ids),plans=new Set(),recipes=new Map();
     for(const order of orders)for(const reverse of [false,true])for(let mask=0;mask<2**joints.length;mask++){
       const plan=[...order.map(w=>w.id),reverse,mask].join('/');
       if(plans.has(plan))continue;
@@ -567,5 +567,5 @@
     return [];
   }
   function open(options){return FC.layoutOptions.open(options,{mm,existing,roles,propose});}
-  FC.drawingLayoutSuggestions={propose,open,tryL,trim};
+  FC.drawingLayoutSuggestions={propose,open,tryL,trim,junctions,recipe:base=>geometry.get(base)?.options};
 })(window);

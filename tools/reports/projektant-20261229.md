@@ -48,13 +48,55 @@ Weryfikacja lokalna #266 objęła 44 przypadki logowania i uprawnień, w tym obc
 
 ## Budżet kuchni
 
-30.12.2026 • Właściciel zlecił dopasowanie w każdym standardzie i wydanie. Na zrzucie najtańsza propozycja kosztowała 22 034,58 zł przy limicie 15 000 zł. Wcześniej kwota nie uczestniczyła w wyborze zabudowy. Przycisk oszczędności działał na wyposażeniu i materiałach gotowej propozycji.
+30.12.2026 • Po [#268](https://github.com/mebleszek/meble-app/pull/268) właściciel zlecił zmianę priorytetów i wydanie. Redukcja wyposażenia w jednym rozstawie potrafiła zostawić kuchnię bez górnych szafek i szuflad. Teraz przy przekroczeniu budżetu Projektant najpierw wycenia inne układy blatów. Dopiero później ogranicza dodatki, liczbę zestawów szuflad, nadstawki i długość obu rzędów. Chroni ostatnią dostępną szafkę szufladową i górną szafkę do przechowywania. Okap i same nadstawki nie zastępują szafki. Obowiązują wybrane materiały, blokady oraz jawne ustawienia, również bez szuflad albo bez góry.
 
-Przy przekroczeniu limitu automat sprawdza tańsze wyposażenie w ramach standardu, liczbę zestawów szuflad i krótsze ciągi nowych szafek. Zachowuje materiały, sprzęty, wymagane dodatki i blokady. Wspólny rozstaw pozostaje wspólny. Przelicza podpory, blaty, wycięcia, cokoły, fronty i wykończenia. Próbuje przywrócić elementy, gdy wystarczy pieniędzy. Wybiera najbliższą pełną wycenę pod limitem lub najtańszą sprawdzoną z przekroczeniem. Do ośmiu dodatkowych wycen na wariant, bez gwarancji optimum. Wersja wejściowa pozostaje nienaruszona. Bez limitu lub przy wystarczającej kwocie nie ma redukcji. Dalsza ręczna oszczędność korzysta z dopasowanej zabudowy.
+Na wybranych zmierzonych ścianach sprawdza m.in. dwa przeciwległe ciągi zamiast U, krótsze L, dwa osobne blaty bez szafki narożnej zamiast L i jedną ścianę. Uwzględnia przejście, dostępny blat roboczy, odległości od płyty, przypisane AGD i przyłącza. Pomiar pozostaje ten sam. Zmiana układu dotyczy projektowania od nowa. Przy wspólnym rozstawie lub uzupełnianiu istniejącej kuchni nie przenosi ciągów. Do dziesięciu dodatkowych wycen na wariant, bez gwarancji optimum. Gdy nie ma wyniku pod limitem, pokazuje przekroczenie. Bez limitu i przy wystarczającej kwocie nie skraca zabudowy. W słupku bez zgodnego zestawu wewnętrznego nadal stosuje opisane półki zgodnie z #268.
 
-Test wykazał brak wewnętrznego LEGRABOX w katalogu zestawów. Powodował odmowę wyceny Premium przy wyznaczaniu formatek do PCV. Gdy system nie ma żadnego takiego zestawu, proponowany słupek otrzymuje cztery półki z opisem. Wewnętrzny MERIVOBOX pozostał. Żadnej zmiany cennika ani istniejących szafek.
+### Wynik po połączeniu z wykończeniami
 
-Na syntetycznej kuchni L 3200 × 2400 mm w odizolowanym Chrome z kalkulatorem aplikacji, przy 15 000 zł brutto, po kolei od Budżetowej do Premium uzyskano 14 208,21 / 14 901,04 / 14 959,68 / 14 316,29 zł. Potwierdzono wybór, zastosowanie i Cofnij. Test modułu obejmuje m.in. różne limity, grosze, brak rozwiązania, blokady, wymagane wyposażenie, niepełne ceny, anulowanie, brak mutacji i zapis kopii. To nie jest pomiar ze zrzutu ani odbiór fizycznego telefonu.
+[W pierwszej próbie #269](https://github.com/mebleszek/meble-app/actions/runs/52670291255/job/163005299008) testy przeszły, a publikację zatrzymała zmiana podstawy na 301b1d2a z [#265](https://github.com/mebleszek/meble-app/pull/265). Właściciel zlecił połączenie obu zmian, testy i wydanie. Uzgodniono wersje modułów i manifest oraz połączono testy szuflad i bocznych cokołów. Nowy Start i elementy wykończenia pozostają w wersji z main.
+
+Odizolowany Chrome na Windows potwierdził Start, panele, naddatki, rozdzielenie elementów, ceny, zastosowanie propozycji, Cofnij, widok 3D i restart offline. Na tym samym sztucznym pomiarze L w formularzu aplikacji otrzymano poniższe kwoty brutto. W nawiasie podano liczbę szafek dolnych, górnych i szufladowych wśród dolnych.
+
+| Standard | Limit 15 000 zł | Limit 32 000 zł |
+|---|---:|---:|
+| Budżetowa | 14 129,64 (5 / 4 / 1) | 23 012,37 (8 / 8 / 1) |
+| Standardowa | 14 296,48 (5 / 1 / 2) | 31 551,40 (8 / 7 / 2) |
+| Komfortowa | 14 505,19 (3 / 2 / 1) | 31 036,43 (7 / 6 / 1) |
+| Premium | 20 430,61 (3 / 1 / 1) | 31 980,44 (6 / 4 / 1) |
+
+Premium zgłosiła przekroczenie niższego limitu o 5 430,61 zł. Przy wyższym limicie sprawdzono dokument przed drukiem, cztery zgodne kwoty, rzuty oraz obrazy 3D.
+
+Na trzech ścianach 3200, 2400 i 2900 mm Budżetowa przy 28 000 zł wybrała równoległe ciągi za 27 217,34 zł zamiast U za 30 149,59 zł. Komfortowa przy 40 000 zł przeszła z U za 54 159,85 zł na L za 39 184,52 zł. Na dwóch ścianach Komfortowa przy 32 000 zł rozdzieliła blaty i uzyskała 31 216,07 zł. W trzech próbach ponowna wycena potwierdziła cenę. Zachowano położenie zlewu i boczne cokoły. To próby syntetyczne, bez zapisu w projekcie klienta.
+
+### Koszt różnych układów przed połączeniem
+
+Porównanie pełnych standardów w odizolowanym Chrome na Windows. Syntetyczne ściany 3200, 2400 i 2900 mm, zlew na ścianie A od 750 mm, zmywarka 450 mm, piekarnik, płyta, okap i lodówka. Kwoty w zł według kalkulatora aplikacji, zaokrąglone osobno. Razem obejmuje również inne pozycje wyceny, w tym usługi. Zmiana dotyczy całej kuchni, łącznie z liczbą szafek i wyposażeniem.
+
+| Standard | Układ | Materiały | Robocizna | Akcesoria | Razem brutto |
+|---|---|---:|---:|---:|---:|
+| Budżetowa | U | 8 304 | 10 652 | 1 645 | 30 125 |
+| Budżetowa | Równoległy | 7 695 | 9 611 | 1 492 | 27 205 |
+| Budżetowa | L | 6 412 | 7 926 | 1 244 | 23 337 |
+| Standardowa | U | 16 986 | 11 350 | 3 799 | 44 163 |
+| Standardowa | Równoległy | 15 105 | 10 290 | 3 632 | 39 623 |
+| Standardowa | L | 12 964 | 8 571 | 3 346 | 34 191 |
+| Komfortowa | U | 21 763 | 11 824 | 6 210 | 54 143 |
+| Komfortowa | Równoległy | 21 512 | 11 232 | 7 042 | 52 210 |
+| Komfortowa | L | 17 196 | 7 858 | 5 114 | 40 866 |
+| Premium | U | 37 641 | 15 177 | 17 313 | 89 134 |
+| Premium | Równoległy | 37 467 | 14 992 | 12 062 | 81 592 |
+| Premium | L | 32 275 | 11 312 | 11 289 | 69 273 |
+
+W Budżetowej dominowała robocizna, w pozostałych materiały. W Premium przy dwóch równoległych ciągach największa z trzech różnic dotyczyła akcesoriów. W Komfortowej równoległa zabudowa miała droższe akcesoria niż U. W oddzielnych próbach na tym samym U Komfortowym pozostawienie jednej z trzech szafek szufladowych dało ok. 1 792 zł oszczędności, pominięcie cargo i nerki 1 697 zł, LED i witryny 2 266 zł, sortera i wkładu 563 zł. Wyników odrębnych prób nie należy sumować.
+
+### Kontrola dopasowania przed połączeniem
+
+Przy 28 000 zł Budżetowa wybrała dwa równoległe ciągi za 27 205,05 zł. Przy 40 000 zł Komfortowa wybrała krótsze L za 39 163,59 zł. Przy dwóch ścianach i 32 000 zł Komfortowa rozdzieliła blaty i uzyskała 31 191,49 zł. Kontrola w module obejmuje również brak rozwiązania, blokady, wymagane i wyłączone wyposażenie, anulowanie, brak cen, grosze i zachowanie pomiarów.
+
+Na osobnym przykładzie L 3200 × 2400 mm w formularzu aplikacji przy 15 000 zł w kolejności od Budżetowej do Premium uzyskano 14 999,80 / 14 284,19 / 14 480,61 / 20 406,03 zł. W Premium jeden poziom zamiast dwóch obniżył wynik o 2 144,91 zł. Cztery kwoty potwierdzono w dokumencie przed wydrukiem z rzutami i obrazami 3D. Po zmianie limitu na 32 000 zł wyniki wyniosły 22 987,79 / 31 526,82 / 31 966,62 / 31 955,86 zł. Zachowano co najmniej jedną szafkę szufladową oraz górną we wszystkich ośmiu wynikach. Testy na danych syntetycznych nie obejmują oryginalnego pomiaru właściciela ani odbioru na telefonie.
+
+Dla porównania w [#268](https://github.com/mebleszek/meble-app/pull/268) wyniki były następujące. Na syntetycznej kuchni L 3200 × 2400 mm w odizolowanym Chrome z kalkulatorem aplikacji, przy 15 000 zł brutto, po kolei od Budżetowej do Premium uzyskano 14 208,21 / 14 901,04 / 14 959,68 / 14 316,29 zł. Potwierdzono wybór, zastosowanie i Cofnij. Test modułu obejmuje m.in. różne limity, grosze, brak rozwiązania, blokady, wymagane wyposażenie, niepełne ceny, anulowanie, brak mutacji i zapis kopii. To nie jest pomiar ze zrzutu ani odbiór fizycznego telefonu.
 
 ## Start i wykończenia
 

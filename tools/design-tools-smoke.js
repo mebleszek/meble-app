@@ -65,7 +65,7 @@ async function checkBudget(f,roomId,room,base,flags){
   try{
     f.wycenaCore={estimateLayout:async(id,current)=>{
       assert.equal(id,roomId);
-      assert.ok(++count<=8);
+      assert.ok(++count<=10);
       f.projectExportContract.validateLocalOwnedRoom(current);
       return {total:price(current),missing:missing?['brak']:[]};
     }};
@@ -75,7 +75,7 @@ async function checkBudget(f,roomId,room,base,flags){
       const entry=f.layoutOptions.configure(roomId,room,base,settings,key),total=price(entry);
       const result=await f.kitchenBudget.fit({roomId,room,base,settings,entry,total,check,async pause(){}});
       if(!result)return;
-      assert.ok(count<=8);
+      assert.ok(count<=10);
       assert.equal(result.total,price(result.entry));
       assert.ok(result.total<total);
       assert.equal(result.entry.summary.standard,key);
@@ -94,6 +94,7 @@ async function checkBudget(f,roomId,room,base,flags){
       assert.ok(result.total<=15000&&result.total>=14500);
       assert.ok(result.entry.summary.lower<7&&result.entry.summary.upper<5);
       assert.equal(result.entry.summary.incomplete,false);
+      assert.ok(result.entry.summary.drawerCount>=1&&result.entry.summary.upper>=1);
       const kick=result.entry.drawing.surfaces.filter(s=>s.kind==='plinth').flatMap(s=>s.sections);
       const sides=kick.filter(s=>s.returnSide);
       assert.ok(sides.length>0&&sides.every(s=>kick.some(r=>!r.returnSide&&s.wallId===r.wallId&&s.length===r.inset)),
@@ -113,15 +114,18 @@ async function checkBudget(f,roomId,room,base,flags){
     }
     const bigger=await fit('economy',18000);
     assert.ok(bigger.total>15000&&bigger.total<=18000);
-    assert.equal(bigger.entry.summary.lower,7);
+    assert.ok(bigger.entry.summary.lower+bigger.entry.summary.upper>7);
     assert.equal((await fit('economy',14980)).total,14980);
-    assert.ok((await fit('economy',14979.99)).total<14980);
+    assert.equal((await fit('economy',14979.99)).total,14980); // one grosz short of the usable minimum
     assert.equal((await fit('economy',21999)).total,21730);
     assert.equal(await fit('economy',22000),undefined);
     assert.equal(count,0);
     const impossible=await fit('standard',100);
     assert.ok(impossible.total>100);
-    assert.equal(impossible.entry.summary.drawerCount,0);
+    assert.equal(impossible.entry.summary.drawerCount,1);
+    assert.ok(impossible.entry.summary.upper>0);
+    assert.equal((await fit('standard',15000,{drawers:'none'})).entry.summary.drawerCount,0);
+    assert.equal((await fit('standard',15000,{upper:'none'})).entry.summary.upper,0);
     const fixed=await fit('standard',15000,{locks:['cargo','quantity']});
     assert.equal(fixed.entry.summary.drawerCount,2);
     assert.ok(fixed.entry.summary.extras.includes('Cargo'));
@@ -134,6 +138,51 @@ async function checkBudget(f,roomId,room,base,flags){
     let checks=0;
     await assert.rejects(fit('economy',15000,{},()=>{if(++checks>2)throw Error('closed');}),/closed/);
     assert.equal(JSON.stringify([room,base,flags]),baseline);
+    // Real geometry and pins. Make the desired footprint uniquely affordable so
+    // this tests generation, not a particular configuration of the unit prices.
+    const shaped={...room,drawing2d:{...room.drawing2d,walls:[3200,2400,2900].map((length,i)=>({id:i+1,length,height:2600}))}};
+    const footprint=r=>new Set(r.drawing2d.surfaces.filter(s=>s.kind==='countertop').flatMap(s=>s.sections.map(t=>t.wallId)));
+    const shapeBefore=JSON.stringify(shaped);
+    async function shape(walls,expected,extra={}){
+      const search={walls,rules:flags.rules,sink:{wallId:1,along:750},dishwasher:{width:450},oven:{},hob:{},hood:{},fridge:{width:600,height:2000}};
+      const settings={...flags,standard:'economy',upperWalls:walls,requiredHood:true,budget:20000,...extra};
+      const choices=f.kitchenStandards.plan(settings,search,false,opt=>f.drawingLayoutSuggestions.propose(roomId,shaped,opt));
+      const {entry,base}=f.kitchenPlanner.select(roomId,shaped,choices,settings).best.economy;
+      const trace=[];
+      f.wycenaCore.estimateLayout=async(id,current)=>{
+        f.projectExportContract.validateLocalOwnedRoom(current);
+        const use=[...footprint(current)].sort().join();
+        const corners=current.cabinets.filter(c=>c.subType==='rogowa_slepa');
+        const match=!corners.length&&use===expected;
+        trace.push([use,corners.length]);
+        return {total:match?20000:26000,missing:[]};
+      };
+      const result=await f.kitchenBudget.fit({roomId,room:shaped,base,entry,total:30000,settings,check(){},async pause(){}});
+      assert.ok(trace.length<=10);
+      if(!expected)return {trace,result};
+      assert.equal(result.total,20000);
+      assert.deepEqual(trace[0],[expected,0]);
+      const row=result.entry;
+      assert.ok(row.summary.drawerCount>=1);
+      assert.ok(row.cabinets.some(c=>c.type==='wisząca'&&c.subType!=='okap'));
+      for(const role of ['sink','dishwasher','oven','hob','fridge'])assert.ok(row.locations[role]);
+      assert.equal(row.locations.sink.wallId,1);
+      assert.equal(row.locations.sink.along,750);
+      assert.ok(row.cabinets.some(c=>c.subType==='okap'));
+      assert.equal(row.drawing.walls.length,3);
+      assert.equal(row.drawing.obstacles.length,shaped.drawing2d.obstacles.length);
+      assert.equal(row.invalid,'');
+      return row;
+    }
+    const parallel=await shape([1,2,3],'1,3');
+    assert.match(parallel.alternative,/równoległe/);
+    const separate=await shape([1,2],'1,2');
+    assert.match(separate.alternative,/osobne blaty/);
+    const sections=separate.drawing.surfaces.find(s=>s.kind==='countertop').sections;
+    const first=sections.find(s=>s.wallId===1),second=sections.find(s=>s.wallId===2);
+    assert.ok(Math.max(3200-first.along-first.length,second.along)>=600+flags.rules.clearance);
+    assert.ok((await shape([1,2,3],null,{replan:false})).trace.every(([use])=>use==='1,2,3'));
+    assert.equal(JSON.stringify(shaped),shapeBefore);
     console.log('PASS kitchen budgets: 4 standards, 15k, cents, infeasible cap, locks, appliances, fronts, missing prices and cancellation');
   }finally{f.wycenaCore=original;}
 }
