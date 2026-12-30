@@ -341,10 +341,10 @@
     const resolved=FC.drawingCountertopJoints.resolveAll(surfaces,walls);
     return surfaces.flatMap(surface=>(surface.kind==='countertop'
       ? resolved.get(surface.id).pieces
-      : surface.sections).flatMap(section=>{
+      : wall?surface.sections:surface.sections.flatMap(row=>FC.drawingSurfaces.pieces(surface,row))).flatMap(section=>{
       const support = byWall.get(section.wallId);
       if(!support || (wall && wall.id!==section.wallId)) return [];
-      const cross=surface.kind==='closing-side';
+      const cross=surface.kind==='closing-side'||section.returnSide;
       const box = wall ? {left:section.along,right:section.along+(cross?section.depth:section.length),
         top:wall.height-section.elevation-section.height,bottom:wall.height-section.elevation}
         : G.planBox(support,section,{span:cross?section.depth:section.length,depth:cross?section.length:section.depth});
@@ -381,8 +381,8 @@
       if(options.wall && width>=350 && height>=150) label(group,(left+right)/2,(top+bottom)/2,name);
       const flat=M.horizontal(surface),size=`${section.length} × ${flat?section.depth:section.height} mm`;
       const allowance=FC.cutAllowance?.note(section.cutAllowance,FC.cutAllowance.drawingLabels(flat));
-      if(allowance){
-        const cross=surface.kind==='closing-side';
+      if(allowance&&!section.basePiece){
+        const cross=surface.kind==='closing-side'||section.returnSide;
         const points=options.wall
           ? [{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}]
           : FC.drawingCountertopJoints.contour(cross?{...section,length:section.depth,depth:section.length,frontStart:0,frontEnd:0}

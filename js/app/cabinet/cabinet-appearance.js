@@ -51,7 +51,7 @@
     if(!k||cab.type!=='wisząca'||part.kind!=='door'||part.y!==0||part.h<=1)return null;
     const extra=Math.round((part.h-1)*height);
     const top=Math.min(extra,k.topExtension||0);
-    const bottom=cab.openingSystem==='podchwyt'?Math.min(extra-top,k.bottomExtension||0):0;
+    const bottom=Math.min(extra-top,k.bottomExtension||0);
     return top||bottom?{top,bottom}:null;
   }
   const applianceSubTypes = Object.freeze({

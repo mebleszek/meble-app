@@ -6,7 +6,7 @@
     const M = FC.drawingSurfaces;
     const byCabinet = ['countertop','led','top-filler','plinth'].includes(kind) && room.drawing2d.placements.length>0;
     const ids = byCabinet && selected ? [selected] : [];
-    const plane = kind==='led' ? (byCabinet?'horizontal':'vertical') : undefined;
+    const plane = kind==='led' ? 'horizontal' : undefined;
     return {kind,plane,wallId,source:byCabinet?'cabinet':'wall',ids,
       sections:byCabinet?M.fit(kind,room,ids,plane):[M.onWall(kind,wallId,room,plane)]};
   }
@@ -50,7 +50,9 @@
         if([...geometry,...allowances].some(input=>!input.value||!input.validity.valid))throw Error();
         const [length,height]=geometry.map(input=>input.valueAsNumber);
         const cutAllowance=fields(new FormData(form),'cut'+index,section.cutAllowance);
-        const {installed,blank,fastening,spare}=FC.drawingCutParts.dimensions(draft,{...section,length,height,cutAllowance},room.drawing2d);
+        const part={...section,length,height,cutAllowance};
+        const row=draft.kind==='side-filler'?readFiller(part,new FormData(form),index):part;
+        const {installed,blank,fastening,spare}=FC.drawingCutParts.dimensions(draft,row,room.drawing2d);
         if(!blank.every(Number.isSafeInteger))throw Error();
         const extra=note(cutAllowance,drawingLabels(false));
         values.replaceChildren(node('div',{},'Wymiar montażowy '+format(installed)),
@@ -146,7 +148,7 @@
     fields.append(node('h3',{},M.names[draft.kind]));
     for(const warning of warnings)fields.append(node('p',{class:'drawing2d-warning',role:'status'},warning));
     if(M.isBlend(draft.kind))fields.append(node('p',{class:'drawing2d-form-note'},
-      'Listwa do wykonania L. Oklej cztery krawędzie.'));
+      draft.kind==='side-filler'?'18 mm · pasek przy boku. Powyżej 18 mm · blenda L. Ujemne wysunięcie cofa element.':'Listwa do wykonania L. Oklej cztery krawędzie.'));
     const label = node('label',{},'Mocowanie'), select = node('select',{name:'source'});
     select.append(node('option',{value:'cabinet'},'Do szafek'),node('option',{value:'wall'},'Do ściany'));
     select.value = draft.source;
@@ -199,7 +201,7 @@
       const inherited=FC.drawingMaterials.roomReference(draft.kind,room);
       const current=FC.catalogSelectors?.findSheetMaterial(inherited);
       const source=room?.preferences?.surfaceMaterials?.[draft.kind]||draft.kind==='led'?'Z WYWIADU':'Z USTAWIEŃ PROGRAMU';
-      const title=current?source+' • '+FC.drawingMaterials.label(current):draft.kind==='led'?'Wybierz płytę laminowaną do panelu LED':'Wybierz materiał';
+      const title=current?source+' • '+FC.drawingMaterials.label(current):draft.kind==='led'?'Wybierz płytę laminowaną do panelu podszafkowego':'Wybierz materiał';
       for(const row of FC.drawingMaterials.options(draft.kind,title,draft.materialId))input.append(node('option',{value:row.value},row.label));
       input.value=draft.materialId||'';
       const label=node('label',{},'Materiał i dekor');
@@ -223,7 +225,28 @@
         field(group,'Od początku ściany','along'+index,section.along);
         field(group,draft.kind==='side-filler'?'Szerokość blendy':draft.kind==='closing-side'?'Głębokość boku':'Długość','length'+index,section.length,1);
       }
-      field(group,'Odsunięcie od ściany','inset'+index,section.inset);
+      if(draft.kind==='side-filler'){
+        const adjacent=items.find(it=>it.dimensions&&it.p.wallId===section.wallId&&it.p.elevation===0&&
+          [it.p.along-section.along-section.length,section.along-it.p.along-it.dimensions.span].some(d=>Math.abs(d)<4));
+        const ref=section.lip!=null||draft.id?section.inset+section.depth-(section.lip??22):
+          adjacent?adjacent.p.inset+adjacent.dimensions.depth:570;
+        field(group,'Przód korpusu od ściany','inset'+index,ref);
+        field(group,'Wysunięcie lica względem korpusu','lip'+index,section.lip??22);
+        const strip=field(group,'Głębokość paska','stripDepth'+index,section.stripDepth??100,42);
+        const base=field(group,'Głębokość bazówki','baseDepth'+index,section.baseDepth??55,14);
+        const lip=field(group,'Wysunięcie bazówki','baseLip'+index,section.baseLip??3);
+        const right=node('input',{type:'checkbox',name:'baseRight'+index});
+        right.checked=section.baseRight??section.along===0;
+        const label=node('label',{},'Bazówka z prawej strony');
+        label.prepend(right);group.append(label);
+        const width=group.querySelector('[name=length'+index+']');
+        if(!draft.id||section.length>=18)width.min=18;
+        function toggle(){
+          const single=Number(width.value)===18;
+          for(const input of [strip,base,lip,right])input.parentElement.hidden=input.disabled=input===strip?!single:single;
+        }
+        width.addEventListener('input',toggle);toggle();
+      }else field(group,'Odsunięcie od ściany','inset'+index,section.inset);
       field(group,'Od podłogi','elevation'+index,section.elevation);
       if(draft.kind==='countertop' && section.cabinetIds.length)group.querySelector('[name=elevation'+index+']').readOnly=true;
       if(draft.kind!=='countertop')field(group,horizontal?'Głębokość':'Grubość','depth'+index,section.depth,1);
@@ -332,6 +355,7 @@
           &&other.cabinetIds.every(id=>row.cabinetIds.includes(id));
         const old=before.find(same),base=neutral.find(same);
         if(!old||!base||!keepPlane)return row;
+        if(!old.cutAllowance)delete row.cutAllowance;
         return {...row,...Object.fromEntries(M.keys.map(key=>[key,row[key]+old[key]-base[key]]))};
       });
     }else{
@@ -378,6 +402,14 @@
     return fields;
   }
 
+  function readFiller(row,data,i){
+    if(!data.has('lip'+i))return row;
+    const value=key=>Number(data.get(key+i));
+    if(row.length===18&&value('stripDepth')<42)throw Error('Pasek wymaga co najmniej 42 mm.');
+    return FC.drawingSurfaces.sideFiller(row,value('inset'),{lip:value('lip'),baseDepth:value('baseDepth'),
+      stripDepth:value('stripDepth'),baseLip:value('baseLip'),baseRight:data.has('baseRight'+i)});
+  }
+
   function read(draft,room,data){
     const M = FC.drawingSurfaces;
     const sections = readAllowances(draft,data).map((section,index)=>{
@@ -387,7 +419,7 @@
         const wallId=Number(data.get('wallId'))||section.wallId;
         fields.elevation=0;
         fields.height=room.drawing2d.walls.find(row=>row.id===wallId)?.height||section.height;
-        return {...section,...fields,wallId};
+        return readFiller({...section,...fields,wallId},data,index);
       }
       const next={...section,...fields,...(data.has('wallId')?{wallId:Number(data.get('wallId'))}:{})};
       if(draft.kind==='countertop'){
@@ -410,7 +442,11 @@
       }
       return next;
     });
-    const work=M.isFittingPart(draft.kind)?undefined:FC.realizationDrawingView?.readSurface(draft,data);
+    let work=M.isFittingPart(draft.kind)?draft.work:FC.realizationDrawingView?.readSurface(draft,data);
+    if(draft.kind==='side-filler'&&sections.length===1){
+      if(sections[0].stripDepth)work={kitchenSide:true};
+      else if(work?.kitchenSide)work={kitchenFit:'straight'};
+    }
     const materialId=data.get('surfaceMaterial')||'';
     const clearance=data.has('frontClearance')?Math.round(Number(data.get('frontClearance'))*10):draft.frontClearanceMm;
     const next={id:draft.id || 'surface_'+FC.utils.uid(),kind:draft.kind,...(draft.plane?{plane:draft.plane}:{}),
@@ -471,7 +507,9 @@
 
   function saveDraft(draft,room,data,align){
     const next = read(draft,room,data), drawing = room.drawing2d, rows = drawing.surfaces||[];
-    if(next.kind==='led'&&!FC.drawingMaterials?.material(next,room))throw Error('Wybierz płytę laminowaną do panelu LED w RYSUNKU lub w preferencjach pomieszczenia.');
+    if(next.kind==='led'&&next.plane!=='vertical'&&next.work?.lighting?.enabled)
+      for(const row of next.sections)FC.drawingSurfaces.checkProfile(row,next.work,room);
+    if(next.kind==='led'&&!FC.drawingMaterials?.material(next,room))throw Error('Wybierz płytę laminowaną do panelu podszafkowego w RYSUNKU lub w preferencjach pomieszczenia.');
     if((FC.drawingSurfaces.isFittingPart(next.kind)||next.sections.some(row=>row.cutAllowance))
       && !FC.drawingMaterials?.reference(next,room))throw Error('Wybierz materiał formatki.');
     const placements = align ? FC.drawingSurfaces.alignBodies(next,room) : drawing.placements;

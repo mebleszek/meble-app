@@ -61,7 +61,7 @@
     return `<section class="section full"><h2 class="section-title">${escapeHtml(title)}</h2>${content ? `<ul class="quote-pdf-list">${content}</ul>` : `<div class="quote-pdf-empty">${escapeHtml(emptyText || 'Brak pozycji.')}</div>`}</section>`;
   }
 
-  const finishLabels=['Blat','Panel LED','Panel ścienny','Blenda','Blenda boczna','Blenda górna','Cokół','Bok obcy','Bok zakańczający','Formatka montażowa'];
+  const finishLabels=['Blat','Panel podszafkowy','Panel LED','Panel ścienny','Blenda','Blenda boczna','Blenda górna','Cokół','Bok obcy','Bok zakańczający','Formatka montażowa'];
   function getClientPdfData(snap){
     const lines = snap && snap.lines || {};
     const saved=key=>Array.isArray(lines[key])?lines[key]:[];

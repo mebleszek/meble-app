@@ -83,8 +83,19 @@
       toggle(group,'Docinka drugiego wymiaru','workNarrow',work.narrow);
       numberField(group,'Dopasowanie nieregularnej krawędzi (mb)','workFit',work.fitLength,0.01);
       numberField(group,'Otwory pod gniazdka (szt.)','workSockets',work.sockets);
-      toggle(group,'Oświetlenie LED','workLed',work.lighting?.enabled??draft.kind==='led');
-      lightingFields(group,work.lighting,[['none','Bez włącznika'],['toggle','Włącznik']]);
+      const enabled=toggle(group,'Oświetlenie LED','workLed',work.lighting?.enabled??draft.kind==='led');
+      lightingFields(group,work.lighting,[['none','Bez włącznika'],['toggle','Włącznik'],['integrated','Zintegrowany']]);
+      if(draft.kind==='led'&&draft.plane!=='vertical'){
+        const position=select(group,'Profil LED · frez 16 mm','profilePosition',
+          [['front','Przód · 10 mm'],['middle','Środek'],['back','Tył · 10 mm'],['custom','Własne położenie']],work.profilePosition);
+        numberField(group,'Początek frezu od przodu (mm)','profileOffset',work.profileOffset??10);
+        const offset=group.lastElementChild;
+        function refresh(){
+          offset.hidden=!enabled.checked||position.value!=='custom';
+          position.parentElement.hidden=!enabled.checked;
+        }
+        enabled.addEventListener('change',refresh);position.addEventListener('change',refresh);refresh();
+      }
     }
     fields.append(group);
   }
@@ -115,7 +126,7 @@
       return {...draft.work,templates,joints,sinkCuts:number(data,'workSinkCuts'),hobCuts:number(data,'workHobCuts'),sinks:number(data,'workSinks'),sinkUndermounts:number(data,'workSinkUndermounts'),
         hobMounts:number(data,'workHobMounts'),gasHobMounts:number(data,'workGasHobMounts')};
     }
-    return {templates,glued:data.get('workMount')==='glue',shorten:checked(data,'workShorten'),narrow:checked(data,'workNarrow'),
+    return {...draft.work,templates,...(data.has('profilePosition')?{profilePosition:data.get('profilePosition'),profileOffset:number(data,'profileOffset')}:{}),glued:data.get('workMount')==='glue',shorten:checked(data,'workShorten'),narrow:checked(data,'workNarrow'),
       fitLength:number(data,'workFit'),sockets:number(data,'workSockets'),
       lighting:{enabled:checked(data,'workLed'),supply:checked(data,'workSupply'),switch:data.get('workSwitch')||'none'}};
   }

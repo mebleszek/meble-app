@@ -33,8 +33,7 @@
 
   function readMode(mode){ return MODES[String(mode || '')] || MODES.furnitureProjects; }
 
-  function renderModeHub(mode){
-    const root = byId('modeHubRoot');
+  function renderModeHub(mode,root=byId('modeHubRoot')){
     if(!root) return;
     const cfg = readMode(mode);
     root.innerHTML = `

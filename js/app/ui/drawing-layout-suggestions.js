@@ -464,9 +464,13 @@
       surfaces.push({id:FC.utils.uid(),kind:'plinth',...(materialId?{materialId}:{}),sections:[plinth]});
       const {start,end}=ranges.get(wall.id),atStart=first.p.along-(start?depth:0),atEnd=(end<wall.length?wall.length-depth:end)-last.p.along-last.dimensions.span;
       for(const [gap,along] of [[atStart,first.p.along-atStart],[atEnd,last.p.along+last.dimensions.span]]){
-        if(gap<20||gap>maxGap)continue;
+        if(gap<18||gap>maxGap)continue;
         const kind=along>0&&along+gap<wall.length?'filler':'side-filler';
         const part={...S.onWall('side-filler',wall.id,room),along,length:gap,inset:depth-30-18};
+        if(kind==='side-filler'){
+          const right=along===0,item=right?first:last;
+          Object.assign(part,S.sideFiller(part,item.p.inset+item.dimensions.depth,{baseRight:right}));
+        }else if(gap<20)continue;
         if(kind==='filler'){part.elevation=plinth.height;part.height=section.elevation-plinth.height;}
         if(part.height<=0)continue;
         const dimensions={span:gap,depth:part.depth,height:part.height},p={...part,cabinetId:'layout-filler'};
