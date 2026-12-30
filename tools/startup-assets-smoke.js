@@ -70,13 +70,13 @@ async function scriptCases(){
  const fetched=[],graphics=fixture(async url=>{
   const file=new URL(url).pathname.split('/').at(-1);fetched.push(file);return new Response('window.evalLog.push('+JSON.stringify(file)+')');
  });
- const presentation=['decor','boards','textures','equipment','scene','preview'].map(name=>({src:'js/app/ui/drawing-3d-'+name+'.js',group:'tabs-quote-wycena'}));
+ const presentation=['decor','drive','boards','textures','equipment','scene','preview'].map(name=>({src:'js/app/ui/drawing-3d-'+name+'.js',group:'tabs-quote-wycena'}));
  await graphics.loader.start([...manifest,...presentation]);
  assert.deepEqual(fetched,['held.js'],'3D leaves the startup barrier');
  graphics.w.FC.presentationFeatures.warm();await graphics.advance(0);await graphics.advance(32);
  await graphics.w.FC.presentationFeatures.prepare();
  assert.deepEqual(graphics.w.evalLog,['held.js',...presentation.map(p=>p.src.split('/').at(-1))]);
- assert.equal(fetched.length,7,'Entering 3D must reuse the scheduled modules');
+ assert.equal(fetched.length,8,'Entering 3D must reuse the scheduled modules');
  console.log('PASS 3D loads after Start in original order without a duplicate download');
 }
 async function styleCases(){

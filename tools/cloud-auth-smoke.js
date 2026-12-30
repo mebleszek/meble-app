@@ -197,6 +197,89 @@ test('Access diagnostic distinguishes explicit RPC status from a local cooldown'
  const local=api.diagnostic(Object.assign(Error('resource-exhausted'),{code:'resource-exhausted',cooldown:true,httpStatus:'429',grpcStatus:90}),'context');
  assert.equal(local.cooldown,true);assert.equal('httpStatus' in local,false);assert.equal('grpcStatus' in local,false);
 });
+test('Drive consent is bound to the current account and login, outside Auth state and persistence',async()=>{
+ const s=runtime(),fake=fakeSdk(),scopes=[],a=fake.sdk.auth;
+ s.location={origin:'https://mebleszek.github.io'};
+ a.browserSessionPersistence=class Session{};
+ a.GoogleAuthProvider.prototype.addScope=scope=>scopes.push(scope);
+ a.GoogleAuthProvider.credentialFromResult=result=>({accessToken:result.value});
+ a.signInWithPopup=async()=>{fake.emit('owner');return {user:{uid:'owner'},value:'fixture-one'};};
+ a.reauthenticateWithPopup=async user=>({user,value:'fixture-two'});
+ const auth=await s.FC.cloudAuth.create({...config,sessionOnly:true,resumeTab:true,sdk:fake.sdk});
+ assert.deepEqual(await auth.signInGoogle(),{ok:true});
+ assert.deepEqual(scopes,['https://www.googleapis.com/auth/drive.file']);
+ assert.equal(await auth.decorAccess('owner'),'fixture-one');
+ assert.equal(await auth.decorAccess('other'),null);
+ assert.equal(JSON.stringify(auth.state()).includes('fixture'),false);
+ assert.equal(await auth.decorAccess('owner',true),'fixture-two');
+ fake.emit('other');fake.emit('owner');
+ assert.equal(await auth.decorAccess('owner'),null);
+ await auth.signOut();await auth.close();
+ assert.equal(await auth.decorAccess('owner'),null);
+});
+test('Drive reads one pinned file, selects only on request, skips unchanged bytes and fails closed',async()=>{
+ const file='1GWijjsP-UenSGQ5NOhj4p0zRGa4ajFPN',folder='12Q9oEOn35uG2gN9q-PjRHt2DbzEK66lc';
+ const meta={id:file,name:'Próbnik offline.html',trashed:false,parents:[folder],mimeType:'text/html',size:'4',sha256Checksum:'a'.repeat(64)};
+ let denied=true,picks=0,downloads=0,installed,requests=0,valid=true,choose=file,renewals=0,fail=0,notify,lose=false;
+ const s={location:{origin:'https://mebleszek.github.io'},FC_AUTH_TEST_OPTIONS:{target:'live-auth'},
+   FC:{drawing3dDecor:{
+     current:async hash=>installed===hash,open:async()=>({}),
+     installDrive:async(blob,hash,check)=>{check();assert.equal(blob.size,4);installed=hash;return true;}
+   }},navigator:{onLine:true},document:{},setInterval:()=>1,clearInterval(){},setTimeout,clearTimeout,
+   addEventListener(event,fn){if(event==='online')notify=fn;},
+   google:{picker:{Action:{CANCEL:'cancel',PICKED:'picked'},ViewId:{DOCS:1},Feature:{NAV_HIDDEN:2},
+     DocsView:class{setFileIds(value){assert.equal(value,file);return this;}},
+     PickerBuilder:class{
+       setAppId(id){assert.equal(id,'447820686604');return this;}
+       setOAuthToken(value){assert.equal(value,'synthetic');return this;}
+       setOrigin(){return this;}setTitle(){return this;}enableFeature(){return this;}addView(){return this;}
+       setCallback(fn){this.fn=fn;return this;}build(){return this;}dispose(){}
+       setVisible(){picks++;denied=choose!==file;this.fn({action:'picked',docs:[{id:choose}]});}
+     }}},
+   async fetch(url,options){
+     requests++;
+     assert.equal(options.method,'GET');assert.equal(options.credentials,'omit');
+     assert.equal(options.headers.Authorization,'Bearer synthetic');
+     const parsed=new URL(url);
+     assert.equal(parsed.origin+parsed.pathname,'https://www.googleapis.com/drive/v3/files/'+file);
+     assert.equal(url.includes('synthetic'),false);
+     if(denied||fail)return {ok:false,status:fail||404};
+     if(parsed.searchParams.get('alt')==='media'){downloads++;if(lose)valid=false;return {ok:true,blob:async()=>({size:4})};}
+     return {ok:true,json:async()=>meta};
+   }};
+ new Function('window',fs.readFileSync(path.join(__dirname,'../js/app/ui/drawing-3d-drive.js'),'utf8'))(s);
+ const api=s.FC.decorDrive,check=()=>{if(!valid)throw Error('locked');};
+ const auth={decorAccess:async(uid,renew)=>{assert.equal(uid,'owner');if(renew)renewals++;return 'synthetic';}};
+ await api.start(auth,'owner',check);
+ assert.equal(picks,0);assert.equal(requests,1);assert.equal(downloads,0);
+ choose='different';await api.connect();assert.equal(picks,1);assert.equal(downloads,0);
+ choose=file;await api.connect();assert.equal(picks,2);assert.equal(downloads,1);assert.equal(installed,meta.sha256Checksum);
+ await api.connect();assert.equal(downloads,1);assert.match(api.status().message,/aktualny/);
+ const saved=installed;meta.sha256Checksum='b'.repeat(64);meta.parents=['outside'];
+ await api.connect();assert.equal(downloads,1);assert.equal(installed,saved);
+ meta.parents=[folder];s.navigator.onLine=false;const before=requests;
+ await api.connect();assert.equal(requests,before);
+ s.navigator.onLine=true;notify();await tick();assert.equal(installed,meta.sha256Checksum);
+ fail=401;await api.start(auth,'owner',check);assert.equal(renewals,0);
+ fail=0;await api.connect();assert.equal(renewals,1);
+ meta.sha256Checksum='c'.repeat(64);lose=true;await api.connect();assert.equal(installed,'b'.repeat(64));
+ api.stop();assert.equal(api.status(),null);
+});
+test('Private swatches reject changed bytes, missing catalogue entries and invalid WebP before cache writes',async()=>{
+ const crypto=require('node:crypto'),s={FC:{},crypto:crypto.webcrypto,location:{href:'https://fixture.invalid/'},caches:{open(){throw Error('unexpected write');}}};
+ for(const file of ['material/decor-sources','ui/drawing-3d-decor']){
+   new Function('window',fs.readFileSync(path.join(__dirname,'../js/app/'+file+'.js'),'utf8'))(s);
+ }
+ const api=s.FC.drawing3dDecor,table=Object.fromEntries(Object.entries(s.FC.decorSources).map(([k,v])=>[k,[v[0],0]]));
+ table['S:70060:TO:laminat']=['D',0];
+ const book=()=>'<script>const photos=["data:image/webp;base64,AAAA"],cards=[];window.FC={decorSources:'+JSON.stringify(table)+',priceModalContext:{}}';
+ const install=(text,hash=crypto.createHash('sha256').update(text).digest('hex'))=>api.installDrive(new Blob([text]),hash,()=>{});
+ await assert.rejects(install(book(),'0'.repeat(64)),/oryginalny/);
+ await assert.rejects(install(book()),/oryginalny/);
+ delete table['E:H1180:ST37'];
+ await assert.rejects(install(book()),/oryginalny/);
+ assert.equal(await api.open(),null);
+});
 async function main(){for(const [name,fn]of tests){await fn();console.log('PASS '+name);}console.log('Auth opt-in and prepared gate: '+tests.length+'/'+tests.length+' PASS');}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});
 module.exports={runtime};

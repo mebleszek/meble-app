@@ -44,7 +44,7 @@
         :[a.indexedDBLocalPersistence,a.browserLocalPersistence];
       auth=a.initializeAuth(app,{persistence:persistences.filter(value=>typeof value==='function'),...(typeof a.browserPopupRedirectResolver==='function'?{popupRedirectResolver:a.browserPopupRedirectResolver}:{})});
       if(options.target==='emulator')a.connectAuthEmulator(auth,'http://'+options.emulator.host+':'+options.emulator.port,{disableWarnings:true});
-      // SDK owns all tokens. No application token/localStorage implementation.
+      // Only Firebase manages persistence. The optional Drive grant stays in memory.
       let persistent=false;
       for(const persistence of persistences){
         if(typeof persistence!=='function')continue;
@@ -53,10 +53,27 @@
       if(!persistent)fail('AUTH_PERSISTENCE_UNAVAILABLE');
     }catch(e){await sdk.app.deleteApp(app);throw e;}
     let state={status:'checking',uid:null,epoch:null},closed=false,busy=false,observer;
+    const drive=options.target==='live-auth'&&options.sessionOnly===true&&window.location?.origin==='https://mebleszek.github.io';
+    let grant;
+    function providerForGoogle(){
+      const provider=new a.GoogleAuthProvider();
+      provider.setCustomParameters({prompt:'select_account'});
+      if(drive)provider.addScope('https://www.googleapis.com/auth/drive.file');
+      return provider;
+    }
+    function remember(result,current){
+      grant=null;
+      if(!drive||result?.user?.uid!==current.uid)return;
+      try{
+        const value=a.GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+        if(value)grant={...current,value,until:Date.now()+55*60000};
+      }catch(_){ /* A missing optional grant must not block login. */ }
+    }
     const listeners=new Set();
     function emit(next){state=Object.freeze(next);for(const fn of listeners)fn(state);}
     observer=shared.observeIdentity(auth,a,result=>{
       if(closed)return;
+      if(grant&&(result.failed||grant.uid!==result.uid||grant.epoch!==result.epoch))grant=null;
       if(result.failed){emit(errorState({code:'AUTH_SESSION_UNCONFIRMED'}));return;}
       if(!result.uid){emit({status:'unauthenticated',uid:null,epoch:result.epoch});return;}
       try{emit({status:'authenticated',...observer.identity()});}catch(_){emit(errorState({code:'AUTH_GOOGLE_REQUIRED'}));}
@@ -68,15 +85,29 @@
       identity:()=>observer.identity(),
       // Internal verifier uses this exact Auth/app instance, never a second login.
       verificationContext(){observer.identity();return {app,auth,target:options.target,emulator:options.emulator?{...options.emulator}:null};},
+      async decorAccess(uid,renew=false){
+        if(!drive||closed||busy)return null;
+        const before=observer.identity();
+        if(before.uid!==uid)return null;
+        if(renew){
+          const result=await a.reauthenticateWithPopup(auth.currentUser,providerForGoogle());
+          const after=observer.identity();
+          if(after.epoch!==before.epoch||after.uid!==uid||closed)return null;
+          remember(result,after);
+        }
+        if(!grant||grant.uid!==uid||grant.epoch!==before.epoch||grant.until<=Date.now()){grant=null;return null;}
+        return grant.value;
+      },
       signInGoogle(){
         if(closed||busy)return Promise.resolve({ok:false,code:'AUTH_SESSION_UNCONFIRMED'});
         busy=true;emit({status:'checking',uid:null,epoch:null});
-        const provider=new a.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+        grant=null;const provider=providerForGoogle();
         // Invoke in the click stack: no await/import/persistence before popup.
         let popup;try{popup=a.signInWithPopup(auth,provider);}catch(e){popup=Promise.reject(e);}
-        return Promise.resolve(popup).then(()=>{
+        return Promise.resolve(popup).then(result=>{
           if(closed)fail('AUTH_SESSION_UNCONFIRMED');
           const current=observer.identity();
+          remember(result,current);
           // Auth-state listeners need not fire when the UID remains unchanged.
           if(state.status!=='authenticated'||state.uid!==current.uid||state.epoch!==current.epoch)emit({status:'authenticated',...current});
           return {ok:true};
@@ -84,10 +115,10 @@
       },
       async signOut(){
         if(closed)return {ok:false,code:'AUTH_SESSION_UNCONFIRMED'};
-        observer.invalidate();emit({status:'checking',uid:null,epoch:null});
+        grant=null;observer.invalidate();emit({status:'checking',uid:null,epoch:null});
         try{await a.signOut(auth);return {ok:true};}catch(e){emit(errorState(e));return {ok:false,code:state.code};}
       },
-      async close(){closed=true;observer.close();listeners.clear();await sdk.app.deleteApp(app);}
+      async close(){grant=null;closed=true;observer.close();listeners.clear();await sdk.app.deleteApp(app);}
     };
   }
   FC.cloudAuth={create,errorState,configOf};
