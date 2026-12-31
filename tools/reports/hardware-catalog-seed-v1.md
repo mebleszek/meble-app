@@ -11,6 +11,8 @@ Właściciel zlecił przeniesienie zgodnych ofert do preferowanych sklepów, wyc
 
 Kontrola aktualizacji Androida w [pierwszym CI](https://github.com/mebleszek/meble-app/actions/runs/53000193495/job/164104312324) wykryła dwa zachowane rekordy REJS w starszym mechanizmie scalania. Odtworzono 432 zamiast 430 pozycji. Wycofanie poprzedza dołączenie nowych pozycji. Dla każdego zachowanego starego wpisu nadal obowiązuje kontrola dokładnego zapisu.
 
+[Druga próba](https://github.com/mebleszek/meble-app/actions/runs/53001215983/job/164108314865) wykryła ponowne dodawanie pięciu nieużywanych sklepów. Z fabrycznej listy usunięto Intago, BIMEB, NTM, Mexle i Art-Meb. Już zapisane słowniki dostawców i rabaty pozostają. Kontrola zakupów ręcznych i zgodności wszystkich dostawców z produktami obejmuje także poprzednią wersję katalogu.
+
 ## Baza historyczna
 
 Start: `site_hardware_bundle_inputs_v1.zip`.

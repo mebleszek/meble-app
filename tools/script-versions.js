@@ -70,7 +70,7 @@ const versions = Object.freeze({
   "js/app/cabinet/cabinet-modal-standing-specials.js":"20261231_preferred_1",
   "js/app/cabinet/cabinet-modal-fields.js":"20261226_korpusy_szuflady_v2",
   "js/app/catalog/hardware-technical-params.js":"20261213_wyposazenie_folia_v1",
-  "js/app/catalog/hardware-catalog.js":"20261231_preferred_1",
+  "js/app/catalog/hardware-catalog.js":"20261231_preferred_3",
   "js/app/cabinet/cabinet-inner-drawers.js":"20261127_drawing_mobile_v1",
   "js/app/cabinet/cabinet-hardware-requirements-panel.js":"20261123_drawer_construction_v1",
   "js/app/cabinet/cabinet-modal-set-wizard.js":"20261127_drawing_mobile_v1",
