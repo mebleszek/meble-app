@@ -81,7 +81,11 @@ function assertStarterAppend(before,after,templates,corrections={},materialExpec
  for(const key of Object.keys(a)){
   if(!aliases.includes(key)){
    if(Object.hasOwn(materialExpected,key)){
-    const next=JSON.parse(b[key]),expected=JSON.parse(materialExpected[key]),oldCount=JSON.parse(a[key]).length;
+    const next=JSON.parse(b[key]),expected=JSON.parse(materialExpected[key]),old=JSON.parse(a[key]);
+    // Only the retained legacy prefix has a byte-order contract. The two
+    // withdrawn kits are absent, so the first new rows start two places earlier.
+    const oldCount=key==='fc_accessories_v1'?old.filter(row=>row.manufacturer!=='Rejs').length:
+      key==='fc_hardware_manufacturers_v1'?old.filter(name=>name!=='Rejs').length:old.length;
     assert.equal(JSON.stringify(next.slice(0,oldCount)),JSON.stringify(expected.slice(0,oldCount)),'Every existing field and its encoding remain exact: '+key);
     assert.deepEqual(next.slice(oldCount),expected.slice(oldCount),'Every new field/value and row is approved; object key insertion order is immaterial: '+key);
     assert.equal(b[key],JSON.stringify(next),'Compact deterministic RAW encoding: '+key);

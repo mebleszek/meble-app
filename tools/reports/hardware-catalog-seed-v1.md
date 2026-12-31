@@ -9,6 +9,8 @@ Właściciel zlecił przeniesienie zgodnych ofert do preferowanych sklepów, wyc
 - Aktualizacja wspólnego katalogu zastępuje tylko identyczne wcześniejsze ceny startowe z całym niezmienionym rekordem i aktywnym docelowym dostawcą bez indywidualnego rabatu. Wycofanie REJS dotyczy wszystkich akcesoriów tej marki, w tym ręcznych. Bez zmian reguł Firebase ani bezpośrednich operacji administracyjnych.
 - Próba na publicznym katalogu poprzedniej wersji potwierdziła 76 przenosin i zgodność replik, ponowna próba bez zmian. Testy katalogu, preferencji, szuflad, Projektanta, aplikacji i statyczny Preflight przeszły. Po pierwszej próbie skorygowano oczekiwanego dostawcę i szerokość szafki testowej Axis Pro. Integracja Chromium z D-Bus wymaga Linux CI.
 
+Kontrola aktualizacji Androida w [pierwszym CI](https://github.com/mebleszek/meble-app/actions/runs/53000193495/job/164104312324) wykryła dwa zachowane rekordy REJS w starszym mechanizmie scalania. Odtworzono 432 zamiast 430 pozycji. Wycofanie poprzedza dołączenie nowych pozycji. Dla każdego zachowanego starego wpisu nadal obowiązuje kontrola dokładnego zapisu.
+
 ## Baza historyczna
 
 Start: `site_hardware_bundle_inputs_v1.zip`.

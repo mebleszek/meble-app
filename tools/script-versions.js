@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const DERIVED_VERSION = "20261126_shared_quantities_v1";
 const versions = Object.freeze({
+  "js/app/catalog/hardware-catalog-seeds.js":"20261231_preferred_2",
   "js/app/ui/work-mode-hub.js":"20261230_fittings_1",
   "js/app/catalog/hardware-catalog-import-export.js":"20261228_verified_purchase_v2",
   "js/app/ui/studio-furniture-interaction.js":"20261210_studio_editor_v1",

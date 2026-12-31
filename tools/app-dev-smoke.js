@@ -275,8 +275,8 @@ function runMaterialNodeSmoke(sandbox){
       const manufacturers = new Set(seeds.ACCESSORY_SEEDS.map((row)=> String(row && row.manufacturer || '')));
       const expected = ['Blum','GTV','Peka','Nomet'];
       if(manufacturers.has("Rejs") || !expected.every((name)=> manufacturers.has(name))) return false;
-      const merged = seeds.mergeAccessorySeeds([{ id:'a1', manufacturer:'Blum', symbol:'B1', name:'Zawias Blum', price:18 }]);
-      if(merged.some((row)=> String(row && row.id || '') === 'a1' || String(row && row.name || '') === 'Zawias Blum')) return false;
+      const merged = seeds.mergeAccessorySeeds([{id:'hw_seed_rejs_comfort_box_h140_500',manufacturer:'Rejs',price:122}, { id:'a1', manufacturer:'Blum', symbol:'B1', name:'Zawias Blum', price:18 }]);
+      if(merged.some((row)=> row.manufacturer==='Rejs' || String(row && row.id || '') === 'a1' || String(row && row.name || '') === 'Zawias Blum')) return false;
       const accessories = store.getAccessories();
       const ids = new Set(accessories.map((row)=> String(row && row.id || '')));
       const required = ['hw_seed_blum_71b3550_173l6100','hw_seed_gtv_fchc_110_soft_euro','hw_seed_peka_snello_150_white','hw_seed_nomet_w2334m_150l_p22'];
