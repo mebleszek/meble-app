@@ -42,6 +42,9 @@
     const items=fieldset('Wyposażenie');
     items.append(node('p',{},'Automat dobiera wyposażenie do standardu i miejsca. Wymagane pozycje zostają również przy dopasowaniu ceny.'));
     for(const [key,title] of Object.entries(names))select(items,title,'feature-'+key,{auto:'Automatycznie',yes:'Wymagane',no:'Pomiń'});
+    const ledPosition=select(items,'Linia LED pod szafkami','profile-position',{front:'Z przodu',middle:'Na środku',back:'Z tyłu'});
+    const led=items.querySelector('[name=feature-led]');
+    led.onchange=()=>{ledPosition.disabled=led.value==='no';};
     mode.onchange=showComparison;
     const locks=node('details');locks.append(node('summary',{},'Co zachować przy dopasowaniu do budżetu?'));
     for(const [key,title] of Object.entries(FC.kitchenSettings.stages))check(locks,'lock',key,title,false);
@@ -76,11 +79,34 @@
       const item=data.get('catalog-'+key),price=Number(data.get('extra-'+key));
       prices[key]=item?{item}:price>0?{price}:{};
     }
-    return {standard,fit:data.get('fit'),excluded,locks:data.getAll('lock'),rules:FC.kitchenSettings.read(),sameLayout:data.get('comparison')==='same',upper,upperWalls,budget,chosen,prices,drawers:data.get('drawers')};
+    return {standard,profilePosition:data.get('profile-position')||'front',fit:data.get('fit'),excluded,locks:data.getAll('lock'),rules:FC.kitchenSettings.read(),sameLayout:data.get('comparison')==='same',upper,upperWalls,budget,chosen,prices,drawers:data.get('drawers')};
   }
 
   function fullRoom(room,entry){
     return {...room,cabinets:[...room.cabinets,...entry.cabinets],fronts:[...room.fronts,...entry.fronts],drawing2d:entry.drawing};
+  }
+  // Match a continuous bank at the cooker, respecting the existing minimum above the actual top.
+  function alignHood({entry,place,uppers,features,standard,rule,wall,upper}){
+    for(const hood of entry.cabinets.filter(c=>c.subType==='okap')){
+      const p=place(hood),width=c=>Math.round(c.width*10);
+      const top=entry.drawing.surfaces.filter(s=>s.kind==='countertop').flatMap(s=>s.sections)
+        .find(r=>r.wallId===p.wallId&&r.cabinetIds.includes(entry.locations.hob?.cabinetId));
+      if(!top)continue;
+      const panel=rule&&(standard!=='economy'||features.has('led'));
+      const sliding=hood.details.hoodVariant==='z_szufladka';
+      const level=Math.max(p.elevation,top.elevation+top.height+(top.fixtures?.['gas-hob']?750:650)+(panel?18:0)+(sliding?0:5));
+      const bank=[hood],others=uppers.filter(c=>place(c).wallId===p.wallId);
+      for(const c of bank){
+        for(const next of others)if(!bank.includes(next)&&(place(next).along===place(c).along+width(c)||
+          place(next).along+width(next)===place(c).along))bank.push(next);
+      }
+      for(const c of bank){
+        const q=place(c);
+        q.elevation=level;
+        c.height=Math.min(Math.round(c.height*10),wall(c).height-level)/10;
+        if(!rule||upper==='standard'&&c===hood)c.height=Math.min(72,(wall(c).height-level)/10);
+      }
+    }
   }
   function configure(roomId,room,base,settings,standard){
     const G=FC.drawingGeometry,F=FC.cabinetFronts,entry=structuredClone(base);
@@ -103,13 +129,16 @@
     const uppers=entry.cabinets.filter(c=>c.type==='wisząca'&&c.subType!=='okap');
     const high=[];
     if(upper!=='none'&&!uppers.length&&!room.cabinets.some(c=>c.type==='wisząca'&&upperWalls.includes(place(c)?.wallId)))alerts.push('Brak miejsca na górne szafki na wskazanych ścianach.');
-    const ctx={templates:settings.templates,materials:settings.materials,upperWalls,requiredHood:settings.requiredHood,chosen,fit:settings.fit,entry,roomId,room,place,wall,walls,obstacles,rule,rules,standard,upper,uppers,high,features,done,alerts,fits};
+    const ctx={profilePosition:settings.profilePosition||'front',templates:settings.templates,materials:settings.materials,upperWalls,requiredHood:settings.requiredHood,chosen,fit:settings.fit,entry,roomId,room,place,wall,walls,obstacles,rule,rules,standard,upper,uppers,high,features,done,alerts,fits};
     if(settings.profile&&settings.materials){
       const planned=FC.kitchenStandards.profileTop(settings.materials,rule);
       const old=entry.drawing.surfaces.find(s=>s.kind==='countertop'&&!room.drawing2d.surfaces?.some(existing=>existing.id===s.id));
       const delta=planned&&old?planned.thicknessMm-old.sections[0].height:0;
       if(delta)for(const c of entry.cabinets)if(c.type==='wisząca')place(c).elevation+=delta;
     }
+    alignHood(ctx);
+    if(entry.cabinets.some(c=>c.subType==='okap'&&c.height-(c.details.hoodDrawerHeightCm||0)<3.6))
+      ctx.invalid='Brak miejsca na korpus nad okapem.';
     if(rule)FC.kitchenStandards.sizeUppers(ctx);
     else if(upper==='double'||upper==='ceiling')for(const cab of uppers){
       const p=place(cab),space=wall(cab).height-p.elevation;
@@ -133,11 +162,22 @@
       entry.added.push(position);high.push(next);
     }
     if(rule)FC.kitchenPlanner?.towers({...ctx,omitCaps:settings.omitCaps});
+    for(const c of entry.cabinets)if(c.subType==='okap'&&c.details.hoodVariant==='z_szufladka'&&c.details.kitchen)
+      c.details.kitchen.topExtension=0;
     const floor=entry.cabinets.filter(c=>c.type==='stojąca');
     const free=floor.filter(c=>c.subType==='standardowa'&&c.id!==entry.locations.oven?.cabinetId&&c.id!==entry.locations.hob?.cabinetId);
-    if(rule)FC.kitchenStandards.storage(ctx,free);
+    const wanted=({none:0,one:1,two:2,max:Infinity,auto:rule?.banks===99?Infinity:rule?.banks??count})[drawers];
+    const drawerFits=c=>c.subType==='standardowa'&&!c.details.kitchen?.pantry&&!c.details.kitchen?.channel&&
+      c.width*10>=(rules?.minimumDrawer||300)&&c.width*10<=(rules?.drawerWidth||900)&&
+      (rule?.drawers!=='axis_pro'||c.width*10-36<=500);
+    const byWidth=(a,b)=>Math.abs(a.width-60)-Math.abs(b.width-60);
+    // Reserve a working drawer bank before choosing optional pull-outs.
+    const reserve=chosen.includes('cargo')||settings.locks?.includes('cargo')?0:drawers==='auto'?Math.min(wanted,1):wanted;
+    const reserved=new Set(free.filter(drawerFits).sort(byWidth).slice(0,reserve));
+    const storage=free.filter(c=>!reserved.has(c));
+    if(rule)FC.kitchenStandards.storage(ctx,storage);
     if(features.has('cargo')&&!done.has('cargo')){
-      for(const cab of [...free].sort((a,b)=>a.width-b.width)){
+      for(const cab of storage.sort((a,b)=>a.width-b.width)){
         const spec=FC.hardwareCargoCatalog.specs.find(s=>!s.tall&&s.width===Math.round(cab.width*10)&&
           FC.hardwareCargoCatalog.select(room,{...cab,subType:'cargo',details:{...cab.details,cargoModel:s.model,shelves:0,innerDrawerCount:0}}).ok);
         if(!spec)continue;
@@ -149,10 +189,8 @@
     const ovenBase=floor.find(c=>c.id===entry.locations.oven?.cabinetId&&c.subType==='standardowa');
     const underOven=ovenBase&&entry.cabinets.some(c=>c.type==='moduł'&&c.subType==='piekarnikowa'&&
       place(c).wallId===place(ovenBase).wallId&&place(c).along===place(ovenBase).along);
-    const eligible=(underOven?[...free,ovenBase]:free).filter(c=>c.subType==='standardowa'&&c.width*10>=(rules?.minimumDrawer||300)&&c.width*10<=(rules?.drawerWidth||900)&&
-      (rule?.drawers!=='axis_pro'||c.width*10-36<=500))
-      .sort((a,b)=>Math.abs(a.width-60)-Math.abs(b.width-60));
-    const wanted=({none:0,one:1,two:2,max:Infinity,auto:rule?.banks===99?Infinity:rule?.banks??count})[drawers];
+    const eligible=free.filter(drawerFits).sort(byWidth);
+    if(underOven&&drawerFits(ovenBase))eligible.push(ovenBase);
     for(const cab of eligible.slice(0,wanted)){
       F.applySubTypeRules(roomId,cab,'szuflady');cab.frontCount=3;
       Object.assign(cab.details,{drawerLayout:'3_1_2_2',drawerBottomColor:'white',shelves:0,innerDrawerType:'brak',innerDrawerCount:0});
@@ -199,16 +237,78 @@
     for(const key of features)if(!done.has(key)&&(!rule||chosen.includes(key)))alerts.push(names[key]+' · brak pasującej szafki.');
     const extras=entry.cabinets.map(c=>c.details.layoutExtra).filter(Boolean);
     entry.fronts=entry.cabinets.flatMap(c=>F.previewFrontsForCabinet(cabinets(),c).map(f=>({...f,id:FC.utils.uid()})));
-    FC.projectExportContract.validateDrawing(entry.drawing,cabinets().cabinets);
+    // Try a shorter catalogue handle before giving up on the standard mounting height.
+    const H=FC.cabinetHandles,full=cabinets();
+    if(H)for(const cab of entry.cabinets){
+      const layout=entry.drawing.handleLayouts?.[cab.id];
+      if(cab.subType!=='lodowkowa'||cab.details.fridgeOption!=='zabudowa'||layout?.orientation!=='vertical')continue;
+      for(const front of H.panelParts(cab,full,H.top(cab,full)).filter(p=>p.handleKey)){
+        const initial=H.resolve(cab,front,layout);
+        if(initial?.issue!=='OPENING_HANDLE_TALL_HEIGHT'||layout.overrides?.[front.handleKey])continue;
+        const fit=H.catalog[initial.kind].slice().reverse().map(m=>H.resolve(cab,front,layout,m.sku))
+          .find(x=>x&&!x.issue&&x.heightFromFloor===950);
+        if(!fit)continue;
+        (layout.overrides??={})[front.handleKey]={center:fit.center,series:fit.kind,orientation:fit.orientation,
+          edge:fit.edge,topology:front.topology,sku:fit.model.sku};
+        entry.notes.push('Lodówka · dobrano uchwyt '+fit.model.length+' mm ze środkiem 950 mm nad podłogą.');
+      }
+    }
+    FC.projectExportContract.validateDrawing(entry.drawing,full.cabinets);
     const added=cabinets().cabinets;
     entry.invalid=ctx.invalid||FC.kitchenPlanner?.validate(ctx)||'';
-    const required=!!entry.invalid||!!ctx.review||unavailable||chosen.some(key=>!done.has(key))||alerts.some(t=>/górne|sufitu|poziom/.test(t));
+    if(!entry.invalid)reviewClearances(ctx);
+    if(wanted&&FC.kitchenBudget?.workDrawers&&!FC.kitchenBudget.workDrawers(entry))
+      alerts.push('Brak miejsca na szafkę szufladową pod blatem. Szuflady słupka są liczone osobno.');
+    const required=!!entry.invalid||!!ctx.review||unavailable||chosen.some(key=>!done.has(key))||alerts.some(t=>/górne|sufitu|drugi poziom/i.test(t));
     entry.summary={title,standard,incomplete:required,alerts:[...new Set(entry.alternative?[entry.alternative,...alerts]:alerts)],extras:[...done].map(key=>names[key]),
       drawerCount:added.filter(c=>c.subType==='szuflady'&&c.type==='stojąca').length,
       missing:[...(ctx.missing||[]),...new Set(extras.filter(e=>!e.item&&!e.price).map(e=>supplements[e.kind]))],
       lower:added.filter(c=>c.type==='stojąca').length,upper:added.filter(c=>c.type==='wisząca').length};
     return entry;
   }
+  // Check finished, rather than nominal, clearances. Model-specific openings are warnings.
+  function reviewClearances({entry,walls,obstacles,alerts,room}){
+    const G=FC.drawingGeometry,all=fullRoom(room,entry),items=FC.drawingCanvas.itemsForRoom(all,walls);
+    const parts=kind=>(entry.drawing.surfaces||[]).filter(s=>s.kind===kind).flatMap(s=>s.sections);
+    const tops=parts('countertop'),plinths=parts('plinth'),ends=parts('closing-side');
+    const locate=key=>items.find(it=>it.p.cabinetId===entry.locations[key]?.cabinetId);
+    const refrigerator=locate('fridge');
+    if(refrigerator?.cabinet.details.fridgeOption==='wolnostojaca'){
+      const {p,dimensions:d}=refrigerator;
+      const gap=(from,to)=>Math.max(from-p.along-d.span,p.along-to,0);
+      const spaces=[...items.filter(it=>it!==refrigerator&&it.p.wallId===p.wallId&&it.p.elevation<d.height).map(it=>gap(it.p.along,it.p.along+it.dimensions.span)),
+        ...ends.filter(s=>s.wallId===p.wallId&&s.elevation<d.height).map(s=>gap(s.along,s.along+s.depth))];
+      if(spaces.length)alerts.push('Lodówka · odstęp od najbliższej zabudowy '+Math.min(...spaces)+' mm. Sprawdź wentylację i stronę otwierania według modelu.');
+    }
+    const dishwasher=locate('dishwasher');
+    if(dishwasher&&plinths.some(s=>s.returnSide&&s.wallId===dishwasher.p.wallId&&
+      s.along<dishwasher.p.along+dishwasher.dimensions.span&&s.along+s.depth>dishwasher.p.along&&
+      s.inset<dishwasher.p.inset+dishwasher.dimensions.depth&&s.inset+s.length>dishwasher.p.inset))
+      entry.invalid='Boczny cokół wchodzi we wnękę zmywarki.';
+    for(const r of tops){
+      const cut=r.fixtures?.sink;
+      if(cut&&!cut.confirmed){
+        const edge=Math.min(cut.along,r.length-cut.along-cut.width);
+        alerts.push('Zlew · do końca odcinka blatu '+edge+' mm. Zweryfikuj wycięcie z szablonem.');
+      }
+      for(const {o} of obstacles)if(o.kind==='window'&&r.wallId===o.wallId&&r.along<o.along+o.width&&r.along+r.length>o.along){
+        alerts.push('Okno · różnica poziomów otworu i blatu '+(o.elevation-r.elevation-r.height)+' mm. Sprawdź parapet, ruch skrzydła i wykończone boki.');
+      }
+    }
+    const hob=locate('hob');
+    const opening=it=>G.planBox(it.wall,{along:it.p.along,inset:it.p.inset+it.dimensions.depth},
+      {span:it.dimensions.span,depth:it===dishwasher?it.dimensions.height:it.dimensions.depth});
+    for(const [item,name] of [[dishwasher,'Zmywarka'],[locate('oven'),'Piekarnik'],[refrigerator,'Lodówka']]){
+      if(!item)continue;
+      const opposite=it=>it.wall.dx*item.wall.dx+it.wall.dy*item.wall.dy<-.98;
+      if(hob&&opposite(hob)&&G.overlapBox(opening(item),opening(hob)))
+        alerts.push(name+' naprzeciw płyty · po otwarciu ogranicza miejsce do gotowania.');
+      const drawers=items.filter(it=>it.cabinet.subType==='szuflady'&&opposite(it));
+      if(drawers.some(it=>G.overlapBox(opening(item),opening(it))))
+        alerts.push(name+' · sprawdź jednoczesne otwarcie drzwi i szuflad po drugiej stronie przejścia.');
+    }
+  }
+
   // One detached panel for the active drawing. No storage, project property or sync payload.
   let session;
   function open({walls,room,roomId,allowed,save,saveLibrary,getRoom},{mm,existing,roles,propose}){
@@ -238,14 +338,34 @@
       const group=node('div',{class:'drawing-layout-appliance'}),known=rows[role].find(c=>placed.has(c.id))||rows[role][0];
       const oldHob=role==='hob'&&room.drawing2d.surfaces?.some(s=>s.sections.some(row=>row.fixtures?.hob||row.fixtures?.['gas-hob']));
       const initial=known||oldHob;
-      const label=role==='fridge'&&known?.details?.fridgeOption==='zabudowa'?'Lodówka do zabudowy':name;
-      const activate=check(group,'appliance',role,label+(initial?' · w projekcie':''),!!initial||role==='sink'&&points.some(o=>['drain','hot','cold'].includes(o.kind)));
+      const variants={
+        fridge:[['wolnostojaca','Lodówka wolnostojąca'],['zabudowa','Lodówka do zabudowy']],
+        hood:[['podszafkowa','Okap podszafkowy'],['z_szufladka','Okap wysuwany']],
+        hob:[['hob','Płyta indukcyjna / elektryczna'],['gas-hob','Płyta gazowa']]
+      }[role];
+      const alt=role==='fridge'?known?.details?.fridgeOption==='zabudowa':role==='hood'?known?.details?.hoodVariant==='z_szufladka':
+        oldHob&&room.drawing2d.surfaces.some(s=>s.sections.some(row=>row.fixtures?.['gas-hob']));
+      const label=(title,present)=>title+(present?' · w projekcie':'');
+      const activate=check(group,'appliance',role,label(variants?.[0][1]||name,initial&&!alt),!!initial&&!alt||role==='sink'&&points.some(o=>['drain','hot','cold'].includes(o.kind)));
+      const second=variants&&check(group,'appliance',role+':'+variants[1][0],label(variants[1][1],alt),!!alt);
+      const enabled=()=>activate.checked||second?.checked;
+      const exclusive=()=>{
+        if(!second)return;
+        if(initial&&!mode.fresh()){
+          activate.checked=!alt;second.checked=!!alt;
+        }
+        activate.disabled=second.disabled=!!initial&&!mode.fresh();
+      };
+      if(second){
+        for(const [a,b] of [[activate,second],[second,activate]])a.addEventListener('change',()=>{if(a.checked)b.checked=false;});
+        mode.selector.addEventListener('change',exclusive);exclusive();
+      }
       {
         const fields=node('div',{class:'drawing-layout-fields'});
         if(role==='hob'&&!oldHob&&rows.hood.length){
           group.append(node('p',{},'W projekcie jest okap. Sprawdź rodzaj i położenie płyty.'));
           activate.checked=mode.fresh();
-          mode.selector.addEventListener('change',()=>{activate.checked=mode.fresh();});
+          mode.selector.addEventListener('change',()=>{activate.checked=mode.fresh()&&!second.checked;});
         }
         if(role==='dishwasher'){
           if(!known){
@@ -258,15 +378,24 @@
         }
         if(role==='fridge'){
           field(fields,'Szerokość lodówki',role+'-width',mm(known?.width,600),450);
-          field(fields,'Wysokość lodówki',role+'-height',mm(known?.height,2000),1000);
+          field(fields,'Wysokość lodówki',role+'-height',alt?2000:mm(known?.height,2000),1000);
+          field(fields,'Wysokość niszy lodówki',role+'-niche',mm(known?.details?.fridgeNicheHeight,1780),1000);
         }
-        if(role==='oven'||role==='hob'){
-          const select=node('select',{name:role+'-model','aria-label':role==='oven'?'Położenie piekarnika':'Typ płyty'});
-          const alternatives=role==='oven'?[['under','Pod blatem'],['tower','W słupku']]:[['hob','Indukcyjna / elektryczna'],['gas-hob','Gazowa']];
-          for(const [value,title] of alternatives)select.append(node('option',{value},title));
-          if(role==='oven'&&known?.type==='moduł')select.value='tower';
-          if(oldHob&&room.drawing2d.surfaces.some(s=>s.sections.some(row=>row.fixtures?.['gas-hob'])))select.value='gas-hob';
-          fields.append(select);
+        if(role==='hood'){
+          field(fields,'Wysokość szufladki',role+'-drawer',mm(known?.details?.hoodDrawerHeightCm,40),1);
+        }
+        if(role==='oven'){
+          const select=node('select',{name:'oven-model','aria-label':'Położenie piekarnika'});
+          select.append(node('option',{value:'under'},'Pod blatem'),node('option',{value:'tower'},'W słupku'));
+          const device=node('select',{name:'oven-kind','aria-label':'Sprzęt w szafce piekarnikowej'});
+          const kinds=known?.details?.ovenModule?.appliances?.map(a=>a.kind)||[Number(known?.details?.ovenHeight)===45?'compact':'tall'];
+          for(const [value,title] of [['tall','Piekarnik 60 cm'],['compact','Piekarnik 45 cm'],['microwave','Sama mikrofalówka'],['tall+microwave','Piekarnik 60 cm i mikrofalówka'],['compact+microwave','Piekarnik 45 cm i mikrofalówka']])
+            device.append(node('option',{value},title));
+          device.value=['tall','compact','microwave'].filter(k=>kinds.includes(k)).join('+');
+          if(known?.type==='moduł')select.value='tower';
+          device.onchange=()=>{if(device.value.includes('microwave'))select.value='tower';};
+          select.onchange=()=>{if(select.value==='under'&&device.value.includes('microwave'))device.value=device.value.includes('compact')?'compact':'tall';};
+          fields.append(device,select);
         }
         if(role!=='hood'){
           const select=node('select',{name:role+'-wall','aria-label':`Ściana · ${name}`});
@@ -276,10 +405,14 @@
         }
         if(fields.children.length){
           const update=()=>{
-            fields.hidden=!activate.checked||!!initial&&!mode.fresh();
-            for(const input of fields.querySelectorAll('input,select'))input.disabled=fields.hidden;
+            fields.hidden=!enabled()||!!initial&&!mode.fresh();
+            for(const input of fields.querySelectorAll('input,select')){
+              const conditional=input.name==='fridge-height'?!second.checked:['fridge-niche','hood-drawer'].includes(input.name)?second.checked:null;
+              if(conditional!==null)input.closest('label').hidden=!conditional;
+              input.disabled=fields.hidden||conditional===false;
+            }
           };
-          activate.addEventListener('change',update);mode.selector.addEventListener('change',update);
+          activate.addEventListener('change',update);second?.addEventListener('change',update);mode.selector.addEventListener('change',update);
           update();group.append(fields);
         }
       }
@@ -306,29 +439,43 @@
       FC.panelBox.open({title:'Zaproponuj układ',contentNode:body,boxClass:'panel-box--rozrys',dismissOnOverlay:false,
         onClose:()=>{compare?.suspend();library.suspend();}});
       if(results.textContent&&!results.hidden)root.requestAnimationFrame(()=>{
-        if(body.isConnected)scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+        if(!body.isConnected)return;
+        compare?.resume();
+        scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
       });
     }
     const clear=()=>{request++;compare?.clear();compare=null;results.replaceChildren();library.refresh();};
     panel.append(node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
     panel.addEventListener('input',clear);
     panel.onsubmit=async event=>{
-      event.preventDefault();clear();if(!allowed())return;
+      event.preventDefault();
+      if(!allowed()){
+        results.textContent='Sesja lub pomiar uległy zmianie. Zamknij podgląd i ponownie otwórz projektanta z bieżącego rysunku.';
+        scroll.scrollTop=scroll.scrollHeight;return;
+      }
+      clear();
       try{
         const data=new FormData(panel),options={walls:data.getAll('wall').map(Number)};
         const replace=mode.replace()?structuredClone(room):null;
         const source=replace?FC.layoutMode.measured(room):room;
         const diagnostic=FC.layoutMode.diagnostics(options,walls,source);
         options.diagnostic=diagnostic;
-        for(const role of data.getAll('appliance')){
+        // Disabled options reflect installed appliances in fill mode. Keep them in the constraints.
+        for(const choice of [...panel.querySelectorAll('[name=appliance]:checked')].map(input=>input.value)){
+          const [role,variant]=choice.split(':');
+          if(options[role])throw Error('Wybierz tylko jeden rodzaj sprzętu w grupie.');
           const wallId=Number(data.get(role+'-wall')),along=data.get(role+'-along');
           if(wallId&&!options.walls.includes(wallId))throw Error('Ściana sprzętu musi być wybrana do zabudowy.');
           if(along&&!wallId)throw Error('Wybierz ścianę dla położenia podanego w milimetrach.');
           const prior=replace&&(rows[role].find(c=>placed.has(c.id))||rows[role][0]);
-          options[role]={width:Number(data.get(role+'-width'))||mm(prior?.width,0),height:Number(data.get(role+'-height')),model:data.get(role+'-model'),wallId,
+          options[role]={width:Number(data.get(role+'-width'))||mm(prior?.width,0),height:Number(data.get(role+'-height')),model:variant||({fridge:'wolnostojaca',hood:'podszafkowa',hob:'hob'})[role]||data.get(role+'-model'),wallId,
+            ...(role==='oven'&&data.has('oven-kind')?{kind:data.get('oven-kind')}:{}),
+            ...(role==='fridge'&&data.has('fridge-niche')?{niche:Number(data.get('fridge-niche'))}:{}),
+            ...(role==='hood'&&data.has('hood-drawer')?{drawer:Number(data.get('hood-drawer'))}:{}),
             ...(prior?{prior}:{}),
             ...(along?{along:Number(along)}:{})};
         }
+        if(options.hood?.drawer>=600)throw Error('Wysokość szufladki musi być mniejsza od szafki okapu.');
         const settings=FC.layoutOptions.settings(data,options);
         options.cargo=settings.chosen.includes('cargo');
         options.rules=settings.rules;
@@ -356,18 +503,10 @@
             data.has('auto-dishwasher'),opts=>propose(roomId,source,opts),alternative));
         }
         if(!await progress('Sprawdzam wyposażenie i kolizje…'))return;
-        const {best,failures}=FC.kitchenPlanner.select(roomId,source,settings.byStandard,settings);
+        const {best,failures,variants}=FC.kitchenPlanner.select(roomId,source,settings.byStandard,settings);
         settings.selected=best;settings.failures=failures;
+        settings.variants=variants;
         const entries=Object.values(best).map(r=>r.base);
-        if(settings.standard!=='compare'&&entries.length){
-          const seen=new Set(entries.map(FC.kitchenBudget.signature));
-          for(const base of settings.byStandard[settings.standard]){
-            const id=FC.kitchenBudget.signature(base);
-            if(seen.has(id)||FC.layoutOptions.configure(roomId,source,base,settings,settings.standard).invalid)continue;
-            entries.push(base);seen.add(id);
-            if(entries.length===3)break;
-          }
-        }
         if(!entries.length){
           results.textContent=Object.values(failures)[0]||diagnostic.message();
           scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
@@ -384,5 +523,16 @@
     observer.observe(root.document.body,{childList:true,subtree:true});
     show();
   }
-  FC.layoutOptions={open,profiles,names,fields,settings,configure,fullRoom,money};
+  function ovenStack(equipment){
+    const prior=equipment.prior?.details.ovenModule;
+    const kinds=equipment.kind?.split('+');
+    const appliances=kinds?kinds.map(kind=>prior?.appliances.find(a=>a.kind===kind)||
+      {kind,heightMm:FC.ovenModule.types[kind].heightMm}):prior?.appliances||[{kind:'tall',heightMm:600}];
+    return {appliances:structuredClone(appliances),cover:prior?.cover||'door'};
+  }
+  function copyMount(cab,prior){
+    if(prior)for(const key of ['applianceMounting','applianceMountingMode','equipmentDepthsMm','equipmentDepthLocks'])
+      if(prior.details?.[key]!=null)cab.details[key]=structuredClone(prior.details[key]);
+  }
+  FC.layoutOptions={ovenStack,copyMount,open,profiles,names,fields,settings,configure,fullRoom,money};
 })(window);

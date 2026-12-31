@@ -5,7 +5,7 @@
   const types = ['stojąca','moduł','wisząca'];
   const styles = {technical:'Techniczny',handles:'Z uchwytami',contrast:'Kontrastowy'};
   const drawers = {'1_big':[1],'2_equal':[1,1],'3_equal':[1,1,1],'3_1_2_2':[1,2,2],'5_equal':[1,1,1,1,1]};
-  const hoodDrawerDefault = 4.5;
+  const hoodDrawerDefault = 4;
   const appliances = Object.freeze({
     'free-fridge':{label:'Lodówka wolnostojąca',aspect:2.9},
     'built-in-fridge':{label:'Lodówka do zabudowy',aspect:2.9},
@@ -32,7 +32,7 @@
   const dishwasherKickMm = 120;
   const deviceDepths = {
     'free-fridge':660,'built-in-fridge':540,tall:550,compact:550,microwave:330,dishwasher:550,
-    hood:285,'under-hood':340,'hood-chimney':480,'hood-island':580,washer:540,dryer:570,
+    hood:285,'under-hood':280,'hood-chimney':480,'hood-island':580,washer:540,dryer:570,
     'coffee-machine':380,'warming-drawer':540
   };
   const countertopSizes = {sink:[560,500],hob:[590,520],'gas-hob':[590,520]};

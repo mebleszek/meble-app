@@ -34,6 +34,14 @@
     return {installed,blank,fastening,spare};
   }
 
+  function hoodNotes(room,row){
+    return (FC.drawingSurfaces?.hoodCutouts?.(room,row)||[]).map(cut=>{
+      const fromLeft=cut.along-row.along,fromFront=row.inset+row.depth-cut.inset-cut.depth;
+      return (cut.drawer?'Wcięcie od przodu':'Otwór')+' na okap '+cut.width+' × '+cut.depth+
+        ' mm · od lewej '+fromLeft+', od przodu '+fromFront+' mm po docięciu · potwierdź wg szablonu AGD';
+    });
+  }
+
   function parts(project,roomIds){
     const result=[];
     for(const roomId of roomIds){
@@ -65,7 +73,12 @@
           const name=(FC.drawingSurfaces?.names[surface.kind]||(countertop?'Blat':'Panel ścienny'))+' • '+FC.drawingGeometry.wallName(section.wallId,drawing.walls);
           const joint=section.stripDepth?'Pasek przykręcany':section.baseDepth||surface.kind==='top-filler'?
             'L · bazówka '+(section.baseDepth??55)+' mm · frez i nut 3 × 12 od 10 mm · klejone pióro HDF 3 × 20 mm':'';
-          const note=[joint,allowance&&FC.cutAllowance.note(allowance,FC.cutAllowance.drawingLabels(flat))].filter(Boolean).join(' • ');
+          const cuts=surface.kind==='led'&&flat?hoodNotes(room,section):[];
+          if(surface.kind==='led'&&flat&&surface.work?.lighting?.enabled&&FC.drawingSurfaces?.profile){
+            const groove=FC.drawingSurfaces.profile(section,surface.work);
+            cuts.push('Frez LED '+groove.width+' mm · od przodu '+groove.start+' mm po docięciu');
+          }
+          const note=[joint,...cuts,allowance&&FC.cutAllowance.note(allowance,FC.cutAllowance.drawingLabels(flat))].filter(Boolean).join(' • ');
           result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:note?name+' • '+note:name,
             w:blank[0],h:blank[1],qty:1,sourceSig,grainMode:'default',
             drawingSource:source,...(allowance?{cutAllowance:allowance}:{}),

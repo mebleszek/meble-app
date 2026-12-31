@@ -215,15 +215,107 @@ async function checkBudget(f,roomId,room,base,flags){
     assert.ok(upper.length>=2);
     assert.equal(upper.reduce((n,c)=>n+c.width*10,0),1050);
     f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(small,result.entry));
+    // Keep an 18 mm end support in addition to the 20 mm ventilation space.
+    const supported=length=>f.drawingLayoutSuggestions.propose(roomId,{...room,drawing2d:{...room.drawing2d,
+      walls:[{id:1,length,height:2500}]}},{walls:[1],rules:flags.rules,sink:{wallId:1,along:0},
+      dishwasher:{wallId:1,width:450},fridge:{wallId:1,width:600,height:2000}});
+    assert.equal(supported(1690).length,0);
+    const fixture=supported(1750)[0].locations;
+    assert.equal(fixture.fridge.along-fixture.dishwasher.along-450,38);
+    // U with a window on the connecting wall, no appliance positions specified.
+    const u={...room,settings:{...room.settings,roomHeight:250,gapHeight:60},drawing2d:{...room.drawing2d,
+      walls:[2950,2250,2350].map((length,i)=>({id:[2,1,3][i],length,height:2500})),
+      obstacles:[{id:'win',kind:'window',wallId:1,along:100,elevation:950,width:1500,height:1100}]}};
+    const appliances={walls:[2,1,3],rules:flags.rules,sink:{},dishwasher:{width:450},oven:{model:'tower'},
+      hob:{model:'gas-hob'},hood:{},fridge:{width:600,height:2000}};
+    const one={...options,standard:'standard',upperWalls:appliances.walls,budget:null};
+    const bases=f.kitchenStandards.plan(one,appliances,false,o=>f.drawingLayoutSuggestions.propose(roomId,u,o));
+    const {variants}=f.kitchenPlanner.select(roomId,u,bases,one);
+    const main=variants[0],places=main.entry.locations;
+    assert.deepEqual(['fridge','hob','sink','dishwasher','oven'].map(k=>places[k].wallId),[2,2,3,3,3]);
+    assert.ok(main.entry.summary.alerts.some(a=>/Lodówka · odstęp .* 20 mm/.test(a)));
+    assert.equal(f.kitchenBudget.workDrawers(main.entry),2);
+    assert.equal(f.kitchenBudget.workDrawers(f.layoutOptions.configure(roomId,u,main.base,{...one,drawers:'one'},'standard')),1);
+    const set={...appliances,oven:{model:'tower',kind:'tall+microwave'},hood:{model:'z_szufladka'},
+      fridge:{model:'zabudowa',niche:1780,width:600},hob:{model:'hob'}};
+    const stack=f.kitchenStandards.plan(one,set,false,o=>f.drawingLayoutSuggestions.propose(roomId,u,o));
+    const built=f.kitchenPlanner.select(roomId,u,stack,{...one,profilePosition:'back'}).variants[0].entry;
+    const find=sub=>built.cabinets.find(c=>c.subType===sub);
+    assert.equal(find('lodowkowa').details.fridgeOption,'zabudowa');
+    assert.equal(find('okap').details.hoodDrawerHeightCm,4);
+    assert.equal(find('piekarnikowa').details.ovenModule.appliances.map(a=>a.kind).join('+'),'tall+microwave');
+    assert.ok(built.drawing.surfaces.some(s=>s.sections.some(row=>row.fixtures?.hob)));
+    const more=await f.kitchenBudget.expand(roomId,u,{...one,variants},async()=>{});
+    const proposals=[main,...more];
+    assert.deepEqual(proposals.map(p=>p.entry.summary.priority),['function','capacity','comfort']);
+    assert.equal(new Set(proposals.map(p=>f.kitchenPlanner.family(p.entry))).size,3);
+    assert.ok(proposals.some(p=>p.entry.alternative?.includes('równoległe')));
+    const limited=await f.kitchenBudget.fit({roomId,room:u,...main,total:price(main.entry),
+      settings:{...one,budget:100},check(){},async pause(){}});
+    assert.ok(f.kitchenBudget.workDrawers(limited.entry)>=1);
+    const runs=f.kitchenBudget.upperRuns(limited.entry);
+    assert.ok(runs.get(2)>=2&&runs.get(3)>=2);
+    assert.ok(!limited.entry.cabinets.some(c=>c.details.kitchen?.tier===2));
+    f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(u,limited.entry));
     assert.equal(JSON.stringify(shaped),shapeBefore);
     console.log('PASS kitchen budgets: 4 standards, 15k, cents, infeasible cap, locks, appliances, fronts, missing prices and cancellation');
   }finally{f.wycenaCore=original;}
 }
 
+function checkKitchenFinishes(f,room,rules){
+  const S=f.drawingSurfaces,G=f.drawingGeometry;
+  for(const drawer of [false,true])for(const profilePosition of ['front','middle','back']){
+    const draw=structuredClone(room.drawing2d),entry={drawing:draw,cabinets:[],fronts:[],notes:[],locations:{}};
+    const place=c=>draw.placements.find(p=>p.cabinetId===c.id),walls=G.walls(draw);
+    function add(id,along,subType,upper=false,details={}){
+      entry.cabinets.push({id,subType,type:upper?'wisząca':'stojąca',height:upper?72:82,width:subType==='zmywarkowa'?45:60,depth:upper?36:57,details});
+      draw.placements.push({cabinetId:id,along,inset:0,elevation:upper?1631:0,wallId:1,rotation:0});
+    }
+    add('a',200,'standardowa');add('b',800,'standardowa');add('dw',1400,'zmywarkowa');
+    add('u',200,'standardowa',true);
+    add('hood',800,'okap',true,{hoodVariant:drawer?'z_szufladka':'podszafkowa',equipmentDepthsMm:{hood:285,'under-hood':280}});
+    add('glass',1400,'standardowa',true,{layoutExtra:{item:'hw_simal_f1_optiwhite'}});
+    draw.obstacles.push({id:'window',wallId:1,kind:'window',along:230,elevation:950,width:480,height:950});
+    const current=f.layoutOptions.fullRoom(room,entry);
+    const sections=S.fit('countertop',current,['a','b','dw']);
+    sections[0].fixtures={hob:{along:600,inset:50,width:600,depth:500,confirmed:false}};
+    draw.surfaces.push({id:'top',kind:'countertop',sections:S.withOffsets('countertop',current,sections)},
+      {id:'base',kind:'plinth',sections:[{...S.onWall('plinth',1,room),along:200,inset:500,length:1650}]});
+    f.kitchenStandards.equip({entry,room,rules,rule:rules.comfort,standard:'comfort',features:new Set(['led']),done:new Set(),
+      alerts:[],walls,profilePosition,place,wall:()=>walls[0],obstacles:G.obstacles(draw,walls)});
+    f.projectExportContract.validateDrawing(draw,entry.cabinets);
+    const rows=kind=>draw.surfaces.filter(s=>s.kind===kind).flatMap(s=>s.sections);
+    const top=rows('countertop')[0];
+    assert.equal(top.along+top.fixtures.hob.along,800);
+    assert.equal(top.along+top.length,1868);
+    assert.ok(rows('closing-side').some(r=>r.along===1850&&r.elevation===0&&r.height===820));
+    assert.ok(!rows('plinth').some(r=>r.returnSide&&r.along>=1400&&r.along<1850));
+    const panels=draw.surfaces.filter(t=>t.kind==='led'),lit=panels.filter(t=>t.work.lighting.enabled);
+    assert.equal(lit.filter(t=>t.work.lighting.supply).length,1);
+    const through=profilePosition===(drawer?'back':'front');
+    assert.equal(lit.some(t=>t.sections.some(r=>r.cabinetIds.includes('hood'))),through);
+    const axes=lit.flatMap(t=>t.sections.map(r=>{
+      S.checkProfile(r,t.work,current);
+      return r.inset+r.depth-S.profile(r,t.work).start;
+    }));
+    assert.equal(new Set(axes).size,1,'Jedna linia także pod witryną o innej głębokości');
+    const hole=rows('led').flatMap(r=>S.hoodCutouts(current,r));
+    const cut=!drawer||through;
+    assert.equal(hole.length,Number(cut));
+    if(cut)assert.equal(hole[0].width,drawer?600:520);
+    const parts=f.drawingCutParts.parts({test:current},['test']);
+    assert.equal(parts.filter(p=>/na okap/.test(p.name)).length,Number(cut));
+    const behind=rows('wall').filter(r=>r.along<=1000&&r.along+r.length>1000);
+    assert.ok(behind.every(r=>r.height<=640));
+    assert.equal(behind.reduce((t,r)=>t+r.height,0),1631-(cut?18:0)-top.elevation-top.height);
+    assert.ok(rows('wall').some(r=>r.along===230&&r.elevation+r.height===950));
+  }
+}
+
 async function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
   for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
-    'project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','ui/survey-math','ui/kitchen-planner','ui/kitchen-budget','ui/drawing-layout-library','project/drawing-cut-parts','material/material-part-options','cabinet/studio-cabinet-import']){
+    'cabinet/oven-module','project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','ui/survey-math','ui/kitchen-planner','ui/kitchen-budget','ui/drawing-layout-library','project/drawing-cut-parts','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
   checkBoards(f,s);
@@ -238,6 +330,7 @@ async function compareProductionSources(){
   const before=JSON.stringify(layout),config={upperWalls:[1],upper:'standard',standard:'compare',chosen:[],prices:{},drawers:'auto'};
   const customize=override=>f.layoutOptions.configure(roomId,room,layout,{...config,...override},'economy');
   const rules=f.kitchenSettings.factory();
+  checkKitchenFinishes(f,room,rules);
   const flags={...config,upper:'auto',rules,excluded:[]};
   await checkBudget(f,roomId,room,layout,flags);
   const widths=[];
@@ -377,6 +470,9 @@ async function compareProductionSources(){
   const hood={...panelRoom,cabinets:[{...c,subType:'okap',details:{equipmentDepthsMm:{'under-hood':300}}}]};
   S.checkProfile(recess.sections[0],{profilePosition:'front'},hood);
   assert.throws(()=>S.checkProfile(recess.sections[0],{profilePosition:'back'},hood),/okapu/);
+  const slider={...hood,cabinets:[{...c,subType:'okap',details:{hoodVariant:'z_szufladka',equipmentDepthsMm:{hood:285}}}]};
+  S.checkProfile(recess.sections[0],{profilePosition:'back'},slider);
+  for(const profilePosition of ['front','middle'])assert.throws(()=>S.checkProfile(recess.sections[0],{profilePosition},slider),/okapu/);
   const simple=customize({});
   assert.equal(simple.summary.drawerCount,1);
   assert.equal(simple.cabinets.find(c=>c.subType==='szuflady').frontCount,3);
@@ -440,7 +536,7 @@ async function compareProductionSources(){
 
 async function main(){
   const context={window:{FC:{}},structuredClone};
-  for(const name of ['ui/drawing-geometry.js','ui/survey-math.js','ui/survey-fields.js','ui/survey-grid.js','ui/survey-obstacles.js','ui/survey-view.js','project/drawing-cut-parts.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-library.js','ui/drawing-layout-suggestions.js',
+  for(const name of ['ui/drawing-geometry.js','ui/survey-math.js','ui/survey-fields.js','ui/survey-grid.js','ui/survey-obstacles.js','ui/survey-view.js','project/drawing-cut-parts.js','project/project-export-contract.js','ui/drawing-surfaces.js','ui/drawing-survey.js','ui/drawing-layout-mode.js','ui/drawing-layout-library.js','ui/drawing-layout-suggestions.js','ui/drawing-layout-options.js',
     'ui/drawing-3d-motion.js','ui/drawing-3d-ar.js','investor/delivery-simulator.js']){
     const file=path.join(__dirname,'..','js/app',name);vm.runInNewContext(fs.readFileSync(file,'utf8'),context,{filename:file});
   }

@@ -33,9 +33,30 @@
     return svg;
   }
 
+  function metrics(current,entry,walls){
+    const sections=(current.drawing2d.surfaces||[]).filter(s=>s.kind==='countertop').flatMap(s=>s.sections);
+    let work=0;
+    for(const row of sections){
+      let end=0;
+      for(const fixture of Object.values(row.fixtures||{}).sort((a,b)=>a.along-b.along)){
+        work=Math.max(work,fixture.along-end);end=fixture.along+fixture.width;
+      }
+      work=Math.max(work,row.length-end);
+    }
+    const doors=current.cabinets.filter(c=>c.type==='stojąca'&&c.subType==='szuflady');
+    const lower=doors.filter(c=>sections.some(r=>r.cabinetIds.includes(c.id))).length;
+    const tower=doors.filter(c=>c.id===entry.locations.oven?.cabinetId).length;
+    const kitchen=current.cabinets,installed=(sub)=>kitchen.find(c=>c.subType===sub);
+    const fridge=installed('lodowkowa'),hood=installed('okap'),oven=installed('piekarnikowa');
+    const extra=[fridge&&(fridge.details.fridgeOption==='zabudowa'?'lodówka w zabudowie':'lodówka wolnostojąca'),
+      hood&&(hood.details.hoodVariant==='z_szufladka'?'okap wysuwany':'okap podszafkowy'),
+      sections.some(r=>r.fixtures?.['gas-hob'])?'płyta gazowa':sections.some(r=>r.fixtures?.hob)?'płyta indukcyjna / elektryczna':'',
+      oven?.details.ovenModule?.appliances.some(a=>a.kind==='microwave')&&'mikrofalówka'].filter(Boolean);
+    return ['Najdłuższy odcinek blatu bez wycięć '+work+' mm','szufladówki pod blatem '+lower+', w słupku '+tower,...extra].join(' · ');
+  }
   function mountPreview({panel,current,entry,room,walls,roomId,preview,group={}}){
       const {node}=FC.drawingEditorControls,G=FC.drawingGeometry;
-      let model;
+      let model,restore;
       const actions=node('div',{class:'layout-views'}),host=node('div',{class:'layout-scene'});
       panel.append(actions,host);
       const caption=node('p',{},'Dół · R narożna, SZ szuflady, C cargo, ZL zlew, ZM zmywarka, L lodówka, P piekarnik, PG płyta. Wymiary w mm.');
@@ -49,6 +70,7 @@
         const btn=node('button',{type:'button',class:'btn'},!view?'Rzut':view==='3D'?view:G.wallName(view));
         actions.append(btn);
         btn.onclick=()=>{
+          restore=null;
           if(model){model.dispose();model=null;}
           if(!view)return plan();
           for(const b of actions.children)b.setAttribute('aria-pressed',String(b===btn));
@@ -56,10 +78,11 @@
           if(view==='3D'){
             group.close?.();
             model=FC.designTools.mount3d(host,options,{});
-            group.close=()=>{if(model){model.dispose();model=null;plan();}};
+            group.close=()=>{if(model){model.dispose();model=null;restore=btn;plan();}};
           }else FC.drawingCanvas.paint(host,{...options,wall:view,appearance:FC.cabinetAppearance?.read(),warnings:G.warnings(items,obstacles),mode:'outline',zoom:100});
         };
       }
+      group.restore=()=>{if(restore&&panel.isConnected)restore.click();};
       plan();panel.append(caption);
       return ()=>{model?.dispose();model=null;};
   }
@@ -68,7 +91,7 @@
     let generation=0;
     const cleanups=[],group={};
     const clear=()=>{
-      generation++;group.close=null;
+      generation++;group.close=group.restore=null;
       for(const dispose of cleanups.splice(0))dispose();
       results.replaceChildren();delete results.dataset.ready;
     };
@@ -91,7 +114,9 @@
         }).join(' · ');
         if(parts.length)panel.append(node('p',{},G.wallName(w)+' — '+(list(false)||'bez dolnych')+(list(true)?' / góra '+list(true):'')));
       }
-      const finishing={plinth:'cokoły','closing-side':'boki zamykające','top-filler':'blendy sufitowe',filler:'blendy narożne',wall:'panele ścienne'};
+      const totals=metrics(current,entry,walls);
+      panel.append(node('p',{},totals));
+      const finishing={'side-filler':'blendy boczne',led:'panele podszafkowe',plinth:'cokoły','closing-side':'boki zamykające','top-filler':'blendy sufitowe',filler:'blendy przy szafkach',wall:'panele ścienne'};
       const present=Object.entries(finishing).filter(([kind])=>entry.drawing.surfaces?.some(s=>s.kind===kind)).map(([,name])=>name);
       if(present.length)panel.append(node('p',{},'Wykończenie · '+present.join(', ')));
       if(extras.length)panel.append(node('p',{},extras.join(' · ')));
@@ -161,8 +186,8 @@
         rows.push(row);
         return row;
       }
-      const seen=new Set(),signature=FC.kitchenBudget.signature;
-      const pending=[];
+      const seen=new Set(),signature=FC.kitchenPlanner.family;
+      let expanded=false;
       if(multi){
         for(const key of FC.kitchenSettings.types){
           const winner=settings.selected[key];
@@ -170,8 +195,7 @@
           else summary.append(node('p',{},FC.layoutOptions.profiles[key][0]+' · '+(settings.failures[key]||'brak miejsca na wymagane sprzęty.')));
         }
       }else{
-        pending.push(...entries);
-        add(pending.shift(),settings.standard,settings,null,settings.selected[settings.standard].entry);
+        add(entries[0],settings.standard,settings,null,settings.selected[settings.standard].entry);
       }
       scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
       function finish(row,total,gaps,error){
@@ -182,6 +206,11 @@
           seen.add(id);
         }
         [s.lower,s.upper,s.drawerCount].forEach((value,i)=>row.tr.children[i+1].textContent=String(value));
+        const focus=({function:'funkcjonalna',capacity:'pojemna',comfort:'wygodna'})[s.priority];
+        if(!multi&&focus&&!row.manual){
+          s.title+=' · '+focus;
+          row.link.textContent=(rows.indexOf(row)+1)+'. '+s.title;
+        }
         row.gaps=gaps;
         if(error){
           row.price.textContent='Do kontroli';row.amount='Nie udało się obliczyć ceny';
@@ -213,16 +242,17 @@
               status.textContent=row.entry.summary.title+' · dopasowuję do '+money(budget)+' · próba '+(++trial);
               await new Promise(resolve=>root.setTimeout(resolve,16));
             };
+            const first=!multi&&rows.length===1;
             const fit=await FC.kitchenBudget.fit({roomId,room,base:row.base,entry:row.entry,total,settings,check,pause,
               yieldUI:()=>new Promise(resolve=>root.setTimeout(resolve,0)),
-              collect:multi?null:other=>others.push(other)});
+              collect:first?other=>others.push(other):null});
             check();
             if(fit){
+              if(!multi)fit.entry.summary.priority=first?'function':row.entry.summary.priority;
               Object.assign(row,{entry:fit.entry,base:fit.base,opts:fit.options,current:fullRoom(room,fit.entry)});
               total=fit.total;
             }
-            // One search already priced the alternative footprints for this standard.
-            if(!multi&&(others.length||fit?.entry.alternative||total>budget))pending.length=0;
+            if(first&&!row.entry.summary.incomplete)expanded=true;
           }
           finish(row,total,gaps);
           for(const other of others){
@@ -243,10 +273,14 @@
           status.textContent='Wyceniam · '+row.entry.summary.title;
           await quote(row,true);if(!current())return;
         }
-        while(pending.length&&rows.length<3){
-          const base=pending.shift();
-          if(seen.has(signature(base)))continue;
-          await quote(add(base,settings.standard),true);if(!current())return;
+        if(!multi&&!expanded){
+          const tick=async()=>{await new Promise(resolve=>root.setTimeout(resolve,0));check();};
+          const pending=await FC.kitchenBudget.expand(roomId,room,settings,tick);
+          if(!current())return;
+          for(const {base,entry} of pending){
+            if(seen.has(signature(entry)))continue;
+            await quote(add(base,settings.standard,settings,null,entry),true);if(!current())return;
+          }
         }
         status.textContent='Porównanie · ceny brutto za pomieszczenie';
         if(budget){
@@ -318,7 +352,7 @@
         if(current()){status.textContent=e.message;results.dataset.ready='error';library.refresh();}
       });
     }
-    return {clear,show,suspend:()=>group.close?.()};
+    return {clear,show,suspend:()=>group.close?.(),resume:()=>group.restore?.()};
   }
   FC.layoutComparison={preview,create,mountPreview};
 })(window);

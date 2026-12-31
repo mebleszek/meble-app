@@ -11,63 +11,101 @@
     return [x+rx*Math.cos(angle),y+ry*Math.sin(angle)];
   });
 
-  function vertical(slab,kind,style,depth,installed=false){
+  // Geometry is closed at rest. The callback marks the first moving triangle, after the fixed shell.
+  function vertical(slab,kind,style,depth,move){
     const metal=finishes(style).front;
-    switch(kind){
-      case 'hood':
-      case 'under-hood':
-      case 'hood-chimney':
-      case 'hood-island': {
-        const chimney=kind==='hood-chimney'||kind==='hood-island';
-        const island=kind==='hood-island',telescopic=kind==='hood';
-        const rear=-depth, head=chimney?.24:installed?1:.64;
-        if(chimney){
-          const ductRear=island?rear*.66:rear;
-          slab(.32,.68,.20,1,ductRear,ductRear+Math.min(235,depth*.54),metal);
-          if(!island)slab(.14,.86,.21,.34,rear,-depth*.36,metal);
-          else slab(.035,.965,.245,.31,rear+35,-35,steel);
-        }else if(!installed){
-          slab(.10,.90,.45,1,rear+8,-35,metal);
+    if(kind==='hood'||kind==='under-hood'){
+      const drawer=kind==='hood';
+      const factor=Math.min(1,(drawer?40:5)/slab.height);
+      slab(.10,.90,factor,1,-depth+4,-28,graphite);
+      hood(slab,drawer,depth,factor,move);
+      return;
+    }
+    if(kind==='hood-chimney'||kind==='hood-island'){
+      const island=kind==='hood-island',rear=-depth,ductRear=island?rear*.66:rear;
+      slab(.32,.68,.20,1,ductRear,ductRear+Math.min(235,depth*.54),metal);
+      if(!island)slab(.14,.86,.21,.34,rear,-depth*.36,metal);
+      else slab(.035,.965,.245,.31,rear+35,-35,steel);
+      slab(.015,.985,.10,.24,rear,0,metal);
+      for(const [left,right] of [[.06,.47],[.53,.94]]){
+        slab(left,right,.035,.10,rear*.88,-depth*.19,graphite);
+        for(let i=1;i<=5;i++){
+          const z=rear*(.88-.69*i/6);
+          slab(left+.015,right-.015,.028,.034,z,z+2,steel);
         }
-        slab(.015,.985,.10,head,rear,0,metal);
-        if(telescopic)slab(.015,.985,.10,installed?.94:.38,-depth*.32,26,metal);
-        const front=telescopic?26:0;
-        const filterBack=rear+depth*.12,filterFront=-depth*.19;
-        for(const [left,right] of [[.06,.47],[.53,.94]]){
-          slab(left,right,.035,.10,filterBack,filterFront,graphite);
-          for(let index=1;index<=5;index++){
-            const z=filterBack+(filterFront-filterBack)*index/6;
-            slab(left+.015,right-.015,.028,.034,z,z+2,steel);
-          }
-        }
-        for(const x of [.12,.78])slab(x,x+.09,.025,.102,-depth*.16,-depth*.09,[.97,.91,.75]);
-        for(const x of [.68,.73,.78,.83])slab(x,x+.025,.12,Math.min(head,.19),front,front+2,graphite);
-        break;
       }
-      case 'washer':
-      case 'dryer':
-        slab(.01,.99,.02,.99,0,6,metal);
-        const dryer=kind==='dryer';
-        slab(.02,.98,.79,.98,6,8,graphite);
-        slab(.055,.34,.82,.955,8,10,dryer?steel:silver);
-        slab(.09,.30,.84,.86,10,11,dark);
-        slab.disk(.48,.88,.054,.04,11,metal,24);
-        slab(.67,.92,.85,.93,8,10,display);
-        slab.disk(.50,.45,.33,.247,8,graphite,32);
-        slab.disk(.50,.45,.304,.227,9,steel,32);
-        slab.disk(.50,.45,.26,.194,10,glass,32);
-        slab.disk(.48,.46,.217,.162,11,[.20,.28,.31],32);
-        slab(.70,.768,.421,.472,11,15,metal);
-        if(dryer){
-          slab(.59,.93,.055,.15,6,8,graphite);
-          for(const y of [.074,.095,.116])slab(.62,.90,y,y+.009,8,9,steel);
-        }else{
-          slab(.79,.94,.045,.152,6,8,graphite);
-          slab(.80,.93,.052,.144,8,9,metal);
+      for(const x of [.12,.78])slab(x,x+.09,.025,.102,-depth*.16,-depth*.09,[.97,.91,.75]);
+      for(const x of [.68,.73,.78,.83])slab(x,x+.025,.12,.19,0,2,graphite);
+      return;
+    }
+    if(kind==='tall'||kind==='compact'||kind==='microwave'){
+      const microwave=kind==='microwave';
+      const left=.06,right=microwave?.68:.94,b=.07,t=microwave?.91:.75;
+      const back=Math.min(-6,12-depth);
+      slab(.035,.965,.02,.98,back,back+4,dark);
+      for(const [l,r,lo,hi] of [[0,left,0,1],[right,1,0,1],[left,right,0,b],[left,right,t,1]])
+        slab(l,r,lo,hi,back,6,dark);
+      for(const y of microwave?[.12]:[.19,.41]){
+        slab(left,right,y,y+.01,back+5,-30,graphite);
+        slab(left,right,y,y+.012,-32,-28,steel);
+      }
+      if(microwave){
+        slab(.77,.98,.04,.96,6,9,graphite);
+        slab(.80,.95,.75,.88,9,10,display);
+        slab.disk(.876,.50,.042,.062,12,metal,24);
+        for(const y of [.23,.34,.64])slab(.83,.92,y,y+.034,9,11,metal);
+        move?.('left',.025,.73,.045,.952,9);
+        slab(.025,.73,.045,.952,6,9,metal);
+        slab(.06,.68,.113,.895,9,12,glass);
+        slab(.09,.64,.17,.81,12,13,[.22,.30,.34]);
+        slab(.666,.708,.30,.68,13,27,metal);
+      }else{
+        slab(.02,.98,.80,.98,6,9,metal);
+        slab(.38,.62,.847,.931,9,10,display);
+        for(const x of [.145,.855]){
+          slab.disk(x,.89,.053,.054,12,graphite,24);
+          slab(x-.004,x+.004,.894,.928,12,13,metal);
         }
-        break;
-      case 'coffee-machine':
-        slab(.01,.99,.02,.99,0,6,metal);
+        move?.('bottom',.033,.967,.044,.783,9);
+        slab(.033,.967,.044,.783,6,9,graphite);
+        slab(.083,.917,.097,.655,9,11,glass);
+        slab(.125,.875,.135,.578,11,12,[.23,.31,.35]);
+        for(const x of [.16,.79])slab(x,x+.05,.71,.752,9,24,metal);
+        slab(.11,.89,.71,.752,24,31,metal);
+      }
+      return;
+    }
+    if(kind==='washer'||kind==='dryer'){
+      const dryer=kind==='dryer';
+      slab(.01,.99,.02,.99,0,6,metal);
+      slab(.02,.98,.79,.98,6,8,graphite);
+      slab(.055,.34,.82,.955,8,10,dryer?steel:silver);
+      slab(.09,.30,.84,.86,10,11,dark);
+      slab.disk(.48,.88,.054,.04,11,metal,24);
+      slab(.67,.92,.85,.93,8,10,display);
+      if(dryer){
+        slab(.59,.93,.055,.15,6,8,graphite);
+        for(const y of [.074,.095,.116])slab(.62,.90,y,y+.009,8,9,steel);
+      }else{
+        slab(.79,.94,.045,.152,6,8,graphite);
+        slab(.80,.93,.052,.144,8,9,metal);
+      }
+      slab.disk(.50,.45,.31,.23,7,graphite,32);
+      slab.disk(.50,.45,.263,.20,8,dark,32);
+      slab.disk(.50,.45,.207,.158,9,glass,32);
+      move?.('left',.17,.83,.203,.697,12);
+      slab.rim(.50,.45,.33,.247,10,32,graphite);
+      slab.disk(.50,.45,.304,.227,33,steel,32);
+      slab.disk(.50,.45,.26,.194,34,glass,32);
+      slab.disk(.48,.46,.217,.162,35,[.20,.28,.31],32);
+      slab(.70,.768,.421,.472,34,41,metal);
+    }else if(kind==='coffee-machine'||kind==='warming-drawer'){
+      const coffee=kind==='coffee-machine',rear=-depth*.8;
+      slab(0,1,0,1,0,1,dark);
+      move?.('slide',.01,.99,.02,.99,0,depth*.72);
+      if(coffee){
+        slab(.04,.96,.05,.95,rear,2,graphite);
+        slab(.01,.99,.02,.99,2,6,metal);
         slab(.02,.98,.69,.985,6,8,graphite);
         slab(.36,.64,.78,.89,8,10,display);
         slab(.20,.80,.14,.67,6,8,dark);
@@ -77,16 +115,109 @@
         for(const x of [.44,.54])slab(x,x+.032,.48,.54,20,31,metal);
         slab(.18,.82,.13,.18,8,41,graphite);
         for(const x of [.26,.37,.48,.59,.70])slab(x,x+.025,.18,.20,41,42,metal);
-        break;
-      case 'warming-drawer':
-        slab(.01,.99,.06,.94,0,12,graphite);
+      }else{
+        slab(.04,.96,.12,.18,rear,2,steel);
+        for(const l of [.04,.94])slab(l,l+.02,.18,.82,rear,2,graphite);
+        slab(.06,.94,.18,.82,rear,rear+8,graphite);
+        slab(.01,.99,.06,.94,2,12,graphite);
         slab(.02,.98,.08,.80,12,16,metal);
         slab(.03,.97,.85,.925,12,14,metal);
         slab(.16,.84,.78,.82,13,16,dark);
-        break;
+      }
     }
   }
 
+  // Distances into the unit are negative. The front at z = 0 is flush with the furniture.
+  function hood(slab,drawer,depth,factor,move){
+    const black=[.071,.078,.09],trim=[.24,.26,.28],warm=[1,.94,.79];
+    const box=(l,r,b,t,z,Z,tint)=>slab(l,r,b*factor,t*factor,z,Z,tint);
+    const filter=(front,back,b,h)=>{
+      box(.045,.955,b,b+h,back,front,trim);
+      box(.065,.935,b-.1*h,b+.03*h,back+3,front-3,dark);
+      for(let i=1;i<=14;i++){
+        const d=back+(front-back)*i/15;
+        box(.07,.93,b-.14*h,b-.08*h,d,d+1,graphite);
+      }
+      box(.842,.905,b-.20*h,b,back+6,front-6,black);
+    };
+    if(!drawer){
+      box(0,1,.28,1,-depth,0,black);
+      filter(-depth*.09,-depth*.74,.095,.20);
+      box(.34,.66,.03,.29,-depth*.91,-depth*.83,warm);
+      for(let i=0;i<5;i++){
+        const z=depth*(.18+i*.105);
+        box(.962,.984,0,.33,-z-4,-z+4,steel);
+      }
+      return;
+    }
+    box(.012,.988,.32,1,-depth,-19,black);
+    filter(-30,-depth*.79,.21,.12);
+    box(.13,.87,.16,.34,-depth*.96,-depth*.87,warm);
+    const travel=Math.min(245,depth*.75);
+    move?.('slide',0,1,0,factor,0,travel);
+    box(.017,.983,.055,.16,-travel-18,-16,black);
+    filter(-28,-travel-12,.024,.035);
+    box(0,1,0,1,-16,-.3,black);
+    box(.014,.986,.88,.95,-.6,0,trim);
+    for(const x of [.61,.65,.69,.73,.77])box(x,x+.009,.44,.53,-.7,0,silver);
+  }
+
+  function hoodPanels(surfaces,room){
+    const covered=new Map();
+    for(const surface of surfaces){
+      if(surface.kind!=='led'||surface.plane==='vertical')continue;
+      for(const row of surface.sections)for(const cut of FC.drawingSurfaces.hoodCutouts?.(room,row)||[])
+        covered.set(cut.cabinetId,row.height);
+    }
+    return covered;
+  }
+  function hoodMount(cab,p,depth,low,high,appearance,panels){
+    if(cab.subType!=='okap')return null;
+    const A=FC.cabinetAppearance,drawer=A.variant(cab)==='z_szufladka';
+    const seat=FC.drawingSurfaces?.hoodSeat?.(cab,p,appearance);
+    const width=Number(cab.width)*10,span=seat?.width??width*.9;
+    const reach=seat?.depth??A.equipmentDepth(cab,drawer?'hood':'under-hood',appearance);
+    const h=Math.min(high-low-1,Math.max(1,(Number(cab.details?.hoodDrawerHeightCm)||A.hoodDrawerDefault)*10));
+    const base=drawer?low+h:low,under=low-(panels?.get(cab.id)||0);
+    const from=seat?(seat.along-p.along)/width:(width-span)/2/width;
+    return {drawer,base,from,to:from+span/width,
+      bottom:drawer?low:under-5,top:drawer?base:under,depth:reach,offset:(seat?.inset??p.inset)-p.inset+reach-depth};
+  }
+  function ledPanel(mesh,prism,wallBox,wall,section,tint,room){
+    const {along,length,inset,depth,elevation,height}=section;
+    let strips=[[along,along+length,inset,inset+depth]];
+    for(const cut of FC.drawingSurfaces.hoodCutouts?.(room,section)||[]){
+      strips=strips.flatMap(([l,r,b,t])=>{
+        const x=Math.max(l,cut.along),y=Math.min(r,cut.along+cut.width);
+        const z=Math.max(b,cut.inset),w=Math.min(t,cut.inset+cut.depth);
+        if(x>=y||z>=w)return [[l,r,b,t]];
+        return [[l,x,b,t],[y,r,b,t],[x,y,b,z],[x,y,w,t]].filter(([a,b,c,d])=>a<b&&c<d);
+      });
+    }
+    for(const strip of strips)prism(mesh,wallBox(wall,...strip),elevation,elevation+height,tint);
+  }
+  function device({mesh,item,part,slab,scaledFront,mount,from,to,bottom,top,appearance,details,lip}){
+    const {kind}=part,A=FC.cabinetAppearance;
+    const mirror=!!item.p.mirrored,hitStart=mesh.length;
+    let movement,offset=0;
+    if(mount){
+      ({from,to,bottom,top}=mount);
+      offset=mount.drawer?lip:mount.offset;
+      if(!mount.drawer&&top<mount.base)slab(from,to,top,mount.base,offset-mount.depth,offset,dark);
+    }
+    function move(axis,l,r,b,t,pivot,travel=0){
+      const u=x=>from+x*(to-from),v=y=>bottom+y*(top-bottom);
+      movement={axis:mirror&&axis==='left'?'right':axis,l:u(mirror?1-r:l),r:u(mirror?1-l:r),
+        b:v(b),t:v(t),start:mesh.length,depth:pivot+offset,travel};
+    }
+    const panel=scaledFront(slab,from,to,bottom,top,mirror,offset);
+    if(mount)hood(panel,mount.drawer,mount.depth+(mount.drawer?lip:0),1,move);
+    else vertical(panel,kind,appearance[A.applianceKey(kind)],A.equipmentDepth(item.cabinet,kind,appearance),move);
+    if(movement){
+      const {axis,l,r,b,t,start,depth,travel}=movement;
+      details?.record(item,part,start,mesh.length,slab,l,r,b,t,travel,{axis,depth,hitStart},{kind});
+    }else if(mount)details?.stationary?.push({item,start:hitStart,end:mesh.length});
+  }
   function horizontal(prism,toPlan,{kind,width,depth,base,style}){
     const panel=(points,lo,hi,color)=>prism(points.map(([x,y])=>toPlan(x*width,y*depth)),base+lo,base+hi,color);
     const box=(x,y,w,d,lo,hi,color)=>panel([[x,y],[x+w,y],[x+w,y+d],[x,y+d]],lo,hi,color);
@@ -285,6 +416,35 @@
     slab(.033,.967,high-8,high,rear,0,tint);
     slab(.033,.967,z+9,high-8,rear,rear+5,graphite);
     slab(.028,.972,floor,z,rear,Math.max(rear+1,-setback),dark);
+    for(const ratio of [.16,.60]){
+      const at=z+(high-z)*ratio;
+      slab(.07,.93,at,at+5,rear+16,-19,graphite);
+      slab(.07,.93,at+40,at+44,-23,-19,steel);
+      for(let i=0;i<11;i++){
+        const x=.07+i*.085;
+        slab(x,x+.01,at+4,at+43,-23,-19,steel);
+      }
+    }
+  }
+  function fridgeInterior(slab,parts,edge,low,high,clear,depth,tint){
+    const a=low+clear,b=high-clear,lip=Math.min(24,(b-a)/6),liner=[.91,.94,.96];
+    const l=edge+.044,r=1-l;
+    slab(edge,l,a,b,-depth,0,tint);
+    slab(r,1-edge,a,b,-depth,0,tint);
+    slab(l,r,a,a+lip,-depth,0,tint);
+    slab(l,r,b-lip,b,-depth,0,tint);
+    slab(l,r,a+lip,b-lip,-depth,-depth+lip,liner);
+    for(const part of parts){
+      const bottom=Math.max(a+lip,high-(part.y+part.h)*(high-low));
+      const top=Math.min(b-lip,high-part.y*(high-low));
+      const count=Math.max(1,Math.min(7,Math.round((top-bottom)/270)));
+      if(part.y>0)slab(l,r,top-12,top,-depth+lip,0,tint);
+      for(let i=1;i<count;i++){
+        const h=bottom+(top-bottom)*i/count;
+        slab(l,r,h,h+6,-depth+lip,-45,liner);
+        slab(l,r,h-2,h+8,-46,-38,[.64,.76,.79]);
+      }
+    }
   }
 
   function freeFridgeDoor(slab,{from,to,bottom,top,length,metal,mirrored,door}){
@@ -334,5 +494,6 @@
     }
   }
   FC.drawing3dEquipment={panelLight,studioMesh,palette,finishes,onCounter,round,vertical,horizontal,casework,drawerGroups,drawerBox,
+    device,hoodMount,hoodPanels,ledPanel,fridgeInterior,
     dishwasherFrame,dishwasherDoor,freeFridgeDoor,displayCase,batches};
 })(window);

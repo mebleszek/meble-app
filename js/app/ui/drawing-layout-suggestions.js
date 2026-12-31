@@ -2,8 +2,8 @@
   'use strict';
   const FC=root.FC=root.FC||{};
   const geometry=new WeakMap();
-  const roles={sink:['Zlew','zlewowa'],dishwasher:['Zmywarka','zmywarkowa'],oven:['Piekarnik','piekarnikowa'],
-    hob:['Płyta grzewcza',''],fridge:['Lodówka wolnostojąca','lodowkowa'],hood:['Okap','okap']};
+  const roles={sink:['Zlew','zlewowa'],dishwasher:['Zmywarka','zmywarkowa'],oven:['Piekarnik / mikrofalówka','piekarnikowa'],
+    hob:['Płyta grzewcza',''],fridge:['Lodówka','lodowkowa'],hood:['Okap','okap']};
   const widths=[300,400,450,500,600,800,900];
   const maxGap=100, depth=600, upperDepth=360;
   const spanOf=(a,b)=>Math.max(0,Math.min(a[1],b[1])-Math.max(a[0],b[0]));
@@ -72,7 +72,7 @@
     });
   }
 
-  function proposal(roomId,room,options,wallOrder,reverse,joints,mask,preferredWidth,shiftCooking=false){
+  function proposal(roomId,room,options,wallOrder,reverse,joints,mask,preferredWidth,shiftCooking=false,zones={}){
     const draftFor=(type,sub,width,details)=>makeCabinet(roomId,type,sub,width,{...details,templates:options.templates});
     const thickness=options.thickness||mm(room.settings?.counterThickness,38);
     if(options.thickness)room={...room,settings:{...room.settings,counterThickness:thickness/10}};
@@ -90,7 +90,7 @@
     const drains=[...points('drain'),...points('cold'),...points('hot')],sockets=[...points('socket'),...points('power')];
     const distance=(wallId,x,width)=>Math.min(3000,...sockets.filter(o=>o.wallId===wallId)
       .map(o=>Math.max(0,x-o.along,o.along-x-width)));
-    const counterLevel=mm(room.settings?.bottomHeight,820)+mm(room.settings?.counterThickness,38);
+    const counterLevel=upperBase-mm(room.settings?.gapHeight,550);
     const socketConflict=(role,wallId,x,width)=>sockets.some(o=>o.wallId===wallId&&o.along>x&&o.along<x+width&&
       (['hob','sink'].includes(role)?o.elevation>=counterLevel&&o.elevation<=upperBase:
         o.elevation<(['fridge','tower'].includes(role)?upperBase+600:counterLevel)));
@@ -110,19 +110,20 @@
     const reject=(rank,msg)=>options.diagnostic?.reject(rank,msg)??null;
     if([...ranges.values()].some(r=>r.end<r.start))return reject(0,'Ściana jest zbyt krótka na powrót zabudowy 600 mm.');
 
-    function blocked(wall,inset,reach,low,high){
+    function blocked(wall,inset,reach,low,high,allowance=20){
       const corners=box=>{
         const pts=G.corners(box).map(p=>G.fromPlan(G.guide(wall),p));
         return [Math.min,Math.max].map(fn=>({along:fn(...pts.map(q=>q.along)),inset:fn(...pts.map(q=>q.inset))}));
       };
-      const stack=[...items().flatMap(item=>(item.shape?.boxes||[item.box]).map(box=>({box,low:G.bottom(item.p,item.dimensions),high:item.p.elevation+item.dimensions.height}))),
+      const stack=[...items().flatMap(item=>(item.shape?.boxes||[item.box]).map(box=>({box,low:G.bottom(item.p,item.dimensions),high:item.p.elevation+item.dimensions.height,
+        space:item.wall.id===wall.id&&item.cabinet.details?.fridgeOption==='wolnostojaca'?allowance:0}))),
         ...surfaceBoxes.map(({row,box})=>({box,low:row.elevation,high:row.elevation+row.height})),
         ...obstacles.filter(({o})=>o.depth).map(({box,o})=>({box,low:o.elevation,high:o.elevation+o.height}))];
       return [...(options.openCorner?.wallId===wall.id?[options.openCorner.interval]:[]),...stack.flatMap(row=>{
         if(!spanOf([low,high],[row.low,row.high]))return [];
         const [a,b]=corners(row.box);
         if(!spanOf([inset,reach],[a.inset,b.inset].sort((a,b)=>a-b)))return [];
-        return [[Math.floor(a.along+1e-6),Math.ceil(b.along-1e-6)]];
+        return [[Math.floor(a.along+1e-6)-(row.space||0),Math.ceil(b.along-1e-6)+(row.space||0)]];
       }),...obstacles.filter(({o})=>o.wallId===wall.id&&!G.isConnection(o)&&!o.depth&&spanOf([low,high],[o.elevation,o.elevation+o.height]))
         .map(({o})=>[Math.floor(o.along),Math.ceil(o.along+o.width)])];
     }
@@ -182,12 +183,14 @@
       const dim=G.size(cab,0,room),elevation=dim?.floorOffset||0;
       if(!dim)return reject(2,'Nie można ustalić wymiarów wybranego sprzętu.');
       let largest=0;
-      const order=pin?.wallId?wallOrder.filter(w=>w.id===pin.wallId):wallOrder;
-      for(const wall of order){
+      const required=pin?.wallId||zones[role];
+      for(const wall of required?wallOrder.filter(w=>w.id===required):wallOrder){
         const range=ranges.get(wall.id),margins=role==='fridge'?clearance:0;
         const height=role==='tower'?upperBase+600:elevation+dim.height+(role==='fridge'?0:thickness);
         if(height>wall.height)continue;
-        const slots=split([range.start,range.end],blocked(wall,0,Math.max(dim.depth,depth),0,height));
+        const blocks=blocked(wall,0,Math.max(dim.depth,depth),0,height,pin?.along!=null?0:20);
+        FC.kitchenPlanner?.supportSpace(blocks,role,cab,locations,cabinets,wall,margins);
+        const slots=split([range.start,range.end],blocks);
         const choices=[];
         for(const [start,end] of slots){
           largest=Math.max(largest,end-start-2*margins);
@@ -250,24 +253,33 @@
       if(role==='hob'&&locations.oven?.cabinetId&&!towers.has(locations.oven.cabinetId)&&appliance.oven.every(c=>c.id!==locations.oven.cabinetId||c.type!=='moduł')&&!equipment.wallId){
         locations.hob=locations.oven;continue;
       }
-      const type=role==='fridge'?{height:equipment.height||2000,details:{fridgeOption:equipment.prior?.details.fridgeOption||'wolnostojaca',fridgeWidth:String(width/10)}}:
-        role==='dishwasher'?{details:{dishWasherWidth:String(width/10)}}:{};
+      const fridge=equipment.model||equipment.prior?.details.fridgeOption||'wolnostojaca';
+      const builtIn=role==='fridge'&&fridge==='zabudowa';
+      const type=role==='fridge'?{
+        height:builtIn?0:equipment.height||2000,details:{fridgeOption:fridge,fridgeWidth:String(width/10),
+          ...(builtIn?{fridgeNicheHeight:String((equipment.niche||1780)/10),fridgeFrontCount:equipment.prior?.details.fridgeFrontCount||'2'}:{})}}:
+        role==='dishwasher'?{details:{dishWasherWidth:String(width/10)}}:
+        role==='oven'&&!tower?{details:{ovenHeight:equipment.kind==='compact'?'45':'60'}}:{};
       const cab=saved||draftFor('stojąca',tower?'standardowa':subType||'standardowa',width,type);
-      if(equipment.prior&&!tower){
-        for(const key of ['applianceMounting','applianceMountingMode','equipmentDepthsMm','equipmentDepthLocks'])
-          if(equipment.prior.details?.[key]!=null)cab.details[key]=structuredClone(equipment.prior.details[key]);
+      if(builtIn&&!saved){
+        const dividers=Number(cab.details.techDividerCount)||0;
+        cab.height=(mm(cab.details.fridgeNicheHeight,1780)+36+dividers*18+mm(room.settings?.legHeight,0))/10;
       }
+      if(!tower&&!saved)FC.layoutOptions.copyMount(cab,equipment.prior);
       let pin=equipment.wallId?equipment:undefined;
       if(!pin&&role==='dishwasher'&&locations.sink&&selected.has(locations.sink.wallId))pin={wallId:locations.sink.wallId};
-      const p=locate(tower?'tower':role,cab,pin,role==='fridge'?20:0);
+      const p=locate(tower?'tower':role,cab,pin,role==='fridge'&&!builtIn?20:0);
       if(!p)return null;
       locations[role]=p;
       if(tower){
         const wall=walls.find(w=>w.id===p.wallId),low=p.elevation+mm(cab.height,820);
         const height=Math.min(1200,wall.height-low);
-        const oven=draftFor('moduł','piekarnikowa',width,{height,
-          details:{ovenModule:structuredClone(equipment.prior?.details.ovenModule||{appliances:[{kind:'tall',heightMm:600}],cover:'door'})}});
-        if(!add(oven,wall,p.along,p.elevation+mm(cab.height,820),p.inset))return reject(7,'Brakuje miejsca nad dolną szafką na piekarnik w słupku.');
+        const ovenModule=FC.layoutOptions.ovenStack(equipment);
+        const oven=draftFor('moduł','piekarnikowa',width,{height,details:{ovenModule}});
+        const remaining=height-ovenModule.appliances.reduce((n,a)=>n+a.heightMm,0);
+        if(remaining<0)return reject(7,'Brakuje wysokości na wybrane sprzęty w słupku.');
+        oven.frontCount=remaining?1:0;
+        if(!add(oven,wall,p.along,low,p.inset))return reject(7,'Brakuje miejsca nad dolną szafką na piekarnik w słupku.');
         towers.add(cab.id);
       }else if(role!=='fridge')tops.push(cab.id);
     }
@@ -282,7 +294,10 @@
       if(!fixed&&hob&&selected.has(hob.wallId)){
         const wall=walls.find(w=>w.id===hob.wallId),base=Math.max(upperBase,mm(room.settings?.bottomHeight,820)+mm(room.settings?.counterThickness,38)+(options.hob?.model==='gas-hob'?750:650));
         const height=Math.min(600,wall.height-base);
-        const hood=saved||draftFor('wisząca','okap',options.hood.width||600,{height});
+        const sliding=(options.hood.model||options.hood.prior?.details?.hoodVariant)==='z_szufladka';
+        const details=sliding?{hoodVariant:'z_szufladka',hoodDrawerHeightCm:(options.hood.drawer||mm(options.hood.prior?.details.hoodDrawerHeightCm,40))/10}:{hoodVariant:'podszafkowa'};
+        const hood=saved||draftFor('wisząca','okap',options.hood.width||600,{height,details});
+        if(!saved)FC.layoutOptions.copyMount(hood,options.hood.prior);
         const center=hob.along+mm(cabinets.find(c=>c.id===hob.cabinetId)?.width,600)/2;
         if(height<300||!add(hood,wall,Math.round(center-mm(hood.width,600)/2),base))return reject(8,G.wallName(wall)+' · brakuje miejsca na okap nad płytą.');
       }else if(!fixed)notes.push('Położenie okapu wymaga określenia miejsca płyty.');
@@ -311,8 +326,7 @@
       for(const [a,b] of floorSpaces){
         const scope=[Math.max(start,a),Math.min(limit,b)];if(scope[1]<=scope[0])continue;
         for(let [left,right] of split(scope,blocked(wall,0,upper?upperDepth:depth,upper?base:0,base+height+(upper?0:mm(room.settings?.counterThickness,38))))){
-          const offset=reverse?right:left;
-          let along=offset;
+          let along=reverse?right:left;
           if(options.pantry&&!upper&&right-left>=1800&&!newCabinets.some(c=>c.details.kitchen?.pantry)&&
             (left===0||right===wall.length)){
             const x=left===0?0:right-600;
@@ -537,13 +551,25 @@
       const alternate=proposal(roomId,room,options,...recipes.get(best),true);
       if(alternate?.locations.hob&&alternate.locations.hob.along!==best.locations.hob?.along)variants.push(alternate);
     }
+    // Try placing one tall unit at each end. Keep the original, unpinned recipe
+    // for subsequent budget searches and let all normal collision checks run.
+    const zones=!room.cabinets.length&&FC.kitchenPlanner?.zones(selected,options,joints,room.drawing2d.obstacles);
+    if(zones)for(const reverse of [false,true]){
+      for(const mask of joints.length?[1,0,3,2]:[0]){
+        const row=proposal(roomId,room,options,selected,reverse,joints,mask,1050,false,zones);
+        if(row){variants.push(row);break;}
+      }
+    }
     const distinct=new Map();
     for(const entry of variants.sort((a,b)=>b.score-a.score)){
       const key=JSON.stringify(Object.entries(entry.locations).sort(([a],[b])=>a.localeCompare(b)).map(([role,p])=>[role,p.wallId,p.along]));
       if(!distinct.has(key))distinct.set(key,entry);
     }
     const limit=options.shortlist||3;
-    return [...new Set([...distinct.values(),...variants])].slice(0,limit);
+    const zone=zones&&[...distinct.values()].find(e=>e.locations.fridge?.wallId===zones.fridge&&e.locations.oven?.wallId===zones.tower);
+    const ordered=[...distinct.values()];
+    if(zone&&ordered.indexOf(zone)>=limit)ordered.splice(limit-1,0,zone);
+    return [...new Set([...ordered,...variants])].slice(0,limit);
   }
 
   // A shorter run is a separate proposal, never a change to the survey or to a pinned appliance.

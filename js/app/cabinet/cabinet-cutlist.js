@@ -60,6 +60,8 @@
 
   function bodyHeightCm(cab, room, effType, isUnderCounterWall){
     const h = cmLike(cab && cab.height);
+    // Hood height is the entire installation envelope, including its sliding fascia.
+    if(cab?.subType==='okap')return FC.cabinetFronts?.hoodFrontHeight?.(cab,h)??h;
     if(effType === 'stojąca' && !isUnderCounterWall && heightIncludesLegs(cab)){
       const leg = standingLegHeightCm(cab, room);
       return Math.max(0, h - leg);

@@ -23,6 +23,17 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   assert.equal(withSurvey.survey.readings[0].value,2998);assert.deepEqual(withSurvey.survey.revisions,[1]);
   await tap(action('suggest-layout'));await until('!!document.querySelector(".panel-box [name=appliance]")');
   assert.equal(await evaluate('document.querySelector(".drawing-layout-form [name=layout-mode]").value'),'new');
+  for(const [role,alt] of [['fridge','zabudowa'],['hood','z_szufladka'],['hob','gas-hob']]){
+    const pick=id=>'.drawing-layout-form [name=appliance][value="'+id+'"]';
+    const options=[pick(role),pick(role+':'+alt)];
+    const original=await evaluate(JSON.stringify(options)+'.map(s=>document.querySelector(s).checked)');
+    for(const i of [1,0]){
+      await tap(options[i]);
+      if(!await evaluate('document.querySelector('+JSON.stringify(options[i])+').checked'))await tap(options[i]);
+      assert.deepEqual(await evaluate(JSON.stringify(options)+'.map(s=>document.querySelector(s).checked)'),[i===0,i===1]);
+    }
+    if(!original[0])await tap(options[original[1]?1:0]);
+  }
   await fill('.drawing-layout-form [name=budget]','15000');
   await tap('.panel-box [name=appliance][value=dishwasher]');await byText('.panel-box button','Pokaż propozycje');
   await until('!!document.querySelector(".layout-table button:enabled")',90000);
@@ -42,8 +53,7 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await tap(action('suggest-layout'));await until('!!document.querySelector(".layout-table button:enabled")');
   assert.equal(await evaluate('document.querySelector(".layout-table tr:nth-child(2) td:last-child").textContent'),firstPrice);
   assert.equal(await evaluate('document.querySelector(".drawing-layout-form [name=budget]").value'),'15000');
-  // Keep the first view mounted while the remaining quotes arrive.
-  await tap('.drawing-layout-variant .layout-views button:last-child');
+  // Reopen the last view automatically while subsequent quotes arrive.
   await until('!!document.querySelector(".drawing-layout-variant .drawing-3d-canvas")');
   for(let i=2;i<=5;i++)await until(`document.querySelector(".layout-table tr:nth-child(${i}) td:last-child")?.textContent.includes("zł")`,90000);
   await until('document.querySelector(".layout-table")?.parentElement.parentElement.dataset.ready==="yes"');

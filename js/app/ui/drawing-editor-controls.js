@@ -249,7 +249,7 @@
     let snapshot=JSON.stringify(room);
     const survey=id==='survey';
     if(!current()||dirty()){
-      FC.infoBox.open({title:survey?'Pomiar pomieszczenia':'Propozycje układu',message:'Zakończ edycję formularza na rysunku i spróbuj ponownie.',okOnly:true});
+      FC.infoBox.open({title:survey?'Pomiar pomieszczenia':'Propozycje układu',message:current()?'Zakończ edycję formularza na rysunku i spróbuj ponownie.':'Sesja rysunku uległa zmianie. Otwórz ponownie bieżący rysunek.',okOnly:true});
       return;
     }
     const allowed=()=>current()&&JSON.stringify(getRoom())===snapshot;

@@ -16,7 +16,7 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   if(variant==='okap'){
    assert.deepEqual(await evaluate('Array.from(document.getElementById("cmExtraSelectHoodVariant").options,o=>o.value)'),['z_szufladka','podszafkowa']);
    await fill('#cmExtraSelectHoodVariant','z_szufladka');
-   assert.equal(await evaluate('document.getElementById("cmHoodDrawerHeight").value'),'4.5');
+   assert.equal(await evaluate('document.getElementById("cmHoodDrawerHeight").value'),'4');
    await fill('#cmHoodDrawerHeight','6.2');
   }
   if(type==='moduł'&&variant==='piekarnikowa'&&!baseProbe){

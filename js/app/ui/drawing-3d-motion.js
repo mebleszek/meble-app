@@ -138,7 +138,8 @@
     input.onchange=()=>{input.value=String(percent);};
     input.oninput();
     return {dispose(){if(frame)root.cancelAnimationFrame(frame);},reset(){if(opened.size||frame){opened.clear();apply();}},toggleHit(item,offset){
-      let index=scene.motions.findIndex(row=>row.item===item&&offset>=row.start&&offset<row.end);
+      if(scene.stationary?.some(row=>row.item===item&&offset>=row.start&&offset<row.end))return;
+      let index=scene.motions.findIndex(row=>row.item===item&&offset>=(row.hitStart??row.start)&&offset<row.end);
       if(index<0)index=scene.motions.findIndex((row,i)=>row.item===item&&opened.has(i));
       if(index<0)index=scene.motions.findIndex(row=>row.item===item);
       toggle(index);
