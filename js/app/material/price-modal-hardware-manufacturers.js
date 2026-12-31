@@ -65,6 +65,7 @@
     function addCurrent(){
       const value = normalize(input.value);
       if(!value) return;
+      if(FC.hardwareCatalog?.isRetiredManufacturer?.(value)){ ctx.info?.('Producent wycofany','REJS został wycofany z katalogu akcesoriów.'); return; }
       const exists = list.some((item)=> String(item).toLowerCase() === value.toLowerCase());
       if(!exists) list = list.concat(value);
       input.value = '';

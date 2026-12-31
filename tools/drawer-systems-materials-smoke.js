@@ -226,16 +226,8 @@ assert(pricebook.panelGeometry(pricebook.allSpecs().find(row=>row.family==='blum
 assert(choose.systemForFront({family:'blum_merivobox',usage:'frontowa',availableDepthMm:553,frontHeightMm:139,insideWidthMm:564}).selected.sku==='Merivobox L-550 N antracyt - komplet','The complete sourced550/N kit closes its own missing length without borrowing a shorter quote');
 const kg=choose.systemForFront({family:'blum_legrabox',usage:'frontowa',availableDepthMm:503,frontHeightMm:200,insideWidthMm:564});
 assert(kg.ok&&kg.selected.profile==='K'&&kg.selected.sku==='8880314430'&&kg.panels.backHeightMm===101,'LEGRABOX K500 uses the exact white configuration price and real101 mm rear panel');
-assert(allCandidates.filter(row=>row.manufacturer==='Rejs').length===106,'Every new Rejs price record has matching source SKU and physical metadata');
-for(const family of ['rejs_comfort_box_plus','rejs_ultra_box']){
- const fit=choose.systemForFront({family,usage:'frontowa',availableDepthMm:500,frontHeightMm:283,insideWidthMm:564});
- assert(fit.ok&&fit.selected.lengthMm===450&&fit.selected.profile==='199'&&fit.panels.backHeightMm===199&&fit.panels.bottomLengthMm===426,'Each Rejs family uses its own highest fitting profile and true floor/back geometry');
- const push=choose.systemForFront({family,usage:'frontowa',motion:'push',availableDepthMm:500,frontHeightMm:283,insideWidthMm:564});
- assert(push.ok===(family==='rejs_ultra_box'),'Only the sourced dedicated Ultra Box push kit can be selected; Plus cannot inherit it');
- if(push.ok)assert(push.selected.sku==='TH03.1229.01.003'&&push.selected.loadKg===40&&push.selected.installHeightMm===230,'Push without an optional synchronizer keeps its own OEM SKU and installation envelope');
-}
-assert(choose.systemForFront({family:'rejs_comfort_box_plus',usage:'frontowa',availableDepthMm:500,frontHeightMm:139,insideWidthMm:564}).selected.profile==='69','The sourced PlusH69 kit fits the standard small drawer while H84 does not');
-assert(prefsApi.getDrawerSystemOptions().some(row=>row.key==='rejs_comfort_box_plus')&&prefsApi.getDrawerSystemOptions().some(row=>row.key==='rejs_ultra_box')&&!prefsApi.getDrawerSystemOptions().some(row=>row.key==='rejs_systemowe'),'Only the two approved Rejs families are new choices');
+assert(!allCandidates.some(row=>row.manufacturer==='Rejs')&&!prefsApi.getDrawerSystemOptions().some(row=>row.brand==='rejs')&&!prefsApi.systemManufacturers().includes('Rejs'),'Withdrawn drawer systems cannot be selected');
+for(const family of ['rejs_comfort_box_plus','rejs_ultra_box'])assert(!choose.systemForFront({family,usage:'frontowa',availableDepthMm:560,frontHeightMm:240,insideWidthMm:564}).ok,'Discontinued kits cannot select another system');
 assert(prefsApi.getDrawerSystemOption('rejs_systemowe').model==='rejs_systemowe','A stored older Rejs preference is retained without silently converting it to Plus');
 assert(choose.systemForFront({family:'blum_metabox',usage:'frontowa',availableDepthMm:500,frontHeightMm:250,insideWidthMm:564}).selected.profile==='H','METABOX selects its tallest fitting sourced profile');
 assert(choose.systemForFront({family:'blum_metabox',usage:'frontowa',availableDepthMm:553,frontHeightMm:250,insideWidthMm:564}).selected.lengthMm===550,'The configured550 mm METABOX includes confirmed and priced front mounts');
@@ -351,8 +343,8 @@ pricedCab={...whiteCab,openingSystem:'TIP-ON',details:{...whiteCab.details,drawe
 assert(actualPrices()[0].resolvedHardwareSymbol==='PB-0FPO18-500','GTV drawers choose their own P2O model and current price');
 pricedCab={...whiteCab,details:{...whiteCab.details,drawerSystem:'systemowe',drawerBrand:'blum',drawerModel:'metabox'}};const mp=actualPrices();assert(mp.length===1&&mp[0].qty===3&&mp[0].resolvedHardwareSymbol==='320H500','METABOX includes a complete sourced hardware kit with front mounts');
 const mparts=cutApi.getCabinetCutList(pricedCab,'kuchnia').filter(p=>p.materialThicknessMm===16);assert(mparts.length===6&&mparts.some(p=>p.a===53.3&&p.b===49.8)&&mparts.some(p=>p.a===53.3&&p.b===13.5),'METABOX16 mm panels use LW-31/NL-2 and source back height, not generic Antaro geometry');
-pricedCab={...whiteCab,openingSystem:'TIP-ON',details:{...whiteCab.details,drawerSystem:'systemowe',drawerBrand:'rejs',drawerModel:'ultra_box'}};
-assert(actualPrices()[0].resolvedHardwareSymbol==='TH03.1230.01.003','Production quote uses the sourced Ultra Box500/H199 push kit and its editable price');
+pricedCab={...whiteCab,width:40,openingSystem:'TIP-ON',details:systemCab.details};
+assert(actualPrices()[0].resolvedHardwareSymbol.startsWith('PB-AXISPRO-P2O-'),'Production quote uses the GTV push kit and editable MAGO price');
 pricedCab={...whiteCab,openingSystem:'TIP-ON'};
 assert(ctx.FC.cabinetHardwareRequirements.getOpeningInfo('kuchnia',pricedCab,[{qty:3,a:60}]).tiponQty===0,'Drawer TIP-ON never adds three door956A1004 mechanisms or their door-specific labour');
 

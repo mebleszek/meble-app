@@ -27,25 +27,25 @@
 
   const handleRows=[
     ['UA-HEXA-32-20M',50,'32',4.35,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-32-20m-uchwyt-meblowy-hexa-c-32mm-cz,3,1642,148532'],
-    ['UA-HEXA-64-20M',96,'64',5.82,'bimeb','BIMEB','https://bimeb.pl/pl/products/uchwyt-meblowy-aluminiowy-gtv-hexa-64-mm-czarny-mat-u145-4416.html'],
+    ['UA-HEXA-64-20M',96,'64',4.35,'mago','MAGO','https://magolodz.pl/krawedziowe-uchwyty-meblowe-do-szuflad-szaf-komody/11842-uchwyt-do-mebli-hexa-gtv-32-96-160-192-256-320-mm.html'],
     ['UA-HEXA-160-20M',190,'160',7.36,'bivert','Bivert','https://bivert.pl/gtv-uchwyt-meblowy-hexa-c-160mm-l-190mm-czarny,3,1642,151156'],
     ['UA-HEXA-192-20M',225,'192',7.58,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-160-20m-uchwyt-meblowy-hexa-c-192mm,3,1642,150942'],
     ['UA-HEXA-256-20M',290,'256',9.94,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-256-20m-uchwyt-meblowy-hexa-c-256mm,3,2528,150937'],
     ['UA-HEXA-320-20M',360,'320',11.96,'bivert','Bivert','https://bivert.pl/gtv-ua-hexa-320-20m-uchwyt-meblowy-hexa-c-320mm,3,1642,150940'],
-    ['UA-HEXA-256-596-20M',596,'2 × 256',26.26,'bimeb','BIMEB','https://bimeb.pl/pl/products/uchwyt-meblowy-krawedziowy-gtv-hexa-596-mm-rozstaw-2-x-256-mm-czarny-mat-12131.html'],
-    ['UA-HEXA-352-796-20M',796,'2 × 352',24.62,'rik','RiK','https://e-rik.pl/produkt/uchwyt-krawedziowy-hexa-czarny-796mm/'],
+    ['UA-HEXA-256-596-20M',596,'2 × 256',17.56,'mago','MAGO','https://magolodz.pl/krawedziowe-uchwyty-meblowe-do-szuflad-szaf-komody/11842-uchwyt-do-mebli-hexa-gtv-32-96-160-192-256-320-mm.html'],
+    ['UA-HEXA-352-796-20M',796,'2 × 352',23.02,'mago','MAGO','https://magolodz.pl/krawedziowe-uchwyty-meblowe-do-szuflad-szaf-komody/11842-uchwyt-do-mebli-hexa-gtv-32-96-160-192-256-320-mm.html'],
     ['UA-HEXA-1200-20M',1200,'3 × 352',35.42,'bivert','Bivert','https://bivert.pl/uchwyt-meblowy-hexa-c-3x352mm-l-1200mm-czarny-m,3,1642,151392'],
-    ['UZ-819096-20',129,'96',8.53,'art_meb','Art-Meb','https://sklep-art-meb.pl/pl/p/Uchwyt-meblowy-UZ-819096-20-czarny/5712'],
-    ['UZ-819128-20',161,'128',7.57,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-128-czarny/'],
-    ['UZ-819160-20',193,'160',10.18,'belmeb','Belmeb','https://www.belmeb.pl/14216-uchwyt-meblowy-uz-819-160mm-czarny.html'],
-    ['UZ-819192-20',225,'192',10.94,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-192-czarny/'],
-    ['UZ-819256-20',289,'256',12.99,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-256-czarny/'],
-    ['UZ-819320-20',353,'320',13.22,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-uz-819-l-320-czarny/'],
-    ['UZ-819416-20',439,'416',24.26,'rik','RiK','https://e-rik.pl/produkt/uchwyt-meblowy-gtv-819-c416-mm-l439-mm-znal-czarny/'],
+    ['UZ-819096-20',129,'96',6.8,'mago','MAGO','https://magolodz.pl/uchwyty-meblowe-uniwersalne/11786-uchwyt-meblowy-uz-819.html'],
+    ['UZ-819128-20',161,'128',6.08,'mago','MAGO','https://magolodz.pl/uchwyty-meblowe-uniwersalne/11786-uchwyt-meblowy-uz-819.html'],
+    ['UZ-819160-20',193,'160',7.78,'mago','MAGO','https://magolodz.pl/uchwyty-meblowe-uniwersalne/11786-uchwyt-meblowy-uz-819.html'],
+    ['UZ-819192-20',225,'192',9.26,'mago','MAGO','https://magolodz.pl/uchwyty-meblowe-uniwersalne/11786-uchwyt-meblowy-uz-819.html'],
+    ['UZ-819256-20',289,'256',10.45,'mago','MAGO','https://magolodz.pl/uchwyty-meblowe-uniwersalne/11786-uchwyt-meblowy-uz-819.html'],
+    ['UZ-819320-20',353,'320',12.05,'mago','MAGO','https://magolodz.pl/uchwyty-meblowe-uniwersalne/11786-uchwyt-meblowy-uz-819.html'],
+    ['UZ-819416-20',439,'416',22.07,'mago','MAGO','https://magolodz.pl/uchwyty-meblowe-uniwersalne/11786-uchwyt-meblowy-uz-819.html'],
     ['UZ-819480-20',511,'480',25.99,'trawers_hurt','Trawers (Allegro)','https://allegro.pl/produkt/uchwyt-meblowy-klasyczny-czarny-czarne-51-1-x-7-6-x-2-75-cm-0dc7d7a1-8367-4efe-bc0e-15aa2122c7c1'],
   ];
   const handleSeeds=handleRows.map(([symbol,length,spacing,gross,supplierId,supplier,url])=>{
-    const hexa=symbol.startsWith('UA-HEXA-'),series=hexa?'HEXA':'UZ-819',priceDate='2026-12-13';
+    const hexa=symbol.startsWith('UA-HEXA-'),series=hexa?'HEXA':'UZ-819',priceDate=supplierId==='mago'?'2026-12-31':'2026-12-13';
     const technicalNote=`L ${length} mm · rozstaw ${spacing} mm · ${hexa?'aluminium, czarny mat, krawędziowy':'ZnAl, czarny, nakładany'}`;
     return seed({id:'hw_gtv_'+symbol.toLowerCase().replaceAll('-','_'),manufacturer:'GTV',symbol,series,
       name:`Uchwyt GTV ${series} ${length} mm czarny`,hardwareCategory:'Uchwyty / profile',hardwareColor:hexa?'czarny mat':'czarny',
@@ -294,34 +294,6 @@
       note:'Seed katalogu okuć. Cena startowa brutto z Bivert; wariant do weryfikacji przy konkretnym projekcie.'
     }),
     seed({
-      id:'hw_seed_rejs_comfort_box_plus_h69_500',
-      manufacturer:'Rejs',
-      symbol:'TH03.1293.05.003',
-      name:'Szuflada REJS Comfort Box Plus H69 L500 biała',
-      hardwareCategory:'Szuflady / prowadnice',
-      hardwareUnit:'kpl.',
-      series:'Comfort Box Plus',
-      supplierId:'local',
-      catalogPriceGross:115.28,
-      purchasePriceGross:115.28,
-      priceSource:'BIMEB',
-      note:'Seed katalogu okuć. Cena startowa brutto z BIMEB; przed ofertą sprawdzić kolor, wysokość i dostępność.'
-    }),
-    seed({
-      id:'hw_seed_rejs_comfort_box_h140_500',
-      manufacturer:'Rejs',
-      symbol:'Comfort Box L500 H140',
-      name:'Szuflada REJS Comfort Box L500 H140 średnia biała',
-      hardwareCategory:'Szuflady / prowadnice',
-      hardwareUnit:'kpl.',
-      series:'Comfort Box',
-      supplierId:'local',
-      catalogPriceGross:78.25,
-      purchasePriceGross:78.25,
-      priceSource:'Akcesoria Matryk',
-      note:'Seed katalogu okuć. Cena startowa brutto ze sklepu internetowego; traktować jako punkt odniesienia.'
-    }),
-    seed({
       id:'hw_seed_gtv_modern_box_b_500',
       manufacturer:'GTV',
       symbol:'PB-KW-KPL500B',
@@ -333,7 +305,7 @@
       catalogPriceGross:83.69,
       purchasePriceGross:83.69,
       priceSource:'Akcesoria za grosze / do weryfikacji',
-      note:'Seed odpowiednika GTV. Cena startowa do porównania z Blum/Rejs; przed ofertą sprawdzić realnego dostawcę.'
+      note:'Seed odpowiednika GTV. Cena startowa do porównania z Blum; przed ofertą sprawdzić realnego dostawcę.'
     }),
     seed({
       id:'hw_seed_peka_snello_150_white',
@@ -391,27 +363,30 @@
 
 
   const kitchenDate='2026-12-23';
-  for(const [key,manufacturer,name,supplierId,gross,source] of [
+  for(const [key,manufacturer,name,supplierId,gross,source,symbol] of [
     ["nerka","GTV","Nerka 450/900","krakow",693.99,"https://www.okuciakrakow.pl/pl/p/POLKA-NAROZNA-GTV-900-NERKA-Antracyt-LEWA-Magic/1277"],
     ["magic_corner","Peka","Magic Corner Arena Classic 450/900","gral",1991.44,"https://phu-gral.eu/kosze-do-szafek-naroznych/peka/magic-corner-standard-arena-classic-silver-450-900-lewy?msg=79061ca755"],
-    ["rack","Rejs","Ociekarka jednopoziomowa 600","belmeb",98.73,"https://www.belmeb.pl/18210-ociekarkaosaczarka-jednopoziomowa-600-profil-pod-plecowke-metal-chrom.html"],
-    ["rack2","Rejs","Ociekarka dwupoziomowa 600","ntm",41.5,"https://ntmakcesoriameblowe.pl/pl/p/Ociekarka-REJS-Variant-1-60-biala-dwupoziomowa/3974"],
-    ["cutlery","Rejs","Wkład na sztućce PRO 600","belmeb",24.08,"https://www.belmeb.pl/16327-wklad-na-sztucce-pro-do-szuflady-600-530x490-bialy.html"],
-    ["sorter","Rejs","Segregator PRAKTIKO 600","stolmet",180.96,"https://stolmet.pl/pl/producer/REJS/41"],
+    ["rack_nomet","Nomet","Ociekarka jednopoziomowa 600 chrom","bivert",115.14,"https://bivert.pl/nomet-ociekarka-jednopoziomowa-600-g2-chrom-w-2508%2C3%2C2512%2C136003","W-2508-600.G2"],
+    ["rack2_nomet","Nomet","Ociekarka dwupoziomowa 600 chrom","bivert",91.69,"https://bivert.pl/nomet-ociekarka-dwupoziomowa-standard-600-g2-chr%2C3%2C1661%2C135992","W-2507-600A.G2"],
+    ["cutlery_peka","Peka","Wkład na sztućce CLASSICO KRISTALL 600, 540 × 490 mm","bivert",56.1,"https://bivert.pl/wklad-classico-kristall-600-540x490-czarny%2C3%2C1662%2C121506","07.6014.CL"],
+    ["sorter_gtv","GTV","Segregator AXISPACE 600 antracyt, 2 × 15 l","mago",98.69,"https://magolodz.pl/segregatory-na-smieci/12451-kosz-do-segregacji-smieci-2x15l-gtv-axispace-600-antracyt-5902801478147.html","PB-AS-600-2X15"],
     ["seal","Kazi-Meb","Uszczelka cokołu 18 mm, 3 m","kazi",10.24,"https://kazi-meb.pl/produkt/uszczelka-cokolowa-18mm-transparentna-3m/"],
     ["servo","Blum","SERVO-DRIVE uno do szuflady zlewowej","mf_akcesoria",604.19,"https://mf-akcesoria.pl/blum-akcesoria-i-elementy-szuflad/1644-blum-servo-drive-uno-do-szuflady-zlewozmywakowej.html"],
-    ["switch","Häfele","Włącznik kołyskowy Loox5","mexle",16.99,"https://mexle.pl/pl/p/Przelacznik-kolyskowy-Loox5-Czarny/1541"],
-    ["dimmer","GTV","Ściemniacz bezdotykowy do profilu COB","bimeb",19.88,"https://bimeb.pl/pl/products/wlacznik-bezdotykowy-gtv-sciemnialny-do-profili-led-z-konektorem-cob-i-przewodem-2m-2x0-20-12v-24v-max-3a-7725.html"],
+    ["switch","Häfele","Włącznik kołyskowy Loox5","bivert",16.81,"https://bivert.pl/hafele-833-89-107-przelacznik-naciskowy-d-12-h-13%2C3%2C1649%2C147483","833.89.106"],
+    ["dimmer","GTV","Ściemniacz bezdotykowy do profilu COB","mago",20.35,"https://magodlastolarstwa.pl/sterowniki-i-kontrolery-led/4043-gtv-wlacznik-bezdotykowy-do-profili-led-z-konektorem-cob-5902801641787.html","AE-WLPRKON-60P200"],
     ["mill","MDF","Frezowanie uchwytu J w lakierze","torun",36.9,"https://frontlakierowany.pl/"],
     ["junior","Peka","Cargo Junior 300","tiboni",1106,"https://tiboni.pl/pl/c/Wyposazenie-szuflad-i-szafek-kuchennych/159/3/full"],
     ["hpl","HPL Centrum","Obróbka HPL 12 mm za odcinek","hpl_centrum",1000,"Szacunek właściciela, zastąp wyceną dostawcy."],
-  ])ACCESSORY_SEEDS.push(seed({
-    id:'hw_realization_kitchen_'+key,manufacturer,name,supplierId,
+  ]){
+    const priceDate=symbol?'2026-12-31':kitchenDate,priceStatus=symbol?'current':'review';
+    ACCESSORY_SEEDS.push(seed({
+    id:'hw_realization_kitchen_'+key,manufacturer,name,supplierId,symbol:symbol||'',
     quoteBase:'purchaseGross',catalogPriceGross:gross,purchasePriceGross:gross,
-    priceUpdatedAt:kitchenDate,priceStatus:'review',
-    supplierPrices:[{supplierId,catalogPriceGross:gross,enteredPriceType:'gross',priceDate:kitchenDate,priceStatus:'review',useForQuote:true}],
-    note:'Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. '+source,
-  }));
+    priceUpdatedAt:priceDate,priceStatus,
+    supplierPrices:[{supplierId,catalogPriceGross:gross,enteredPriceType:'gross',priceDate,priceStatus,useForQuote:true}],
+    note:symbol?source:'Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. '+source,
+    }));
+  }
 
   const glassDate='2026-12-22';
   const frameEstimate='Porównanie dla 600 × 1200 mm, profil A-3/A18 zamiast F11, cennik z 2022 r. Cena zależy od obwodu i wypełnienia. https://www.stolmar-astin.pl/download/pdf/cenniki/Cennik%20ramki.pdf#page=3';

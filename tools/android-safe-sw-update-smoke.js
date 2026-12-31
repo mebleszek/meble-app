@@ -51,14 +51,14 @@ function expectedPricingUpgrade(before,candidate){
  const expected=expectedMaterialUpgrade(before,candidate),image=Object.fromEntries(JSON.parse(before));
  if(Object.hasOwn(image,'fc_hardware_manufacturers_v1')){
   const old=JSON.parse(image.fc_hardware_manufacturers_v1);
-  expected.fc_hardware_manufacturers_v1=JSON.stringify(old.concat(['LcM','Bez marki','Folmag','Mapei','Kazi-Meb','MDF','HPL Centrum','Simal','Camar','Design Light'].filter(name=>!old.includes(name))));
+  expected.fc_hardware_manufacturers_v1=JSON.stringify(old.filter(name=>name!=='Rejs').concat(['LcM','Bez marki','Folmag','Mapei','Kazi-Meb','MDF','HPL Centrum','Simal','Camar','Design Light'].filter(name=>!old.includes(name))));
  }
  if(Object.hasOwn(image,'fc_accessories_v1')){
   const old=JSON.parse(image.fc_accessories_v1),seen=new Set(old.map(row=>row.id));
   const missing=candidate.hardware.filter(row=>!seen.has(row.id));
-  assert.equal(missing.length,522,'The historical hardware records receive exactly 522 approved additions');
+  assert.equal(missing.length,416,'The historical hardware records receive exactly 416 approved additions');
   for(const [pattern,count]of [[/^hw_bivert_axilo_/,7],[/^hw_bivert_camar806_/,4],[/^hw_schach_camar816_/,3],[/^hw_bivert_blum_/,7],[/^hw_bivert_lift_/,56],[/^hw_(?:gral|stolmet)_lift_duo_/,2],[/^hw_bivert_cargo_/,2],[/^hw_realization_(?!kitchen_)/,14],[/^hw_realization_kitchen_/,13],[/^hw_simal_/,5],[/^hw_gtv_/,17]])assert.equal(missing.filter(row=>pattern.test(row.id)).length,count,'Exact approved hardware family '+pattern);
-  expected.fc_accessories_v1=JSON.stringify(old.concat(missing));
+  expected.fc_accessories_v1=JSON.stringify(old.filter(row=>row.manufacturer!=='Rejs').concat(missing));
  }
  const required=new Set(candidate.hardware.flatMap(row=>Object.keys(row.technicalParams||{}).map(key=>row.hardwareCategory+'\0'+key)));
  const supplierIds=new Set(candidate.hardware.map(row=>row.supplierId));

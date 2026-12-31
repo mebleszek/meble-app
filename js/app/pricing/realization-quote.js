@@ -413,7 +413,7 @@
           if(!k)continue;
           if(k.straight)for(const id of ['straight_adjust','straight_trial'])addFacts(local,id,n(cabinet.frontCount));
           if(k.mill&&cabinet.openingSystem==='korytkowy')addFacts(accessories,'kitchen_mill',n(cabinet.frontCount));
-          if(k.cutlery)addFacts(accessories,'kitchen_cutlery');
+          if(k.cutlery)addFacts(accessories,'kitchen_cutlery_peka');
           if(k.servo)addFacts(accessories,'kitchen_servo');
         }
       }

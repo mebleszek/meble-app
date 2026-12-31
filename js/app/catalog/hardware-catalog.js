@@ -5,7 +5,7 @@
   window.FC = window.FC || {};
   const FC = window.FC;
 
-  const DEFAULT_MANUFACTURERS = ['Blum','GTV','Peka','Rejs','Nomet','Häfele','Sevroll','Laguna','Hettich'];
+  const DEFAULT_MANUFACTURERS = ['Blum','GTV','Peka','Nomet','Häfele','Sevroll','Laguna','Hettich'];
   const DEFAULT_SUPPLIERS = [
     { id:'belmeb', name:'Belmeb', defaultDiscountPercent:0, active:true },
     { id:'gral', name:'PHU GRAL', defaultDiscountPercent:0, active:true },
@@ -176,7 +176,8 @@
       hardwareTypeAuto:autoType,
     };
   }
-  function normalizeManufacturerList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_MANUFACTURERS)); }
+  function isRetiredManufacturer(name){ return /^rejs$/i.test(String(name||"").trim()); }
+  function normalizeManufacturerList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_MANUFACTURERS)).filter(name=>!isRetiredManufacturer(name)); }
   function normalizeCategoryList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_CATEGORIES)); }
   function typeIdFromName(name){ return uidFromName(name || 'typ'); }
   function normalizeTypeDefinition(row){
@@ -649,7 +650,7 @@
     PRICING_MODES,
     BUNDLE_COST_MODES,
     normalizeTechnicalData,
-    normalizeManufacturerList,
+    normalizeManufacturerList, isRetiredManufacturer,
     normalizeCategoryList,
     normalizeTypeDefinition,
     normalizeTypeList,

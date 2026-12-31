@@ -2,7 +2,7 @@
 Stan na 31.12.2026. [Reguły](AGENTS.md).
 
 ## 1. USTALONE
-- 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty z Windows i wydanie. Następnie zgoda na korekty Projektanta po analizie, AGD, LED, testy na kopii pomieszczenia na Windows i wydanie.
+- 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty, korekty Projektanta, AGD, LED, test kopii na Windows i wydania. Następnie [przeniesienie 76 ofert i wycofanie REJS](tools/reports/hardware-catalog-seed-v1.md#dostawcy-31122026) z wydaniem.
 - 30.12.2026 zgoda na tekstury 3D 1:1 ze słojami przy znanej skali, próbnik raz na dobę oraz wspólne wydanie Startu, wykończeń i doboru blatów do budżetu z ochroną szufladówki. Zgoda na poprawki propozycji i wydanie.
 - 29.12.2026 zgoda na korektę cokołu, uchwytów i drobnych błędów rysowania, następnie na witryny 3D. Bez wydania.
 - 29.12.2026 zgoda na pakiet Projektanta, pomiar i wyceny na kopii oraz wydanie po testach.
@@ -16,14 +16,14 @@ Stan na 31.12.2026. [Reguły](AGENTS.md).
 
 ## 2. WDROŻONE
 - [Próbnik z Dysku](tools/reports/projektant-20261229.md#próbnik-z-dysku-google) [#266](https://github.com/mebleszek/meble-app/pull/266), co 24 h [#267](https://github.com/mebleszek/meble-app/pull/267).
-- [Projektant](tools/reports/projektant-20261229.md#budżet-kuchni) chroni szuflady i ciągi, odrzuca powtórki i udostępnia wyniki w RAM Rysunku. [AGD, LED i wykończenia](tools/reports/projektant-20261229.md#agd-i-wykończenia) opublikowane w [#272](https://github.com/mebleszek/meble-app/pull/272). Po pierwszym błędzie odczytu Pages 503 kontrola wydania obejmuje odstępy między żądaniami. Zmiany w liczniku propozycji i opisie trasy, status według Actions. [Start i wykończenia](tools/reports/projektant-20261229.md#start-i-wykończenia) od 301b1d2a.
-- [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) wydany w [#261](https://github.com/mebleszek/meble-app/pull/261). 29.12.2026 właściciel zlecił dodanie i wydanie Terrazzo Fresco i białego HDF bez zmian cen i danych projektów. [Preflight i publikacja](https://github.com/mebleszek/meble-app/actions/runs/52468584634), main `13aebaaf`.
+- [Projektant](tools/reports/projektant-20261229.md#budżet-kuchni) chroni szuflady i ciągi, usuwa powtórki. Wyniki w RAM. [AGD, LED i wykończenia](tools/reports/projektant-20261229.md#agd-i-wykończenia) [#272](https://github.com/mebleszek/meble-app/pull/272). Po 503 żądania Pages mają odstępy. Licznik i trasa wg Actions. [Start i wykończenia](tools/reports/projektant-20261229.md#start-i-wykończenia) od 301b1d2a.
+- [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) [#261](https://github.com/mebleszek/meble-app/pull/261). 29.12 zgoda na wydanie Terrazzo Fresco i białego HDF bez zmian cen i projektów. [Preflight i publikacja](https://github.com/mebleszek/meble-app/actions/runs/52468584634), main `13aebaaf`.
 - [Import #257](https://github.com/mebleszek/meble-app/pull/257) i [kontrola rejestru #258](https://github.com/mebleszek/meble-app/actions/runs/52355977385) wydane. [Odbiór Windows i korekta statusu po zakończeniu w tle](tools/reports/materialy-prywatne-20261228.md#korekta-i-synchronizacja). Potwierdzone projekty i zgodność importu. Odbiór drugiego urządzenia osobno.
 - [Poprawka zapisu #256](https://github.com/mebleszek/meble-app/pull/256) opublikowana. Naprawiono zapis szkicu parametrów, rozpoznawanie braku pleców i powrót z anulowania. [Próba 250 → 249 cm, wycena i restart](tools/reports/pomiary-20261228.md#poprawka-zapisu-28122026). Wynik wydania dotyczy dokładnej rewizji w GitHub Actions.
 - [Pomiary #255](https://github.com/mebleszek/meble-app/pull/255), [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/52247791344) dla f1ef0461708ec74430d3d9991fbccf73a4e89c9a. Pakiet obejmuje oba końce obrysu, kąty i skosy, wymiary, odczyty, otwory, instalacje, wariant wstępny i korektę, wydruk oraz powiązanie z zabudową i formatkami. [Zakres i próby](tools/reports/pomiary-20261228.md). Wynik publikacji ustala GitHub dla właściwego SHA.
 - [Dokumentacja #247](https://github.com/mebleszek/meble-app/pull/247) po zgodzie na wydanie. [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/51861446140) potwierdziły publiczne pliki dla 921b84dc3704c8fad4bddcf381c153591350ebf1. Zasady oszczędności w AGENTS §7 i §18 oraz wskazanych procedurach. Audyt 12–25.12 w COLLABORATION.
 - W bazie jest [logistyka i podział wydruków](https://github.com/mebleszek/meble-app/commit/f7dc5850eecf2bf2a11ff781b42645b463a145a8). Wydruk klienta i kosztorys roboczy korzystają z zapisanych kalkulacji. Stan oferty jest zamrożony. Wcześniejsze pakiety obejmują ceny i realizacje ([#244](https://github.com/mebleszek/meble-app/pull/244)), cztery standardy kuchni ([#243](https://github.com/mebleszek/meble-app/pull/243)), zapis wariantów pomieszczenia oraz obsługę montażu, magazynu i kosztów firmy.
-- [Szafki i szuflady #248](https://github.com/mebleszek/meble-app/pull/248) po zmianach dokumentacji #247. [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/51960868600) potwierdziły pliki dla 071bc1d3705fd2729d008ff1d0508a6087d706c7. Zakres w [planie szafek](CABINET_CREATOR_PLAN.md). Wcześniejsze wydanie obsługi katalogów i komunikatu aktualizacji przy błędzie startu w [#245](https://github.com/mebleszek/meble-app/pull/245), po #246 obowiązują nowe zasady dokumentacji.
+- [Szafki i szuflady #248](https://github.com/mebleszek/meble-app/pull/248) po #247. [Preflight i Pages](https://github.com/mebleszek/meble-app/actions/runs/51960868600) potwierdziły 071bc1d3705fd2729d008ff1d0508a6087d706c7. Zakres w [planie szafek](CABINET_CREATOR_PLAN.md). Katalogi i aktualizacja przy błędzie startu w [#245](https://github.com/mebleszek/meble-app/pull/245), zasady dokumentacji #246.
 
 ## 3. SPRAWDZONE I OTWARTE
 <a id="local-first"></a>
@@ -41,10 +41,10 @@ Na telefonie zmierzyć czas 4 wariantów, ocenić rzut, ściany i 3D po ponownym
 
 ## 5. WZNOWIENIE I DOWODY
 
-Aktualizuj [dziennik](docs/agents/COLLABORATION.md) z datą, podstawą, dowodem i zakresem. SHA z Git.
+[Dziennik](docs/agents/COLLABORATION.md). SHA z Git.
 
-- [Pełny dziennik do 24.12.2026](docs/archive/CURRENT_STATE_20261225.md). Indeks według dat i tytułów w samym pliku. Zawiera decyzje, zgody, oferty, liczby, źródła PR/CI, porównania urządzeń i wcześniejsze archiwa. Wyszukuj po numerze PR, dacie lub unikalnym komunikacie.
-- Historia [do 09.11](docs/archive/CURRENT_STATE_history_to_20261109.md) i [do 30.10](docs/archive/CURRENT_STATE_history_to_20261030.md). Dawne zgody i polecenia obowiązują tylko w swoich granicach. Przed czynnością wysokiego ryzyka stosuj aktywne bramki.
+- [Dziennik do 24.12.2026](docs/archive/CURRENT_STATE_20261225.md) zawiera zgody, ceny, źródła, PR i CI. Szukaj po dacie lub PR.
+- [Do 09.11](docs/archive/CURRENT_STATE_history_to_20261109.md) i [do 30.10](docs/archive/CURRENT_STATE_history_to_20261030.md). Dawne zgody nie rozszerzają aktywnych uprawnień.
 
 ## Przeniesione odnośniki
 

@@ -441,15 +441,15 @@
       H.makeTest('Akcesoria — import/export', 'Nowe okucie z arkusza cen zapisuje techniczne dane, jeśli są podane', 'Chroni szybki import cennika: nowa pozycja może od razu dostać system, długość, nośność i wzmocnienie.', ()=> withSnapshot(()=>{
         const s = store(), api = requireImport();
         s.savePriceList('accessories', []);
-        s.saveHardwareManufacturers(['Rejs']);
+        s.saveHardwareManufacturers(['Test']);
         s.saveHardwareSuppliers([{ id:'local', name:'Hurtownia lokalna', defaultDiscountPercent:0, active:true }]);
         const plan = api.buildImportPlan({ accessories:[], suppliers:[], settings:{ defaultVatRate:23 }, supplierPriceRows:[{
-          __rowIndex:24, producent:'Rejs', okucie_symbol:'RCB-M500-50', okucie_nazwa:'Comfort Box M 500 wzmocniona', kategoria:'Szuflady / prowadnice', jednostka:'kpl.', dostawca:'Hurtownia lokalna', cena_brutto:98,
-          system_okucia:'Rejs Comfort Box', nazwa_techniczna:'M 500 50kg', profil_szuflady:'M', dlugosc_mm:500, nosnosc_kg:50, wzmocniona:'TAK', kolor_okucia:'biały', zastosowanie:'frontowa'
+          __rowIndex:24, producent:'Test', okucie_symbol:'RCB-M500-50', okucie_nazwa:'Test Box M 500 wzmocniona', kategoria:'Szuflady / prowadnice', jednostka:'kpl.', dostawca:'Hurtownia lokalna', cena_brutto:98,
+          system_okucia:'Test Test Box', nazwa_techniczna:'M 500 50kg', profil_szuflady:'M', dlugosc_mm:500, nosnosc_kg:50, wzmocniona:'TAK', kolor_okucia:'biały', zastosowanie:'frontowa'
         }] }, { mode:'merge' });
         const row = plan.next.accessories.find((item)=> item.symbol === 'RCB-M500-50');
         H.assert(row && plan.summary.supplierPriceCreatedAccessories === 1, 'Ceny_dostawcow nie utworzył nowego okucia technicznego', plan);
-        H.assert(row.hardwareSystem === 'Rejs Comfort Box' && String(row.hardwareType || '').includes('M') && String(row.hardwareType || '').includes('500') && String(row.hardwareType || '').includes('50'), 'System/typ nie przeszły z arkusza cen', row);
+        H.assert(row.hardwareSystem === 'Test Test Box' && String(row.hardwareType || '').includes('M') && String(row.hardwareType || '').includes('500') && String(row.hardwareType || '').includes('50'), 'System/typ nie przeszły z arkusza cen', row);
         H.assert(Number(row.drawerLengthMm) === 500 && Number(row.drawerLoadKg) === 50 && row.drawerReinforced === true, 'Techniczne dane z arkusza cen nie przeszły do katalogu', row);
       })),
 
@@ -604,7 +604,7 @@
         const source = { id:'src', manufacturer:'Blum', name:'Prowadnica Blum 350', hardwareCategory:'Testowe prowadnice', technicalParams:{ dlugosc:{ from:350, to:'' } } };
         const rows = api.previewRows(source, [
           { id:'ok', manufacturer:'GTV', name:'Prowadnica GTV 350', hardwareCategory:'Testowe prowadnice', technicalParams:{ dlugosc:{ from:350, to:'' } }, supplierPrices:[{ supplierId:'mago', catalogPriceGross:50, useForQuote:true }] },
-          { id:'bad', manufacturer:'Rejs', name:'Prowadnica Rejs 400', hardwareCategory:'Testowe prowadnice', technicalParams:{ dlugosc:{ from:400, to:'' } }, supplierPrices:[{ supplierId:'mago', catalogPriceGross:45, useForQuote:true }] },
+          { id:'bad', manufacturer:'Test', name:'Prowadnica Test 400', hardwareCategory:'Testowe prowadnice', technicalParams:{ dlugosc:{ from:400, to:'' } }, supplierPrices:[{ supplierId:'mago', catalogPriceGross:45, useForQuote:true }] },
           { id:'same', manufacturer:'Blum', name:'Blum 350 kopia', hardwareCategory:'Testowe prowadnice', technicalParams:{ dlugosc:{ from:350, to:'' } } },
         ], { definitions:defs, hardwareTechnicalParams:defs, suppliers:suppliers(), defaultVatRate:23 });
         const byId = new Map(rows.map((row)=> [text(row && row.candidateId), row]));

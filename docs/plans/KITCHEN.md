@@ -25,6 +25,8 @@ Przy automatycznym dopasowaniu tył cokołu na klipsach styka się z przednią k
 
 ### Okucia na rysunku i w cenniku
 
+31.12.2026 · [Wycofanie REJS](../../tools/reports/hardware-catalog-seed-v1.md#dostawcy-31122026). W istniejących regułach wyposażenia dla 600 mm ociekarka dwupoziomowa to Nomet W-2507-600A.G2, jednopoziomowa Nomet W-2508-600.G2, wkład na sztućce Peka 07.6014.CL, pojemniki GTV AXISPACE PB-AS-600-2X15. Cena pochodzi z bieżącej pozycji katalogu.
+
 Wyposażenie wynika z konfiguracji istniejącej szafki. Otwieranie w widoku 3D wykorzystuje kierunek, zakres ruchu, wymiary i liczbę elementów. Cargo na dwóch szufladach ma jeden wysuw. Nerka i Magic Corner pokazują poglądowy ruch koszy. Bez potwierdzenia kompletu szuflad dla cargo pokazujemy obrys z ostrzeżeniem, o ile znany jest układ. Dobór technologiczny i wycena pozostają niezależne od wizualizacji.
 
 W edycji rozpoznanej pozycji okuć dostępny jest obracany podgląd tej samej rodziny mechanizmu. Modele poglądowe powstają lokalnie, bez zapisu geometrii do projektu, cennika lub chmury. Nie stanowią dokumentacji montażowej ani testu kolizji osprzętu.

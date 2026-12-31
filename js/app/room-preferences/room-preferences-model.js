@@ -124,7 +124,7 @@
     return clone(DRAWER_SYSTEM_OPTIONS.find((opt)=> opt.key === key) || DRAWER_SYSTEM_OPTIONS[0]);
   }
 
-  function getDrawerSystemOptions(){ return clone(DRAWER_SYSTEM_OPTIONS); }
+  function getDrawerSystemOptions(){ return clone(DRAWER_SYSTEM_OPTIONS.filter(row=>row.brand!=='rejs')); }
 
   const RUNNER_TYPES = [
     { value:'ball', label:'Kulkowe', technical:'kulkowa' },
@@ -166,7 +166,7 @@
   function activeHardwareRows(){
     try{
       const rows = ns.catalogStore && ns.catalogStore.getAccessories ? ns.catalogStore.getAccessories() : [];
-      return (Array.isArray(rows) ? rows : []).filter(row=>row && row.active !== false && (!row.status || row.status === 'active'));
+      return (Array.isArray(rows) ? rows : []).filter(row=>row && !ns.hardwareCatalog?.isRetiredManufacturer?.(row.manufacturer) && row.active !== false && (!row.status || row.status === 'active'));
     }catch(_){ return []; }
   }
   function uniquePreferenceValues(values){ return [...new Set(values.map(text).filter(Boolean))]; }
@@ -195,7 +195,7 @@
         .find(family=>family && !/\b(?:L\s*\d{3,4}|\d{3,4}\s*mm)\b/i.test(family)) || '';
     }));
   }
-  function systemManufacturers(){ return uniquePreferenceValues(DRAWER_SYSTEM_OPTIONS.filter(row=>row.system === 'systemowe').map(row=>row.manufacturer)); }
+  function systemManufacturers(){ return uniquePreferenceValues(getDrawerSystemOptions().filter(row=>row.system === 'systemowe').map(row=>row.manufacturer)); }
   function systemsForManufacturer(manufacturer){ return getDrawerSystemOptions().filter(row=>row.system === 'systemowe' && row.manufacturer === manufacturer); }
   function frontMaterialTypes(rows){ return uniquePreferenceValues((rows || []).map(row=>row && row.materialType)).filter(value=>value.toLowerCase() !== 'obrzeże'); }
 

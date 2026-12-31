@@ -42,7 +42,7 @@
 
   function getHardwareManufacturers(){
     try{ if(FC.catalogStore && typeof FC.catalogStore.getHardwareManufacturers === 'function') return unique(FC.catalogStore.getHardwareManufacturers()); }catch(_){ }
-    return ['Blum','GTV','Peka','Rejs','Nomet','Häfele','Sevroll','Laguna','Hettich'];
+    return ['Blum','GTV','Peka','Nomet','Häfele','Sevroll','Laguna','Hettich'];
   }
 
   function optionList(values, emptyLabel){
