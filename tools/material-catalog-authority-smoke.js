@@ -106,6 +106,10 @@ async function main(){
  for(const cab of room.cabinets)room.fronts.push(...f.cabinetFronts.previewFrontsForCabinet(room,cab).map(front=>({...front,cabId:cab.id})));
  const openingParts=cab=>f.cabinetCutlist.getCabinetCutList(cab,room).filter(part=>part.hardwareRequirement?.kind==='opening');
  const hoodOpening=openingParts(hood);
+ const bodyHeight=hood.height-4.5;
+ assert.equal(f.cabinetCutlist.getCabinetCutList(hood,room).find(p=>p.name==='Bok').a,bodyHeight);
+ assert.equal(f.cabinetCutlist.backGeometry(hood,room).backHeightCm,bodyHeight-.5);
+ assert.equal(f.cabinetCutlist.bodyHeightCm({...hood,details:{hoodVariant:'podszafkowa'}},room),hood.height);
  assert.deepEqual(clone(hoodOpening.map(part=>[part.hardwareRequirement.expectedSymbol,part.qty])),[['UZ-819128-20',2]],'The hood pull-out trim is not a furniture front');
  assert.doesNotThrow(()=>f.projectLocalRoomContract.validate(room),'An unresolved handle must not block saving otherwise valid cabinet geometry');
  assert.equal(openingParts(narrow)[0].hardwareRequirement.fitIssue,'OPENING_HANDLE_FIT_UNCONFIRMED');

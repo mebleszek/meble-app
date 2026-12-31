@@ -3,6 +3,10 @@
   const stages={lighting:['led','pantryLed'],glass:['glass'],servo:['servo'],corner:['magic_corner','nerka'],cargo:['cargo','pantry']};
   const cents=n=>Math.round(n*100);
   const drawerCount=entry=>entry.cabinets.filter(c=>c.type==='stojąca'&&c.subType==='szuflady').length;
+  function workDrawers(entry){
+    const ids=new Set(entry.drawing.surfaces.filter(s=>s.kind==='countertop').flatMap(s=>s.sections.flatMap(t=>t.cabinetIds)));
+    return entry.cabinets.filter(c=>c.type==='stojąca'&&c.subType==='szuflady'&&ids.has(c.id)).length;
+  }
   function workspace(base,rules){
     let clear=0,left=Infinity,right=Infinity;
     for(const surface of base.drawing.surfaces||[]){
@@ -34,24 +38,26 @@
     }).sort());
   }
   // An extractor may bridge a run. It is not storage, nor are tall cabinet caps.
-  function upperRun(entry){
+  function upperRuns(entry){
     const tops=entry.drawing.surfaces.filter(s=>s.kind==='countertop').flatMap(s=>s.sections);
     const units=entry.cabinets.filter(c=>c.type==='wisząca'&&c.details.kitchen?.tier!==2).map(c=>{
       const p=entry.added.find(p=>p.cabinetId===c.id);
       return {id:p.wallId,left:p.along,right:p.along+Math.round(c.width*10),storage:c.subType!=='okap'};
     }).sort((a,b)=>a.left-b.left);
-    let best=0;
+    const best=new Map();
     for(const t of tops){
       let end=-1,count=0;
       for(const u of units){
         if(t.wallId!==u.id||u.right<=t.along||u.left>=t.along+t.length)continue;
         if(u.left>end)count=0;
         if(u.storage)count++;
-        best=Math.max(best,count);end=u.right;
+        if(count)best.set(t.wallId,Math.max(best.get(t.wallId)||0,count));
+        end=u.right;
       }
     }
     return best;
   }
+  const upperRun=entry=>Math.max(0,...upperRuns(entry).values());
   const targetDrawers=(settings,key)=>settings.drawers==='auto'&&settings.rules[key]?.banks!==0;
   function safeguards(entry,settings){
     const {chosen,drawers,locks=[]}=settings;
@@ -60,12 +66,20 @@
     if(fixed.has('servo'))fixed.add('sorter');
     const count=drawerCount(entry),keepBanks=locks.includes('quantity')||drawers!=='auto';
     const minimum=keepBanks?count:Number(count>0||fixed.has('cutlery'));
-    const upper=Math.min(2,upperRun(entry));
+    const runs=upperRuns(entry),upper=Math.min(2,Math.max(0,...runs.values()));
+    const working=workDrawers(entry);
+    // Keep an actual continuous run on every available work wall. A new
+    // footprint may have fewer walls, but reductions then protect its own runs.
+    const retainsRuns=row=>{
+      const current=upperRuns(row);
+      return [...runs].every(([id,n])=>(current.get(id)||0)>=Math.min(2,n));
+    };
     const required=Object.keys(entry.locations);
     const valid=row=>!row.invalid&&!row.summary.incomplete&&!row.summary.missing.length&&
-      drawerCount(row)>=minimum&&(!upper||upperRun(row)>=upper)&&required.every(k=>row.locations[k])&&
+      drawerCount(row)>=minimum&&(!working||workDrawers(row)>=Math.min(working,minimum))&&
+      (!upper||upperRun(row)>=upper)&&required.every(k=>row.locations[k])&&
       [...fixed].every(k=>row.summary.extras.includes(FC.layoutOptions.names[k]));
-    return {fixed,minimum,keepBanks,valid};
+    return {fixed,minimum,keepBanks,valid,retainsRuns};
   }
 
   // Reuse the original equipment sizes, pins, worktop and selected walls. Never infer
@@ -97,12 +111,21 @@
       return !workspace(next,settings.rules).some((n,i)=>n<original[i]);
     }
     const options=[];
+    const guardRuns=row=>Math.min(2,upperRuns(row).size);
     async function propose(group,title,openCorner){
       await tick();
       const use=group.map(w=>w.id);
       if([...needs].some(id=>!use.includes(id)))return;
       if(recipe.requiredUpper?.length&&!use.some(id=>recipe.requiredUpper.includes(id)))return;
-      const input={...recipe,walls:use,diagnostic:undefined,openCorner,shortlist:5};
+      const paired=use.length===2&&!openCorner&&recipe.oven?.model==='tower'&&recipe.fridge&&
+        !S.junctions(walls,new Set(use)).length;
+      const input={...recipe,walls:use,diagnostic:undefined,openCorner,shortlist:6};
+      // Avoid reserving an extra narrow base and tall block solely for
+      // optional hardware when a compact arrangement is needed.
+      if(paired&&settings.budget&&!settings.locks?.includes('cargo')){
+        if(!guard.fixed.has('cargo'))input.cargo=false;
+        if(!guard.fixed.has('pantry')&&!guard.fixed.has('pantryLed'))input.pantry=false;
+      }
       const choices=S.propose(roomId,room,input).filter(accepts);
       const viable=choices.filter(plan=>group.every(w=>plan.cabinets.some(c=>c.type==='stojąca'&&
         plan.added.some(p=>p.cabinetId===c.id&&p.wallId===w.id))));
@@ -110,11 +133,15 @@
       const config={...settings,sameLayout:false};
       const ranked=FC.kitchenPlanner.select(roomId,room,{[key]:viable},config).best[key];
       if(!ranked)return;
-      for(const row of [ranked.base,...viable.filter(b=>b!==ranked.base)]){
+      // When reducing a U, put both tall units together if possible. It
+      // frees an end of the other run that can be shortened without a gap.
+      const compact=paired?viable.filter(({locations:p})=>p.fridge?.wallId===p.oven?.wallId&&p.hob?.wallId!==p.fridge?.wallId)
+        .sort((a,b)=>a.cabinets.length-b.cabinets.length||b.score-a.score):[];
+      for(const row of new Set([...compact,ranked.base,...viable])){
         const label=title+' · '+group.map(w=>G.wallName(w)).join(' / ')+'.';
         row.alternative=label;
         const test=FC.layoutOptions.configure(roomId,room,row,settings,key);
-        if(!guard.valid(test))continue;
+        if(!guard.valid(test)||guardRuns(test)<guardRuns(ranked.entry))continue;
         options.push({base:row,entry:test,options:settings});
         return true;
       }
@@ -143,16 +170,26 @@
         }
       }
     }
-    if(options.length<2)for(const wall of selected.sort((a,b)=>b.length-a.length)){
+    for(const wall of selected.sort((a,b)=>b.length-a.length)){
       if(await propose([wall],'Jeden prosty ciąg'))break;
     }
     return options;
+  }
+
+  // After showing the first quote, compare complete alternatives against the
+  // other same-footprint proposals. Never wait for this to display row one.
+  async function expand(roomId,room,settings,tick){
+    const [first,...others]=settings.variants;
+    const guard=safeguards(first.entry,settings);
+    const extra=await alternatives(roomId,room,first.base,first.entry,settings,guard,tick);
+    return FC.kitchenPlanner.choices(first,[...others,...extra],settings).slice(1);
   }
 
   // Use only profile options, never substitute a cheaper material or drawer system.
   async function optionsFor(roomId,room,plan,settings,guard,tick){
     const {entry,base}=plan,{rules,locks=[]}=settings,key=entry.summary.standard;
     const {fixed,minimum,keepBanks}=guard,banks=drawerCount(entry);
+    const local=safeguards(entry,settings);
     const list=[],steps=new Set();
     let options=settings;
     const save=(part,layout=base)=>{
@@ -169,21 +206,22 @@
     for(const stage of rules.order){
       if(locks.includes(stage))continue;
       for(const k of stages[stage]||[])remove(k);
-      if(stage==='quantity'&&!keepBanks){
-        for(let i=banks-1;i>=Math.max(minimum,Number(banks>0));i--){
-          if(rules[key])equipment('banks',i);
-          else save({drawers:'one'});
-        }
-      }
     }
     for(const k of ['cutlery','sorter','rack','lift'])remove(k);
-    if(shared(settings))return {list,steps};
-    if(settings.upper==='auto'&&rules[key]?.upper==='double'&&!fixed.has('lift')&&
+    const hardware=list.length-1;
+    if(!shared(settings)&&settings.upper==='auto'&&rules[key]?.upper==='double'&&!fixed.has('lift')&&
       entry.cabinets.some(c=>c.details.kitchen?.tier===2)){
-      save({upper:'standard'});
+      save({upper:'standard',omitCaps:true});
     }
-    if(settings.upper==='auto'&&['ceiling','fascia'].includes(rules[key]?.upper)&&
+    if(!shared(settings)&&settings.upper==='auto'&&['ceiling','fascia'].includes(rules[key]?.upper)&&
       entry.cabinets.some(c=>c.details.kitchen?.tier===2))save({omitCaps:true});
+    if(!keepBanks){
+      for(let i=banks-1;i>=Math.max(minimum,Number(banks>0));i--){
+        if(rules[key])equipment('banks',i);
+        else save({drawers:'one'});
+      }
+    }
+    if(shared(settings))return {list,steps,hardware};
     const initial=workspace(base,rules),placed=new Map(base.drawing.placements.map(p=>[p.cabinetId,p]));
     const protectedIds=new Set(Object.values(base.locations).filter(Boolean).map(p=>p.cabinetId));
     const included=new Set(entry.cabinets.map(c=>c.id)),omit=new Set();
@@ -204,6 +242,17 @@
     const wetUnits=rows.filter(c=>storage(c)&&wet.some(r=>r.wall===line(c)&&
       placed.get(c.id).along<r.right&&placed.get(c.id).along+Math.round(c.width*10)>r.left));
     if(wetUnits.length>=2)for(const c of wetUnits)protectedIds.add(c.id);
+    // Keep storage immediately beside the hood on a separate cooking run.
+    // Removing the narrow side first can strand the hood at a bare end and
+    // prevent the opposite end from being shortened at all.
+    for(const hood of rows.filter(c=>c.subType==='okap')){
+      if(wet.some(t=>t.wall===line(hood)))continue;
+      const start=placed.get(hood.id).along,end=start+Math.round(hood.width*10);
+      for(const c of rows.filter(c=>storage(c)&&line(c)===line(hood))){
+        const x=placed.get(c.id).along;
+        if(x===end||x+Math.round(c.width*10)===start)protectedIds.add(c.id);
+      }
+    }
     const baseCount=rows.filter(floor).length,upperCount=rows.filter(storage).length;
     // Alternate ends of the two rows, keeping the longest useful worktop
     // and a continuous row over a counter, never digging holes between appliances.
@@ -228,12 +277,12 @@
         const next=FC.drawingLayoutSuggestions.trim(room,base,new Set([...omit,c.id]));
         if(!next||floor(c)&&workspace(next,rules).some((n,i)=>n<initial[i]))continue;
         const row=FC.layoutOptions.configure(roomId,room,next,options,key);
-        if(!guard.valid(row))continue;
+        if(!guard.valid(row)||!local.valid(row)||!local.retainsRuns(row))continue;
         omit.add(c.id);save({},next);reduced=true;break;
       }
       if(!reduced)break;
     }
-    return {list,steps};
+    return {list,steps,hardware};
   }
 
   async function fit({roomId,room,base,entry,total,settings,check,pause,collect,yieldUI}){
@@ -256,7 +305,14 @@
       const price=cents(row.total),prior=cents(priorRow.total);
       if(price>=cents(total))return false;
       if((price<=limit)!==(prior<=limit))return price<=limit;
-      if(wantsDrawer&&!!drawerCount(row.entry)!==!!drawerCount(priorRow.entry))return !!drawerCount(row.entry);
+      if(wantsDrawer&&!!workDrawers(row.entry)!==!!workDrawers(priorRow.entry))return !!workDrawers(row.entry);
+      if(price<=limit){
+        const coverage=e=>[...upperRuns(e).values()].reduce((n,x)=>n+Math.min(2,x),0);
+        const runs=coverage(row.entry)-coverage(priorRow.entry);
+        if(runs)return runs>0;
+        const drawers=workDrawers(row.entry)-workDrawers(priorRow.entry);
+        if(drawers)return drawers>0;
+      }
       if(price===prior)return row.index<priorRow.index;
       return price<=limit?price>prior:price<prior;
     }
@@ -294,13 +350,22 @@
     for(const plan of over){
       if(cents(best.total)===limit||quotes>=6)break;
       check();
-      const {list,steps}=await optionsFor(roomId,room,plan,settings,guard,tick);
+      const {list,steps,hardware}=await optionsFor(roomId,room,plan,settings,guard,tick);
       if(!list.length)continue;
       const ladder={list,steps,high:plan,plan,limit:list.length};
       ladders.push(ladder);
+      // Price optional equipment as one real quote, retaining every cabinet
+      // and drawer. Do not cut storage on this footprint if that suffices.
+      if(hardware>=0&&hardware<list.length-1&&quotes+over.length<7){
+        const row=await trial(list[hardware],hardware);
+        if(row&&cents(row.total)<=limit){ladder.low=row;continue;}
+        if(row)ladder.high=row;
+        else list[hardware]=null;
+      }
       // Start with a minimum that still meets the functional requirements.
-      while(ladder.limit&&quotes<6){
+      while(ladder.limit>ladder.high.index+1&&quotes<7){
         const index=--ladder.limit;
+        if(!list[index])continue;
         const row=await trial(list[index],index);
         if(!row)continue;
         if(cents(row.total)<=limit)ladder.low=row;
@@ -353,19 +418,26 @@
         best.entry.notes.push('Jeden rząd górnych szafek zamiast dwóch. Materiały pozostają zgodne ze standardem.');
       best.entry.notes.push('Dopasowanie do budżetu · '+[...changed,'oszczędność '+FC.layoutOptions.money(total-best.total)].join(' · ')+'.');
     }
+    // If the room only supports the original footprint, still compare
+    // different arrangements of the appliances within the same quote limit.
+    if(collect&&finalists.size===1)for(const other of settings.variants||[]){
+      if(quotes>=10)break;
+      if(other.base===base||!guard.valid(other.entry))continue;
+      await trial({base:other.base,options:settings},-1);
+    }
     if(best!==full)describe(best);
     if(collect){
-      const seen=new Set([signature(best.entry)]);
-      for(const row of [...finalists.values()].sort((a,b)=>a.total-b.total)){
-        const key=signature(row.entry);
-        if(seen.has(key)||row.total>total)continue;
-        if(cents(row.total)>limit&&cents(best.total)<=limit)continue;
-        seen.add(key);
+      const allowed=row=>row.total<=total&&(cents(row.total)<=limit||cents(best.total)>limit);
+      const copy=r=>({...r,entry:{...r.entry,summary:{...r.entry.summary}}});
+      const rows=[...finalists.values()].filter(allowed).map(copy);
+      const selected=FC.kitchenPlanner.choices(copy(best),rows,settings);
+      if(best!==full)best.entry.summary.priority=selected[0].entry.summary.priority;
+      for(const row of selected.slice(1)){
         if(row!==full&&row.total<total)describe(row);
         collect(row);
       }
     }
     return best===full?undefined:best;
   }
-  FC.kitchenBudget={fit,safeguards,signature,upperRun};
+  FC.kitchenBudget={fit,safeguards,signature,upperRun,upperRuns,workDrawers,expand};
 })(window.FC);

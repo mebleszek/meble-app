@@ -2,7 +2,7 @@
 Stan na 31.12.2026. [Reguły](AGENTS.md).
 
 ## 1. USTALONE
-- 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty z Windows i wydanie.
+- 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty z Windows i wydanie. Następnie zgoda na korekty Projektanta po analizie, AGD, LED, testy na kopii pomieszczenia na Windows i wydanie.
 - 30.12.2026 zgoda na tekstury 3D 1:1 ze słojami przy znanej skali, próbnik raz na dobę oraz wspólne wydanie Startu, wykończeń i doboru blatów do budżetu z ochroną szufladówki. Zgoda na poprawki propozycji i wydanie.
 - 29.12.2026 zgoda na korektę cokołu, uchwytów i drobnych błędów rysowania, następnie na witryny 3D. Bez wydania.
 - 29.12.2026 zgoda na pakiet Projektanta, pomiar i wyceny na kopii oraz wydanie po testach.
@@ -16,7 +16,7 @@ Stan na 31.12.2026. [Reguły](AGENTS.md).
 
 ## 2. WDROŻONE
 - [Próbnik z Dysku](tools/reports/projektant-20261229.md#próbnik-z-dysku-google) [#266](https://github.com/mebleszek/meble-app/pull/266), co 24 h [#267](https://github.com/mebleszek/meble-app/pull/267).
-- [Projektant](tools/reports/projektant-20261229.md#budżet-kuchni) chroni ciąg szafek, odrzuca powtórki i udostępnia gotowe propozycje w RAM Rysunku. [Start i wykończenia](tools/reports/projektant-20261229.md#start-i-wykończenia) od 301b1d2a.
+- [Projektant](tools/reports/projektant-20261229.md#budżet-kuchni) chroni szuflady i ciągi, odrzuca powtórki i udostępnia wyniki w RAM Rysunku. [AGD, LED i wykończenia](tools/reports/projektant-20261229.md#agd-i-wykończenia) sprawdzone lokalnie. Status publikacji według Actions. [Start i wykończenia](tools/reports/projektant-20261229.md#start-i-wykończenia) od 301b1d2a.
 - [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) wydany w [#261](https://github.com/mebleszek/meble-app/pull/261). 29.12.2026 właściciel zlecił dodanie i wydanie Terrazzo Fresco i białego HDF bez zmian cen i danych projektów. [Preflight i publikacja](https://github.com/mebleszek/meble-app/actions/runs/52468584634), main `13aebaaf`.
 - [Import #257](https://github.com/mebleszek/meble-app/pull/257) i [kontrola rejestru #258](https://github.com/mebleszek/meble-app/actions/runs/52355977385) wydane. [Odbiór Windows i korekta statusu po zakończeniu w tle](tools/reports/materialy-prywatne-20261228.md#korekta-i-synchronizacja). Potwierdzone projekty i zgodność importu. Odbiór drugiego urządzenia osobno.
 - [Poprawka zapisu #256](https://github.com/mebleszek/meble-app/pull/256) opublikowana. Naprawiono zapis szkicu parametrów, rozpoznawanie braku pleców i powrót z anulowania. [Próba 250 → 249 cm, wycena i restart](tools/reports/pomiary-20261228.md#poprawka-zapisu-28122026). Wynik wydania dotyczy dokładnej rewizji w GitHub Actions.

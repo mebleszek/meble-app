@@ -222,19 +222,80 @@
     if(finish)surfaces(ctx,finish,top,material('panel'));
     if(ctx.missing.length)alerts.push('Sprawdź pozycje w cenniku materiałów.');
   }
+  function backsplashes(ctx,tops,panel,fit,add){
+    const {entry,room,walls}=ctx,draw=entry.drawing,S=FC.drawingSurfaces,G=FC.drawingGeometry;
+    const thickness=panel.thicknessMm,appliances=entry.cabinets.filter(c=>c.type==='wisząca'&&c.details.kitchen?.tier!==2);
+    const panels=draw.surfaces.filter(s=>s.kind==='led'&&S.horizontal(s)).flatMap(s=>s.sections);
+    const note=msg=>{if(!ctx.alerts.includes(msg))ctx.alerts.push(msg);};
+    for(const r of tops){
+      const elevation=r.elevation+r.height,wallId=r.wallId;
+      const i=walls.findIndex(w=>w.id===wallId),wall=walls[i],before=walls[i-1],after=walls[i+1];
+      let start=r.along,end=r.along+r.length;
+      // Butt the two wall boards together at a right-angle worktop joint.
+      const square=w=>w&&Math.abs(G.guide(w).dx*G.guide(wall).dx+G.guide(w).dy*G.guide(wall).dy)<1e-6;
+      for(const q of tops){
+        if(q.elevation+q.height!==elevation)continue;
+        if(q.wallId===before?.id&&square(before)&&q.along+q.length===before.length&&start===q.depth)start=thickness;
+        if(q.wallId===after?.id&&square(after)&&q.along===0&&wall.length-end===q.depth)end=wall.length-thickness;
+      }
+      const above=appliances.flatMap(c=>{
+        const p=ctx.place(c),right=p.along+mm(c.width);
+        if(p.wallId!==wallId||p.along>=end||right<=start||p.elevation<=elevation)return [];
+        const board=panels.find(t=>t.cabinetIds.includes(c.id));
+        return [{left:p.along,right,top:board?.elevation??p.elevation}];
+      });
+      const base=above.length?Math.min(...above.map(t=>t.top)):Math.min(wall.height,elevation+(mm(room.settings?.gapHeight)||600));
+      const obstacles=(draw.obstacles||[]).filter(o=>o.wallId===wallId);
+      const holes=obstacles.filter(o=>!G.isConnection(o)&&o.along<end&&o.along+o.width>start&&o.elevation+o.height>elevation);
+      const points=[...new Set([start,end,...above.flatMap(a=>[a.left,a.right]),...holes.flatMap(o=>[o.along,o.along+o.width])])]
+        .filter(x=>x>=start&&x<=end).sort((a,b)=>a-b);
+      const sections=[];
+      for(let j=1;j<points.length;j++){
+        const along=points[j-1],right=points[j];
+        const here=above.filter(t=>t.left<right&&t.right>along);
+        let top=here.length?Math.min(...here.map(t=>t.top)):base;
+        for(const o of holes)if(o.along<right&&o.along+o.width>along&&o.elevation<top){
+          if(o.kind==='window')note('Panel przy oknie · potwierdź wymiar do parapetu i otwieranie skrzydła.');
+          top=o.elevation;
+        }
+        if(top<=elevation)continue;
+        const prior=sections.at(-1),height=top-elevation;
+        if(prior&&prior.height===height&&prior.along+prior.length===along)prior.length+=right-along;
+        else sections.push({wallId,along,length:right-along,elevation,height,inset:0,depth:thickness});
+      }
+      for(const section of sections){
+        const limit=panel.sheetHeightMm;
+        let bottom=elevation,remaining=section.height;
+        while(remaining>0){
+          // Do not turn a 655 mm apron into a 650 mm sheet and a 5 mm strip.
+          const height=limit>100&&remaining>limit?Math.min(limit,remaining-100):remaining;
+          if(height<remaining)note('Wysokość panelu przekracza format płyty · sprawdź miejsce łączenia pasów.');
+          const sockets=obstacles.filter(o=>o.kind==='socket'&&o.along>=section.along&&o.along<section.along+section.length&&
+            o.elevation>=bottom&&o.elevation<bottom+height).length;
+          add('wall',{...section,elevation:bottom,height},panel.id,{glued:true,sockets,kitchenFit:fit});
+          bottom+=height;remaining-=height;
+        }
+      }
+    }
+  }
+
   function surfaces(ctx,finish,top,panel){
-    const {entry,place,wall,room,features,done,standard,uppers,high}=ctx;
+    const {entry,place,wall,room,features,done,standard}=ctx;
     const existing=new Set(room.drawing2d?.surfaces?.map(s=>s.id)),draw=entry.drawing;
     const base=draw.surfaces.filter(s=>!existing.has(s.id));
+    const cabinets=entry.cabinets.filter(c=>c.type==='wisząca');
+    const uppers=cabinets.filter(c=>c.details.kitchen?.tier!==2);
+    const profilePosition=['middle','back'].includes(ctx.profilePosition)?ctx.profilePosition:'front';
     const economy=standard==='economy',premium=standard==='premium';
     const fit=ctx.fit&&ctx.fit!=='auto'?ctx.fit:standard==='standard'?'straight':premium?'precise':'comfort';
     // Split only at a support where possible. Do not send a 3.2 m lamina to a 2.8 m sheet.
-    function segments(section,material){
+    function segments(section,material,kind){
       const limit=Math.max(100,Number(material?.sheetWidthMm||2800)-60);
       let {along,length}=section;const parts=[];
       while(length>limit){
         const half=along+Math.floor(length/2);
-        const x=entry.drawing.placements.filter(p=>p.wallId===section.wallId&&p.along>along+100&&p.along<=along+limit&&p.along<along+length-100)
+        const supports=kind==='led'?uppers.map(place).filter(p=>p.elevation===section.elevation+section.height):draw.placements;
+        const x=supports.filter(p=>p.wallId===section.wallId&&p.along>along+100&&p.along<=along+limit&&p.along<along+length-100)
           .sort((a,b)=>Math.abs(a.along-half)-Math.abs(b.along-half))[0]?.along||Math.min(along+limit,half);
         parts.push({...section,along,length:x-along});
         length-=x-along;along=x;
@@ -243,21 +304,21 @@
     }
     const add=(kind,section,materialId,work={},more={})=>{
       if(section.height<=0||section.length<=0)return;
-      const parts=segments({cabinetIds:[],...section},kind==='wall'?panel:finish);
+      const parts=segments({cabinetIds:[],...section},kind==='wall'?panel:finish,kind);
       if(kind==='led'){
         // Keep each cut independent. Only bind whole supports, never duplicate a cabinet across cuts.
         for(const [index,row] of parts.entries()){
           row.cabinetIds=uppers.filter(c=>{
             const p=place(c);
             return p.wallId===row.wallId&&p.elevation===row.elevation+row.height&&p.along>=row.along&&
-              p.along+mm(c.width)<=row.along+row.length&&c.subType!=='okap';
+              p.along+mm(c.width)<=row.along+row.length;
           }).map(c=>c.id);
           const current={...room,cabinets:entry.cabinets,drawing2d:draw};
           draw.surfaces.push({id:uid(),kind,materialId,sections:FC.drawingSurfaces.withOffsets(kind,current,[row],more.plane),work:index?{...work,lighting:{...work.lighting,supply:false,switch:'none'}}:work,...more});
         }
       }else if(kind==='wall'&&work.sockets&&parts.length>1){
         for(const row of parts){
-          const sockets=draw.obstacles.filter(o=>o.kind==='socket'&&o.wallId===row.wallId&&o.along>=row.along&&o.along<row.along+row.length&&o.elevation>=row.elevation&&o.elevation<=row.elevation+row.height).length;
+          const sockets=draw.obstacles.filter(o=>o.kind==='socket'&&o.wallId===row.wallId&&o.along>=row.along&&o.along<row.along+row.length&&o.elevation>=row.elevation&&o.elevation<row.elevation+row.height).length;
           draw.surfaces.push({id:uid(),kind,materialId,sections:[row],work:{...work,sockets}});
         }
       }else draw.surfaces.push({id:uid(),kind,materialId,sections:parts,work,...more});
@@ -266,7 +327,6 @@
       if(s.kind==='countertop'){
         if(!top)continue;
         for(const row of s.sections)row.height=top.thicknessMm;
-        s.materialId=fitWindow(ctx,s,top).id;
         const fixtures=s.sections.flatMap(row=>Object.keys(row.fixtures||{}));
         const sinks=fixtures.filter(kind=>kind==='sink').length;
         const hobs=fixtures.filter(kind=>kind==='hob').length;
@@ -275,16 +335,29 @@
         s.work={...s.work,sinks,hobMounts:hobs,gasHobMounts:gas,
           sinkCuts:hpl?0:sinks,hobCuts:hpl?0:hobs+gas,...(hpl?{kitchenHpl:true}:{})};
       }else if(s.kind==='plinth'){s.materialId=finish.id;s.work={kitchenSeal:true};s.sections=s.sections.flatMap(r=>segments(r,finish));}
-      else if(s.kind==='side-filler'&&economy)draw.surfaces.splice(draw.surfaces.indexOf(s),1);
-      else if(['side-filler','filler'].includes(s.kind)){
-        s.materialId=finish.id;s.work={kitchenFit:s.kind==='filler'?'corner':fit};
-        if(s.sections[0].stripDepth)s.work={kitchenSide:true};
-      }
+      else if(s.kind==='side-filler')draw.surfaces.splice(draw.surfaces.indexOf(s),1);
+      else if(s.kind==='filler'){s.materialId=finish.id;s.work={kitchenFit:'corner'};}
     }
-    FC.kitchenPlanner?.finishes(ctx,finish,add);
+    FC.kitchenPlanner?.finishes(ctx,finish,add,fit);
+    const counters=base.filter(s=>s.kind==='countertop');
+    if(top)for(const s of counters)s.materialId=fitWindow(ctx,s,top).id;
     const byPosition=(a,b)=>place(a).wallId-place(b).wallId||place(a).along-place(b).along;
+    // Fronts with a finger pull use a shallower board than glass fronts. Keep one straight groove axis.
+    const S=FC.drawingSurfaces,lines=new Map();
+    for(const c of uppers){
+      const p=place(c),key=p.wallId+'/'+p.elevation;
+      const line=lines.get(key)||{front:Infinity,rear:0};
+      line.front=Math.min(line.front,p.inset+S.panelDepth(c,mm(c.depth)));
+      line.rear=Math.max(line.rear,p.inset);lines.set(key,line);
+    }
+    function groove(row){
+      const line=lines.get(row.wallId+'/'+(row.elevation+row.height)),work={profilePosition};
+      const offset=S.profile({depth:line.front-line.rear},work).start;
+      const profileOffset=Math.round(row.inset+row.depth-line.front+offset);
+      return profileOffset===S.profile(row,work).start?work:{profilePosition:'custom',profileOffset};
+    }
     const runs=[],fascias=[];
-    for(const c of [...uppers,...high].sort(byPosition)){
+    for(const c of cabinets.sort(byPosition)){
       const p=place(c),height=mm(c.height),depth=mm(c.depth),k=c.details.kitchen;
       const gap=wall(c).height-p.elevation-height;
       if(!economy&&[30,100].includes(gap)&&k.tier){
@@ -294,35 +367,43 @@
         else fascias.push({wallId:p.wallId,along:p.along,length:mm(c.width),height:gap-3,
           elevation:p.elevation+height,inset,depth:18});
       }
-      if(c.subType==='okap'||k.tier===2||economy&&!features.has('led'))continue;
-      const S=FC.drawingSurfaces;
-      k.bottomExtension=S.panelExtension(draw,p,mm(c.width));
-      const prior=runs.at(-1),elevation=p.elevation-18,d=S.panelDepth(c,depth);
-      if(prior&&prior.wallId===p.wallId&&prior.along+prior.length===p.along&&prior.elevation===elevation&&prior.depth===d&&prior.inset===p.inset)
-        prior.length+=mm(c.width);
-      else runs.push({wallId:p.wallId,along:p.along,length:mm(c.width),elevation,height:18,depth:d,inset:p.inset,cutAllowance:{near:18}});
+      if(k.tier===2||economy&&!features.has('led'))continue;
+      const elevation=p.elevation-18,d=S.panelDepth(c,depth);
+      const section={wallId:p.wallId,along:p.along,length:mm(c.width),elevation,height:18,depth:d,inset:p.inset,cutAllowance:{near:18}};
+      const profile=groove(section);
+      let lit=features.has('led');
+      if(lit&&!S.profile(section,profile).fits){
+        lit=false;ctx.alerts.push('Przerwa w LED · głębokości paneli nie pozwalają na wspólny prosty frez.');
+      }
+      if(c.subType==='okap'){
+        const cut=S.hoodSeat(c,p);
+        if(cut.drawer&&(!lit||profilePosition!=='back'||S.profileConflict(section,profile,cut))){
+          if(lit)ctx.alerts.push('Okap wysuwany · przerwa w LED. Przejście możliwe tylko z tyłu, jeśli pozwala głębokość.');
+          continue;
+        }
+        if(!cut.drawer&&cut.inset+cut.depth>p.inset+d){
+          ctx.alerts.push('Za głęboki okap · dopasuj panel podszafkowy do wymiarów urządzenia.');
+          continue;
+        }
+        if(lit&&S.profileConflict(section,profile,cut)){
+          lit=false;ctx.alerts.push('Przerwa w LED przy okapie · profil nie mieści się w wybranej linii.');
+        }
+        entry.notes.push('Wycięcie panelu pod okap · potwierdź według szablonu urządzenia.');
+      }
+      k.bottomExtension=S.panelExtension(draw,p,mm(c.width),c);
+      const prior=runs.at(-1),row=prior?.row;
+      if(row&&prior.lit===lit&&row.wallId===p.wallId&&row.along+row.length===p.along&&row.elevation===elevation&&row.depth===d&&row.inset===p.inset)
+        row.length+=mm(c.width);
+      else runs.push({row:section,lit,profile});
     }
     for(const row of fascias)add('top-filler',row,finish.id);
-    for(const [i,row] of runs.entries()){
-      const enabled=features.has('led');
-      add('led',row,finish.id,{kitchenFit:fit,lighting:{enabled,supply:enabled&&!i,switch:enabled&&!i?(premium?'integrated':'toggle'):'none'}},{plane:'horizontal'});
-      if(enabled)done.add('led');
+    let supplied=false;
+    for(const {row,lit,profile} of runs){
+      const supply=lit&&!supplied;
+      add('led',row,finish.id,{...(lit?profile:{profilePosition}),kitchenFit:fit,lighting:{enabled:lit,supply,switch:supply?(premium?'integrated':'toggle'):'none'}},{plane:'horizontal'});
+      if(lit){done.add('led');supplied=true;}
     }
-    if(panel)for(const r of base.filter(s=>s.kind==='countertop').flatMap(s=>s.sections)){
-      const elevation=r.elevation+r.height;
-      const above=runs.filter(t=>r.wallId===t.wallId&&t.along<r.along+r.length&&t.along+t.length>r.along);
-      if(!above.length)continue;
-      const height=Math.min(...above.map(t=>t.elevation))-elevation;
-      const obstacles=(draw.obstacles||[]).filter(o=>o.wallId===r.wallId&&o.elevation<elevation+height&&o.elevation+o.height>elevation);
-      let start=r.along;
-      for(const o of [...obstacles.filter(o=>!FC.drawingGeometry.isConnection(o)),{along:r.along+r.length,width:0}].sort((a,b)=>a.along-b.along)){
-        if(o.along>r.along+r.length)break;
-        const length=o.along-start;
-        const sockets=obstacles.filter(t=>t.kind==='socket'&&t.along>=start&&t.along<o.along).length;
-        if(length>=100)add('wall',{wallId:r.wallId,along:start,length,elevation,height,inset:0,depth:panel.thicknessMm},panel.id,{glued:true,sockets,kitchenFit:fit});
-        start=Math.max(start,o.along+o.width);
-      }
-    }
+    if(panel)backsplashes(ctx,counters.flatMap(s=>s.sections),panel,fit,add);
   }
   FC.kitchenStandards={profileTop,plan,division,sizeUppers,storage,equip};
 })(window.FC);

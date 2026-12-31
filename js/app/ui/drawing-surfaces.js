@@ -44,7 +44,8 @@
   }
 
   const panelDepth=(cab,depth)=>depth-(cab.openingSystem==='podchwyt'?18:0);
-  function panelExtension(draw,p,width){
+  function panelExtension(draw,p,width,cab){
+    if(cab?.subType==='okap'&&cab.details?.hoodVariant==='z_szufladka')return 0;
     return draw.surfaces?.some(s=>['side-filler','side','closing-side'].includes(s.kind)&&s.sections.some(r=>
       r.wallId===p.wallId&&r.elevation<=p.elevation&&r.elevation+r.height>p.elevation-18&&
       (Math.abs(r.along+(s.kind==='closing-side'?r.depth:r.length)-p.along)<4||Math.abs(r.along-p.along-width)<4)))?15:18;
@@ -59,7 +60,7 @@
       if(!has&&!linked(previous,cab.id))continue;
       const size=has&&FC.drawingGeometry.size(cab,p.rotation,room);
       if(has&&!size)continue;
-      const extension=has?panelExtension(draw,p,size.span):0;
+      const extension=has?panelExtension(draw,p,size.span,cab):0;
       const old=cab.details?.kitchen?.bottomExtension||0;
       if(old===extension)continue;
       ((cab.details??={}).kitchen??={}).bottomExtension=extension;
@@ -73,19 +74,40 @@
     const start=({front:10,back:depth-26,middle:(depth-16)/2,custom:work?.profileOffset})[work?.profilePosition]??10;
     return {start,width:16,flange:20,fits:start>=2&&start+18<=depth};
   }
-  function checkProfile(row,work,room){
-    const profileSize=profile(row,work);
-    if(!profileSize.fits)throw Error('Profil LED z kołnierzem 20 mm wychodzi poza panel. Zmień położenie frezu.');
-    for(const p of room.drawing2d.placements){
-      if(p.wallId!==row.wallId||p.elevation!==row.elevation+row.height)continue;
-      const cab=room.cabinets.find(c=>c.id===p.cabinetId);
-      if(cab?.subType!=='okap'||p.along>=row.along+row.length||p.along+mm(cab.width,600)<=row.along)continue;
-      const type=cab.details?.hoodVariant==='z_szufladka'?'hood':'under-hood';
-      const occupied=FC.cabinetAppearance.equipmentDepth(cab,type,FC.cabinetAppearance.read());
-      const roomForLed=row.inset+row.depth-p.inset-occupied;
-      if(!(roomForLed>=profileSize.start+profileSize.width+2))
-        throw Error('Profil LED koliduje z głębokością okapu. Sprawdź wymiary lub rozdziel panel.');
+  // Wall coordinates in mm, shared by the preview, panel machining and profile check.
+  function hoodSeat(cab,p,appearance=FC.cabinetAppearance.read()){
+    const drawer=cab.details?.hoodVariant==='z_szufladka';
+    const span=mm(cab.width,600),body=mm(cab.depth,360);
+    const depth=FC.cabinetAppearance.equipmentDepth(cab,drawer?'hood':'under-hood',appearance);
+    const width=Math.max(1,drawer?span-4:Math.min(520,span-60));
+    const offset=drawer?body-depth:Math.min(18,panelDepth(cab,body)-depth-28);
+    return {cabinetId:cab.id,along:p.along+Math.floor((span-width)/2),inset:p.inset+Math.max(0,offset),width,depth,drawer};
+  }
+  function hoodCutouts(room,row){
+    const cuts=[];
+    for(const p of room?.drawing2d?.placements||[]){
+      if(p.wallId!==row.wallId||p.elevation!==row.elevation+row.height||p.along>=row.along+row.length)continue;
+      const cab=room.cabinets?.find(c=>c.id===p.cabinetId);
+      if(cab?.subType!=='okap'||p.along+mm(cab.width,600)<=row.along)continue;
+      const cut=hoodSeat(cab,p);
+      // A telescopic hood needs a U-shaped notch open to the front, with no 2 mm tongues.
+      const along=Math.max(row.along,cut.drawer?p.along:cut.along),inset=Math.max(row.inset,cut.inset);
+      const width=Math.min(row.along+row.length,cut.drawer?p.along+mm(cab.width,600):cut.along+cut.width)-along;
+      const depth=Math.min(row.inset+row.depth,cut.drawer?Infinity:cut.inset+cut.depth)-inset;
+      if(width>0&&depth>0)cuts.push({...cut,along,inset,width,depth});
     }
+    return cuts;
+  }
+  function profileConflict(row,work,cut){
+    const groove=profile(row,work);
+    const front=row.inset+row.depth-groove.start+2,back=front-groove.flange;
+    return cut.drawer&&!['back','custom'].includes(work?.profilePosition)||
+      back<cut.inset+cut.depth&&front>cut.inset;
+  }
+  function checkProfile(row,work,room){
+    if(!profile(row,work).fits)throw Error('Profil LED z kołnierzem 20 mm wychodzi poza panel. Zmień położenie frezu.');
+    if(hoodCutouts(room,row).some(cut=>profileConflict(row,work,cut)))
+      throw Error('Profil LED koliduje z zabudową okapu. Sprawdź wymiary lub rozdziel panel.');
   }
   function sideFiller(row,body,options={}){
     const {baseDepth,stripDepth,baseLip,baseRight,...section}=row;
@@ -497,5 +519,5 @@
     })};
   }
 
-  FC.drawingSurfaces = {pruneConnections,panelDepth,panelExtension,panelFronts,profile,checkProfile,sideFiller,pieces,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carrySupportAllowances,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,plinthInset,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
+  FC.drawingSurfaces = {pruneConnections,panelDepth,panelExtension,panelFronts,profile,hoodSeat,hoodCutouts,profileConflict,checkProfile,sideFiller,pieces,names,isFittingPart,isBlend,keys,horizontal,anchors,onWall,fit,refit,carrySupportAllowances,carryAllowances,carryFixtures,withOffsets,changes,moved,ask,apply,prune,frontClearanceMm,plinthInset,alignBodies,fitsFixture,countertopWarnings,millimeterExpression,moveCountertop,fitCountertopDepth};
 })(window);
