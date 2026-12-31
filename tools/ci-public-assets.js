@@ -31,6 +31,8 @@ async function verify({head,merge,readBlob,fetchImpl=fetch,site='https://meblesz
     for(;;){if(failures.length)return;const row=queue.shift();if(!row)return;
       try{const bytes=await get(row.path);if(bytes.length!==row.bytes||sha(bytes)!==row.sha256)throw Error('PUBLIC_BYTES_MISMATCH');checked++;}
       catch(error){failures.push({path:row.path,error:error.message});}
+      // Pace successive Pages reads after deployment. Each URL is still read only once.
+      if(!failures.length&&queue.length)await new Promise(resolve=>setTimeout(resolve,240));
     }
   }
   await Promise.all(Array.from({length:4},worker));

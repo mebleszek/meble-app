@@ -24,6 +24,12 @@ async function main(){
    assert.equal(checked.status,'FAIL');assert.ok(checked.failures.some(row=>row.path===name));blobs[name]=bytes;
  }
  await assert.rejects(publicAssets({...base,fetchImpl:async()=>({status:404})}),/HTTP_404/);
+ let refused=0;
+ checked=await publicAssets({...base,fetchImpl:(url,opt)=>{
+   if(!url.endsWith('/js/app/a.js'))return publicFetch(url,opt);
+   refused++;return {status:503};
+ }});
+ assert.equal(refused,1);assert.equal(checked.status,'FAIL');assert.equal(checked.failures[0].error,'HTTP_503');
  await assert.rejects(publicAssets({...base,head:'main',fetchImpl:publicFetch}),/EXACT_SHA/);
  const original=blobs['offline-assets.js'];blobs['offline-assets.js']=Buffer.from('stale');
  await assert.rejects(publicAssets({...base,readBlob:key=>key==='offline-assets.js'?original:blobs[key],fetchImpl:publicFetch}),/MANIFEST_MISMATCH/);blobs['offline-assets.js']=original;

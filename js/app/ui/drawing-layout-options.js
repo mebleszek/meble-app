@@ -421,7 +421,12 @@
     panel.append(wallPicks,picks);
     FC.layoutOptions.fields(panel,walls,check);
     let compare;
-    let request=0,disposed=false;
+    let request=0,disposed=false,counter='';
+    const progress=()=>counter;
+    function report(text){
+      if(disposed||counter===text)return;
+      counter=text;FC.drawingEditorControls.proposalCount?.();
+    }
     const valid=allowed;
     allowed=()=>!disposed&&valid();
     const observer=new MutationObserver(()=>{
@@ -429,7 +434,7 @@
     });
     function discard(){
       if(disposed)return;
-      disposed=true;request++;
+      report('');disposed=true;request++;
       observer.disconnect();
       compare?.clear();
       library.suspend();
@@ -444,7 +449,9 @@
         scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
       });
     }
-    const clear=()=>{request++;compare?.clear();compare=null;results.replaceChildren();library.refresh();};
+    const clear=()=>{request++;report('');compare?.clear();compare=null;results.replaceChildren();library.refresh();};
+    const reminder=FC.layoutComparison.routeReminder?.();
+    if(reminder)panel.append(node('p',{class:'layout-warning'},reminder));
     panel.append(node('button',{class:'btn btn-primary',type:'submit'},'Pokaż propozycje'));
     panel.addEventListener('input',clear);
     panel.onsubmit=async event=>{
@@ -494,6 +501,7 @@
         settings.materials=FC.kitchenSettings.materials();
         settings.requiredHood=!!options.hood;
         if(settings.standard!=='compare')settings.sameLayout=false;
+        report(settings.standard==='compare'?'0/'+FC.kitchenSettings.types.length:'0…');
         const keys=settings.standard==='compare'?FC.kitchenSettings.types:[settings.standard];
         settings.byStandard={};settings.templates=new Map();
         const search={...options,templates:settings.templates,cache:new Map()};
@@ -508,18 +516,18 @@
         settings.variants=variants;
         const entries=Object.values(best).map(r=>r.base);
         if(!entries.length){
-          results.textContent=Object.values(failures)[0]||diagnostic.message();
+          report('');results.textContent=Object.values(failures)[0]||diagnostic.message();
           scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
           return;
         }
-        compare=FC.layoutComparison.create({results,scroll,roomId,room:source,walls,save,allowed,preview,replace,library,discard});
+        compare=FC.layoutComparison.create({report,results,scroll,roomId,room:source,walls,save,allowed,preview,replace,library,discard});
         compare.show(entries,settings);
-      }catch(error){results.textContent=error.message;}
+      }catch(error){report('');results.textContent=error.message;}
     };
     library.mount(panel,results,()=>compare?.suspend());
     scroll.append(panel,results);
     body.append(scroll);
-    session={roomId,allowed,show,discard};
+    session={roomId,allowed,show,discard,progress};
     observer.observe(root.document.body,{childList:true,subtree:true});
     show();
   }
@@ -534,5 +542,5 @@
     if(prior)for(const key of ['applianceMounting','applianceMountingMode','equipmentDepthsMm','equipmentDepthLocks'])
       if(prior.details?.[key]!=null)cab.details[key]=structuredClone(prior.details[key]);
   }
-  FC.layoutOptions={ovenStack,copyMount,open,profiles,names,fields,settings,configure,fullRoom,money};
+  FC.layoutOptions={progress:()=>session?.progress()||'',ovenStack,copyMount,open,profiles,names,fields,settings,configure,fullRoom,money};
 })(window);
