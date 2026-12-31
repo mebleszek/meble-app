@@ -86,7 +86,12 @@
       plan();panel.append(caption);
       return ()=>{model?.dispose();model=null;};
   }
-  function create({results,scroll,roomId,room,walls,save,allowed,preview,replace,library,discard}){
+  function routeReminder(){
+    const timing=FC.investorTransport?.getCurrentTransportContext?.();
+    if(!timing||timing.durationKnown&&!timing.isStale)return '';
+    return 'Przed wyceną z dojazdem sprawdź w kartotece inwestora pole „Czas w minutach” i aktualność trasy w jedną stronę.';
+  }
+  function create({report=()=>{},results,scroll,roomId,room,walls,save,allowed,preview,replace,library,discard}){
     const {configure,fullRoom,money}=FC.layoutOptions,{node}=FC.drawingEditorControls,G=FC.drawingGeometry;
     let generation=0;
     const cleanups=[],group={};
@@ -118,6 +123,13 @@
       panel.append(node('p',{},totals));
       const finishing={'side-filler':'blendy boczne',led:'panele podszafkowe',plinth:'cokoły','closing-side':'boki zamykające','top-filler':'blendy sufitowe',filler:'blendy przy szafkach',wall:'panele ścienne'};
       const present=Object.entries(finishing).filter(([kind])=>entry.drawing.surfaces?.some(s=>s.kind===kind)).map(([,name])=>name);
+      const upper=walls.map(w=>{
+        const over=items.filter(i=>i.wall.id===w.id&&i.cabinet.type==='wisząca'&&i.cabinet.subType!=='okap'&&
+          i.cabinet.details?.kitchen?.tier!==2&&current.drawing2d.surfaces?.some(s=>s.kind==='countertop'&&s.sections.some(t=>
+            t.wallId===w.id&&t.along<i.p.along+i.dimensions.span&&i.p.along<t.along+t.length)));
+        return over.length?G.wallName(w)+' × '+over.length:'';
+      }).filter(Boolean);
+      if(upper.length)panel.append(node('p',{},'Szafki nad blatem bez okapu i nadstawek · '+upper.join(', ')));
       if(present.length)panel.append(node('p',{},'Wykończenie · '+present.join(', ')));
       if(extras.length)panel.append(node('p',{},extras.join(' · ')));
       for(const note of [...entry.notes,...alerts])panel.append(node('p',{},note));
@@ -198,6 +210,10 @@
         add(entries[0],settings.standard,settings,null,settings.selected[settings.standard].entry);
       }
       scroll.scrollTop+=results.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+      function readyCount(done=false){
+        const ready=rows.filter(r=>!r.link.disabled).length;
+        report(multi||done?ready+'/'+rows.length:ready+'…');
+      }
       function finish(row,total,gaps,error){
         const s=row.entry.summary;
         if(!multi&&!row.manual){
@@ -214,7 +230,7 @@
         row.gaps=gaps;
         if(error){
           row.price.textContent='Do kontroli';row.amount='Nie udało się obliczyć ceny';
-          row.warning=error;
+          row.warning=/Harmonogram niekompletny|SCHEDULE_ROUTE_REQUIRED/i.test(error)?[error,routeReminder()].filter(Boolean).join(' · '):error;
         }else if(gaps.length){
           row.partial=total;row.price.textContent=money(total)+' (częściowo)';row.amount='Częściowo · '+money(total);
           row.warning='Brak cen · '+gaps.join(', ')+'. Uzupełnij cennik lub dopłaty do wyposażenia.';
@@ -224,7 +240,7 @@
           row.amount=money(total)+' brutto'+(!budget?'':total>budget?' · przekroczono o '+money(total-budget):' · zostaje '+money(budget-total));
           if(budget&&total>budget)row.tr.className='layout-over';
         }
-        row.link.disabled=false;
+        row.link.disabled=false;readyCount(results.dataset.ready==='yes');
       }
       async function quote(row,auto=false){
         row.price.textContent='Liczę…';
@@ -344,15 +360,15 @@
             finally{fit.disabled=start.disabled=print.disabled=false;}
           };
         }
-        results.dataset.ready='yes';
+        results.dataset.ready='yes';readyCount(true);
         library.ready(results);
       }
       library.refresh();
       priceAll().catch(e=>{
-        if(current()){status.textContent=e.message;results.dataset.ready='error';library.refresh();}
+        if(current()){report('');status.textContent=e.message;results.dataset.ready='error';library.refresh();}
       });
     }
     return {clear,show,suspend:()=>group.close?.(),resume:()=>group.restore?.()};
   }
-  FC.layoutComparison={preview,create,mountPreview};
+  FC.layoutComparison={routeReminder,preview,create,mountPreview};
 })(window);

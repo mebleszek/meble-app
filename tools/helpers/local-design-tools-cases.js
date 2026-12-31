@@ -50,6 +50,7 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   await until('!!document.querySelector(".drawing-layout-variant .drawing-3d-canvas")');
   assert.equal(await evaluate('!!document.querySelector(".layout-table button:disabled")'),true);
   await tap('.panel-box__close');await until('!document.querySelector(".panel-box")');
+  assert.match(await evaluate(`document.querySelector('[data-drawing-action="suggest-layout"]').textContent`),/ · [1-4]\/4$/);
   await tap(action('suggest-layout'));await until('!!document.querySelector(".layout-table button:enabled")');
   assert.equal(await evaluate('document.querySelector(".layout-table tr:nth-child(2) td:last-child").textContent'),firstPrice);
   assert.equal(await evaluate('document.querySelector(".drawing-layout-form [name=budget]").value'),'15000');
@@ -58,6 +59,7 @@ module.exports=async function checkDesignTools({browser,tap,fill,until,ready,rev
   for(let i=2;i<=5;i++)await until(`document.querySelector(".layout-table tr:nth-child(${i}) td:last-child")?.textContent.includes("zł")`,90000);
   await until('document.querySelector(".layout-table")?.parentElement.parentElement.dataset.ready==="yes"');
   assert.equal(await evaluate('!!document.querySelector(".drawing-layout-variant .drawing-3d-canvas")'),true);
+  assert.match(await evaluate(`document.querySelector('[data-drawing-action="suggest-layout"]').textContent`),/ · 4\/4$/);
   const prices=[];
   for(let i=2;i<=5;i++){
     await tap('.layout-table tr:nth-child('+i+') button');

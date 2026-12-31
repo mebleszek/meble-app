@@ -165,6 +165,16 @@
     });
   }
 
+  function proposalCount(container=doc){
+    const count=FC.layoutOptions?.progress?.()||'';
+    for(const trigger of container.querySelectorAll('[data-drawing-action="suggest-layout"],.drawing2d-more > summary')){
+      const more=trigger.tagName==='SUMMARY',name=more?'⋯ Więcej':'Zaproponuj układ';
+      const text=count?(more?'⋯ '+count:name+' · '+count):name;
+      if(trigger.textContent!==text)trigger.textContent=text;
+      if(count)trigger.title='Gotowe propozycje · '+count;
+      else trigger.removeAttribute('title');
+    }
+  }
   function toolbar({walls,wall,obstacles,items,media,state,G}){
     const bar = node('div',{class:'drawing2d-tools','aria-label':'Narzędzia rysunku'});
     const wallActions = walls.length ? [
@@ -225,6 +235,7 @@
     controls.append(zoomOut,node('span',{class:'drawing2d-zoom'},(media.matches?state.mobileZoom:state.zoom)+'%'),zoomIn,
       button('Dopasuj','fit'),undo);
     bar.append(controls);
+    proposalCount(bar);
     return bar;
   }
 
@@ -279,5 +290,5 @@
     else for(const offset of [-17,17])svg('circle',{cx:x+offset,cy:y,r:10,fill:'white'},group);
   }
 
-  FC.drawingEditorControls = {layers,connectionFields,connectionSymbol,node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};
+  FC.drawingEditorControls = {proposalCount,layers,connectionFields,connectionSymbol,node,button,field,submitBar,wallField,wallForm,submitWall,toolbar,cabinetLayer,setLayer,formMemory,changeView,viewTabs,toggleLayer,openDesignTool};
 })(window);
