@@ -9,7 +9,7 @@
     container.appendChild(warn);
   }
 
-  const DRAWER_BRAND_OPTIONS = [{v:'blum', t:'BLUM'}, {v:'gtv', t:'GTV'}, {v:'rejs', t:'Rejs'}];
+  const DRAWER_BRAND_OPTIONS = [{v:'blum', t:'BLUM'}, {v:'gtv', t:'GTV'}];
   const DRAWER_MODEL_OPTIONS = {
     blum:[
       {v:'tandembox_antaro', t:'TANDEMBOX Antaro'},
@@ -18,9 +18,8 @@
       {v:'metabox', t:'METABOX'}
     ],
     gtv:[{v:'axis_pro', t:'Axis Pro'}],
-    rejs:[{v:'comfort_box_plus', t:'Comfort Box Plus'},{v:'ultra_box', t:'Ultra Box'}]
   };
-  function drawerModelOptions(brand,current){ const rows=DRAWER_MODEL_OPTIONS[String(brand || 'blum')] || DRAWER_MODEL_OPTIONS.blum; return brand==='rejs'&&current==='rejs_systemowe'?[{v:'rejs_systemowe',t:'Comfort Box — zapisany starszy model',disabled:true},...rows]:rows; }
+  function drawerModelOptions(brand){ return DRAWER_MODEL_OPTIONS[String(brand || 'blum')] || DRAWER_MODEL_OPTIONS.blum; }
   function ensureDrawerModel(details, brandKey, modelKey){
     const d = details || {};
     const brand = String(d[brandKey] || 'blum');

@@ -56,7 +56,7 @@
       ];
   const DEFAULT_HARDWARE_MANUFACTURERS = hardwareCatalog && Array.isArray(hardwareCatalog.DEFAULT_MANUFACTURERS)
     ? hardwareCatalog.DEFAULT_MANUFACTURERS.slice()
-    : ['Blum','GTV','Peka','Rejs','Nomet','Häfele','Sevroll','Laguna','Hettich'];
+    : ['Blum','GTV','Peka','Nomet','Häfele','Sevroll','Laguna','Hettich'];
   const DEFAULT_HARDWARE_SUPPLIERS = hardwareCatalog && Array.isArray(hardwareCatalog.DEFAULT_SUPPLIERS)
     ? hardwareCatalog.DEFAULT_SUPPLIERS.slice()
     : [{ id:'bivert', name:'Bivert', defaultDiscountPercent:0, active:true }];
@@ -622,12 +622,11 @@
   }
 
   cache = migrateLegacy(false);
-
   function getPriceList(kind){
     notifyRecoveryRequired();
     const key = String(kind || 'materials');
     if(key === 'materials') return clone(cache.sheetMaterials);
-    if(key === 'accessories') return clone(cache.accessories);
+    if(key === 'accessories') return clone(cache.accessories.filter(row=>!hardwareCatalog?.isRetiredManufacturer?.(row.manufacturer)));
     if(key === 'quoteRates') return clone(cache.quoteRates);
     if(key === 'workshopServices') return clone(cache.workshopServices);
     return [];
@@ -639,7 +638,7 @@
   function getAccessories(){ return getPriceList('accessories'); }
   function getQuoteRates(){ return getPriceList('quoteRates'); }
   function getWorkshopServices(){ return getPriceList('workshopServices'); }
-  function getHardwareManufacturers(){ return (cache.hardwareManufacturers || []).slice(); }
+  function getHardwareManufacturers(){ return (cache.hardwareManufacturers || []).filter(name=>!hardwareCatalog?.isRetiredManufacturer?.(name)); }
   function saveHardwareManufacturers(list){
     const next = normalizeHardwareManufacturers(list);
     writeList('hardwareManufacturers', next);
@@ -722,6 +721,7 @@
       else if(key === 'accessories'){
         refreshHardwareRuntimeSettings();
         const next = normalizeList(list, normalizeAccessoryRow, DEFAULT_ACCESSORIES);
+        if(next.some(row=>hardwareCatalog?.isRetiredManufacturer?.(row.manufacturer))) throw Error('Wycofany producent akcesoriów REJS.');
         writeList('accessories', next);
         confirmedKeys.push(KEYS.accessories || 'accessories');
         cache.accessories = next;

@@ -35,7 +35,7 @@
     hardwareCategory:{ title:'Kategoria okucia', message:'Grupa okucia, np. zawiasy, szuflady, podnośniki albo cargo. To porządkuje katalog i późniejsze filtrowanie.' },
     hardwareUnit:{ title:'Jednostka', message:'Jednostka rozliczeniowa okucia: sztuka, komplet, metr bieżący, m² albo zestaw składany.' },
     hardwareBundleCostMode:{ title:'Cena zakupu zestawu', message:'Własna cena zestawu oznacza, że wpisujesz cenę gotowego kompletu u dostawcy, a skład jest informacyjny. Licz ze składników sumuje realny zakup wybranych pozycji katalogu.' },
-    hardwareSeries:{ title:'System okucia', message:'Rodzina albo system okucia widoczny jednym wyborem, np. Blum TANDEMBOX, Rejs Comfort Box, Blum CLIP top. Producent i kategoria zostają zapisane osobno, żeby import/export i zamienniki działały bez zgadywania.' },
+    hardwareSeries:{ title:'System okucia', message:'Rodzina albo system okucia widoczny jednym wyborem, np. Blum TANDEMBOX, GTV Axis Pro, Blum CLIP top. Producent i kategoria zostają zapisane osobno, żeby import/export i zamienniki działały bez zgadywania.' },
     hardwareSupplierId:{ title:'Dostawca / miejsce zakupu', message:'Miejsce, z którego zwykle kupujesz tę pozycję. Zmiana dostawcy podstawia rabat dostawcy; VAT jest globalny w ustawieniach cen okuć.' },
     hardwarePriceSource:{ title:'Źródło ceny', message:'Opis źródła ceny, np. Bivert, MAGO, faktura albo hurtownia. Może być zgodny z dostawcą albo doprecyzować konkretną fakturę.' },
     hardwareVatRate:{ title:'VAT %', message:'Stawka VAT tej pozycji służy do przeliczenia kwot netto i brutto. Nowy produkt dziedziczy stawkę z ustawień cen okuć.' },

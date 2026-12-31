@@ -121,7 +121,7 @@
       M.bins(body.shift(32,19,-22),w-64,Math.min(h-92,325),Math.min(depth-54,380));
     if(extra?.kind==='rack'){
       M.rack(body.shift(21,25,-20),w-42,depth-50);
-      if(extra.item?.endsWith('_rack2'))M.rack(body.shift(21,h*.51,-20),w-42,depth-50);
+      if(/_rack2(?:_nomet)?$/.test(extra.item))M.rack(body.shift(21,h*.51,-20),w-42,depth-50);
     }
     const corner=d.cornerOption||extra?.kind;
     if(c.subType==='rogowa_slepa'&&['nerka','magic_corner'].includes(corner)){

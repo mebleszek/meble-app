@@ -4,8 +4,8 @@
   // No changes to the product record, prices or stored projects.
   const extras=new Set(['nerka','magic_corner','sorter','servo','cutlery','rack','rack2','junior']);
   function identify(item){
-    const key=String(item.id).replace(/^hw_realization_kitchen_/,'');
-    if(item.id==='hw_realization_kitchen_'+key&&extras.has(key))return {key};
+    const code=String(item.id).replace(/^hw_realization_kitchen_/,''),key=code.replace(/_(nomet|gtv|peka)$/,'');
+    if(item.id==='hw_realization_kitchen_'+code&&extras.has(key))return {key};
     const cargo=FC.hardwareCargoCatalog?.specs.find(c=>c.id===item.id);
     if(cargo)return {key:'cargo',cargo};
     const drawer=FC.hardwareDrawerCatalog?.specFor(item.id);

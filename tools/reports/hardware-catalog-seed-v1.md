@@ -1,10 +1,23 @@
 # Hardware catalog seed v1 — 2026-05-07
 
-## Baza
+## Dostawcy 31.12.2026
+
+Właściciel zlecił przeniesienie zgodnych ofert do preferowanych sklepów, wycofanie całej marki REJS i wydanie. Bez przerabiania projektów. Zmiana dotyczy katalogu akcesoriów. Zapisane wyceny pozostają bez zmian. Ponowne przeliczenie starego projektu może wymagać wyboru dostępnego okucia.
+
+- Baza aca493de. Z 538 pozycji wycofano 112 REJS. [Cztery zamienniki](../../docs/plans/KITCHEN.md#okucia-na-rysunku-i-w-cenniku) mają nowe ID. Nowy katalog ma 430 pozycji.
+- MAGO przejmuje 49 kompletów Axis Pro, 8 par Modern Slide, 5 par GX, 7 uchwytów UZ-819, 3 HEXA i ściemniacz z przewodem 2 m. Bivert przejmuje T60H4570, T60H4140 i 833.89.106. Meble.pl pozostaje z 2 pozycjami. Źródła i ceny brutto w rekordach. Identyfikator może zawierać historyczny sklep, o dostawcy decyduje pole supplierId.
+- Aktualizacja wspólnego katalogu zastępuje tylko identyczne wcześniejsze ceny startowe z całym niezmienionym rekordem i aktywnym docelowym dostawcą bez indywidualnego rabatu. Wycofanie REJS dotyczy wszystkich akcesoriów tej marki, w tym ręcznych. Bez zmian reguł Firebase ani bezpośrednich operacji administracyjnych.
+- Próba na publicznym katalogu poprzedniej wersji potwierdziła 76 przenosin i zgodność replik, ponowna próba bez zmian. Testy katalogu, preferencji, szuflad, Projektanta, aplikacji i statyczny Preflight przeszły. Po pierwszej próbie skorygowano oczekiwanego dostawcę i szerokość szafki testowej Axis Pro. Integracja Chromium z D-Bus wymaga Linux CI.
+
+Kontrola aktualizacji Androida w [pierwszym CI](https://github.com/mebleszek/meble-app/actions/runs/53000193495/job/164104312324) wykryła dwa zachowane rekordy REJS w starszym mechanizmie scalania. Odtworzono 432 zamiast 430 pozycji. Wycofanie poprzedza dołączenie nowych pozycji. Dla każdego zachowanego starego wpisu nadal obowiązuje kontrola dokładnego zapisu.
+
+[Druga próba](https://github.com/mebleszek/meble-app/actions/runs/53001215983/job/164108314865) wykryła ponowne dodawanie pięciu nieużywanych sklepów. Z fabrycznej listy usunięto Intago, BIMEB, NTM, Mexle i Art-Meb. Już zapisane słowniki dostawców i rabaty pozostają. Kontrola zakupów ręcznych i zgodności wszystkich dostawców z produktami obejmuje także poprzednią wersję katalogu.
+
+## Baza historyczna
 
 Start: `site_hardware_bundle_inputs_v1.zip`.
 
-## Zakres
+## Zakres z maja 2026
 
 - Dodano `js/app/catalog/hardware-catalog-seed-data.js` jako osobny moduł danych seedów oraz `js/app/catalog/hardware-catalog-seeds.js` jako osobny moduł merge.
 - Podłączono seed do `catalog-store.js` przez `FC.hardwareCatalogSeeds.mergeAccessorySeeds()`.

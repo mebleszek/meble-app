@@ -5,16 +5,14 @@
   window.FC = window.FC || {};
   const FC = window.FC;
 
-  const DEFAULT_MANUFACTURERS = ['Blum','GTV','Peka','Rejs','Nomet','Häfele','Sevroll','Laguna','Hettich'];
+  const DEFAULT_MANUFACTURERS = ['Blum','GTV','Peka','Nomet','Häfele','Sevroll','Laguna','Hettich'];
   const DEFAULT_SUPPLIERS = [
     { id:'belmeb', name:'Belmeb', defaultDiscountPercent:0, active:true },
     { id:'gral', name:'PHU GRAL', defaultDiscountPercent:0, active:true },
     { id:'wior', name:'Wiór', defaultDiscountPercent:0, active:true },
-    { id:'intago', name:'Intago', defaultDiscountPercent:0, active:true },
     { id:'intar', name:'Intar', defaultDiscountPercent:0, active:true },
     { id:'mf_akcesoria', name:'MF Akcesoria', defaultDiscountPercent:0, active:true },
     { id:'wip_rumia', name:'WIP Rumia', defaultDiscountPercent:0, active:true },
-    { id:'bimeb', name:'BIMEB', defaultDiscountPercent:0, active:true },
     { id:'rik', name:'RiK Akcesoria meblowe', defaultDiscountPercent:0, active:true },
     { id:'bivert', name:'Bivert', defaultDiscountPercent:0, active:true },
     { id:'schachermayer', name:'Schachermayer Polska', defaultDiscountPercent:0, active:true },
@@ -23,16 +21,13 @@
     { id:'meble_pl', name:'Meble.pl', defaultDiscountPercent:0, active:true },
     { id:'castorama', name:'Castorama', defaultDiscountPercent:0, active:true },
     { id:'krakow', name:'Okucia Kraków', defaultDiscountPercent:0, active:true },
-    { id:'ntm', name:'NTM', defaultDiscountPercent:0, active:true },
     { id:'kazi', name:'Kazi-Meb', defaultDiscountPercent:0, active:true },
-    { id:'mexle', name:'Mexle', defaultDiscountPercent:0, active:true },
     { id:'torun', name:'Fronty Toruń', defaultDiscountPercent:0, active:true },
     { id:'tiboni', name:'Tiboni', defaultDiscountPercent:0, active:true },
     { id:'hpl_centrum', name:'HPL Centrum Zgierz', defaultDiscountPercent:0, active:true },
     { id:'simal', name:'Simal', defaultDiscountPercent:0, active:true },
     { id:'sas', name:'SAS', defaultDiscountPercent:0, active:true },
     { id:'dominopack', name:'Dominopack', defaultDiscountPercent:0, active:true },
-    { id:'art_meb', name:'Art-Meb', defaultDiscountPercent:0, active:true },
     { id:'trawers_hurt', name:'Trawers (Allegro)', defaultDiscountPercent:0, active:true },
     { id:'invoice', name:'Faktura / zakup ręczny', defaultDiscountPercent:0, active:true },
     { id:'local', name:'Hurtownia lokalna', defaultDiscountPercent:0, active:true },
@@ -176,7 +171,8 @@
       hardwareTypeAuto:autoType,
     };
   }
-  function normalizeManufacturerList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_MANUFACTURERS)); }
+  function isRetiredManufacturer(name){ return /^rejs$/i.test(String(name||"").trim()); }
+  function normalizeManufacturerList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_MANUFACTURERS)).filter(name=>!isRetiredManufacturer(name)); }
   function normalizeCategoryList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_CATEGORIES)); }
   function typeIdFromName(name){ return uidFromName(name || 'typ'); }
   function normalizeTypeDefinition(row){
@@ -649,7 +645,7 @@
     PRICING_MODES,
     BUNDLE_COST_MODES,
     normalizeTechnicalData,
-    normalizeManufacturerList,
+    normalizeManufacturerList, isRetiredManufacturer,
     normalizeCategoryList,
     normalizeTypeDefinition,
     normalizeTypeList,

@@ -8,7 +8,7 @@ module.exports=function fittingCases(context,f){
   }
   const gallery=f.fittingGallery;
   assert.equal(gallery.identify({id:'screw',name:'Wkręt do montażu zawiasu'}),null);
-  const known=['nerka','magic_corner','sorter','cutlery','rack','rack2','servo','junior'].map(key=>({id:'hw_realization_kitchen_'+key}));
+  const known=['nerka','magic_corner','sorter_gtv','cutlery_peka','rack_nomet','rack2_nomet','servo','junior'].map(key=>({id:'hw_realization_kitchen_'+key}));
   known.push({id:'hinge',name:'Zawias GTV 110°'},{id:'lift',name:'AVENTOS HK-S'},...f.hardwareCargoCatalog.specs);
   for(const family of ['gtv_axis_pro','blum_tandembox_antaro','blum_merivobox','blum_legrabox']){
     const spec=f.hardwareDrawerCatalog.allSpecs().find(row=>row.family===family&&row.productKind==='system');
