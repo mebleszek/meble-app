@@ -8,7 +8,7 @@ const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_han
  'pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
 const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrated_switch|strip|profile)$/.test(id)||/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
  ||/^hw_gtv_(?:ua_hexa_\d+(?:_\d+)?_20m|uz_819\d{3}_20)$/.test(id)
- ||/^hw_realization_kitchen_(?:nerka|magic_corner|rack_nomet|rack2_nomet|cutlery_peka|sorter_gtv|seal|servo|switch|dimmer|mill|junior|hpl)$/.test(id)
+ ||/^hw_realization_kitchen_(?:nerka|magic_corner|rack|rack2|cutlery|sorter|rack_nomet|rack2_nomet|cutlery_peka|sorter_gtv|seal|servo|switch|dimmer|mill|junior|hpl)$/.test(id)
  ||/^hw_simal_(?:mirror_4|shelf_6|f1_optiwhite|f11_mirror|f11_lacobel)$/.test(id)
  ||/^hw_rik_pb_axispro_(?:p2o_)?kpl\d+[abcd][12]?$/.test(id)
  ||/^hw_rik_pb_0fpo18_\d+$/.test(id)
@@ -123,16 +123,14 @@ function updateHardware(model,candidate,added){
   model.hardware[index]=copy(fresh);
   (added.hardware??=[]).push(id);
  }
- // Owner withdrawal applies to the accessories offer only. Do not edit projects or quotes.
- const retired=name=>/^rejs$/i.test(String(name).trim());
- if(!['rack_nomet','rack2_nomet','sorter_gtv','cutlery_peka'].every(key=>offers.has('hw_realization_kitchen_'+key)))return;
- for(const domain of ['hardware','manufacturers']){
-  model[domain]=model[domain].filter(row=>{
-   if(!retired(domain==='hardware'?row.manufacturer:row))return true;
-   (added[domain]??=[]).push(domain==='hardware'?row.id:row);
-   return false;
-  });
- }
+ // Keep REJS kitchen equipment and private prices. Retire only drawer systems and runners.
+ if(!['rack','rack2','sorter','cutlery'].every(key=>offers.has('hw_realization_kitchen_'+key)))return;
+ model.hardware=model.hardware.filter(row=>{
+  if(!/^rejs$/i.test(String(row.manufacturer||'').trim()))return true;
+  if(row.hardwareCategory!=='Szuflady / prowadnice'&&!/^hw_(?:seed_rejs_comfort_box_|(?:bimeb|mf)_rejs_th03_)/i.test(row.id))return true;
+  (added.hardware??=[]).push(row.id);
+  return false;
+ });
 }
 // Read-only proof for two installations starting across the same approved
 // upgrade. The remote must equal the exact migration plan from this code;

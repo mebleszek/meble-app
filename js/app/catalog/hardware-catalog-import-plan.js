@@ -209,7 +209,7 @@
       number(row?.catalogPriceGross)>0&&number(row?.supplierDiscountPercent)===100||
       row?.bundleCostMode==='components'&&number(row.bundleComponentsPurchaseGross)>0;
     for(const row of nextAccessories){
-      if(hw().isRetiredManufacturer?.(row.manufacturer)){ errors.push('Okucia: wycofany producent REJS. Usuń te wiersze z importu.'); continue; }
+      if(hw().isRetiredDrawer?.(row)){ errors.push('Okucia: wycofane szuflady i prowadnice REJS. Usuń te wiersze z importu.'); continue; }
       const previous=existingById.get(text(row.id));
       if((!previous||hasPurchase(previous))&&!hasPurchase(row)){
         errors.push('Brak ceny zakupu: '+row.name+' ('+row.symbol+').');

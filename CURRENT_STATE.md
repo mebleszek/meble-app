@@ -1,8 +1,9 @@
 # CURRENT_STATE — Meble-App
-Stan na 31.12.2026. [Reguły](AGENTS.md).
+Stan na 01.01.2027. [Reguły](AGENTS.md).
 
 ## 1. USTALONE
-- 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty, korekty Projektanta, AGD, LED, test kopii na Windows i wydania. Następnie [przeniesienie 76 ofert i wycofanie REJS](tools/reports/hardware-catalog-seed-v1.md#dostawcy-31122026) z wydaniem.
+- 01.01.2027 przywrócić [akcesoria REJS bez szuflad](tools/reports/hardware-catalog-seed-v1.md#akcesoria-rejs-01012027).
+- 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty, korekty Projektanta, AGD, LED, test kopii na Windows i wydania. [76 ofert i wycofanie REJS](tools/reports/hardware-catalog-seed-v1.md#dostawcy-31122026) z wydaniem.
 - 30.12.2026 zgoda na tekstury 3D 1:1 ze słojami przy znanej skali, próbnik raz na dobę oraz wspólne wydanie Startu, wykończeń i doboru blatów do budżetu z ochroną szufladówki. Zgoda na poprawki propozycji i wydanie.
 - 29.12.2026 zgoda na korektę cokołu, uchwytów i drobnych błędów rysowania, następnie na witryny 3D. Bez wydania.
 - 29.12.2026 zgoda na pakiet Projektanta, pomiar i wyceny na kopii oraz wydanie po testach.

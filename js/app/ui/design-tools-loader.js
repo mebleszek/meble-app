@@ -10,7 +10,7 @@
       import(moduleUrl('ui/kitchen-budget.js?v=20261231_agd_1')),
       import(moduleUrl('ui/drawing-layout-library.js?v=20261230_session_1')),
       import(moduleUrl('ui/drawing-layout-mode.js?v=kuchnie_1')),import(moduleUrl('ui/drawing-layout-suggestions.js?v=20261231_agd_1')),
-      import(moduleUrl('ui/drawing-layout-options.js?v=20261231_preferred_1')),import(moduleUrl('ui/drawing-layout-comparison.js?v=20261231_agd_2'))]).then(()=>FC.drawingLayoutSuggestions),
+      import(moduleUrl('ui/drawing-layout-options.js?v=20270101_rejs_1')),import(moduleUrl('ui/drawing-layout-comparison.js?v=20261231_agd_2'))]).then(()=>FC.drawingLayoutSuggestions),
     motion:()=>Promise.all([import(moduleUrl('ui/drawing-3d-motion.js?v=20261231_agd_1')),
       prepare('fittings')]).then(()=>FC.drawing3dMotion),
     fittings:()=>Promise.all([import(moduleUrl('ui/fitting-shapes.js?v=20261231_mechanisms_1')),

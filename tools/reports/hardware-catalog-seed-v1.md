@@ -1,5 +1,13 @@
 # Hardware catalog seed v1 — 2026-05-07
 
+## Akcesoria REJS 01.01.2027
+
+Właściciel skorygował zakres [#274](https://github.com/mebleszek/meble-app/pull/274). [Zasady Projektanta](../../docs/plans/KITCHEN.md#okucia-na-rysunku-i-w-cenniku). 434 pozycje startowe. Cztery przywrócone z aca493de z identycznymi ID, źródłami, cenami z 23.12 i narzutami. Wraca NTM dla drugiej ociekarki. W katalogu pozostają także zamienniki z 31.12 i 76 przeniesionych ofert.
+
+Próba na katalogach 8671d41b i aca493de potwierdziła dołączenie czterech brakujących pozycji lub zachowanie już obecnych. Wycofane pozostaje 108 pozycji. Kolejna próba bez zmian. Bez zapisu do projektów i ofert. Ponowne przeliczenie włączonego wkładu korzysta z PRO. Jawnie przypisane produkty ociekarek i segregatorów zachowują swój identyfikator.
+
+Lokalnie sprawdzono katalog, ochronę własnych ofert, cztery standardy, galerię, szuflady i cenę wkładu (również po zmianie ceny i przy niedostępności). Aktualizacja starszej instalacji Android z kontrolą zachowanych rekordów wymaga Linux CI.
+
 ## Dostawcy 31.12.2026
 
 Właściciel zlecił przeniesienie zgodnych ofert do preferowanych sklepów, wycofanie całej marki REJS i wydanie. Bez przerabiania projektów. Zmiana dotyczy katalogu akcesoriów. Zapisane wyceny pozostają bez zmian. Ponowne przeliczenie starego projektu może wymagać wyboru dostępnego okucia.

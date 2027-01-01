@@ -16,7 +16,7 @@
       };
     }
     if(!ns.ACCESSORY_MANUFACTURERS){
-      ns.ACCESSORY_MANUFACTURERS = ['blum','GTV','Peka','Nomet','Häfele','Sevroll','Laguna','Hettich'];
+      ns.ACCESSORY_MANUFACTURERS = ['blum','GTV','Peka','Rejs','Nomet','Häfele','Sevroll','Laguna','Hettich'];
     }
 
     if(typeof ns.getManufacturersByKind !== 'function'){

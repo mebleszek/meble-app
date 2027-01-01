@@ -366,6 +366,10 @@
   for(const [key,manufacturer,name,supplierId,gross,source,symbol] of [
     ["nerka","GTV","Nerka 450/900","krakow",693.99,"https://www.okuciakrakow.pl/pl/p/POLKA-NAROZNA-GTV-900-NERKA-Antracyt-LEWA-Magic/1277"],
     ["magic_corner","Peka","Magic Corner Arena Classic 450/900","gral",1991.44,"https://phu-gral.eu/kosze-do-szafek-naroznych/peka/magic-corner-standard-arena-classic-silver-450-900-lewy?msg=79061ca755"],
+    ["rack","Rejs","Ociekarka jednopoziomowa 600","belmeb",98.73,"https://www.belmeb.pl/18210-ociekarkaosaczarka-jednopoziomowa-600-profil-pod-plecowke-metal-chrom.html"],
+    ["rack2","Rejs","Ociekarka dwupoziomowa 600","ntm",41.5,"https://ntmakcesoriameblowe.pl/pl/p/Ociekarka-REJS-Variant-1-60-biala-dwupoziomowa/3974"],
+    ["cutlery","Rejs","Wkład na sztućce PRO 600","belmeb",24.08,"https://www.belmeb.pl/16327-wklad-na-sztucce-pro-do-szuflady-600-530x490-bialy.html"],
+    ["sorter","Rejs","Segregator PRAKTIKO 600","stolmet",180.96,"https://stolmet.pl/pl/producer/REJS/41"],
     ["rack_nomet","Nomet","Ociekarka jednopoziomowa 600 chrom","bivert",115.14,"https://bivert.pl/nomet-ociekarka-jednopoziomowa-600-g2-chrom-w-2508%2C3%2C2512%2C136003","W-2508-600.G2"],
     ["rack2_nomet","Nomet","Ociekarka dwupoziomowa 600 chrom","bivert",91.69,"https://bivert.pl/nomet-ociekarka-dwupoziomowa-standard-600-g2-chr%2C3%2C1661%2C135992","W-2507-600A.G2"],
     ["cutlery_peka","Peka","Wkład na sztućce CLASSICO KRISTALL 600, 540 × 490 mm","bivert",56.1,"https://bivert.pl/wklad-classico-kristall-600-540x490-czarny%2C3%2C1662%2C121506","07.6014.CL"],

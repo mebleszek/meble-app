@@ -4,7 +4,7 @@ const {buildCodeCatalogs}=require('./helpers/code-global-catalogs'),clone=v=>JSO
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
 (async()=>{
  const first=buildCodeCatalogs(),{model:m,context:s,rawDefinitions:raw}=first,c=s.FC.globalDataContract,l=s.FC.laborCatalog;
- test('preferred stores, withdrawal, private prices and idempotent multi-device upgrade',async()=>{
+ test('preferred stores, retired drawers, private prices and idempotent multi-device upgrade',async()=>{
   const {planPricingFactoryAdditions:plan,matchesApprovedPricingAdditions:matches}=await import('../sync/pricing-factory-additions.mjs');
   const current=clone(m),old={"id":"hw_gtv_uz_819096_20","manufacturer":"GTV","symbol":"UZ-819096-20","name":"Uchwyt GTV UZ-819 129 mm czarny","price":10.24,"hardwareCategory":"Uchwyty / profile","hardwareType":"","hardwareUnit":"szt.","hardwareSystem":"UZ-819","series":"UZ-819","drawerProfile":"","drawerLengthMm":"","drawerLoadKg":"","drawerReinforced":false,"hardwareColor":"czarny","hardwareUsage":"","technicalNote":"L 129 mm · rozstaw 96 mm · ZnAl, czarny, nakładany","technicalParams":{"uwagi_techniczne":{"value":"L 129 mm · rozstaw 96 mm · ZnAl, czarny, nakładany"}},"hardwareTypeAuto":false,"supplierId":"art_meb","priceSource":"Art-Meb","supplierPrices":[{"supplierId":"art_meb","catalogPriceNet":6.93,"catalogPriceGross":8.53,"enteredPriceType":"gross","priceDate":"2026-12-13","priceStatus":"current","useForQuote":true}],"vatRate":23,"catalogPriceNet":6.93,"catalogPriceGross":8.53,"supplierDiscountPercent":0,"purchasePriceNet":6.93,"purchasePriceGross":8.53,"purchasePrice":8.53,"quoteBase":"catalogGross","pricingMode":"markup","markupPercent":20,"quotePriceNet":8.33,"quotePriceGross":10.24,"marginGross":1.71,"effectiveMarkupPercent":20.05,"priceUpdatedAt":"2026-12-13","priceStatus":"current","starterPrice":true,"priceUserEditedAt":"","status":"active","note":"Cena startowa brutto za sztukę. L 129 mm · rozstaw 96 mm · ZnAl, czarny, nakładany. Źródło ceny: https://sklep-art-meb.pl/pl/p/Uchwyt-meblowy-UZ-819096-20-czarny/5712","bundleCostMode":"ownPrice","bundleItems":[],"bundleComponentsCatalogGross":0,"bundleComponentsPurchaseGross":0};
   const additions=['rack_nomet','rack2_nomet','cutlery_peka','sorter_gtv'].map(k=>'hw_realization_kitchen_'+k);
@@ -18,9 +18,27 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
    const spec=s.FC.hardwareDrawerCatalog.specFor(row.id);
    if(spec)assert.equal(row.supplierId,spec.supplierId);
   }
-  assert.ok(!m.manufacturers.includes('Rejs')&&!m.hardware.some(r=>r.manufacturer==='Rejs'));
+  const restored=m.hardware.filter(r=>r.manufacturer==='Rejs');
+  assert.ok(m.manufacturers.includes('Rejs'));
+  assert.deepEqual(restored.map(r=>[r.id.replace('hw_realization_kitchen_',''),r.purchasePriceGross,r.price,r.supplierId]),[
+   ['rack',98.73,118.48,'belmeb'],['rack2',41.5,49.8,'ntm'],['cutlery',24.08,28.9,'belmeb'],['sorter',180.96,217.15,'stolmet']]);
+  assert.ok(restored.every(r=>r.hardwareCategory==='Inne'&&r.vatRate===23&&r.priceUpdatedAt==='2026-12-23'));
+  const released=clone(m);
+  released.hardware=released.hardware.filter(r=>r.manufacturer!=='Rejs');
+  released.manufacturers=released.manufacturers.filter(n=>n!=='Rejs');
+  released.suppliers=released.suppliers.filter(r=>r.id!=='ntm');
+  const upgrade={current:released,candidate:m,contract:c},next=plan(upgrade).model;
+  assert.deepEqual(next.hardware,released.hardware.concat(restored));
+  assert.ok(next.manufacturers.includes('Rejs')&&next.suppliers.some(r=>r.id==='ntm'));
+  assert.ok(matches({...upgrade,remote:next}));assert.equal(plan({...upgrade,current:next}),null);
+  const own=current.hardware.find(r=>r.id==='hw_realization_kitchen_cutlery');own.note='Własna oferta REJS';
   current.hardware=current.hardware.filter(r=>!additions.includes(r.id));
-  current.manufacturers.push('Rejs');current.hardware.push({...old,id:'hw_seed_rejs_comfort_box_h140_500',manufacturer:'Rejs',symbol:'test'});
+  current.hardware.push({...old,id:'hw_seed_rejs_comfort_box_h140_500',manufacturer:'Rejs',symbol:'test'});
+  const localTray={...own,id:'hw_seed_rejs_private',symbol:'REJS-PRO-2'};
+  const stored={...next,hardware:next.hardware.concat(localTray)};
+  assert.equal(plan({...upgrade,current:stored}),null);
+  assert.ok(!s.FC.hardwareCatalog.isRetiredDrawer(localTray));
+  assert.ok(s.FC.hardwareCatalog.isRetiredDrawer({...localTray,hardwareCategory:'Szuflady / prowadnice'}));
   const i=current.hardware.findIndex(r=>r.id===old.id);
   current.hardware[i]=old;
   const previousShop={id:'art_meb',name:'Art-Meb',defaultDiscountPercent:0,active:true};
@@ -30,7 +48,8 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.ok(!m.suppliers.some(row=>row.id===previousShop.id));
   const args={current,candidate:m,contract:c},result=plan(args),remote=result.model;
   assert.equal(current.hardware[i].supplierId,'art_meb');assert.deepEqual(remote.hardware[i],m.hardware.find(r=>r.id===old.id));
-  assert.equal(remote.hardware.length,430);assert.ok(!remote.manufacturers.includes('Rejs'));
+  assert.equal(remote.hardware.length,434);assert.ok(remote.manufacturers.includes('Rejs'));
+  assert.deepEqual(remote.hardware.find(r=>r.id===own.id),own);
   assert.ok(matches({...args,remote}));assert.equal(plan({...args,current:remote}),null);
   assert.deepEqual(remote.suppliers,current.suppliers);
   old.note='Własna oferta';assert.deepEqual(plan(args).model.hardware[i],old);
@@ -46,7 +65,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
  test('full validateBundle and runtime contracts, exact record IDs, dictionary closure, rates and quantity source references',async()=>{
   assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,5);
   assert.deepEqual(first.validation.dependencies.map(d=>d.kind),['programDefaults']);
-  assert.equal(m.materials.length,23);assert.equal(m.hardware.length,430);assert.equal(m.labor.length,234);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,54);
+  assert.equal(m.materials.length,23);assert.equal(m.hardware.length,434);assert.equal(m.labor.length,234);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,54);
   const silicone=m.hardware.find(row=>row.id==='hw_realization_silicone');
   assert.deepEqual([silicone.supplierId,silicone.manufacturer,silicone.hardwareUnit,silicone.purchasePriceGross],['castorama','Mapei','szt.',54.98]);
   for(const [id,symbol,name,hasGrain,price] of [
@@ -254,7 +273,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.equal(result.model.materials.find(row=>row.id==='m_drawer_bottom_16_white').price,0);
   for(const id of ['m_drawer_bottom_10_white','m_drawer_bottom_10_grey','m_drawer_bottom_16_grey'])assert.ok(result.added.materials.includes(id));
   assert.ok(result.added.suppliers.includes('simal'));assert.ok(result.added.manufacturers.includes('Simal'));
-  assert.equal(result.added.hardware.length,416);assert.ok(result.added.hardware.includes('hw_realization_silicone'));assert.ok(result.added.suppliers.includes('castorama'));for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,111);assert.ok(result.added.suppliers.includes('mago'));assert.ok(!result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
+  assert.equal(result.added.hardware.length,420);assert.ok(result.added.hardware.includes('hw_realization_silicone'));assert.ok(result.added.suppliers.includes('castorama'));for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,111);assert.ok(result.added.suppliers.includes('mago'));assert.ok(!result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
   const withOldSink=clone(result.model),sink=withOldSink.labor.find(row=>row.id==='realization_sink');
   sink.timeBlockHours=0.5;
   assert.equal(plan({current:withOldSink,candidate:m,contract:c}).model.labor.find(row=>row.id===sink.id).timeBlockHours,1);

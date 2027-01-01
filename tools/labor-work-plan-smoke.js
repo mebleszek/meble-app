@@ -243,6 +243,17 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  const schedule=result.schedule.assembly;
  near(schedule.totalMinutes,projected+schedule.days*schedule.travelMinutes+(schedule.conditionalOccurrences.labor_daily_break||0)*30);
 });
+test('kitchen tray uses only REJS, follows a changed price and refuses an unavailable item',()=>{
+ const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
+ const kitchen={cutlery:true},project={A:{cabinets:[{id:'one',details:{kitchen}}]}};
+ const tray={id:'hw_realization_kitchen_cutlery',name:'PRO',hardwareUnit:'szt.',purchasePriceGross:24.08,markupPercent:20};
+ const accessoryCatalog=[{...tray,id:tray.id+'_peka',purchasePriceGross:56.1},tray];
+ const collect=()=>f.realizationQuote.collect({selectedRooms:['A'],project,accessoryCatalog,stock:r.rates()}).bought;
+ const [row]=collect();assert.equal(row.key,tray.id);assert.equal(row.qty,1);near(row.total,28.90);
+ tray.purchasePriceGross=25;near(collect()[0].total,30);
+ tray.active=false;assert.throws(collect,/LF_REALIZATION_ACCESSORY_REQUIRED/);
+ kitchen.cutlery=false;assert.equal(collect().length,0);
+});
 test('confirmed cutouts use their measured perimeter and a separate cartridge',()=>{
  const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
  f.drawingGeometry={walls:()=>[]};f.drawingSurfaces={fitsFixture:()=>true};

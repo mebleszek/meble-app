@@ -54,7 +54,7 @@
   }
   function mergeAccessorySeeds(list){
     const rows = (Array.isArray(list) ? list : [])
-      .filter((row)=> !isLegacyPlaceholder(row) && !FC.hardwareCatalog?.isRetiredManufacturer?.(row?.manufacturer))
+      .filter((row)=> !isLegacyPlaceholder(row) && !FC.hardwareCatalog?.isRetiredDrawer?.(row))
       .map((row)=>{
         const seedRow = findSeedFor(row);
         if(seedRow && !handleKey(row) && !hasCommercialValues(row)) return clone(seedRow);

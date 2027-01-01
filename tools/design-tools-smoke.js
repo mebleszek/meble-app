@@ -367,6 +367,9 @@ async function compareProductionSources(){
     assert.ok(row.cabinets.length);
     f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(room,row));
     assert.ok(row.cabinets.every(c=>!!c.details.kitchen));
+    const selected=kind=>row.cabinets.find(c=>c.details.layoutExtra?.kind===kind)?.details.layoutExtra.item;
+    assert.equal(selected('rack'),({economy:'hw_realization_kitchen_rack2',standard:'hw_realization_kitchen_rack'})[key],key);
+    assert.equal(selected('sorter'),key==='economy'?undefined:'hw_realization_kitchen_sorter',key);
     const {drawing:d}=row,panels=d.surfaces.filter(s=>s.kind==='led');
     const returns=d.surfaces.filter(s=>s.kind==='plinth'&&s.sections[0].returnSide);
     assert.ok(returns.length>0,'Open end without a plinth return · '+key);
