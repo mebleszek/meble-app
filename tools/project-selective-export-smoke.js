@@ -541,6 +541,8 @@ test('Brak pleców is not a catalog item, other material references remain manda
  const check=(backMaterial,bodyColor)=>validate(r.FC.projectExportContract,r.FC.globalDataContract,
   {payload:{project:{projectData:{room:{cabinets:[{details:{},backMaterial,bodyColor}],fronts:[],sets:[{backMaterial}],preferences:{zones:{base:{backMaterial}}}}}}}},model);
  for(const value of ['Brak','brak','— brak —'])assert.deepEqual(check(value).map(row=>row.domain).join(','),'inherited-defaults');
+ for(const value of ['HDF','HDF 3 mm biała','HDF biały 3mm'])assert.doesNotThrow(()=>check(value));
+ assert.throws(()=>check('HDF 5 mm biała'),/LF_PROJECT_DEPENDENCY_MISSING/);
  assert.throws(()=>check('HDF unknown'),/LF_PROJECT_DEPENDENCY_MISSING/);
  assert.throws(()=>check('Brak','Brak'),/LF_PROJECT_DEPENDENCY_MISSING/);
 });

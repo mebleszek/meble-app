@@ -11,6 +11,29 @@ export function protectProjectRows(storage) {
   }
   return {protectedRows: rows, blockers: unresolved ? ['LF_PROJECT_OWNERSHIP_PENDING'] : []};
 }
+function missingDependency(domain, reference) {
+  const code='LF_PROJECT_DEPENDENCY_MISSING';
+  const error=Object.assign(Error(code),{code});
+  // Only for the local Save dialog. Keep diagnostic codes and serialized errors free of project data.
+  Object.defineProperty(error,'projectDependency',{value:{domain,reference}});
+  throw error;
+}
+// Same white HDF spelling variants as catalogSelectors.findSheetMaterial.
+// Never fold IDs, guess colours or pick the first of several matching names.
+const label=value=>String(value??'').trim().normalize('NFC').toLowerCase().replace(/\s+/g,' ');
+function materialLabel(value) {
+  const name=label(value);
+  const white=name.match(/^hdf (?:(bia[łl][yae]) )?(\d+(?:[.,]\d+)?)\s*mm(?: (bia[łl][yae]))?$/);
+  return white&&(white[1]||white[3])?'hdf:'+Number(white[2].replace(',','.'))+':white':name;
+}
+function hasMaterial(rows,reference) {
+  if(rows.some(row=>[row.id,row.name,row.materialType].includes(reference)))return true;
+  const key=materialLabel(reference);
+  if(!key)return false;
+  if(rows.some(row=>label(row.materialType)===key))return true;
+  return rows.filter(row=>[row.name,row.symbol,...(Array.isArray(row.aliases)?row.aliases:[])]
+    .some(name=>name&&materialLabel(name)===key)).length===1;
+}
 // Reuse CLOUD-1B's dependency list; no guessed legacy/grain/history mapping.
 // Unrecognized selectors refuse. Full global bundle is retained on the device.
 export function validateProjectDependencies(projectContract, globalContract, document, globals) {
@@ -19,14 +42,15 @@ export function validateProjectDependencies(projectContract, globalContract, doc
   for (const {domain, reference} of requirements) {
     if (domain === 'inherited-defaults') continue; // Entire validated defaults domain is pinned, never merged here.
     let found = false;
-    if (domain === 'material') found = globals.materials.some(r => [r.id,r.name,r.materialType].includes(reference));
+    if (domain === 'material') found = hasMaterial(globals.materials,reference);
     if (domain === 'rate') found = [...globals.labor,...globals.workshopServices].some(r => r.id === reference);
-    if (domain === 'hardware') found = globals.manufacturers.includes(reference) || globals.hardware.some(r =>
+    if (domain === 'hardware') found = globals.manufacturers.includes(reference) ||
+      globals.manufacturers.filter(brand=>label(brand)===label(reference)).length===1 || globals.hardware.some(r =>
       ['id','name','manufacturer','hardwareType','hardwareSystem','series','drawerProfile'].some(k => r[k] === reference));
     if (domain === 'drawer-hardware') {
       const selector=JSON.parse(reference),norm=value=>String(value||'').normalize('NFKD').replace(/[^a-z0-9]/gi,'').toLowerCase();
       const fields=Object.keys(selector),allowed=['brand','model','runnerType','runnerSeries','systemKey'];
-      if(!fields.length||fields.some(key=>!allowed.includes(key)||typeof selector[key]!=='string'||!norm(selector[key])))fail('LF_PROJECT_DEPENDENCY_MISSING');
+      if(!fields.length||fields.some(key=>!allowed.includes(key)||typeof selector[key]!=='string'||!norm(selector[key])))missingDependency(domain,reference);
       const model=selector.model||selector.systemKey,runnerType={ball:'kulkowa',undermount:'dolnego montażu',roller:'rolkowa'}[selector.runnerType];
       found=(!selector.runnerType||!!runnerType)&&globals.hardware.some(row=>{
         const brand=norm(row.manufacturer),series=norm(row.series),system=norm(row.hardwareSystem);
@@ -38,9 +62,32 @@ export function validateProjectDependencies(projectContract, globalContract, doc
           &&(!runnerType||row.technicalParams?.rodzaj_prowadnicy?.value===runnerType);
       });
     }
-    if (!found) fail('LF_PROJECT_DEPENDENCY_MISSING');
+    if (!found) missingDependency(domain,reference);
   }
   return requirements;
+}
+
+// An explicit Save prefers the confirmed current bundle. A retired item can
+// remain on the same project's intact historical pin if no selectors changed.
+// Publication independently reads that exact revision and compares the bundle.
+export function resolveProjectCatalog(projectContract, globalContract, document, previous, globals) {
+  const pinned=previous?.globals, current=globals.replica;
+  const confirmed=current?.base&&!current.dirty&&globals.operations.every(op=>op.phase==='verified');
+  const validate=catalogs=>{
+    if(!catalogs)fail('LF_GLOBAL_DEPENDENCIES_UNCONFIRMED');
+    return {catalogs,requirements:validateProjectDependencies(projectContract,globalContract,document,catalogs.model)};
+  };
+  if(!confirmed)return validate(pinned);
+  try {
+    return validate({head:current.base,model:JSON.parse(current.json)});
+  } catch(error) {
+    const before=previous?.document?.payload, after=document.payload;
+    if(error.code!=='LF_PROJECT_DEPENDENCY_MISSING'||!pinned?.head?.revisionId||!pinned.head.directoryHash||
+       pinned.head.revisionId===current.base.revisionId||!before?.project?.id||before.project.id!==after.project.id||
+       !before.project.investorId||before.project.investorId!==after.project.investorId||
+       !equal(projectContract.dependencies(before),projectContract.dependencies(after)))throw error;
+    return validate(pinned);
+  }
 }
 
 // Namespace adapter around the existing CLOUD-2B chunk/manifest transport.

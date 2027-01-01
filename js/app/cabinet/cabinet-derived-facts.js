@@ -80,7 +80,7 @@
     return {
       calculatorVersion:VERSION,
       roomId:text(roomId),
-      designMode:room?.settings?.designMode || 'documentation',
+      designMode:room?.settings?.designMode ?? 'concept',
       cabinet:cabinetWithoutCache(cabinet),
       ...(cabinet && cabinet.subType==='szuflady' && FC.cabinetCutlist && FC.cabinetCutlist.resolveDrawerFrontGeometry
         ? {drawerFrontGeometry:FC.cabinetCutlist.resolveDrawerFrontGeometry(cabinet,roomId)} : {}),

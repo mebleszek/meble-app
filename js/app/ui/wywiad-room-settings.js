@@ -141,7 +141,7 @@
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.value = key;
-      input.checked = settings.designMode === key;
+      input.checked = (settings.designMode ?? 'concept') === key;
       options.push(input);
       input.addEventListener('change', ()=>{
         if(input.checked) options.forEach(other=>{ if(other !== input) other.checked = false; });
@@ -265,7 +265,7 @@
   function changes(room, settings, values){
     const updates = {};
     if(['concept','adaptation','documentation'].includes(values?.designMode) &&
-       values.designMode !== (settings.designMode || 'documentation')) updates.designMode = values.designMode;
+       values.designMode !== (settings.designMode ?? 'concept')) updates.designMode = values.designMode;
     for(const {key} of FIELD_DEFS){
       if(!values || !Object.prototype.hasOwnProperty.call(values, key)) continue;
       const value = parseSettingValue(values[key]);

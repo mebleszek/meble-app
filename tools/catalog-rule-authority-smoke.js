@@ -8,6 +8,10 @@ test('Project minutes per real corpus are mutually exclusive and independent of 
   const rows=()=>FC.wycenaCoreLabor.collectProjectPreparationLines(['kuchnia']).flatMap(line=>line.details);
   const parts=rows().find(row=>row.laborDefinitionId==='project_design_parts');
   assert.ok(parts.hours>0);
+  assert.equal(project.kuchnia.settings.designMode,undefined);
+  near(rows().find(row=>row.laborDefinitionId==='project_design_concept')?.hours*60,5);
+  assert.ok(!rows().some(row=>row.laborDefinitionId==='project_design_adaptation'));
+  assert.equal(project.kuchnia.settings.designMode,undefined,'Reading a legacy room preserves its stored settings');
   for(const [mode,extra] of [['concept',5],['adaptation',1],['documentation',0]]){
     project.kuchnia.settings.designMode=mode;
     const current=rows();

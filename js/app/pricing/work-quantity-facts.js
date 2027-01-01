@@ -286,7 +286,7 @@
     return makeFact(code,info?.ok?info[key]:null,{hasValue:!!info?.ok,source:'rzeczywiste fronty i wybrane otwieranie',warning:info?.ok?'':info?.code||'OPENING_REQUIREMENT_UNAVAILABLE'});
   }
   function designFact(code, mode, roomId, cabinet){
-    const selected = roomSettings(roomId).designMode === mode;
+    const selected = (roomSettings(roomId).designMode ?? 'concept') === mode;
     const qty = selected && cabinet && FC.cabinetCutlist?.hasRealCorpus(cabinet) ? 1 : 0;
     return makeFact(code, qty, {source:'zakres projektu pomieszczenia i rzeczywisty korpus'});
   }

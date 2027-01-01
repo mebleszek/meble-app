@@ -2,7 +2,7 @@
 import {copy,equal,fail,safeError,assertEmulator} from './local-first-values.mjs';
 import {assertApplicationConnection} from './firebase-activation.mjs';
 import {createDurableSynchronizer} from './local-first-sync.mjs';
-import {validateProjectDependencies,createProjectChannel,unresolvedProjectKeys} from './local-first-project.mjs';
+import {resolveProjectCatalog,createProjectChannel,unresolvedProjectKeys} from './local-first-project.mjs';
 
 // Only verified owned records enter the image. Technical stores/RAW are retained.
 export function projectApplicationRows(rows,channel,remote,globalContract,projectContract,{preserveInvestor=false,noAutoSelect=false,preserveOffers=false}={}){
@@ -201,8 +201,8 @@ export function createApplicationCommitter({store,globalContract,projectContract
     scope='globals';const captured=globalContract.capture(source,Object.keys(globalContract.schemas));globalContract.validateBundle(captured.model);captured.assertUnchanged();value=captured.model;
    }else if(kind==='project'){
     scope=projectId;if(channel(scope)?.kind!=='project')fail('LF_PROJECT_CHANNEL_REQUIRED');
-    const local=await store.snapshot(scope),pinned=local.replica?JSON.parse(local.replica.json).globals:null,g=await store.snapshot('globals');
-    if(!pinned&&(!g.replica?.base||g.replica.dirty))fail('LF_GLOBAL_DEPENDENCIES_UNCONFIRMED');
+    const local=await store.snapshot(scope),prior=local.replica?JSON.parse(local.replica.json):null,g=await store.snapshot('globals');
+    if(!prior?.globals&&(!g.replica?.base||g.replica.dirty))fail('LF_GLOBAL_DEPENDENCIES_UNCONFIRMED');
     const built=await projectContract.build(source,projectId);
     for(const [key,owned]of [['fc_projects_v1',projectId],['fc_investors_v1',built.document.payload.investor.id]]){
      const before=JSON.parse(old.rows[key]||'[]').filter(r=>r.id!==owned),after=JSON.parse(application.rows[key]||'[]').filter(r=>r.id!==owned);
@@ -210,12 +210,7 @@ export function createApplicationCommitter({store,globalContract,projectContract
     }
     const others=rows=>JSON.parse(rows.fc_quote_snapshots_v1||'[]').filter(o=>o.project?.id!==projectId);
     if(!equal(others(old.rows),others(application.rows)))fail('LF_APPLICATION_SCOPE_REFUSED');
-    // Only this explicit new Save may pin a newer fully confirmed catalog.
-    // Uncertain/offline global changes cannot silently rebase a saved revision.
-    const confirmed=g.replica?.base&&!g.replica.dirty&&g.operations.every(op=>op.phase==='verified');
-    const catalogs=confirmed?{head:g.replica.base,model:JSON.parse(g.replica.json)}:pinned;
-    if(!catalogs)fail('LF_GLOBAL_DEPENDENCIES_UNCONFIRMED');
-    const requirements=validateProjectDependencies(projectContract,globalContract,built.document,catalogs.model);
+    const {catalogs,requirements}=resolveProjectCatalog(projectContract,globalContract,built.document,prior,g);
     value={document:built.document,globals:catalogs,requirements};editor=(await store.snapshot(scope)).replica?.editor;
    }else fail('LF_APPLICATION_SCOPE_REFUSED');
    const before=await store.snapshot(scope);

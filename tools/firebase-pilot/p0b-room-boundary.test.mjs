@@ -72,3 +72,34 @@ test('P0-B room boundary: restart offline keeps writes limited to the previously
  replica.base={generation:1};replica.json=JSON.stringify({document:{payload:{project:{...room,investorId:'other'}}},globals});
  await assert.rejects(prepareApplicationRooms(args),{code:'LF_LOCAL_PROJECT_NOT_READY'});
 });
+
+test('P0-B room boundary: design change can retain one intact historical drawer catalog, never a new missing selection',async()=>{
+ const room={id:'kitchen',investorId:'investor',meta:{roomProject:{}},systemKey:'retired',settings:{designMode:'concept'}};
+ const editor={active:true,deviceId:'own',projectId:room.id,investorId:room.investorId,epoch:1};
+ const row=series=>({series,hardwareCategory:'Szuflady / prowadnice'});
+ const globals={head:{revisionId:'old',directoryHash:'a'.repeat(64)},model:{hardware:[row('retired'),row('other')]}};
+ const prior={document:{payload:{project:{...room,settings:{}}}},globals};
+ const replica={version:3,base:{generation:1},editor,json:JSON.stringify(prior)};
+ const latest={base:{revisionId:'new',directoryHash:'b'.repeat(64)},json:JSON.stringify({hardware:[row('current')]})};
+ const store={deviceId:'own',snapshot:async scope=>scope==='globals'?{replica:latest,operations:[]}:{replica}};
+ const dependencies=({project})=>[{domain:'drawer-hardware',reference:JSON.stringify({systemKey:project.systemKey})}];
+ const build=async()=>({document:{payload:{project:room}}});
+ const validateBundle=model=>assert.ok(Array.isArray(model.hardware),'missing hardware');
+ const fc={roomProjectModel:{validate:()=>true},businessProjectContract:{build,dependencies},globalDataContract:{validateBundle}};
+ const run=async()=> (await prepareApplicationRooms({fc,store,getSync:()=>null,application:{rows:{fc_current_project_id_v1:room.id}},records:[room],declaredScopes:[room.id]}))[0].value;
+ const value=await run();
+ assert.deepEqual(value.globals,globals);
+ assert.equal(value.document.payload.project.settings.designMode,'concept');
+ assert.deepEqual(value.requirements,dependencies(prior.document.payload));
+ room.systemKey='other';
+ await assert.rejects(run(),{code:'LF_PROJECT_DEPENDENCY_MISSING'});
+ room.systemKey='current';
+ assert.deepEqual((await run()).globals.head,latest.base);
+ room.systemKey='retired';
+ latest.json='{}';
+ await assert.rejects(run(),/missing hardware/);
+ latest.json='{"hardware":[]}';
+ globals.model.hardware=[];
+ replica.json=JSON.stringify(prior);
+ await assert.rejects(run(),{code:'LF_PROJECT_DEPENDENCY_MISSING'});
+});
