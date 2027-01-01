@@ -287,7 +287,9 @@
     const catalog=sourceCatalog||FC.catalogSelectors?.getAccessories?.()||FC.catalogStore?.getAccessories?.()||[];
     const defaultMarkup=n(FC.catalogStore?.getHardwareSettings?.()?.defaultMarkupPercent);
     return required.map(([id,qty])=>{
-      const item=catalog.find(row=>row.id==='hw_realization_'+id);
+      const wanted='hw_realization_'+id;
+      const selected=FC.hardwareCatalogSeeds?.layoutItemId?.(wanted,catalog)??wanted;
+      const item=catalog.find(row=>row.id===selected);
       if(!item || item.active===false || item.status==='inactive')throw Error('LF_REALIZATION_ACCESSORY_REQUIRED');
       const markup=item.markupPercent??defaultMarkup;
       const catalogPrice=item.pricingMode||Number.isFinite(item.price);
@@ -413,7 +415,11 @@
           if(!k)continue;
           if(k.straight)for(const id of ['straight_adjust','straight_trial'])addFacts(local,id,n(cabinet.frontCount));
           if(k.mill&&cabinet.openingSystem==='korytkowy')addFacts(accessories,'kitchen_mill',n(cabinet.frontCount));
-          if(k.cutlery)addFacts(accessories,'kitchen_cutlery');
+          if(k.cutlery){
+            const tray=FC.hardwareCatalogSeeds.cutleryForWidth(cabinet.width);
+            if(!tray)throw Error('LF_REALIZATION_ACCESSORY_REQUIRED');
+            addFacts(accessories,'kitchen_'+tray.key);
+          }
           if(k.servo)addFacts(accessories,'kitchen_servo');
         }
       }

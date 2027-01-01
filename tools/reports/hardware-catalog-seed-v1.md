@@ -2,12 +2,17 @@
 
 ## Akcesoria REJS 01.01.2027
 
-Właściciel skorygował zakres [#274](https://github.com/mebleszek/meble-app/pull/274). [Zasady Projektanta](../../docs/plans/KITCHEN.md#okucia-na-rysunku-i-w-cenniku). 434 pozycje startowe. Cztery przywrócone z aca493de z identycznymi ID, źródłami, cenami z 23.12 i narzutami. Wraca NTM dla drugiej ociekarki. W katalogu pozostają także zamienniki z 31.12 i 76 przeniesionych ofert.
+Właściciel skorygował zakres [#274](https://github.com/mebleszek/meble-app/pull/274). Najpierw przywrócenie czterech akcesoriów bez 108 pozycji szuflad i prowadnic (7f410be6). Następnie usunięcie czterech zamienników, wszystkie rozmiary wkładów i zakup bezpośrednio w REJS. [Zasady Projektanta](../../docs/plans/KITCHEN.md#okucia-na-rysunku-i-w-cenniku). Pozostałe marki tylko do analizy.
 
-Próba na katalogach 8671d41b i aca493de potwierdziła dołączenie czterech brakujących pozycji lub zachowanie już obecnych. Wycofane pozostaje 108 pozycji. Kolejna próba bez zmian. Bez zapisu do projektów i ofert. Ponowne przeliczenie włączonego wkładu korzysta z PRO. Jawnie przypisane produkty ociekarek i segregatorów zachowują swój identyfikator.
+436 pozycji startowych. Jeden dostawca REJS (e-rejs.eu), VAT 23%, narzut startowy 20%. Kwoty zakupu brutto za sztukę wg wariantu i SKU sprawdzone 01.01.2027 w sklepie producenta.
 
-Lokalnie sprawdzono katalog, ochronę własnych ofert, cztery standardy, galerię, szuflady i cenę wkładu (również po zmianie ceny i przy niedostępności). Aktualizacja starszej instalacji Android z kontrolą zachowanych rekordów wymaga Linux CI.
+- [Wkłady PRO](https://e-rejs.eu/wklad-szufladowy-pro) białe co 100 mm, od 300 do 900 mm. Ceny 19,46 / 21,76 / 27,23 / 31,12 / 35,62 / 38,63 / 41,98 zł. [Wymiary i docinanie](https://api.rejs.eu/uploads/pro_be578b5be7.png).
+- [Ociekarka jednopoziomowa](https://e-rejs.eu/ociekarka-jednopoziomowa) czarny mat 600 za 79,69 zł. Wariant chromowany 600 niedostępny w aktualnym wyborze. [Variant 1](https://e-rejs.eu/ociekarka-variant-1) biała 600 za 51,56 zł.
+- [PRAKTIKO 60](https://e-rejs.eu/pojemnik-na-odpady-praktiko-60-podwojny) podwójny srebrny H300 za 116,49 zł.
 
+Próby zmiany katalogów 8671d41b, 7f410be6 i aca493de dały zgodne listy ID i 10 pozycji REJS. Powtórzenie bez zmian. Wymiana wyłącznie pełnych zgodnych wpisów fabrycznych, zachowane własne oferty i 76 przenosin z grudnia. Usunięte z oferty fabrycznej ociekarki Nomet, wkład Peka i segregator GTV. Przy ponownym przeliczeniu wcześniejsze odwołania do niedostępnych zamienników wskazują odpowiedni REJS. Bez edycji zapisanych projektów i ofert.
+
+Lokalnie sprawdzono katalog, własne SKU, siedem cen, zmianę rozmiaru, odmowę przy braku pozycji, cztery standardy, galerię i odczyt starego segregatora. Aktualizacja starszej instalacji Android z kontrolą zachowanych rekordów wymaga Linux CI.
 ## Dostawcy 31.12.2026
 
 Właściciel zlecił przeniesienie zgodnych ofert do preferowanych sklepów, wycofanie całej marki REJS i wydanie. Bez przerabiania projektów. Zmiana dotyczy katalogu akcesoriów. Zapisane wyceny pozostają bez zmian. Ponowne przeliczenie starego projektu może wymagać wyboru dostępnego okucia.

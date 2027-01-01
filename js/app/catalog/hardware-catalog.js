@@ -21,7 +21,7 @@
     { id:'meble_pl', name:'Meble.pl', defaultDiscountPercent:0, active:true },
     { id:'castorama', name:'Castorama', defaultDiscountPercent:0, active:true },
     { id:'krakow', name:'Okucia Kraków', defaultDiscountPercent:0, active:true },
-    { id:'ntm', name:'NTM', defaultDiscountPercent:0, active:true },
+    { id:'rejs', name:'REJS (e-rejs.eu)', defaultDiscountPercent:0, active:true },
     { id:'kazi', name:'Kazi-Meb', defaultDiscountPercent:0, active:true },
     { id:'torun', name:'Fronty Toruń', defaultDiscountPercent:0, active:true },
     { id:'tiboni', name:'Tiboni', defaultDiscountPercent:0, active:true },

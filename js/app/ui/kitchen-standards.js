@@ -166,6 +166,28 @@
     done.add('cargo');
   }
 
+  function addCutlery({entry,room,done,alerts}){
+    let narrower;
+    for(const c of entry.cabinets){
+      if(c.subType!=='szuflady'||c.details.kitchen?.channel)continue;
+      const tray=FC.hardwareCatalogSeeds.cutleryForWidth(c.width);
+      if(!tray)continue;
+      const back=FC.cabinetCutlist.backGeometry(c,room);
+      const front=FC.cabinetCutlist.resolveDrawerFrontGeometry(c,room).panels?.[0];
+      if(!back.ok||!front)continue;
+      const family=FC.cabinetDrawerRequirements.getDrawerRequirements(room,c)[0]?.technical?.drawerSystemKey;
+      const target=FC.hardwareDrawerCatalog.physicalTarget({family,availableDepthMm:back.usableDepthMm,
+        heightLimitMm:front.heightMm-FC.cabinetDrawerSelection.FRONT_ALLOWANCE_MM});
+      if(![450,500].includes(target?.lengthMm))continue;
+      if(tray.width!==mm(c.width)){narrower??={c,tray};continue;}
+      c.details.kitchen.cutlery=true;done.add('cutlery');return;
+    }
+    if(narrower){
+      const {c,tray}=narrower;
+      c.details.kitchen.cutlery=true;done.add('cutlery');
+      alerts.push('Wkład PRO '+tray.width+' mm w szafce '+mm(c.width)+' mm. Sprawdź luz po bokach.');
+    }else alerts.push('Pominięto wkład PRO. Sprawdź szerokość szafki i prowadnice 450 lub 500 mm.');
+  }
   function equip(ctx){
     const {entry,room,rule,rules,features,standard,done,place,alerts}=ctx;
     const premium=standard==='premium',higher=premium||standard==='comfort';
@@ -203,7 +225,6 @@
           d.ovenOption='klapka_dol';
         }
       }
-      if(c.subType==='szuflady'&&features.has('cutlery')&&!done.has('cutlery')){k.cutlery=true;done.add('cutlery');}
       if(d.layoutExtra?.item==='hw_simal_f1_optiwhite'){
         c.backMaterial='18 mm pod kolor korpusu';d.backPosition='internal';d.shelves=Math.max(1,Math.floor(c.height/32));k.glassShelves=premium;
         c.openingSystem='TIP-ON';
@@ -212,6 +233,7 @@
       k.mill=rule.opening==='mill'&&c.openingSystem==='korytkowy';
       k.straight=premium&&c.subType==='standardowa'&&!k.channel;
     }
+    if(features.has('cutlery'))addCutlery(ctx);
     const finish=front?.materialType==='laminat'?front:list.find(m=>m.id==='m_kitchen_cash')||body;
     const details=[body?.name,front?.name,top?.name,FC.kitchenSettings.systems[rule.drawers]].filter(Boolean);
     entry.notes.push('Korpus / front / blat / szuflady · '+details.join(' / '));

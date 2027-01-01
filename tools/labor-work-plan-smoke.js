@@ -245,12 +245,18 @@ test('realization uses one settlement per address, unique orders, mutually exclu
 });
 test('kitchen tray uses only REJS, follows a changed price and refuses an unavailable item',()=>{
  const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
- const kitchen={cutlery:true},project={A:{cabinets:[{id:'one',details:{kitchen}}]}};
- const tray={id:'hw_realization_kitchen_cutlery',name:'PRO',hardwareUnit:'szt.',purchasePriceGross:24.08,markupPercent:20};
- const accessoryCatalog=[{...tray,id:tray.id+'_peka',purchasePriceGross:56.1},tray];
+ r.load('js/app/catalog/hardware-catalog-seed-data.js');r.load('js/app/catalog/hardware-catalog-seeds.js');
+ const kitchen={cutlery:true},cab={id:'one',width:60,details:{kitchen}},project={A:{cabinets:[cab]}};
+ const accessoryCatalog=f.hardwareCatalogSeeds.ACCESSORY_SEEDS.filter(row=>row.id.startsWith('hw_realization_kitchen_cutlery'))
+  .map(({id,name,manufacturer,symbol,hardwareUnit,purchasePriceGross,markupPercent})=>({id,name,manufacturer,symbol,hardwareUnit,purchasePriceGross,markupPercent}));
+ const tray=accessoryCatalog.find(row=>row.id==='hw_realization_kitchen_cutlery');
  const collect=()=>f.realizationQuote.collect({selectedRooms:['A'],project,accessoryCatalog,stock:r.rates()}).bought;
- const [row]=collect();assert.equal(row.key,tray.id);assert.equal(row.qty,1);near(row.total,28.90);
+ for(const [width,total] of [[30,23.35],[40,26.11],[45,26.11],[50,32.68],[70,42.74],[80,46.36],[90,50.38],[60,37.34]]){
+  cab.width=width;const [row]=collect();assert.equal(row.qty,1);near(row.total,total);
+ }
+ assert.equal(collect()[0].key,tray.id);
  tray.purchasePriceGross=25;near(collect()[0].total,30);
+ tray.name='Moja nazwa';tray.id='private_rejs';assert.equal(collect()[0].key,tray.id);near(collect()[0].total,30);
  tray.active=false;assert.throws(collect,/LF_REALIZATION_ACCESSORY_REQUIRED/);
  kitchen.cutlery=false;assert.equal(collect().length,0);
 });
