@@ -101,6 +101,25 @@ function preserved(r, baseline, central){
 const tests = [];
 function test(name, fn){ tests.push([name, fn]); }
 
+test('Project options in room settings are exclusive and persist only after save',()=>{
+  const r=runtime(), f=settingsForm(r);
+  const fields=()=>f.host.querySelector('.wywiad-room-design').querySelectorAll('input');
+  const toggle=(input,checked)=>{input.checked=checked; input.dispatchEvent({type:'change'});};
+  const [design,adapt]=fields();
+  assert.equal(design.type,'checkbox');assert.equal(adapt.type,'checkbox');
+  assert.equal(design.checked,false);assert.equal(adapt.checked,false);
+  toggle(design,true);toggle(adapt,true);
+  assert.equal(design.checked,false);
+  assert.equal(r.s.projectData.kuchnia.settings.designMode,undefined);
+  f.save.click();
+  const mode=()=>r.s.projectData.kuchnia.settings.designMode;
+  assert.equal(mode(),'adaptation');
+  assert.equal(fields()[1].checked,true);
+  toggle(fields()[0],true); assert.equal(fields()[1].checked,false);
+  const save=()=>f.host.querySelector('.wywiad-room-inline-form__save').click();
+  save(); assert.equal(mode(),'concept');
+  toggle(fields()[0],false); save();assert.equal(mode(),'documentation');
+});
 test('Room height from walls follows the drawing without changing the preliminary value',()=>{
   const r=runtime();r.load('js/app/shared/calc.js');
   const f=settingsForm(r);

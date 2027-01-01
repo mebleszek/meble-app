@@ -79,6 +79,8 @@
     { id:'warming_drawer_mount', category:'Montaż AGD', name:'Montaż podgrzewacza szufladowego', price:0, usage:'universal', rateType:'assembly', quantitySource:'appliance.warming_drawer.count', timeBlockHours:0.5, quantityMode:'linear', active:true, internalOnly:true, starterPrice:true, note:'Osobny automat AGD. Kod techniczny stały: warming_drawer_mount.' },
     { id:'labor_carrying_cabinet', category:'Transport i logistyka', name:'Wnoszenie korpusu / elementów', price:0, usage:'universal', rateType:'assembly', minimumLevels:1, liftLevels:2, quantitySource:'carrying.floor_units', pricingMode:'timeStartStep', quantityMode:'startStep', startHours:0.25, startQty:1, stepEveryQty:1, stepHours:0.0833333333, active:true, internalOnly:true, starterPrice:true, note:'15 min za pierwszy poziom + 5 min za każdy następny. Jedna szafka, również rozkręcona, jest jedną jednostką wnoszenia. Stawka montażowa obejmuje dwie osoby. Duże fronty wymagające osobnego transportu liczone oddzielnie.' },
     { id:'labor_carrying_disassembly', category:'Transport i logistyka', name:'Rozkręcenie i ponowne skręcenie korpusu', price:0, usage:'universal', rateType:'assembly', quantitySource:'carrying.requires_disassembly', disassemblyWeightKg:45, timeBlockHours:1, quantityMode:'linear', active:true, internalOnly:true, starterPrice:true, note:'Rozkręcenie i ponowne skręcenie: łącznie 60 min ponad wnoszenie jednej szafki. Wymagane po przekroczeniu ustawionego progu masy, gdy korpus nie mieści się do windy.' },
+    { id:'project_design_concept', category:'Projekt', name:'Projektowanie od podstaw i kontrola', price:0, usage:'universal', rateType:'specialist', quantitySource:'cabinet.design_count', timeBlockHours:5/60, quantityMode:'linear', pricingMode:'time', active:true, internalOnly:true, starterPrice:true, note:'Za rzeczywisty korpus po wybraniu projektowania od podstaw w parametrach pomieszczenia. Dokumentacja technologiczna liczona osobno.' },
+    { id:'project_design_adaptation', category:'Projekt', name:'Adaptacja i kontrola projektu klienta', price:0, usage:'universal', rateType:'specialist', quantitySource:'cabinet.adaptation_count', timeBlockHours:1/60, quantityMode:'linear', pricingMode:'time', active:true, internalOnly:true, starterPrice:true, note:'Za rzeczywisty korpus po wybraniu adaptacji w parametrach pomieszczenia. Dokumentacja technologiczna liczona osobno.' },
     { id:'project_design_parts', category:'Projekt', name:'Projekt techniczny — formatki', price:0, usage:'universal', rateType:'specialist', quantitySource:'cabinet.part_count', timeBlockHours:0.0166666667, quantityMode:'linear', pricingMode:'time', active:true, internalOnly:true, starterPrice:true, note:'Projekt techniczny liczony od liczby formatek szafki. 1 min × stawka specjalistyczna 300 zł/h daje około 5 zł za formatkę.' },
     { id:'project_design_unusual', category:'Projekt', name:'Projekt techniczny — nietypowa szafka', price:0, usage:'universal', rateType:'specialist', quantitySource:'cabinet.unusual_project_count', timeBlockHours:0.25, quantityMode:'linear', pricingMode:'advanced', volumeTimeMode:'perM3', volumeTimePerM3:1, volumePricePerM3:0, active:true, internalOnly:true, starterPrice:true, note:'Dopłata projektowa dla szafki z ptaszkiem Nietypowy projekt: 15 min + gabarytoczas 1 h/m³.' },
     { id:'transport_distance_km', unitPriceSource:'fuel', category:'Transport', name:'Transport do klienta', price:0, usage:'project', rateType:'assembly', quantitySource:'transport.distance_km', quantityMode:'linear', pricingMode:'startPlusUnit', startPrice:0, includedQty:0, active:true, internalOnly:false, starterPrice:true, note:'Kwota startowa + cena za 1 km. Ilość kilometrów wynika z Inwestora i ustawień firmy w trybiku.' },
@@ -86,7 +88,7 @@
     { id:'labor_hole_fi60', category:'Usługi przy szafce', name:'Otwór fi 60', price:0, usage:'universal', rateType:'workshop', timeBlockHours:0.25, quantityMode:'linear', active:true, internalOnly:true },
     { id:'labor_pipe_cutout', category:'Usługi przy szafce', name:'Wcięcie na rury', price:0, usage:'universal', rateType:'workshop', timeBlockHours:0.5, quantityMode:'linear', active:true, internalOnly:true },
     { id:'labor_pipe_boxing', category:'Usługi przy szafce', name:'Zabudowa rur', price:0, usage:'universal', rateType:'workshop', timeBlockHours:1, quantityMode:'linear', active:true, internalOnly:true },
-    { id:'labor_vertical_partition_long', category:'Elementy szafki', name:'Przegroda pionowa długa', price:0, usage:'universal', rateType:'workshop', timeBlockHours:0.5, defaultMultiplier:1.25, quantityMode:'linear', active:true, internalOnly:true },
+    { id:'labor_vertical_partition_long', category:'Elementy szafki', name:'Przegroda pionowa długa', price:0, usage:'universal', rateType:'workshop', pricingMode:'time', timeBlockHours:37.5/60, customTime:true, quantityMode:'linear', active:true, internalOnly:true },
   ];
 
 
@@ -179,7 +181,19 @@
   // No automatic work from planned drawing sources, uncertain profiles or
   // provisional norms. Confirmed manual work uses the current quantity editor.
   pdf('wall_fix','Dodatkowe mocowanie stojącej do ściany','',15,'assembly',{note:'Ilość = liczba faktycznych punktów. Bez dodatkowego startu.'});
+  // Base automats retain their IDs and any user edits. These operations are additive.
+  const fridgeUnpack=pdf('fridge_unpack','Rozpakowanie lodówki','labor.agd.fridge_unpack',15,'assembly');
+  const hoodUnpack=pdf('hood_unpack','Rozpakowanie okapu','labor.agd.hood',5,'assembly');
+  const APPLIANCE_EXTRAS={
+    pdf_fridge_free_mount:[fridgeUnpack],
+    fridge_mount:[fridgeUnpack,pdf('fridge_front_mount','Mocowanie frontu bezpośrednio do lodówki nożycowej','labor.agd.fridge_fronts',30,'assembly')],
+    hood_under_cabinet_mount:[hoodUnpack,pdf('hood_drawer_adjust','Regulacja szufladki okapu wysuwanego','labor.agd.hood_drawer',15,'assembly')],
+    hood_chimney_mount:[hoodUnpack],
+    hob_mount:[pdf('hob_unpack','Rozpakowanie płyty indukcyjnej / ceramicznej','labor.agd.hob',5,'assembly')]
+  };
+  pdf('fridge_free_mount','Ustawienie lodówki wolnostojącej','labor.agd.fridge_free',15,'assembly');
   const dishwasher=[
+    pdf('dishwasher_unpack','Rozpakowanie zmywarki','labor.agd.dishwasher',15,'assembly'),
     pdf('dishwasher_place','Wstawienie zmywarki','labor.agd.dishwasher',30,'assembly'),
     pdf('dishwasher_front_prepare','Przygotowanie montażu frontu zmywarki','labor.agd.dishwasher_fronts',15,'assembly'),
     pdf('dishwasher_front_mount','Montaż frontu zmywarki','labor.agd.dishwasher_fronts',30,'assembly')
@@ -314,13 +328,14 @@
     realization('miter_workshop','Cięcie połączenia 45° w warsztacie','szt.',60,'workshop','Blaty'),
     realization('miter_prep_site','Przygotowanie połączenia 45° u klienta','szt.',30,'assembly','Blaty'),
     realization('miter_site','Cięcie połączenia 45° u klienta','szt.',60,'assembly','Blaty'),
+    realization('gas_hob_unpack','Rozpakowanie płyty gazowej','szt.',5,'assembly','Blaty'),
     realization('gas_hob_mount','Osadzenie płyty gazowej w blacie','szt.',60,'assembly','Blaty'),
     realization('template','Wykonanie szablonu','szt.',30,'assembly','Dopasowanie na montażu'),
     realization('countertop_fit_prep','Przygotowanie blatu do obróbki z szablonu','odcinek',15,'assembly','Blaty'),
     realization('countertop_fit','Obróbka blatu według szablonu','szt.',30,'assembly','Blaty'),
     realization('appliance_cut','Wycięcie pod zlew lub płytę u klienta','szt.',30,'assembly','Blaty'),
     realization('sink','Osadzenie i uszczelnienie zlewu','szt.',60,'assembly','Blaty'),
-    realization('sink_under','Osadzenie i uszczelnienie zlewu podwieszanego','szt.',60,'assembly','Blaty',{defaultMultiplier:2}),
+    realization('sink_under','Osadzenie i uszczelnienie zlewu podwieszanego','szt.',120,'assembly','Blaty',{customTime:true}),
     realization('silicone','Silikonowanie wykończeniowe','mb',15,'assembly','Odbiór montażu'),
     realization('cutout_seal','Zabezpieczenie surowej krawędzi wycięcia w blacie','mb',5,'assembly','Blaty'),
     realization('cleanup','Sprzątanie końcowe','pomieszczenie',30,'assembly','Odbiór montażu'),
@@ -333,6 +348,12 @@
     realization('panel_size','Docięcie wymiaru panelu','wymiar',15,'assembly','Panele'),
     realization('panel_fit','Dopasowanie nieregularnej krawędzi panelu','mb',15,'assembly','Panele'),
     realization('led_prep_panel','Przygotowanie frezu w panelu LED','szt.',5,'workshop','LED'),
+    realization('led_station','Przygotowanie stanowiska do lutowania LED','pom.',15,'workshop','LED'),
+    realization('led_solder','Lutowanie przewodów taśmy LED','panel',5,'workshop','LED'),
+    realization('led_glue','Wklejenie taśmy LED','panel',1,'workshop','LED'),
+    realization('led_drill_switch','Wiercenie pod włącznik LED','szt.',5,'workshop','LED'),
+    realization('led_solder_switch','Lutowanie przewodu włącznika LED','szt.',5,'workshop','LED'),
+    realization('led_wire_route','Wykonanie frezu pod ukrycie przewodów LED','panel',30,'workshop','LED'),
     realization('led_prep_cabinet','Analiza i przygotowanie elementu LED w szafce','szt.',5,'workshop','LED'),
     realization('led_route','Frezowanie pod LED','mb',15,'workshop','LED'),
     realization('led_profile','Docięcie, nawiercenie i zamocowanie profilu LED','szt.',30,'workshop','LED'),
@@ -345,6 +366,7 @@
   const PDF_QUANTITY_SOURCES = [...new Map(DEFAULT_LABOR_DEFINITIONS.filter(row=>String(row.quantitySource || '').startsWith('labor.')).map(row=>[row.quantitySource,{code:row.quantitySource,label:row.name+' — ilość techniczna',unit:'szt.',group:'Normy robocizny',status:'system',calculation:'Odczyt wymagań technicznych szafki; bez zapisywania drugiego licznika.'}])).values()];
 
   window.FC.laborCatalogDefinitions = {
+    APPLIANCE_EXTRAS,
     PDF_OPERATION_IDS,
     PDF_QUANTITY_SOURCES,
     LABOR_REPLACEMENTS,

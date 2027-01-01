@@ -3,13 +3,9 @@
   window.FC = window.FC || {};
   const FC = window.FC;
 
-  function getMaterialCommon(){
-    return FC.materialCommon || {};
-  }
+  function getMaterialCommon(){ return FC.materialCommon || {}; }
 
-  function getFrontHardware(){
-    return FC.frontHardware || {};
-  }
+  function getFrontHardware(){ return FC.frontHardware || {}; }
 
   function boardThicknessCm(){
     const common = getMaterialCommon();
@@ -25,7 +21,6 @@
       || 9;
   }
 
-
   function cmLike(value){
     const n = Math.max(0, Number(value) || 0);
     return n > 1000 ? n / 10 : n;
@@ -39,7 +34,6 @@
     return {};
   }
 
-
   function heightIncludesLegs(cab){
     const det = cab && cab.details && typeof cab.details === 'object' ? cab.details : {};
     const raw = det.heightIncludesLegs;
@@ -48,7 +42,6 @@
     if(['0','false','nie','no','off'].includes(txt)) return false;
     return true;
   }
-
 
   function standingLegHeightCm(cab, room){
     const det = cab && cab.details && typeof cab.details === 'object' ? cab.details : {};
@@ -129,7 +122,6 @@
     return result;
   }
 
-
   function fmt(v){
     const common = getMaterialCommon();
     if(common && typeof common.fmtCm === 'function') return common.fmtCm(v);
@@ -167,9 +159,7 @@
     return 0;
   }
 
-  function getHardwareRequirements(){
-    return FC.cabinetHardwareRequirements || {};
-  }
+  function getHardwareRequirements(){ return FC.cabinetHardwareRequirements || {}; }
 
   function getDrawerRequirements(room, cab){
     try{
@@ -281,6 +271,7 @@
   // Owner's construction decision, 23.11.2026. Cabinet depth remains the
   // side length; usable depth and exterior depth are distinct derived values.
   function backMaterialInfo(cab){
+    if(!hasRealCorpus(cab)||fridgePlatform(cab))return {material:'',kind:'none'};
     const raw=String(cab?.backMaterial||'HDF').trim(),under=cab?.type==='wisząca'&&cab?.subType==='dolna_podblatowa';
     const material=/^(18\s*mm|płyta\s*18\s*mm)\s*pod\s*kolor(?:\s*korpusu)?$/i.test(raw)?String(cab?.bodyColor||''):raw;
     if(['brak','— brak —'].includes(raw.toLowerCase())||under&&String(cab?.details?.hasBack)==='0')return {material,kind:'none'};
@@ -349,6 +340,17 @@
     return {ok:true,distribution,space,interiorHeightMm,availableHeightMm,bottomGapMm,gapMm,fronts,unusedHeightMm:availableHeightMm-fronts.at(-1).topMm};
   }
 
+  function fridgePlatform(cab){
+    return cab?.subType==='lodowkowa'&&cab.details?.fridgeOption==='wolnostojaca'&&cab.details.fridgeFreeOption==='podest';
+  }
+  function hasRealCorpus(cab){
+    if(!cab || typeof cab!=='object')return false;
+    if(cab.type!=='stojąca')return true;
+    if(cab.subType==='zmywarkowa')return false;
+    const d=cab.details||{};
+    return cab.subType!=='lodowkowa'||d.fridgeOption!=='wolnostojaca'||['podest','obudowa'].includes(d.fridgeFreeOption);
+  }
+
   function getCabinetCutList(cab, room, sourceContext){
     return room&&typeof room==='object'&&FC.workQuantityPrepared?.readParts
       ? FC.workQuantityPrepared.readParts(room,cab,sourceContext,(r,c,owner)=>calculateCabinetCutList(c,r,owner)) : calculateCabinetCutList(cab,room,sourceContext);
@@ -378,13 +380,15 @@
 
     const hasBack = !(isUnderCounterWall && String((cab && cab.details || {}).hasBack) === '0');
     const bodyH = bodyHeightCm(cab, room, effType, isUnderCounterWall);
-    const back=backGeometry(cab,room);
+    const podest=fridgePlatform(cab);
+    const body=hasRealCorpus(cab)&&!podest;
+    const back=body?backGeometry(cab,room):{ok:true,usableDepthMm:d*10};
     if(!back.ok)throw Object.assign(new Error(back.code),{code:back.code});
 
     const parts = [];
 
     const sideH = (effType === 'stojąca' && !isUnderCounterWall) ? Math.max(0, bodyH - t) : bodyH;
-    parts.push({ name:'Bok', partRoleIds:['body.side.left','body.side.right'], qty:2, a: sideH, b: d, dims:`${fmt(sideH)} × ${fmt(d)}`, material: bodyMat });
+    if(body)parts.push({ name:'Bok', partRoleIds:['body.side.left','body.side.right'], qty:2, a: sideH, b: d, dims:`${fmt(sideH)} × ${fmt(d)}`, material: bodyMat });
 
     if(String(cab && cab.subType || '') === 'narozna_l'){
       parts.pop();
@@ -429,7 +433,9 @@
       parts.push({ name:'Wieniec dolny', partRoleIds:['body.bottom'], qty:1, a:wIn, b:crownDepth, dims:`${fmt(wIn)} × ${fmt(crownDepth)}`, material: bodyMat });
     }
 
-    if(effType === 'stojąca'){
+    if(podest){
+      parts.push({ name:'Podest lodówki',partRoleIds:['body.bottom','body.top'],qty:2,a:w,b:d,dims:fmt(w)+' × '+fmt(d),material:bodyMat });
+    }else if(body&&effType === 'stojąca'){
       if(isUnderCounterWall){
         parts.push({ name:'Wieniec dolny', partRoleIds:['body.bottom'], qty:1, a:wIn, b:d, dims:`${fmt(wIn)} × ${fmt(d)}`, material: bodyMat });
       } else {
@@ -440,7 +446,7 @@
       else parts.push({ name:`Trawers górny (${fmt(topTraverseDepth)} cm)`, partRoleIds:['body.top-traverse.a','body.top-traverse.b'], qty:2, a:wIn, b:topTraverseDepth, dims:`${fmt(wIn)} × ${fmt(topTraverseDepth)}`, material: bodyMat });
     }
 
-    const shelves = shelfCount(cab);
+    const shelves = body?shelfCount(cab):0;
     const bay=FC.ovenModule?.isModule(cab)?ovenShelfZone(cab):null;
     if(bay&&(!bay.ok||shelves>0&&bay.rearGapMm>=back.usableDepthMm))
       throw Object.assign(Error('Sprawdź przestrzeń półek i wentylację nad AGD.'),{code:'OVEN_SHELVES_INVALID'});
@@ -449,7 +455,7 @@
       parts.push({ name:'Półka', sourceGroupRoles:[{ownerType:'cabinet',groupRoleId:'body.shelves',qty:shelves}], qty:shelves, a:wIn, b:shelfDepth, dims:`${fmt(wIn)} × ${fmt(shelfDepth)}`, material: bodyMat });
     }
 
-    if(backMat && hasBack){
+    if(body && backMat && hasBack){
       const backW=back.backWidthCm,backH=back.backHeightCm;
       parts.push({name:back.kind==='board'?(back.position==='external'?'Plecy zewnętrzne 18 mm — PCV dookoła':'Plecy wewnętrzne 18 mm'):'Plecy',
         partRoleIds:['body.back'],qty:1,a:backW,b:backH,dims:fmt(backW)+' × '+fmt(backH),material:back.kind==='board'?back.material:backMat,
@@ -466,7 +472,7 @@
     const openingApi=getHardwareRequirements();
     if(openingApi.getOpeningRequirements)openingApi.getOpeningRequirements(room,cab,frontParts).forEach(req=>parts.push({name:req.label,qty:req.qty,a:0,b:0,dims:'—',material:'Okucia: '+req.label,hardwareRequirement:req}));
 
-    addDrawerHardwareAndBoxParts(parts, room, cab, { wIn, depth:back.usableDepthMm/10 },sourceContext?.studioAssembly);
+    if(body)addDrawerHardwareAndBoxParts(parts, room, cab, { wIn, depth:back.usableDepthMm/10 },sourceContext?.studioAssembly);
 
     let hingeQty = cab?.subType==='cargo'||(cab?.subType==='standardowa'&&cab.details?.kitchen?.channel)?0:getHingeCount(room, cab);
     try{
@@ -529,9 +535,6 @@
   }
 
   window.FC.cabinetCutlist = window.FC.cabinetCutlist || {};
-  window.FC.cabinetCutlist.drawerRatios=drawerRatios;
-  window.FC.cabinetCutlist.backMaterialInfo=backMaterialInfo;
-  window.FC.cabinetCutlist.getCabinetCutList = getCabinetCutList;
   function validateDrawerFit(cab,room){
     const result=resolveDrawerFrontGeometry(cab,room);
     if(!result.ok||!result.layout.startsWith('ratio:'))return result;
@@ -544,7 +547,6 @@
       return {ok:false,code:error.code,message:'Wybrany system nie pasuje do wymiarów szuflad. Sprawdź proporcje, głębokość i prowadnice.'};
     }
   }
-  window.FC.cabinetCutlist.validateDrawerFit=validateDrawerFit;
   function shelfCount(cab){
     const type=cab?.type;
     const d=cab?.details||{},sub=cab?.subType;
@@ -567,8 +569,6 @@
       &&Number.isFinite(vent)&&vent>0&&vent<Number(cab.depth)*10);
     return {height,ok,rearGapMm:Math.max(5,vent||0)};
   }
-  window.FC.cabinetCutlist.ovenShelfZone=ovenShelfZone;
-  window.FC.cabinetCutlist.shelfCount = shelfCount;
   window.FC.cabinetCutlist.previewDrawerParts = function(cab,room){
     const parts=[],back=backGeometry(cab,room);
     if(!back.ok)return parts;
@@ -581,14 +581,14 @@
     addDrawerHardwareAndBoxParts(parts,{settings:{legHeight:0}},cab,{wIn:insideWidthMm/10,depth:depthMm/10},true);
     return parts;
   };
-  window.FC.cabinetCutlist.backGeometry = backGeometry;
   window.FC.cabinetCutlist.bodyHeightCm = (cab,room)=>bodyHeightCm(cab,room,cab.type,false);
-  window.FC.cabinetCutlist.standingLegHeightCm = standingLegHeightCm;
   window.FC.cabinetCutlist.interiorDimensions = function(cab,room){
     const back=backGeometry(cab,room),t=boardThicknessCm();if(!back.ok)return back;
     return {ok:true,widthMm:Math.round((Number(cab.width)-2*t)*10),heightMm:Math.round((bodyHeightCm(cab,room,cab.type,false)-2*t)*10),depthMm:back.usableDepthMm};
   };
-  window.FC.cabinetCutlist.resolveInnerDrawerLayout = resolveInnerDrawerLayout;
-  window.FC.cabinetCutlist.resolveDrawerFrontGeometry = resolveDrawerFrontGeometry;
-  window.FC.cabinetCutlist.requireDrawerFrontGeometry = requireDrawerFrontGeometry;
+  Object.assign(FC.cabinetCutlist,{
+    hasRealCorpus, drawerRatios, backMaterialInfo, getCabinetCutList, validateDrawerFit,
+    ovenShelfZone, shelfCount, backGeometry, standingLegHeightCm,
+    resolveInnerDrawerLayout, resolveDrawerFrontGeometry, requireDrawerFrontGeometry
+  });
 })();

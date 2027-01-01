@@ -8,7 +8,10 @@
       // The costing helper normalizes stale overrides. Only give it a detached cabinet.
       const api=FC.cabinetHardwareRequirements;
       const requirements=api?.getHingeRequirementsWithQty?.(room,structuredClone(c))||[];
-      const i=Math.max(0,Number(a.key?.split('-').at(-1)||1)-1),pair=c.frontCount===2;
+      // Cut lists start with the lower front. The 3D view starts at the top.
+      const index=Math.max(0,Number(a.key?.split('-').at(-1)||1)-1);
+      const fridge=a.kind==='built-in-fridge',pair=!fridge&&c.frontCount===2;
+      const i=fridge&&Number(d.fridgeFrontCount||2)===2?1-index:index;
       const list=[];
       for(const r of requirements){
         if(r.kind!=='hinge'||(r.doorIndex!=null&&i!==r.doorIndex))continue;
@@ -89,12 +92,12 @@
   }
   function draw(mesh,row,room,t,first,info){
     const a=row.assembly;
-    if(!a||t<=0||!['door','drawer','flap','cargo'].includes(a.kind))return;
+    if(!a||t<=0||!['door','built-in-fridge','drawer','flap','cargo'].includes(a.kind))return;
     const c=row.item.cabinet,d=c.details||{},k=d.kitchen||{},extra=d.layoutExtra;
     const M=FC.fittingModels,g=frame(mesh,row),w=a.length,h=a.high-a.low,depth=a.depth;
     const body=g.shift(0,a.low,-3),angle=t*Math.PI/2,z=t*row.travel;
     if(!(w>70&&h>70&&depth>80))return;
-    if(a.kind==='door'&&!k.channel){
+    if((a.kind==='door'||a.kind==='built-in-fridge')&&!k.channel){
       const list=hinges(row,room),isRight=row.axis==='right';
       const min=Math.max(row.bottom,a.low),max=Math.min(a.high,row.top),at=Math.min(98,(max-min)*.24);
       list.forEach(({straight,black,gtv,plain},i)=>{

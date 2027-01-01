@@ -237,11 +237,20 @@ async function checkBudget(f,roomId,room,base,flags){
     assert.equal(f.kitchenBudget.workDrawers(main.entry),2);
     assert.equal(f.kitchenBudget.workDrawers(f.layoutOptions.configure(roomId,u,main.base,{...one,drawers:'one'},'standard')),1);
     const set={...appliances,oven:{model:'tower',kind:'tall+microwave'},hood:{model:'z_szufladka'},
-      fridge:{model:'zabudowa',niche:1780,width:600},hob:{model:'hob'}};
+      fridge:{model:'zabudowa',niche:1780,width:600,requiresFurnitureHinges:true},hob:{model:'hob'}};
     const stack=f.kitchenStandards.plan(one,set,false,o=>f.drawingLayoutSuggestions.propose(roomId,u,o));
     const built=f.kitchenPlanner.select(roomId,u,stack,{...one,profilePosition:'back'}).variants[0].entry;
     const find=sub=>built.cabinets.find(c=>c.subType===sub);
-    assert.equal(find('lodowkowa').details.fridgeOption,'zabudowa');
+    const cold=find('lodowkowa');
+    assert.equal(cold.details.fridgeOption,'zabudowa');
+    assert.equal(cold.details.requiresFurnitureHinges,true);
+    const full=f.layoutOptions.fullRoom(u,built);
+    f.projectExportContract.validateLocalOwnedRoom(full);
+    const pick=override=>f.drawingLayoutSuggestions.propose(roomId,u,{...set,fridge:{model:'zabudowa',width:600,prior:cold,...override}})[0]
+      .cabinets.find(c=>c.subType==='lodowkowa').details.requiresFurnitureHinges;
+    assert.equal(pick({}),true);
+    assert.equal(pick({requiresFurnitureHinges:false}),false);
+    assert.equal(pick({prior:null}),false);
     assert.equal(find('okap').details.hoodDrawerHeightCm,4);
     assert.equal(find('piekarnikowa').details.ovenModule.appliances.map(a=>a.kind).join('+'),'tall+microwave');
     assert.ok(built.drawing.surfaces.some(s=>s.sections.some(row=>row.fixtures?.hob)));

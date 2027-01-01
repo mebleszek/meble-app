@@ -2,6 +2,7 @@
 01.01.2027. [Reguły](AGENTS.md).
 
 ## 1. USTALONE
+- 01.01.2027 zgoda na [wycenę projektu, AGD, cokołów i LED](docs/agents/PRICING.md#zakres-projektu-i-rzeczywiste-korpusy), próby na kopii pomieszczenia w Windows i wydanie.
 - 01.01.2027 [REJS bez szuflad, wszystkie rozmiary PRO ze sklepu REJS, bez zamienników](tools/reports/hardware-catalog-seed-v1.md#akcesoria-rejs-01012027).
 - 31.12.2026 zgoda na [okucia 3D](tools/reports/projektant-20261229.md#okucia-3d), zrzuty, korekty Projektanta, AGD, LED, test kopii na Windows i wydania. [76 ofert i wycofanie REJS](tools/reports/hardware-catalog-seed-v1.md#dostawcy-31122026) z wydaniem.
 - 30.12.2026 zgoda na tekstury 3D 1:1 ze słojami przy znanej skali, próbnik raz na dobę oraz wspólne wydanie Startu, wykończeń i doboru blatów do budżetu z ochroną szufladówki. Zgoda na poprawki propozycji i wydanie.
@@ -16,6 +17,7 @@
 - 26.12.2026 zgoda na mniejsze logo, postęp startu i aktualizacji, pomiar etapów i odroczenie funkcji niepotrzebnych na Start wraz z wydaniem. Dostęp, potwierdzanie zapisu i ochrona przed aktualizacją w trakcie pracy pozostają obowiązkowe. W poprzednim pakiecie szafek właściciel wyłączył próby na Windowsie.
 
 ## 2. WDROŻONE
+- [Wycena](docs/agents/PRICING.md#zakres-projektu-i-rzeczywiste-korpusy) na bazie 93b9d983, gałąź feat/pricing-room-agd-led-20270101. Windows, 84 porównania na kopiach, osobne kontrole cennika, zapisu i harmonogramu. Wynik wydania w Actions dla danej rewizji.
 - [Próbnik z Dysku](tools/reports/projektant-20261229.md#próbnik-z-dysku-google) [#266](https://github.com/mebleszek/meble-app/pull/266), co 24 h [#267](https://github.com/mebleszek/meble-app/pull/267).
 - [Projektant](tools/reports/projektant-20261229.md#budżet-kuchni) chroni szuflady i ciągi, usuwa powtórki. Wyniki w RAM. [AGD, LED i wykończenia](tools/reports/projektant-20261229.md#agd-i-wykończenia) [#272](https://github.com/mebleszek/meble-app/pull/272). Po 503 żądania Pages mają odstępy. Licznik i trasa wg Actions. [Start i wykończenia](tools/reports/projektant-20261229.md#start-i-wykończenia) od 301b1d2a.
 - [Próbnik materiałów](tools/reports/materialy-prywatne-20261228.md#próbnik-materiałów) [#261](https://github.com/mebleszek/meble-app/pull/261). 29.12 zgoda na wydanie Terrazzo Fresco i białego HDF bez zmian cen i projektów. [Preflight i publikacja](https://github.com/mebleszek/meble-app/actions/runs/52468584634), main `13aebaaf`.

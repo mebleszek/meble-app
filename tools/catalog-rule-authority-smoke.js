@@ -115,6 +115,17 @@ test('selective factory correction changes only exact untouched historical facto
  const previous=old.FC.laborCatalogDefinitions.DEFAULT_LABOR_DEFINITIONS.filter(row=>['labor_carrying_cabinet','labor_carrying_disassembly','labor_daily_break','transport_distance_km'].includes(row.id)).map(clone);
  const after=r.FC.laborCatalog.applyApprovedFactoryRules(previous);assert.equal(after[0].rateType,'assembly');assert.equal(after.find(d=>d.id==='transport_distance_km').unitPriceSource,'fuel');assert.equal(after.find(d=>d.id==='labor_daily_break').breakAfterHours,4);
  assert.deepEqual(clone(r.FC.laborCatalog.applyApprovedFactoryRules(after)),clone(after));
+ for(const [id,timeBlockHours,defaultMultiplier] of [['realization_sink_under',1,2],['labor_vertical_partition_long',0.5,1.25]]){
+  const catalog=r.FC.laborCatalog,current=r.rates().find(row=>row.id===id);
+  const former={...current,timeBlockHours,defaultMultiplier};delete former.customTime;
+  const edited={...former,priceUserEditedAt:'2026-11-08T00:00:00Z'};
+  const preserved=catalog.ensureDefaultDefinitions([edited]).find(row=>row.id===id);
+  assert.equal(preserved.customTime,undefined);
+  assert.equal(preserved.defaultMultiplier,defaultMultiplier);
+  const standard=catalog.applyApprovedFactoryRules([{...former,priceUserEditedAt:''}])[0];
+  assert.equal(standard.defaultMultiplier,1);
+  near(standard.timeBlockHours,timeBlockHours*defaultMultiplier);
+ }
  for(const patch of [{priceUserEditedAt:'2026-11-08T00:00:00Z'},{startHours:0},{rateType:'workshop'},{note:'CUSTOM'},{defaultMultiplier:0},{unknown:'KEEP'}]){const edited={...previous[0],...patch};assert.deepEqual(clone(r.FC.laborCatalog.applyApprovedFactoryRules([edited])[0]),edited);}
  const frozen=JSON.stringify({lines:previous,total:999});r.FC.laborCatalog.ensureDefaultDefinitions(previous);assert.equal(JSON.stringify({lines:previous,total:999}),frozen);
 });

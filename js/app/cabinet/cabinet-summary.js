@@ -272,7 +272,8 @@ if(cab.subType === 'zmywarkowa'){
       const fo = (d.fridgeOption || 'zabudowa');
       if(fo === 'zabudowa'){
         const nh = d.fridgeNicheHeight || '178';
-        parts.push(`Lodówka: zabudowa • nisza ${nh}cm`);
+        const mount=ns.cabinetHardwareRequirements?.needsFridgeFurnitureHinges?.(cab)?'suwakowa':'nożycowa';
+        parts.push('Lodówka w zabudowie • '+mount+' • nisza '+nh+' cm');
       } else {
         const ff = (d.fridgeFreeOption || 'brak');
         parts.push(`Lodówka: wolnostojąca • ${ff}`);
@@ -331,8 +332,7 @@ if(cab.subType === 'zmywarkowa'){
     if(cab.subType === 'lodowkowa'){
       const fo = (d.fridgeOption || 'zabudowa');
       if(fo === 'zabudowa'){
-        // w tej wersji lodówkowa-zabudowa generuje zawsze 2 fronty: dolny + górny (nisza)
-        frontCountForSummary = 2;
+        frontCountForSummary=Number(d.fridgeFrontCount)===1?1:2;
       } else {
         // wolnostojąca: bez frontów
         frontCountForSummary = 0;

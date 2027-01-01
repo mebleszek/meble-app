@@ -891,7 +891,14 @@
       const def = findLaborDefinitionById(defs, appliance && appliance.laborCode);
       if(def){
         const line = applianceLineFromLaborDefinition(def, appliance, roomLabel, roomId, cabinet, number, rates);
-        if(line)rows.push(line);
+        if(line){
+          const extras=FC.laborCatalogDefinitions?.APPLIANCE_EXTRAS?.[appliance.laborCode];
+          if(extras?.length){
+            const stages=FC.wycenaCoreLabor.collectApplianceLabor({roomId,roomLabel,cabinet,number});
+            rows.push(...stages.filter(row=>extras.includes(row.laborDefinitionId||row.laborCode)));
+          }
+          rows.push(line);
+        }
         return; // A matched rule (including failed conditions/zero) owns this operation.
       }
       if(appliance && appliance.serviceName) addFallback(appliance.serviceName, roomLabel, roomId, cabinet, number);

@@ -318,6 +318,11 @@
   align-items:start;
 }
 .wywiad-room-inline-form__field{min-width:0;}
+.wywiad-room-design{display:grid;gap:4px;padding:8px 12px 12px;min-width:0;margin:0;}
+.wywiad-room-design legend{padding:0 6px;font-weight:700;}
+.wywiad-room-design label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;cursor:pointer;}
+.wywiad-room-design input[type="checkbox"]{width:20px;height:20px;flex-shrink:0;margin:0;}
+.wywiad-room-design small{line-height:1.45;}
 .wywiad-room-inline-form__input{min-height:44px;}
 .wywiad-room-inline-form__footer{
   display:flex;

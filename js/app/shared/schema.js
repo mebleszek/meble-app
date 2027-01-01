@@ -136,6 +136,7 @@
           counterThickness: num(sRaw.counterThickness, sDef.counterThickness),
           gapHeight: num(sRaw.gapHeight, sDef.gapHeight),
           ceilingBlende: num(sRaw.ceilingBlende, sDef.ceilingBlende),
+          ...(['concept','adaptation','documentation'].includes(sRaw.designMode) ? {designMode:sRaw.designMode} : {}),
         };
 
         const calcTechDividers = (frontH) => {

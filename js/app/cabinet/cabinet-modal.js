@@ -57,6 +57,13 @@ function isFridgeCabinetDraft(draft){
 
 function syncCabinetMaterialVisibility(draft){
   const hideGeneralFrontFields = isFridgeCabinetDraft(draft);
+  const body=ns.cabinetCutlist?.hasRealCorpus?.(draft)!==false;
+  const free=hideGeneralFrontFields&&draft.details?.fridgeOption==='wolnostojaca';
+  for(const [id,show] of [['cmBodyColor',body],['cmBodyPcvMode',body],['cmOpeningSystem',!free],
+    ['cmBackMaterial',body&&!(free&&draft.details.fridgeFreeOption==='podest')]]){
+    const wrapper=document.getElementById(id)?.parentElement;
+    if(wrapper)wrapper.style.display=show?'':'none';
+  }
   ['cmFrontMaterialWrap','cmFrontColorWrap'].forEach(function(id){
     const wrap = document.getElementById(id);
     if(wrap) wrap.style.display = hideGeneralFrontFields ? 'none' : '';
@@ -353,7 +360,7 @@ function renderCabinetTypeChoices(){
     const checkWrap = document.getElementById('cmHeightIncludesLegsWrap');
     const check = document.getElementById('cmHeightIncludesLegs');
     if(!wrap || !input) return;
-    const show = String(draft && draft.type || '') === 'stojąca';
+    const show = draft?.type==='stojąca'&&ns.cabinetCutlist?.hasRealCorpus?.(draft)!==false;
     if(checkWrap) checkWrap.style.display = show ? '' : 'none';
     wrap.style.display = show ? '' : 'none';
     if(show){
@@ -587,7 +594,7 @@ function renderCabinetModal(){
     const checkWrap = document.getElementById('cmHeightIncludesLegsWrap');
     const check = document.getElementById('cmHeightIncludesLegs');
     if(!wrap || !input) return;
-    const show = String(draft && draft.type || '') === 'stojąca';
+    const show = draft?.type==='stojąca'&&ns.cabinetCutlist?.hasRealCorpus?.(draft)!==false;
     if(checkWrap) checkWrap.style.display = show ? '' : 'none';
     wrap.style.display = show ? '' : 'none';
     if(show){
@@ -769,7 +776,7 @@ function renderCabinetModal(){
     const checkWrap = document.getElementById('cmHeightIncludesLegsWrap');
     const check = document.getElementById('cmHeightIncludesLegs');
     if(!wrap || !input) return;
-    const show = String(draft && draft.type || '') === 'stojąca';
+    const show = draft?.type==='stojąca'&&ns.cabinetCutlist?.hasRealCorpus?.(draft)!==false;
     if(checkWrap) checkWrap.style.display = show ? '' : 'none';
     wrap.style.display = show ? '' : 'none';
     if(show){

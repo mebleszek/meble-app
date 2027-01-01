@@ -1160,12 +1160,11 @@ function runCabinetNodeSmoke(sandbox){
         && container.innerHTML.includes('Przywróć domyślne')
         && !/\bBLUM\b|\bBlum\b|\bGTV\b/.test(container.innerHTML);
     } },
-    { name:'UI lodówki ma ptaszek zawiasów meblowych', explain:'Chroni decyzję: lodówkowa domyślnie nie dostaje zawiasów, ale front może wymagać zawiasów meblowych.', check:()=> {
+    { name:'Wybór lodówki nożycowej i suwakowej', explain:'Oba formularze rozróżniają fronty na urządzeniu i fronty z zawiasami meblowymi.', check:()=> {
       const src = fs.readFileSync(path.join(ROOT, 'js/app/cabinet/cabinet-modal-standing-specials.js'), 'utf8');
-      return src.includes('appendFridgeFurnitureHingeToggle')
-        && src.includes('requiresFurnitureHinges')
-        && src.includes('Wymaga zawiasów meblowych')
-        && src.includes("cb.type = 'checkbox'");
+      const planner=fs.readFileSync(path.join(ROOT,'js/app/ui/drawing-layout-options.js'),'utf8');
+      return [src,planner].every(source=>['fridge-hinges','requiresFurnitureHinges','Nożycowa','Suwakowa','sliding','fixed'].every(key=>source.includes(key)))
+        && src.includes('appendFridgeMount(ctx)') && !src.includes('Wymaga zawiasów meblowych');
     } },
     { name:'Lodówka z jednym dużym frontem liczy jeden front do zawiasów', explain:'Chroni zgłoszoną regresję: lodówkowa z ustawieniem 1 front nie może liczyć zawiasów jak dwa fronty góra/dół.', check:()=> {
       const hw = FC.frontHardware;

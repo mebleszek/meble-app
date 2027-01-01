@@ -18,6 +18,11 @@
     { value:'numberRange', label:'Liczba / zakres od-do' },
   ];
   const DEFAULT_DEFINITIONS = [
+    ...['LED / elektryka','Inne'].flatMap(category=>[
+      {category,key:'uwagi_techniczne',label:'Uwagi techniczne',fieldType:'text',typePart:false,compareMode:'ignore',order:999,active:true},
+      {category,key:'purchase_segment_mm',label:'Długość sztangi lub rolki',unit:'mm',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:15,active:true},
+      {category,key:'purchase_pack_gross',label:'Cena katalogowa brutto za opakowanie',unit:'zł',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:16,active:true}
+    ]),
     {category:'Drobnica',key:'cleaner_ml_per_sheet',label:'Zużycie czyścika na płytę 2800 × 2070',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:10,active:true},
     {category:'Drobnica',key:'cleaner_capacity_ml',label:'Pojemność butelki czyścika',unit:'ml',fieldType:'numberRange',typePart:false,compareMode:'ignore',order:20,active:true},
     ...[['film_width_cm','Szerokość folii','cm'],['film_microns','Grubość folii','µm'],['film_gross_kg','Masa rolki z gilzą','kg'],
@@ -350,7 +355,7 @@
         out.push(normalizeDefinition({ category:cat, key:'uwagi_techniczne', label:'Uwagi techniczne', fieldType:'text', keyFeature:false, typePart:false, compareMode:'ignore', order:999, active:true }, out.length));
       }
     });
-    const added=row=>row.category==='Drobnica'&&/^(cleaner_(ml_per_sheet|capacity_ml)|film_(width_cm|microns|gross_kg|core_kg|overlap_cm|extra_turns))$/.test(row.key)?1:0;
+    const added=row=>['purchase_segment_mm','purchase_pack_gross'].includes(row.key)?2:row.category==='Drobnica'&&/^(cleaner_(ml_per_sheet|capacity_ml)|film_(width_cm|microns|gross_kg|core_kg|overlap_cm|extra_turns))$/.test(row.key)?1:0;
     return out.sort((a, b)=> added(a)-added(b)||text(a.category).localeCompare(text(b.category), 'pl') || (Number(a.order) || 0) - (Number(b.order) || 0) || text(a.label).localeCompare(text(b.label), 'pl'));
   }
   function fieldsForCategory(definitions, category){
@@ -568,19 +573,12 @@
   }
 
   FC.hardwareTechnicalParams = {
-    DEFAULT_DEFINITIONS,
-    DEFAULT_COMPARE_MODES,
-    DEFAULT_FIELD_TYPES,
-    FIELD_HELP,
-    safeKey,
-    normalizeDefinition,
-    normalizeDefinitions,
+    DEFAULT_DEFINITIONS, DEFAULT_COMPARE_MODES, DEFAULT_FIELD_TYPES, FIELD_HELP,
+    safeKey, normalizeDefinition, normalizeDefinitions,
     fieldsForCategory,
     choiceOptionsForField,
     normalizeChoiceValue,
-    normalizeParamValue,
-    normalizeParamValues,
-    paramValueText,
+    normalizeParamValue, normalizeParamValues, paramValueText,
     buildTypeLabel,
     buildTechnicalName:buildTypeLabel,
     legacyParamValues,

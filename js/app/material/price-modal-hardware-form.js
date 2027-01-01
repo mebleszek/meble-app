@@ -351,6 +351,9 @@
     const initialMissing = technicalMissingKeySet(category, values);
     fields.forEach((field)=>{
       const value = values[field.key] || {};
+      const pack=['purchase_segment_mm','purchase_pack_gross'].includes(field.key);
+      if(pack&&readString('hardwareUnit')!=='mb'&&value.from==null&&
+        src.id!=='hw_realization_kitchen_seal')return;
       const wrap = h('div', { class:'hardware-dynamic-tech-field', 'data-tech-field-wrap':'1', 'data-tech-field-key':field.key });
       wrap.appendChild(labelWithHelp(field.label + (field.unit ? ' (' + field.unit + ')' : ''), field.fieldType === 'numberRange' ? 'valueFrom' : 'name'));
       if(field.fieldType === 'boolean'){
@@ -373,8 +376,23 @@
         const from = h('input', { class:'investor-form-input', type:'number', step:'any', placeholder:'od / dokładnie', value:value && value.from != null ? value.from : '', 'data-tech-key':field.key, 'data-tech-part':'from' });
         const to = h('input', { class:'investor-form-input', type:'number', step:'any', placeholder:'do', value:value && value.to != null ? value.to : '', 'data-tech-key':field.key, 'data-tech-part':'to' });
         from.addEventListener('input', ()=> syncHardwareTypeFromTechnicalParams({ updateAction:true })); to.addEventListener('input', ()=> syncHardwareTypeFromTechnicalParams({ updateAction:true }));
-        row.appendChild(from); row.appendChild(to);
+        row.appendChild(from);
+        if(!pack||value.to!==''&&value.to!=null)row.appendChild(to);
+        if(pack){
+          const lengthField=field.key==='purchase_segment_mm';
+          from.min=lengthField?'1':'0.01';from.step=lengthField?'1':'0.01';
+          if(lengthField)from.max='100000';
+          from.placeholder=lengthField?'np. 5000':'np. 99,00';
+          from.setAttribute('aria-label',field.label);
+          from.addEventListener('change',()=>{
+            const read=key=>num(host.querySelector(techInputSelector(key,'[data-tech-part="from"]'))?.value);
+            supplierPricesApi().applyPackPrice?.(readString('hardwareUnit')==='mb'?read('purchase_segment_mm'):1000,read('purchase_pack_gross'));
+          });
+        }
         wrap.appendChild(row);
+        if(field.key==='purchase_pack_gross')wrap.appendChild(h('div',{class:'muted xs',text:readString('hardwareUnit')==='mb'
+          ?'Dla dostawcy wybranego do wyceny. Cena za metr przeliczy się po zmianie ceny opakowania lub długości.'
+          :'Jedna sztuka oznacza całe opakowanie u dostawcy wybranego do wyceny.'}));
       }else{
         const options = allowedTextOptions(field);
         if(options.length){
@@ -644,7 +662,7 @@
     if(id === 'hardwareSupplierId') applySupplierDefaults();
     else {
       const bundle = bundleApi();
-      if(id === 'hardwareCategory') renderDynamicTechnicalFields(getCurrentAccessoryDraft({ passive:true }));
+      if(id === 'hardwareCategory'||id==='hardwareUnit') renderDynamicTechnicalFields(getCurrentAccessoryDraft({ passive:true }));
       if((id === 'hardwareCategory' || id === 'formManufacturer') && ctx.buildHardwareTypeOptions){
         const currentType = readString('hardwareType');
         refreshHardwareTypeOptions(currentType);

@@ -253,11 +253,11 @@
       if(role==='hob'&&locations.oven?.cabinetId&&!towers.has(locations.oven.cabinetId)&&appliance.oven.every(c=>c.id!==locations.oven.cabinetId||c.type!=='moduł')&&!equipment.wallId){
         locations.hob=locations.oven;continue;
       }
-      const fridge=equipment.model||equipment.prior?.details.fridgeOption||'wolnostojaca';
-      const builtIn=role==='fridge'&&fridge==='zabudowa';
+      const fridge=equipment.model||equipment.prior?.details.fridgeOption||'wolnostojaca', builtIn=role==='fridge'&&fridge==='zabudowa';
       const type=role==='fridge'?{
         height:builtIn?0:equipment.height||2000,details:{fridgeOption:fridge,fridgeWidth:String(width/10),
-          ...(builtIn?{fridgeNicheHeight:String((equipment.niche||1780)/10),fridgeFrontCount:equipment.prior?.details.fridgeFrontCount||'2'}:{})}}:
+          ...(builtIn?{requiresFurnitureHinges:equipment.requiresFurnitureHinges??!!FC.cabinetHardwareRequirements?.needsFridgeFurnitureHinges?.(equipment.prior),
+            fridgeNicheHeight:String((equipment.niche||1780)/10),fridgeFrontCount:equipment.prior?.details.fridgeFrontCount||'2'}:{})}}:
         role==='dishwasher'?{details:{dishWasherWidth:String(width/10)}}:
         role==='oven'&&!tower?{details:{ovenHeight:equipment.kind==='compact'?'45':'60'}}:{};
       const cab=saved||draftFor('stojąca',tower?'standardowa':subType||'standardowa',width,type);

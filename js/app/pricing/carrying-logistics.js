@@ -363,6 +363,7 @@
   }
 
   function evaluateCabinet(roomId, cabinet, investorOrCarrying){
+    if(FC.cabinetCutlist?.hasRealCorpus?.(cabinet)===false)return null;
     const inv = investorOrCarrying && investorOrCarrying.carrying ? investorOrCarrying : null;
     const carrying = normalizeCarrying(inv ? inv.carrying : (investorOrCarrying || (currentInvestor() || {}).carrying));
     const dims = getCabinetDimensions(cabinet);

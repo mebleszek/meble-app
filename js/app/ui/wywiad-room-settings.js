@@ -128,6 +128,38 @@
     });
   }
 
+  function designOptions(container, settings, onChange){
+    const group = document.createElement('fieldset');
+    group.className = 'wywiad-room-design';
+    const title = document.createElement('legend');
+    title.textContent = 'Zakres projektu';
+    group.appendChild(title);
+    const options = [];
+    const selected = ()=>options.find(input=>input.checked)?.value || 'documentation';
+    for(const [key, name] of [['concept','Projektowanie od podstaw'],['adaptation','Adaptacja projektu klienta']]){
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = key;
+      input.checked = settings.designMode === key;
+      options.push(input);
+      input.addEventListener('change', ()=>{
+        if(input.checked) options.forEach(other=>{ if(other !== input) other.checked = false; });
+        onChange?.(selected());
+      });
+      const caption = document.createElement('span');
+      caption.textContent = name;
+      label.appendChild(input);
+      label.appendChild(caption);
+      group.appendChild(label);
+    }
+    const hint = document.createElement('small');
+    hint.textContent = 'Gdy oba pola są puste, wycena obejmuje tylko dokumentację technologiczną. Czas dodatkowego projektu zależy od liczby korpusów.';
+    group.appendChild(hint);
+    container.appendChild(group);
+    return selected;
+  }
+
   function buildInlineControls(room, settings){
     const box = document.createElement('div');
     box.className = 'wywiad-room-inline-form wywiad-room-inline-form--settings';
@@ -176,8 +208,10 @@
       grid.appendChild(fieldEl);
     });
 
+    const selectedDesign = designOptions(box, settings);
     box.appendChild(createSaveFooter('Parametry pomieszczenia', ()=>{
       const values = buildPreviewSettings(inputs);
+      values.designMode = selectedDesign();
       return saveSettings(room, values, ()=>renderSummary(room));
     }));
 
@@ -230,6 +264,8 @@
 
   function changes(room, settings, values){
     const updates = {};
+    if(['concept','adaptation','documentation'].includes(values?.designMode) &&
+       values.designMode !== (settings.designMode || 'documentation')) updates.designMode = values.designMode;
     for(const {key} of FIELD_DEFS){
       if(!values || !Object.prototype.hasOwnProperty.call(values, key)) continue;
       const value = parseSettingValue(values[key]);
@@ -338,6 +374,7 @@
       grid.appendChild(fieldEl);
     });
 
+    designOptions(scroll, settings, designMode=>saveSettings(room, {designMode}, ()=>renderSummary(room)));
     const footer = document.createElement('div');
     footer.className = 'panel-box-form__footer rozrys-picker-footer rozrys-picker-footer--material wywiad-room-settings-modal__footer';
     const exitBtn = document.createElement('button');

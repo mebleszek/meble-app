@@ -135,11 +135,22 @@
   function remainingLengthOrder(purchase,lots=purchase.stockLots||[]){
     const suggestion=purchase.stockSuggestion;
     if(!suggestion?.cutsMm?.length||!lots.length)return null;
-    const rows=lots.map((lot,i)=>({id:'lot-'+i,stockType:'led',material:purchase.catalogId,
+    if(purchase.catalogId==='hw_realization_strip'&&suggestion.keepRemnants!==undefined){
+      // Only confirmed tape remnants may be joined voluntarily. Never
+      // make the same substitution automatically for a profile or plinth.
+      const need=suggestion.cutsMm.reduce((sum,n)=>sum+n,0);
+      const issued=lots.reduce((sum,p)=>sum+Math.round(p.quantity*1000),0);
+      if(issued>need)throw Error('Zużycie taśmy przekracza wymaganą długość.');
+      return Math.ceil((need-issued)/suggestion.packMm)*suggestion.packMm/1000;
+    }
+    const kind=purchase.catalogId==='hw_realization_kitchen_seal'?'strip':'led';
+    const rows=lots.map((lot,i)=>({id:'lot-'+i,stockType:kind,material:purchase.catalogId,
       qty:1,width:Math.round(lot.quantity*1000)}));
-    const plan=planLengths({catalogId:purchase.catalogId,kind:'led',required:suggestion.cutsMm,purchaseLength:suggestion.packMm,rows});
+    const plan=planLengths({catalogId:purchase.catalogId,kind,required:suggestion.cutsMm,purchaseLength:suggestion.packMm,rows});
     if(plan.missing.length||plan.used.filter(piece=>piece.id).length!==lots.length)
-      throw Error('Odcinek nie pasuje do pozostałych cięć LED. Sprawdź długość w metrach.');
+      throw Error('Odcinek nie pasuje do pozostałych cięć. Sprawdź długość w metrach.');
+    if(suggestion.keepRemnants!==undefined&&plan.used.some(piece=>piece.id&&piece.left))
+      throw Error('Wpisz dokładną zużytą długość odcinka. Pozostałość zostanie w magazynie.');
     return plan.purchaseLength/1000;
   }
   function prepareUse(row,purchase,asked){
@@ -161,7 +172,8 @@
     const rest=remainingLengthOrder(purchase,[...(purchase.stockLots||[]),{quantity}]);
     if(rest!==null&&(purchase.importedLots||[]).reduce((sum,lot)=>sum+lot.quantity,0)>rest+1e-8)
       throw Error('Faktura pokrywa już ten zakup. Sprawdź przypisanie pozostałych odcinków.');
-    if(already+quantity>purchase.quantity+1e-8)throw Error('Zużycie przekracza pozostałą ilość planowanego zakupu.');
+    if(already+quantity>purchase.quantity+1e-8&&(rest===null||purchase.stockSuggestion?.keepRemnants===undefined))
+      throw Error('Zużycie przekracza pozostałą ilość planowanego zakupu.');
     const estimated=row.origin!=='charged'&&(row.origin!=='warehouse'||!Number.isFinite(row.unitEconomic));
     const finance=FC.companyFinance;
     const economic=finance.value(purchase.planEconomic)??finance.purchase(purchase.plan,purchase.vat,purchase.deduction)??finance.value(purchase.plan);
@@ -319,6 +331,8 @@
       const selected=find();
       if(dimensional(typeInput.value)){
         width.value=selected?.sheetWidthMm||'';height.value=selected?.sheetHeightMm||'';
+      }else if(lengthStock(typeInput.value)){
+        width.value=FC.lengthPlanner?.packMm(selected)||Number(selected?.technicalParams?.purchase_segment_mm?.from)||'';
       }
     }
     function updateCatalog(){
@@ -357,6 +371,14 @@
       h('label',{},[h('span',{text:'Długość kupowanego odcinka w mm'}),h('input',{id:'magPurchased',type:'number',min:'1',step:'1'})]),
     ]);
     const planButton=h('button',{class:'btn btn-primary',type:'button',text:'Porównaj z zapasem'}),output=h('output');
+    const resetLength=()=>{
+      const selected=find();
+      const length=FC.lengthPlanner?.packMm(selected)||Number(selected?.technicalParams?.purchase_segment_mm?.from);
+      lengthForm.querySelector('#magPurchased').value=lengthStock(typeInput.value)&&length>0?length:'';
+      output.textContent='';
+    };
+    materialInput.addEventListener('change',resetLength);
+    typeInput.addEventListener('change',resetLength);
     planButton.addEventListener('click',()=>{
       try{
         if(!find())throw Error('Wybierz pozycję z cennika i typ odcinka.');

@@ -83,6 +83,18 @@
       calculation:'Wyliczane z szerokości × wysokości korpusu bez nóżek × głębokości. To źródło służy gabarytoczasowi skręcania korpusu.',
     },
     {
+      code:'cabinet.design_count',
+      label:'Korpus projektowany od podstaw',
+      unit:'szt.', group:'Projekt i przygotowanie', status:'system',
+      calculation:'Jeden za rzeczywisty korpus przy projektowaniu od podstaw w parametrach pomieszczenia.',
+    },
+    {
+      code:'cabinet.adaptation_count',
+      label:'Korpus do adaptacji projektu klienta',
+      unit:'szt.', group:'Projekt i przygotowanie', status:'system',
+      calculation:'Jeden za rzeczywisty korpus przy adaptacji w parametrach pomieszczenia.',
+    },
+    {
       code:'cabinet.part_count',
       label:'Ilość formatek szafki',
       unit:'szt.',
