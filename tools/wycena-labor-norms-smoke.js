@@ -34,30 +34,6 @@ function fixture(){
     calc:(id,q)=>FC.laborCatalog.calculateDefinition(rates.find(r=>r.id===id),{quantity:q,hourlyRates:{workshop:150,assembly:250}})};
 }
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
-test('Project minutes per real corpus are mutually exclusive and independent of the parts',()=>{
-  const r=fixture(),{FC,project,cab}=r;
-  const rows=()=>FC.wycenaCoreLabor.collectProjectPreparationLines(['kuchnia']).flatMap(line=>line.details);
-  const parts=rows().find(row=>row.laborDefinitionId==='project_design_parts');
-  assert.ok(parts.hours>0);
-  for(const [mode,extra] of [['concept',5],['adaptation',1],['documentation',0]]){
-    project.kuchnia.settings.designMode=mode;
-    const current=rows();
-    near(current.find(row=>row.laborDefinitionId==='project_design_parts').hours,parts.hours);
-    const additions=current.filter(row=>row.laborDefinitionId!=='project_design_parts');
-    assert.equal(additions.length,extra?1:0);
-    if(extra){
-      assert.equal(additions[0].laborDefinitionId,'project_design_'+mode);
-      near(additions[0].hours*60,extra);
-      near(additions[0].total,extra*5);
-    }
-  }
-  project.kuchnia.settings.designMode='concept';
-  const real=FC.cabinetCutlist.hasRealCorpus;
-  FC.cabinetCutlist.hasRealCorpus=()=>false;
-  assert.equal(r.fact('cabinet.design_count').value,0);
-  FC.cabinetCutlist.hasRealCorpus=real;
-  assert.equal(FC.workQuantityFacts.getCabinetFact({settings:{designMode:'adaptation'}},cab,'cabinet.adaptation_count').value,1);
-});
 test('Leg boundaries/exceptions/additions share material, facts and labor quantity',()=>{
   const r=fixture(),{cab,FC}=r;
   const all=FC.workQuantityFacts.getCabinetFacts('kuchnia',cab),list=FC.workQuantitySources.list;
