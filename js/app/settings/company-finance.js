@@ -471,6 +471,7 @@
     const coverage=actual?invoiceCoverage(job):{covered:new Set(),invoices:[],gaps:[]};
     gaps.push(...coverage.gaps);
     let materials=0,other=0,purchaseVAT=0,actualPurchases=coverage.covered.size,plannedPurchases=0,reservePurchases=0,estimatedTax=false;
+    let remnantValue=0;
     function addPurchase(gross,vat,deduction,kind,name){
       const amount=purchase(gross,vat,deduction);
       if(amount===null)gaps.push(name||'zakup');
@@ -482,6 +483,22 @@
     for(const row of job.purchases){
       if(coverage.covered.has(row.id)||row.extra&&!actual)continue;
       const lots=actual?[...(row.importedLots||[]),...(row.stockLots||[])]:[];
+      const before=materials;
+      const issued=actual?row.stockLots||[]:[];
+      let bought=row.quantity;
+      // Only new plans with an explicit length policy carry reusable stock.
+      // Keep VAT on the complete purchase. Stock lots are already billed
+      // at actual consumption, so apply the credit only to the buy-in.
+      function creditRemnants(){
+        const cuts=row.stockSuggestion?.cutsMm;
+        if(!row.stockSuggestion?.keepRemnants||!cuts?.length||row.unit!=='mb'||row.kind!=='material'||!(bought>0))return;
+        const count=cuts.reduce((sum,n)=>sum+n,0)/1000-issued.reduce((sum,lot)=>sum+lot.quantity,0);
+        const paid=materials-before-issued.reduce((sum,lot)=>sum+(lot.economic||0),0);
+        if(count>0&&count<bought&&paid>0){
+          const credit=paid*(bought-count)/bought;
+          materials-=credit;remnantValue+=credit;
+        }
+      }
       const useActual=actual&&has(row.actual);
       if(lots.length&&useActual)gaps.push('Zakup rozliczony już z importu: '+row.name);
       const reserve=!useActual&&row.source==='reserve';
@@ -491,6 +508,7 @@
       if(actual&&row.stockSuggestion?.cutsMm?.length&&row.stockLots?.length){
         try{
           const required=FC.magazyn.remainingLengthOrder(row);
+          bought=required;
           const invoiced=(row.importedLots||[]).reduce((sum,lot)=>sum+lot.quantity,0);
           remaining=(required-invoiced)/row.quantity;
         }catch(_){gaps.push('Sprawdź odcinki LED: '+row.name);}
@@ -507,7 +525,7 @@
           addPurchase(lot.gross,lot.vat,deduction??0,row.kind,row.name);
         }
         actualPurchases++;
-        if(remaining<=1e-8)continue;
+        if(remaining<=1e-8){creditRemnants();continue;}
       }
       const amount=value(useActual?row.actual:row.plan);
       const gross=amount===null?'':amount*remaining;
@@ -518,11 +536,13 @@
         plannedPurchases++;
         if(row.kind==='other')other+=economic;else materials+=economic;
         purchaseVAT+=value(gross)-economic;
+        creditRemnants();
         continue;
       }
       if(useActual)actualPurchases++;else if(!row.extra)plannedPurchases++;
       if(job.basisVersion&&value(gross)>0&&vat>0&&deduction===null)estimatedTax=true;
       addPurchase(gross,vat,deduction??(job.basisVersion?0:null),row.kind,row.name);
+      creditRemnants();
     }
     for(const invoice of coverage.invoices){
       const vat=percent(invoice.vat)??23, deduction=percent(invoice.deduction)??percent(job.purchaseDeduction);
@@ -536,7 +556,7 @@
     const revenueMeasured=actual&&revenueComplete&&Boolean(job.revenueConfirmed||actualRevenue);
     const confirmed=actual&&profit!==null&&job.frozen&&!!job.closed&&(!job.separateStages||work.stagesMeasured===(job.stages||[]).length)&&(
       actualWorkshop&&actualAssembly&&(!value(job.helper)||work.actualHelper)&&plannedPurchases===0&&!estimatedTax&&revenueMeasured);
-    return {gaps,profit,confirmed,...work,revenue,gross,salesVAT:gross-revenue,materials,other,purchaseVAT,
+    return {gaps,profit,confirmed,...work,revenue,gross,salesVAT:gross-revenue,materials,other,purchaseVAT,remnantValue,
       actualPurchases,plannedPurchases,reservePurchases,actualRevenue,revenueMeasured,purchasesComplete,estimatedTax};
   }
   function monthSummary(jobs,month){

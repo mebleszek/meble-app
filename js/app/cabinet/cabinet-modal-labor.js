@@ -153,6 +153,7 @@
   }
 
   function renderProductionOptions(card, draft, rerender){
+    if(FC.cabinetCutlist?.hasRealCorpus?.(draft)===false)return;
     const box = make('div','cabinet-labor-appliance');
     box.appendChild(make('div','cabinet-labor-appliance__title','Parametry robocizny i okuć'));
     const d = draft.details || {};

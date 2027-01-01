@@ -117,6 +117,20 @@
     setLegacyValue('hardwareCatalogPriceNet', fmt(net));
     setLegacyValue('hardwareCatalogPriceGross', fmt(gross));
     setLegacyValue('hardwarePriceUpdatedAt', selected ? (selected.priceDate || '') : '');
+    const root=byId('hardwareDynamicTechnicalFields');
+    const length=num(root?.querySelector?.('[data-tech-key="purchase_segment_mm"]')?.value);
+    const pack=root?.querySelector?.('[data-tech-key="purchase_pack_gross"]');
+    const factor=byId('hardwareUnit')?.value==='mb'?length/1000:1;
+    if(pack&&length>0&&round2(num(pack.value)/factor)!==round2(gross))
+      pack.value=fmt(gross*factor);
+  }
+  function applyPackPrice(length,gross){
+    if(!Number.isSafeInteger(length)||length<=0||!(gross>0))return;
+    const selected=getSelectedPrice();
+    if(!selected)return;
+    const price=round2(gross*1000/length);
+    lastSourceId='hardwareCatalogPriceGross';
+    updateRowValue(selected.supplierId,{catalogPriceGross:price,catalogPriceNet:grossToNet(price,vatFor()),enteredPriceType:'gross'});
   }
   function renderQuotePreview(){
     const mount = byId('hardwareQuoteSupplierPreview');
@@ -143,6 +157,12 @@
     summary.appendChild(h('div', { text:`Podgląd: ${supplier.name || supplier.id}${selected && text(selected.supplierId) === text(row.supplierId) ? ' — DO WYCENY' : ''}` }));
     summary.appendChild(h('div', { text:`Katalogowo: ${fmt(row.catalogPriceNet) || '—'} netto / ${fmt(row.catalogPriceGross) || '—'} brutto` }));
     summary.appendChild(h('div', { text:`VAT ${vat}% • rabat ${discount}% • zakup: ${purchaseNet ? purchaseNet.toFixed(2) : '—'} netto / ${purchaseGross ? purchaseGross.toFixed(2) : '—'} brutto` }));
+    const mm=num(byId('hardwareDynamicTechnicalFields')?.querySelector?.('[data-tech-key="purchase_segment_mm"]')?.value);
+    if(mm>0&&byId('hardwareUnit')?.value==='mb'){
+      const pack=num(byId('hardwareDynamicTechnicalFields')?.querySelector?.('[data-tech-key="purchase_pack_gross"]')?.value);
+      const total=selected===row&&pack>0?pack*(1-discount/100):purchaseGross*mm/1000;
+      summary.appendChild(h('div',{text:'Zakup za 1 mb '+purchaseGross.toFixed(2)+' zł brutto • '+mm+' mm za '+total.toFixed(2)+' zł brutto'}));
+    }
     summary.appendChild(h('div', { text:`Status ceny: ${statusLabel(row.priceStatus)} • Data: ${row.priceDate || '—'}` }));
     if(selectedSupplier && text(selectedSupplier.id) !== text(row.supplierId)) summary.appendChild(h('div', { class:'muted xs', text:`Do wyceny nadal: ${selectedSupplier.name || selectedSupplier.id}` }));
     const setBtn = h('button', { type:'button', class:'btn', text:'Ustaw jako Do wyceny' });
@@ -273,5 +293,5 @@
       .filter((row)=> row.supplierId && hasPrice(row));
   }
 
-  ctx.priceModalHardwareSupplierPrices = { setItems, getItems, render, applySelectedToLegacyFields, getSelectedPrice, applyVat };
+  ctx.priceModalHardwareSupplierPrices = { setItems, getItems, render, applySelectedToLegacyFields, getSelectedPrice, applyVat, applyPackPrice };
 })();

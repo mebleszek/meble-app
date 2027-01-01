@@ -41,6 +41,14 @@
         const {packs,packMm,order}=row.stockSuggestion;
         if(row.stockSuggestion.cutsMm?.length){
           line(p,'Odcinki potrzebne z wyceny',row.stockSuggestion.cutsMm.join(' / ')+' mm');
+          if(row.stockSuggestion.keepRemnants!==undefined){
+            const used=row.stockSuggestion.cutsMm.reduce((sum,n)=>sum+n,0);
+            line(p,'Pełny zakup bez zapasu',row.quantity+' mb · zużycie '+used/1000+' mb');
+            if(!coverage.covered.has(row.id)){
+              check(p,'Wyłącz z kosztu wartość użytecznych resztek',row.stockSuggestion,'keepRemnants');
+              line(p,'Pozostałości po zakupie','Po cięciu przyjmij przydatne odcinki osobno do magazynu.');
+            }
+          }
           if(row.stockLots?.length){
             try{line(p,'Potrzeba po rozchodzie, łącznie z fakturami',FC.magazyn.remainingLengthOrder(row)+' mb');}
             catch(error){line(p,'Sprawdź zapas',error.message);}
@@ -120,6 +128,8 @@
     }));
     box.appendChild(h('label',{class:'data-settings-form-field'},[h('span',{text:'Partia magazynowa'}),pick]));
     const draftUse={qty:row.stockSuggestion?.cutsMm?.length?'':'1'};
+    if(row.catalogId==='hw_realization_strip'&&row.stockSuggestion?.keepRemnants!==undefined)
+      line(box,'Łączenie taśmy','Możesz wybrać do zlutowania krótsze resztki. Nie doliczamy dodatkowej robocizny.');
     field(box,'Ile zużyto (sztuk lub mb dla odcinków)',draftUse,'qty',{min:0.001});
     button(box,'Dodaj rozchód do zapisu',()=>{
       try{
@@ -138,6 +148,8 @@
     const label=resultLabel(r);
     if(planned.profit!==null)FC.financeView.renderStatement(parent,planned,{assumptions:j.assumptions||[],estimated:!j.frozen||planned.reservePurchases>0||planned.estimatedTax});
     if(hasActual&&r.profit!==null)FC.financeView.renderStatement(parent,r,{actual:true,estimated:!r.confirmed});
+    if(planned.remnantValue||r.remnantValue)
+      line(parent,'Wartość pozostałych odcinków poza kosztem zużycia',money(hasActual?r.remnantValue:planned.remnantValue));
     const sources=[];
     if(j.purchases.some(row=>row.stockLots?.length))sources.push('magazyn');
     if(j.purchases.some(row=>row.importedLots?.length||f.value(row.actual)!==null)||f.invoiceCoverage(j).covered.size)sources.push('faktury i wpisy');

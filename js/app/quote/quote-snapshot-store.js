@@ -247,6 +247,16 @@
 
   function workPlanMeta(src){
     const out={};
+    // Length purchases are independent of billed metres. Keep the approved
+    // cutting list and historical pack length across save, reload and export.
+    const stock=src.stockSuggestion;
+    if(stock?.keepRemnants!==undefined&&stock.cutsMm?.length&&src.purchaseQuantity>0&&src.purchaseUnit==='mb'){
+      out.stockSuggestion={order:stock.order,packs:stock.packs,packMm:stock.packMm,
+        cutsMm:stock.cutsMm.slice(),keepRemnants:stock.keepRemnants};
+      out.purchaseQuantity=src.purchaseQuantity;out.purchaseUnit='mb';
+      if(src.stockIds?.length)out.stockIds=src.stockIds.slice();
+      if(src.sku)out.sku=src.sku;
+    }
     for(const key of ['laborDefinitionId','billingScope','dailyStages','workStage'])if(src[key] && !(key==='billingScope'&&src[key]==='standard'))out[key]=compactText(src[key]);
     for(const key of ['occurrences','trips','helperHours'])if(Number(src[key])>0)out[key]=Number(src[key]);
     if(Array.isArray(src.contributingRooms)&&src.contributingRooms.length)out.contributingRooms=src.contributingRooms.map(compactText);

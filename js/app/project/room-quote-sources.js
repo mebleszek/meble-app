@@ -65,7 +65,7 @@
  // A detached estimate may reuse facts for its immutable copy across synchronous reads.
  function layoutFact(roomId,cabinet,code){
   if(!layout||layout.roomId!==roomId||!cabinet?.id)return undefined;
-  const key=JSON.stringify(cabinet);
+  const key=JSON.stringify([layout.room.settings?.designMode || 'documentation',cabinet]);
   if(!layout.facts.has(key))layout.facts.set(key,FC.workQuantityFacts.buildCabinetFactMap(input(roomId),cabinet));
   const map=layout.facts.get(key);
   return Object.hasOwn(map,code)?clone(map[code]):null;

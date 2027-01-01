@@ -3,6 +3,30 @@
 const assert=require('node:assert/strict'),{fixture}=require('./wycena-labor-norms-smoke'),{setup}=require('./labor-work-plan-smoke');
 const clone=v=>JSON.parse(JSON.stringify(v)),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
+test('Project minutes per real corpus are mutually exclusive and independent of the parts',()=>{
+  const r=fixture(),{FC,project,cab}=r;
+  const rows=()=>FC.wycenaCoreLabor.collectProjectPreparationLines(['kuchnia']).flatMap(line=>line.details);
+  const parts=rows().find(row=>row.laborDefinitionId==='project_design_parts');
+  assert.ok(parts.hours>0);
+  for(const [mode,extra] of [['concept',5],['adaptation',1],['documentation',0]]){
+    project.kuchnia.settings.designMode=mode;
+    const current=rows();
+    near(current.find(row=>row.laborDefinitionId==='project_design_parts').hours,parts.hours);
+    const additions=current.filter(row=>row.laborDefinitionId!=='project_design_parts');
+    assert.equal(additions.length,extra?1:0);
+    if(extra){
+      assert.equal(additions[0].laborDefinitionId,'project_design_'+mode);
+      near(additions[0].hours*60,extra);
+      near(additions[0].total,extra*5);
+    }
+  }
+  project.kuchnia.settings.designMode='concept';
+  const real=FC.cabinetCutlist.hasRealCorpus;
+  FC.cabinetCutlist.hasRealCorpus=()=>false;
+  assert.equal(r.fact('cabinet.design_count').value,0);
+  FC.cabinetCutlist.hasRealCorpus=real;
+  assert.equal(FC.workQuantityFacts.getCabinetFact({settings:{designMode:'adaptation'}},cab,'cabinet.adaptation_count').value,1);
+});
 test('carrying respects the actual edited rate, formula, preparation, quantity source, zero, multiplier and conditions',()=>{
  const r=fixture();r.load('js/app/pricing/carrying-logistics.js');
  const investor={carrying:{floorNumber:0,elevatorStatus:'no'}};
@@ -115,6 +139,17 @@ test('selective factory correction changes only exact untouched historical facto
  const previous=old.FC.laborCatalogDefinitions.DEFAULT_LABOR_DEFINITIONS.filter(row=>['labor_carrying_cabinet','labor_carrying_disassembly','labor_daily_break','transport_distance_km'].includes(row.id)).map(clone);
  const after=r.FC.laborCatalog.applyApprovedFactoryRules(previous);assert.equal(after[0].rateType,'assembly');assert.equal(after.find(d=>d.id==='transport_distance_km').unitPriceSource,'fuel');assert.equal(after.find(d=>d.id==='labor_daily_break').breakAfterHours,4);
  assert.deepEqual(clone(r.FC.laborCatalog.applyApprovedFactoryRules(after)),clone(after));
+ for(const [id,timeBlockHours,defaultMultiplier] of [['realization_sink_under',1,2],['labor_vertical_partition_long',0.5,1.25]]){
+  const catalog=r.FC.laborCatalog,current=r.rates().find(row=>row.id===id);
+  const former={...current,timeBlockHours,defaultMultiplier};delete former.customTime;
+  const edited={...former,priceUserEditedAt:'2026-11-08T00:00:00Z'};
+  const preserved=catalog.ensureDefaultDefinitions([edited]).find(row=>row.id===id);
+  assert.equal(preserved.customTime,undefined);
+  assert.equal(preserved.defaultMultiplier,defaultMultiplier);
+  const standard=catalog.applyApprovedFactoryRules([{...former,priceUserEditedAt:''}])[0];
+  assert.equal(standard.defaultMultiplier,1);
+  near(standard.timeBlockHours,timeBlockHours*defaultMultiplier);
+ }
  for(const patch of [{priceUserEditedAt:'2026-11-08T00:00:00Z'},{startHours:0},{rateType:'workshop'},{note:'CUSTOM'},{defaultMultiplier:0},{unknown:'KEEP'}]){const edited={...previous[0],...patch};assert.deepEqual(clone(r.FC.laborCatalog.applyApprovedFactoryRules([edited])[0]),edited);}
  const frozen=JSON.stringify({lines:previous,total:999});r.FC.laborCatalog.ensureDefaultDefinitions(previous);assert.equal(JSON.stringify({lines:previous,total:999}),frozen);
 });

@@ -380,6 +380,12 @@
           field(fields,'Szerokość lodówki',role+'-width',mm(known?.width,600),450);
           field(fields,'Wysokość lodówki',role+'-height',alt?2000:mm(known?.height,2000),1000);
           field(fields,'Wysokość niszy lodówki',role+'-niche',mm(known?.details?.fridgeNicheHeight,1780),1000);
+          const mount=node('label',{},'Mocowanie frontów lodówki');
+          const select=node('select',{name:'fridge-hinges'});
+          select.append(node('option',{value:'fixed'},'Nożycowa · fronty na drzwiach lodówki'),
+            node('option',{value:'sliding'},'Suwakowa · zawiasy meblowe Blum MODUL'));
+          select.value=known&&FC.cabinetHardwareRequirements.needsFridgeFurnitureHinges(known)?'sliding':'fixed';
+          mount.append(select);fields.append(mount);
         }
         if(role==='hood'){
           field(fields,'Wysokość szufladki',role+'-drawer',mm(known?.details?.hoodDrawerHeightCm,40),1);
@@ -407,7 +413,7 @@
           const update=()=>{
             fields.hidden=!enabled()||!!initial&&!mode.fresh();
             for(const input of fields.querySelectorAll('input,select')){
-              const conditional=input.name==='fridge-height'?!second.checked:['fridge-niche','hood-drawer'].includes(input.name)?second.checked:null;
+              const conditional=input.name==='fridge-height'?!second.checked:['fridge-niche','fridge-hinges','hood-drawer'].includes(input.name)?second.checked:null;
               if(conditional!==null)input.closest('label').hidden=!conditional;
               input.disabled=fields.hidden||conditional===false;
             }
@@ -478,6 +484,7 @@
           options[role]={width:Number(data.get(role+'-width'))||mm(prior?.width,0),height:Number(data.get(role+'-height')),model:variant||({fridge:'wolnostojaca',hood:'podszafkowa',hob:'hob'})[role]||data.get(role+'-model'),wallId,
             ...(role==='oven'&&data.has('oven-kind')?{kind:data.get('oven-kind')}:{}),
             ...(role==='fridge'&&data.has('fridge-niche')?{niche:Number(data.get('fridge-niche'))}:{}),
+            ...(role==='fridge'&&data.has('fridge-hinges')?{requiresFurnitureHinges:data.get('fridge-hinges')==='sliding'}:{}),
             ...(role==='hood'&&data.has('hood-drawer')?{drawer:Number(data.get('hood-drawer'))}:{}),
             ...(prior?{prior}:{}),
             ...(along?{along:Number(along)}:{})};

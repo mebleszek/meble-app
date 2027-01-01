@@ -389,6 +389,8 @@
     const priceDate=supplierId==='rejs'?'2027-01-01':symbol?'2026-12-31':kitchenDate,priceStatus=symbol?'current':'review';
     ACCESSORY_SEEDS.push(seed({
     id:'hw_realization_kitchen_'+key,manufacturer,name,supplierId,symbol:symbol||'',
+    ...(['switch','dimmer'].includes(key)?{markupPercent:100}:{}),
+    ...(key==='seal'?{technicalParams:{purchase_segment_mm:{from:3000},purchase_pack_gross:{from:10.24}}}:{}),
     quoteBase:'purchaseGross',catalogPriceGross:gross,purchasePriceGross:gross,
     priceUpdatedAt:priceDate,priceStatus,
     supplierPrices:[{supplierId,catalogPriceGross:gross,enteredPriceType:'gross',priceDate,priceStatus,useForQuote:true}],
@@ -444,15 +446,23 @@
     ['front_switch','Włącznik LED na front','szt.',30],
     ['integrated_switch','Zintegrowany włącznik LED na fronty','szt.',30],
     ['strip','Taśma LED','mb',19.80,{
+      technicalParams:{purchase_segment_mm:{from:5000},purchase_pack_gross:{from:99}},
       manufacturer:'Design Light',symbol:'R-COB-480-8-40K-02',priceUpdatedAt:'2026-12-05',
       note:'COB 12 V, 4000 K, 1220 lm/m, 8 mm. Cena referencyjna brutto 99 zł za rolkę 5 m. https://designlight.pl/tasmy-led-cob-12v-dc/tasma-cob-480-ledm-ip20-128wm'
     }],
     ['profile','Profil aluminiowy LED','mb',8.74,{
+      technicalParams:{purchase_segment_mm:{from:2000},purchase_pack_gross:{from:17.48}},
       symbol:'LINEM-OP-2M-W',supplierId:'mago',priceUpdatedAt:'2026-12-05',
       note:'LINE aluminium, mleczny klosz, do taśm do 10 mm. Cena referencyjna brutto 17,48 zł za 2 m. https://magolodz.pl/profile-led-oslonki-led/5023-profil-do-tasm-led-line-2m-z-kloszem-mlecznym-5900652144976.html'
     }],
+    ['profile_3m','Profil aluminiowy LED 3 m','mb',10.98,{
+      technicalParams:{purchase_segment_mm:{from:3000},purchase_pack_gross:{from:32.94}},
+      symbol:'LINEM-OP-3M-W',supplierId:'mago',priceUpdatedAt:'2027-01-01',
+      note:'MAGO LINE aluminium 14 × 7 mm, klosz mleczny, odbiór własny. Zakup brutto 32,94 zł za 3 m. https://magolodz.pl/profile-led-oslonki-led/5024-profil-aluminiowy-led-klosz-przezroczysty-line-3-m-5900652144983.html'
+    }],
   ])ACCESSORY_SEEDS.push(seed({
     id:'hw_realization_'+id,name,symbol:'REALIZATION-'+id.toUpperCase(),
+    ...(id==='glue'?{}:{markupPercent:100,manufacturer:'Bez marki'}),
     hardwareCategory:id==='glue'?'Drobnica':'LED / elektryka',hardwareUnit:unit,
     supplierId:'local',quoteBase:'purchaseGross',
     catalogPriceGross:base,purchasePriceGross:base,priceUpdatedAt:'2026-11-29',...product,

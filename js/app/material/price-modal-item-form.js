@@ -308,7 +308,9 @@
     if(mode === 'startPlusUnit') addPreviewRow(rows, 'Start', `${Number(readNumber('laborStartPrice')) || 0} PLN · w cenie ${Number(readNumber('laborIncludedQty')) || 0} jedn.`);
     if(isTimePricingMode(mode)){
       addPreviewRow(rows, 'Tryb czasu', mode === 'advanced' ? quantityModeLabel(readString('laborQuantityMode')) : pricingModeLabel(mode));
-      addPreviewRow(rows, 'Czas', `${formatLaborTime(readNumber('laborTimeBlockHours'))} bazowo · mnożnik x${readNumber('laborDefaultMultiplier') === '' ? 1 : Math.max(0,Number(readNumber('laborDefaultMultiplier')) || 0)}`);
+      addPreviewRow(rows, 'Czas', formatLaborTime(readNumber('laborTimeBlockHours')));
+      const previous = currentEditedItem()?.defaultMultiplier;
+      if(previous != null && Number(previous) !== 1) addPreviewRow(rows, 'Zachowana reguła wcześniejszej wyceny', '× ' + previous);
       addPreviewRow(rows, 'Stawka', laborRateLabel(readString('laborRateType')));
     }
     const cutMode={realization_read_cut:'Tniemy u nas',realization_own_cut:'Tniemy u nas',realization_supplier_cut:'Tniemy w hurtowni · płyta od 10 mm',realization_supplier_hdf:'Tniemy w hurtowni · HDF'};
@@ -371,7 +373,6 @@
     setWrapperVisible('laborRateType', timeMode);
     setWrapperVisible('laborTimeBlockHours', isTime || isAdvanced);
     setBlockVisible('laborTimeFromGrossWrap',isTime);
-    setWrapperVisible('laborDefaultMultiplier', timeMode);
     setWrapperVisible('laborQuantitySource', autoMode || isPerUnit || isStartPlusUnit || timeMode);
     setWrapperVisible('laborQuantityMode', isAdvanced);
     setWrapperVisible('laborStartPrice', isStartPlusUnit);
@@ -614,7 +615,7 @@
       timeBlockHours:Number(readNumber('laborTimeBlockHours')) || 0,
       ...(pricingMode==='time'&&ctx.byId('laborTimeBlockHours')?.selectedOptions?.[0]?.hasAttribute('data-calculated-duration')?{customTime:true}:{}),
       ...(pricingMode==='time'&&readBool('laborTimeWithoutSale')?{billTime:false}:{}),
-      defaultMultiplier:readNumber('laborDefaultMultiplier')===''?1:Math.max(0,Number(readNumber('laborDefaultMultiplier'))||0),
+      defaultMultiplier:currentEditedItem()?.defaultMultiplier ?? 1,
       quantityMode,
       quantitySource:(automationMode==='automatic' || usesQuantity) ? readString('laborQuantitySource') : '',
       startPrice:pricingMode === 'startPlusUnit' ? (Number(readNumber('laborStartPrice')) || 0) : 0,
@@ -675,7 +676,7 @@
     const convert=ctx.byId('laborTimeFromGrossBtn');if(convert)convert.onclick=deriveLaborTime;
     [
       'formMaterialPurchasePrice','formMaterialPurchaseVat','formMaterialPricingMode','formMaterialMarkup','formMaterialOwnCutMarkup','formMaterialBillingIncrement','formMaterialSheetWidth','formMaterialSheetHeight','formMaterialThickness','formSymbol','formName','formPrice','formMaterialPriceUnit','formServiceName','formPrice','formHasGrain','formMaterialType','formManufacturer','formCategory',
-      'laborAutomationMode','laborPricingMode','laborRateType','laborTimeBlockHours','laborTimeWithoutSale','laborDefaultMultiplier','laborQuantitySource','laborQuantityMode','laborTierText',
+      'laborAutomationMode','laborPricingMode','laborRateType','laborTimeBlockHours','laborTimeWithoutSale','laborQuantitySource','laborQuantityMode','laborTierText',
       'laborStartPrice','laborIncludedQty','laborStartHours','laborStartQty','laborStepEveryQty','laborStepHours','laborVolumePricePerM3','laborVolumeTimeMode','laborVolumeTimePerM3',
       'laborVolumeTimeTierText','laborActive','laborInternalOnly','laborBillingScope','laborDailyStages','formEdgeWastePercent','laborMinimumLevels','laborLiftLevels','laborDisassemblyWeightKg','laborBreakAfterHours','laborWorkdayHours','laborCartridgeCoverageM','laborUnitPriceSource'
     ].concat((ctx.priceModalHardwareForm && Array.isArray(ctx.priceModalHardwareForm.FIELD_IDS)) ? ctx.priceModalHardwareForm.FIELD_IDS : []).forEach((id)=>{
@@ -751,7 +752,6 @@
     setDurationValue('laborTimeBlockHours', def.timeBlockHours,def.customTime===true);
     setValue('laborGrossForTime','');setChecked('laborTimeWithoutSale',def.billTime===false);
     const timeStatus=ctx.byId('laborTimeFromGrossStatus');if(timeStatus)timeStatus.textContent='';
-    setValue('laborDefaultMultiplier', def.defaultMultiplier == null ? 1 : def.defaultMultiplier);
     refreshLaborQuantitySourceSelect(def.quantitySource || '');
     setValue('laborQuantitySource', def.quantitySource || '');
     setValue('laborQuantityMode', def.quantityMode || 'none');

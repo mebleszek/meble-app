@@ -331,7 +331,9 @@
           const billed=(purchase.importedLots||[]).reduce((sum,lot)=>sum+lot.quantity,0);
           if(billed+allocation.quantity>remaining+1e-9)invalid('Faktura przekracza zapotrzebowanie po rozchodzie LED: '+purchase.name+'.');
         }
-        if(assigned>purchase.quantity+1e-9)invalid('Przypisana ilość przekracza plan zakupu: '+purchase.name+'.');
+        if(assigned>purchase.quantity+1e-9&&!(purchase.stockSuggestion?.cutsMm?.length&&
+          purchase.stockSuggestion.keepRemnants!==undefined&&purchase.stockLots?.length))
+          invalid('Przypisana ilość przekracza plan zakupu: '+purchase.name+'.');
         const totalCents=Math.round(Math.min(1,totalQty/row.quantity)*Math.round(row.gross*100));
         (purchase.importedLots??=[]).push({quantity:allocation.quantity,gross:(totalCents-cents)/100,vat:row.vat,number:doc.number});
         cents=totalCents;

@@ -4,7 +4,7 @@ const {fixture}=require('./wycena-labor-norms-smoke');
 const clone=v=>JSON.parse(JSON.stringify(v)),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
 function setup(){
- const r=fixture();r.load('js/app/pricing/labor-work-plan.js');
+ const r=fixture();r.load('js/app/material/length-planner.js');r.load('js/app/pricing/labor-work-plan.js');
  const catalog=r.rates().filter(d=>r.FC.laborCatalog.isHourlyRateDefinition(d)||d.id==='labor_daily_break');
  const definition=(id,options={})=>{const d={id,name:id,category:'Synthetic',price:0,rateType:'workshop',billingScope:'quote',dailyStages:'both',pricingMode:'timeStartStep',quantityMode:'startStep',startHours:5/60,startQty:0,stepEveryQty:1,stepHours:1/60,active:true,quantitySource:'shelf.count',...options};catalog.push(d);return d;};
  const item=(d,room,qty)=>{const calc=r.FC.laborCatalog.calculateDefinition(d,{quantity:qty,hourlyRates:{workshop:150,assembly:250}});return {roomId:room,key:d.id+room,details:[{laborDefinitionId:d.id,name:d.name,quantity:qty,hours:calc.pricedHours,total:calc.total,rateType:d.rateType,sourceKind:'automatic',matchedConditions:[]}]};};
@@ -139,7 +139,7 @@ test('confirmed furniture trips share installation travel and still apply to del
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,234);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,250);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -496,7 +496,7 @@ test('countertop dimensions, connected blanks, PCV and work share the installed 
    accessoryCatalog:f.hardwareCatalogSeedData.ACCESSORY_SEEDS});
  const pcv=job.bought.find(row=>row.resolvedHardwareItemId==='hw_realization_counter_pcv');
  assert.equal(pcv.qty,2.44);assert.equal(pcv.unitPrice,30);assert.equal(pcv.purchaseGrossTotal,12.2);
- for(const [id,qty,hours] of [['realization_appliance_cut',2,1],['realization_sink',1,1],['hob_mount',1,0.5],['realization_gas_hob_mount',1,1]]){
+ for(const [id,qty,hours] of [['realization_appliance_cut',2,1],['realization_sink',1,1],['pdf_hob_unpack',1,5/60],['hob_mount',1,0.5],['realization_gas_hob_unpack',1,5/60],['realization_gas_hob_mount',1,1]]){
    const line=job.work.find(row=>row.id===id);assert.equal(line.qty,qty);assert.equal(line.hours,hours);
  }
  const shiftedA={...first,sections:[{...first.sections[0],length:2370,inset:20}]};
@@ -682,6 +682,8 @@ test('HPL mounting and outsourced processing use distinct quantities, and only u
  near(work('realization_hpl_template').hours,1);
  near(work('realization_sink').hours,1);
  near(work('realization_sink_under').hours,2);
+ near(work('realization_gas_hob_unpack').hours,5/60);
+ near(work('pdf_hob_unpack').hours,5/60);
  near(work('realization_gas_hob_mount').hours,1);
  near(work('hob_mount').hours,0.5);
  near(work('realization_silicone').hours,0.25);

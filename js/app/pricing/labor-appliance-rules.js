@@ -10,6 +10,7 @@
 
   const APPLIANCE_TYPES = {
     dishwasher:{ code:'dishwasher', laborCode:'dishwasher_mount', quantitySource:'appliance.dishwasher.count', serviceName:'Montaż zmywarki do zabudowy', label:'Zmywarka do zabudowy' },
+    fridge_free:{ code:'fridge_free', laborCode:'pdf_fridge_free_mount', quantitySource:'labor.agd.fridge_free', serviceName:'Ustawienie lodówki wolnostojącej', label:'Lodówka wolnostojąca' },
     fridge:{ code:'fridge', laborCode:'fridge_mount', quantitySource:'appliance.fridge.count', serviceName:'Montaż lodówki do zabudowy', label:'Lodówka do zabudowy' },
     oven:{ code:'oven', laborCode:'oven_mount', quantitySource:'appliance.oven.count', serviceName:'Montaż piekarnika do zabudowy', label:'Piekarnik do zabudowy' },
     hob:{ code:'hob', laborCode:'hob_mount', quantitySource:'appliance.hob.count', serviceName:'Montaż płyty indukcyjnej / ceramicznej', label:'Płyta indukcyjna / ceramiczna' },
@@ -59,6 +60,7 @@
     if(!base) return [];
     if(sub === 'lodowkowa'){
       const fridgeMode = String(details(cab).fridgeOption || 'zabudowa');
+      if(fridgeMode === 'wolnostojaca') return [{subType:sub,...APPLIANCE_TYPES.fridge_free}];
       if(fridgeMode !== 'zabudowa') return [];
     }
     return [{subType:sub,...base}];

@@ -45,7 +45,17 @@ test('Leg boundaries/exceptions/additions share material, facts and labor quanti
   const cases=[[15,15,1],[15,50,2],[60,15,2],[90,15,3],[60,50,4],[90,50,6],
     [19.99,19.99,1],[20,19.99,2],[80,19.99,2],[80.01,19.99,3],[19.99,20,2],[20,20,4],[80,20,4],[80.01,20,6]];
   for(const [w,d,q]of cases){cab.width=w;cab.depth=d;assert.equal(r.fact('leg.count').value,q);const part=FC.cabinetCutlist.getCabinetCutList(cab,'kuchnia').find(p=>p.hardwareRequirement?.kind==='leg');assert.equal(part.qty,q);near(r.calc('labor_legs_install',q).pricedHours*60,5+q);}
-  for(const [sub,q]of [['zmywarkowa',0],['lodowkowa',4],['piekarnikowa',4]]){cab.subType=sub;assert.equal(r.fact('leg.count').value,q);cab.details.additionalLegs=2;assert.equal(r.fact('leg.count').value,q+2);delete cab.details.additionalLegs;}
+  for(const [sub,q]of [['zmywarkowa',0],['lodowkowa',4],['piekarnikowa',4]]){cab.subType=sub;assert.equal(r.fact('leg.count').value,q);cab.details.additionalLegs=2;assert.equal(r.fact('leg.count').value,q?q+2:0);delete cab.details.additionalLegs;}
+  cab.subType='lodowkowa';cab.details={fridgeOption:'wolnostojaca',additionalLegs:3};r.setPanels([]);
+  const sheets=()=>FC.cabinetCutlist.getCabinetCutList(cab,'kuchnia').filter(p=>p.a>0&&p.b>0);
+  assert.equal(r.fact('leg.count').value,0);assert.equal(r.fact('cabinet.count').value,0);
+  assert.equal(sheets().length,0);
+  cab.details.fridgeFreeOption='podest';cab.height=13.6;
+  assert.equal(r.fact('leg.count').value,7);assert.equal(r.fact('cabinet.count').value,1);
+  assert.equal(sheets().length,1);assert.equal(sheets()[0].qty,2);
+  assert.equal(sheets()[0].a,cab.width);assert.equal(sheets()[0].b,cab.depth);
+  cab.details.fridgeFreeOption='obudowa';cab.height=207;
+  assert.ok(sheets().some(row=>row.name==='Bok'));assert.equal(r.fact('cabinet.count').value,1);
   cab.subType='standardowa';cab.type='moduł';assert.equal(r.fact('leg.count').value,0);
   near(r.calc('labor_legs_install',0).pricedHours,0);
 });

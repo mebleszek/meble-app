@@ -93,7 +93,8 @@
     additionalLegs:count,hangerCount:count,shelfType:oneOf(['adjustable','fixed']),hingeDrilling:oneOf(['workshop','predrilled']),
     carryingBodyKg:amountUpTo(5000),carryingDetachedKg:amountUpTo(5000),
     cornerFlip:(v,p)=>typeof v==='boolean'?v:text(v,p),
-    ...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
+    ...fields('fridgeRequiresFurnitureHinges needsFurnitureHinges requiresFurnitureHinges',(v,p)=>typeof v==='boolean'?v:text(v,p)),
+    ...fields('insideMode heightIncludesLegs projectUnusual subTypeOption cornerOption dishWasherWidth ovenOption sinkOption sinkFront sinkExtra sinkDoorCount fridgeOption fridgeFreeOption drawerLayout drawerSystem drawerBrand drawerModel drawerRunnerType drawerRunnerSeries innerDrawerType innerDrawerBrand innerDrawerModel sinkInnerDrawerType sinkInnerDrawerBrand sinkInnerDrawerModel podFrontMode podInsideMode flapVendor flapKind hoodFrontMode hasBack hasHandle applianceMounting applianceMountingMode drawerPreferenceApplied',text),
     hoodVariant:oneOf(['w_zabudowie','z_szufladka','podszafkowa']),hoodDrawerHeightCm:positive,
     ovenModule:shape({cover:oneOf(['door','flap']),appliances:array(shape({kind:oneOf(['tall','compact','microwave']),heightMm:positive},['kind','heightMm']))},['cover','appliances']),
     equipmentDepthsMm:shape(fields(applianceDepthKeys,applianceDepth)),
@@ -207,7 +208,7 @@
     missing:array(text),plan
   },['id','name','createdAt','total','missing','plan']);
   const layoutVariants=array(variantShape(shape(planFields,planKeys)));
-  const room=shape({...planFields,layoutVariants,settings:shape(fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric)),preferences},['cabinets','fronts','sets','settings','preferences']);
+  const room=shape({...planFields,layoutVariants,settings:shape({...fields('roomHeight bottomHeight legHeight counterThickness gapHeight ceilingBlende',numeric),designMode:oneOf(['documentation','concept','adaptation'])}),preferences},['cabinets','fronts','sets','settings','preferences']);
   const roomDef=shape({id:ident,...fields('baseType name label projectStatus lastManualProjectStatus',text),legacy:boolean},['id','baseType','name','label']);
   const meta=shape({assignedInvestorId:ident,productionPcvMode:oneOf(['project']),roomOrder:array(ident),roomDefs:dict(roomDef),projectStatus:text},['assignedInvestorId','productionPcvMode','roomOrder','roomDefs']);
   const projectData=(v,p)=>{

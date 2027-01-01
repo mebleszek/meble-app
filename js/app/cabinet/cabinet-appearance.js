@@ -192,7 +192,7 @@
 
   function legsMm(cab,room){
     if(cab.type!=='stojąca' || cab.subType==='zmywarkowa') return 0;
-    if(variant(cab)==='wolnostojaca') return 15;
+    if(variant(cab)==='wolnostojaca'&&!['podest','obudowa'].includes(cab.details?.fridgeFreeOption))return 0;
     const ownHeight = String(cab.details?.legHeightCm ?? '').trim();
     const height = Number((ownHeight || room?.settings?.legHeight) ?? 10);
     return Math.max(0,Math.round(height*10)||0);
@@ -278,7 +278,12 @@
         ...fronts.map(front=>({...front,y:filler+(ovenFirst?h:0)}))];
     }
     if(type==='lodowkowa'){
-      if(selected==='wolnostojaca')return horizontal('free-fridge',Number(d.fridgeFrontCount)===1?[1]:[2,1]);
+      if(selected==='wolnostojaca'){
+        if(d.fridgeFreeOption==='podest')return [];
+        const side=d.fridgeFreeOption==='obudowa'?Math.min(.2,1.8/cab.width):0;
+        const end=side?Math.min(.2,18/(cab.height*10-legsMm(cab,room))):0;
+        return horizontal('free-fridge',Number(d.fridgeFrontCount)===1?[1]:[2,1],side,1-2*side,end,1-2*end);
+      }
       const fronts = fittedFronts(cab,room,'built-in-fridge').reverse();
       let y = 0;
       return fronts.filter(front=>front.h>0).map(front=>{

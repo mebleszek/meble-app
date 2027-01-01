@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..');
 const http=require('node:http');
 const css=fs.readdirSync(path.join(root,'css')).filter(name=>name.endsWith('.css')).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
 const js=['pricing/labor-catalog-definitions','pricing/labor-catalog','cabinet/cabinet-modal-labor','material/price-modal-list','quote/quote-calculation-register','wycena/wycena-summary-details-modal','ui/session-diagnostics-readonly','ui/session-diagnostics',
- 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion','wycena/wycena-tab-editor',
+ 'ui/panel-box','investor/realization-settings','wycena/realization-visit-view','material/length-planner','pricing/realization-quote','ui/drawing-editor-controls','ui/drawing-surface-fixtures','ui/drawing-surface-controls','ui/realization-drawing-view','rozrys/rozrys-accordion','wycena/wycena-tab-editor',
  'settings/company-profile-store','settings/business-costs-store','settings/company-finance','settings/company-capacity','material/magazyn','ui/data-settings-dom','ui/company-finance-view','ui/finance-jobs-view','ui/data-settings-business-costs-view','ui/data-settings-company-view'].map(name=>fs.readFileSync(path.join(root,'js/app',name+'.js'),'utf8')).join('\n');
 async function checkInvoicePreview(){
   const FC=window.FC, host=document.getElementById('component');

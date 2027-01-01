@@ -678,6 +678,7 @@
   }
 
   function addCarryingLabor(components, entry, defs, rates, volumeM3){
+    if(FC.cabinetCutlist?.hasRealCorpus?.(entry.cabinet)===false)return;
     const cab = entry && entry.cabinet || {};
     const ev = carryingEvaluation(entry);
     if(!ev){for(const def of defs.filter(isCarryingAutomation)){const cond=evaluateConditions(def,entry);if(cond.matched||cond.incomplete)blockAutomation(components,def,entry,'Brak danych wnoszenia');}return;}
@@ -791,6 +792,7 @@
     const opts = options && typeof options === 'object' ? options : {};
     const automatic = autoQuantityDefs(defs, opts);
     automatic.forEach((def)=> {
+      if(def.quantitySource==='cabinet.count'&&FC.cabinetCutlist?.hasRealCorpus?.(cab)===false)return;
       const cond = evaluateConditions(def, entry);
       if(!cond.matched){if(cond.incomplete)blockAutomation(components,def,entry,cond.skippedReason);return;}
       const meta = quantityFromSource(def, entry, 0);

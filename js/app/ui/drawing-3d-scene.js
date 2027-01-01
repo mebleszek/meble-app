@@ -258,12 +258,14 @@
     const low=Math.min(high-1,floor+A.legsMm(c,room));
     const variant=A.variant(c), looseFridge=c.subType==='lodowkowa'&&variant==='wolnostojaca';
     const dishwasher=c.subType==='zmywarkowa';
+    const platform=looseFridge&&c.details.fridgeFreeOption==='podest';
+    const surround=looseFridge&&c.details.fridgeFreeOption==='obudowa';
     const style=kind=>appearance[A.applianceKey(kind)];
     const cabinetStyle=appearance[A.key(c)];
     const direct=G.frontLine(wall,p,dimensions), fronts=shape?.fronts||[direct];
     const H=FC.cabinetHandles, parts=H?.panelParts(c,room,high)||A.pieces(c,room);
     const handleFamily=H?.series(H.openingCabinet(c).openingSystem), handleLayout=H?.get(room,c);
-    const body=looseFridge?finishes(style('free-fridge')).body:
+    const body=looseFridge&&!platform&&!surround?finishes(style('free-fridge')).body:
       dishwasher?finishes(style('dishwasher')).body:color(c.bodyColor||c.frontColor,[.64,.71,.70]);
     const decor=details?.decor,boardSlab=slab=>decor?decor.wrap(slab,c):slab;
     const frontSlab=boardSlab(frontVolume(mesh,direct)),bodyStart=mesh.length;
@@ -274,15 +276,19 @@
     const mount=E.hoodMount(c,p,depth,low,high,appearance,details?.panels);
     if(dishwasher){
       E.dishwasherFrame(frontSlab,{floor,high,kick,rear:Math.min(0,6-A.equipmentDepth(c,'dishwasher',appearance)),setback:A.legSetbackMm,tint:body});
-    }else if(builtInFridge){
-      const unitDepth=A.equipmentDepth(c,'built-in-fridge',appearance);
+    }else if(platform){
+      const middle=(low+high)/2;
+      frontSlab(0,1,low,middle,-depth,0,body,'body.bottom','flat');
+      frontSlab(0,1,middle,high,-depth,0,body,'body.top','flat');
+    }else if(builtInFridge||surround){
+      const unitDepth=A.equipmentDepth(c,surround?'free-fridge':'built-in-fridge',appearance);
       const clear=Math.min(18,depth/4);
       const edge=clear/Math.max(1,c.width*10);
       frontSlab(0,edge,low,high,-depth,0,body,'body.side.left','side');
       frontSlab(1-edge,1,low,high,-depth,0,body,'body.side.right','side');
       frontSlab(edge,1-edge,low,low+Math.min(clear,high-low),-depth,0,body,'body.bottom','flat');
       frontSlab(edge,1-edge,high-Math.min(clear,high-low),high,-depth,0,body,'body.top','flat');
-      E.fridgeInterior(frontSlab,parts,edge,low,high,clear,Math.min(unitDepth,depth),steel);
+      E.fridgeInterior(frontSlab,parts,edge,low,high,clear,Math.min(unitDepth,depth),surround?finishes(style('free-fridge')).body:steel);
     }else if(looseFridge){
       E.fridgeInterior(frontSlab,parts,0,low,high,0,c.details?.equipmentDepthsMm?.['free-fridge']?A.equipmentDepth(c,'free-fridge',appearance):depth,body);
     }else if(parts.length&&parts.every(part=>ovenKinds.has(part.kind)||part.kind.includes('hood'))){
@@ -302,7 +308,7 @@
       const depth=p.rotation%2?dimensions.span:dimensions.depth;
       for(const x of [.07,.88])frontSlab(x,x+.045,high-35,high-12,-depth-3,-depth,steel);
     }
-    if(shared)return;
+    if(shared||platform)return;
     const drawers=E.drawerGroups(c,room),faceDrawers=drawers.filter(row=>row.bottom.drawerAssembly.front?.bottomMm===undefined),insideBoxes=[];
     for(const row of drawers.filter(row=>row.bottom.drawerAssembly.front?.bottomMm!==undefined)){
       const {bottomMm,heightMm}=row.bottom.drawerAssembly.front;

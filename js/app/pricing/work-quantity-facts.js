@@ -61,7 +61,9 @@
     if(!isStandingCabinet(cabinet)) return 0;
     return cmLike(roomSettings(roomId).legHeight);
   }
+  const hasBody=cabinet=>!!cabinet&&FC.cabinetCutlist?.hasRealCorpus?.(cabinet)!==false;
   function bodyHeightCm(roomId, cabinet){
+    if(!hasBody(cabinet))return 0;
     const h = cmLike(cabinet && cabinet.height);
     if(isStandingCabinet(cabinet) && heightIncludesLegs(cabinet)) return Math.max(0, h - effectiveLegHeightCm(roomId, cabinet));
     return h;
@@ -283,6 +285,11 @@
     const info=relevant?hardwareRequirements().getOpeningInfo?.(roomId,cabinet,cache.frontParts):{ok:true,[key]:0};
     return makeFact(code,info?.ok?info[key]:null,{hasValue:!!info?.ok,source:'rzeczywiste fronty i wybrane otwieranie',warning:info?.ok?'':info?.code||'OPENING_REQUIREMENT_UNAVAILABLE'});
   }
+  function designFact(code, mode, roomId, cabinet){
+    const selected = roomSettings(roomId).designMode === mode;
+    const qty = selected && cabinet && FC.cabinetCutlist?.hasRealCorpus(cabinet) ? 1 : 0;
+    return makeFact(code, qty, {source:'zakres projektu pomieszczenia i rzeczywisty korpus'});
+  }
   const FACT_CALCULATORS = {
     'opening.handle_count':(roomId,cabinet,cache)=>openingFact('opening.handle_count','handleQty',roomId,cabinet,cache),
     'opening.tipon_count':(roomId,cabinet,cache)=>openingFact('opening.tipon_count','tiponQty',roomId,cabinet,cache),
@@ -291,19 +298,21 @@
       const info=hardwareRequirements().getChannelInfo?.(cabinet);
       return makeFact('opening.channel_count',!channel?0:info?.ok?info.count:null,{hasValue:!channel||!!info?.ok,source:'wybrane korytko płytowe',warning:channel&&!info?.ok?'Nie potwierdzono kierunku lub wymiaru korytka.':''});
     },
-    'cabinet.count':(roomId, cabinet)=> makeFact('cabinet.count', cabinet && typeof cabinet === 'object' ? 1 : 0, { displayValue:cabinet ? '1' : '0', source:'typ szafki' }),
+    'cabinet.count':(roomId,cabinet)=>makeFact('cabinet.count',Number(hasBody(cabinet)),{source:'rzeczywisty korpus lub podest'}),
     'cabinet.width_mm':(roomId, cabinet)=> makeFact('cabinet.width_mm', mmFromCmLike(cabinet && cabinet.width), { displayValue:`${mmFromCmLike(cabinet && cabinet.width)} mm`, source:'pole szerokości' }),
     'cabinet.height_mm':(roomId, cabinet)=> makeFact('cabinet.height_mm', mmFromCmLike(cabinet && cabinet.height), { displayValue:`${mmFromCmLike(cabinet && cabinet.height)} mm`, source:'pole wysokości całkowitej' }),
     'cabinet.body_height_mm':(roomId, cabinet)=> makeFact('cabinet.body_height_mm', Math.round(bodyHeightCm(roomId, cabinet) * 10), { displayValue:`${Math.round(bodyHeightCm(roomId, cabinet) * 10)} mm`, source:isStandingCabinet(cabinet) && heightIncludesLegs(cabinet) ? 'wysokość minus nóżki/cokół' : 'wysokość korpusu bez odejmowania nóg' }),
     'cabinet.depth_mm':(roomId, cabinet)=> makeFact('cabinet.depth_mm', mmFromCmLike(cabinet && cabinet.depth), { displayValue:`${mmFromCmLike(cabinet && cabinet.depth)} mm`, source:'pole głębokości' }),
     'cabinet.volume_m3':(roomId, cabinet)=> makeFact('cabinet.volume_m3', volumeM3(cabinet), { displayValue:`${volumeM3(cabinet).toFixed(4)} m³`, source:'wymiary całkowite szafki' }),
     'cabinet.body_volume_m3':(roomId, cabinet)=> makeFact('cabinet.body_volume_m3', bodyVolumeM3(roomId, cabinet), { displayValue:`${bodyVolumeM3(roomId, cabinet).toFixed(4)} m³`, source:isStandingCabinet(cabinet) ? 'szer. × wysokość bez nóg × głęb.' : 'szer. × wys. × głęb.' }),
+    'cabinet.design_count':(roomId,cabinet)=>designFact('cabinet.design_count','concept',roomId,cabinet),
+    'cabinet.adaptation_count':(roomId,cabinet)=>designFact('cabinet.adaptation_count','adaptation',roomId,cabinet),
     'cabinet.part_count':(roomId, cabinet)=> {
       const parts=getCabinetCutListParts(roomId,cabinet),qty=materialPartCountFromParts(parts);
       return makeFact('cabinet.part_count', qty, { hasValue:Array.isArray(parts), displayValue:`${qty} szt.`, source:'formatki korpusu + fronty + HDF' });
     },
     'cabinet.unusual_project_count':(roomId, cabinet)=> {
-      const qty = isUnusualProject(cabinet) ? 1 : 0;
+      const qty = hasBody(cabinet)&&isUnusualProject(cabinet) ? 1 : 0;
       return makeFact('cabinet.unusual_project_count', qty, { displayValue:qty ? 'tak' : 'nie', source:'ptaszek Nietypowy projekt' });
     },
     'cabinet.weight_kg':(roomId, cabinet)=> {
@@ -365,7 +374,7 @@
         return makeFact('shelf.count',qty,{displayValue:`${qty} szt.`,source:'fizyczne półki Studio mebli'});
       }
       const parts = getCabinetCutListParts(roomId, cabinet);
-      const qty = Array.isArray(parts)&&parts.length ? parts.filter(part=>text(part.name) === 'Półka').reduce((sum, part)=>sum + Math.max(0, number(part.qty, 0)), 0) : shelfCount(cabinet);
+      const qty = Array.isArray(parts) ? parts.filter(part=>text(part.name) === 'Półka').reduce((sum, part)=>sum + Math.max(0, number(part.qty, 0)), 0) : shelfCount(cabinet);
       return makeFact('shelf.count', qty, { displayValue:`${qty} szt.`, source:'efektywne półki z MATERIAŁU' });
     },
     'drawer.count':(roomId, cabinet, cache)=> {
@@ -381,46 +390,6 @@
     'appliance.type':(roomId, cabinet)=> {
       const labels=mountedAppliances(cabinet).map(a=>a.label||a.serviceName);
       return makeFact('appliance.type', labels.join(', '), { hasValue:labels.length>0, source:'typ AGD + montaż' });
-    },
-    'appliance.dishwasher.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'dishwasher');
-      return makeFact('appliance.dishwasher.count', data.qty, { displayValue:`${data.qty} szt.`, source:'zmywarka + montaż AGD' });
-    },
-    'appliance.fridge.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'fridge');
-      return makeFact('appliance.fridge.count', data.qty, { displayValue:`${data.qty} szt.`, source:'lodówka + montaż AGD' });
-    },
-    'appliance.oven.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'oven');
-      return makeFact('appliance.oven.count', data.qty, { displayValue:`${data.qty} szt.`, source:'piekarnik + montaż AGD' });
-    },
-    'appliance.hob.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'hob');
-      return makeFact('appliance.hob.count', data.qty, { displayValue:`${data.qty} szt.`, source:'płyta + montaż AGD' });
-    },
-    'appliance.hood_under_cabinet.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'hood_under_cabinet');
-      return makeFact('appliance.hood_under_cabinet.count', data.qty, { displayValue:`${data.qty} szt.`, source:'okap podszafkowy/teleskopowy + montaż AGD' });
-    },
-    'appliance.hood_chimney.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'hood_chimney');
-      return makeFact('appliance.hood_chimney.count', data.qty, { displayValue:`${data.qty} szt.`, source:'okap kominowy/wyspowy + montaż AGD' });
-    },
-    'appliance.microwave.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'microwave');
-      return makeFact('appliance.microwave.count', data.qty, { displayValue:`${data.qty} szt.`, source:'mikrofala + montaż AGD' });
-    },
-    'appliance.washer.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'washer');
-      return makeFact('appliance.washer.count', data.qty, { displayValue:`${data.qty} szt.`, source:'pralka + montaż AGD' });
-    },
-    'appliance.dryer.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'dryer');
-      return makeFact('appliance.dryer.count', data.qty, { displayValue:`${data.qty} szt.`, source:'suszarka + montaż AGD' });
-    },
-    'appliance.coffee_machine.count':(roomId, cabinet)=> {
-      const data = applianceCountByCode(cabinet, 'coffee_machine');
-      return makeFact('appliance.coffee_machine.count', data.qty, { displayValue:`${data.qty} szt.`, source:'ekspres + montaż AGD' });
     },
     'appliance.warming_drawer.count':(roomId, cabinet)=> {
       const data = applianceCountByCode(cabinet, 'warming_drawer');
@@ -448,6 +417,25 @@
     return {available:true,all,doors,doorHinges: isDoor ? doorHinges : 0,doorCount:isDoor ? doors.size : 0,
       extra:own && isDoor ? [...doors.values()].reduce((sum,n)=>sum+Math.max(0,n-2),0) : 0,
       drill:own ? all : 0,known:!unknown};
+  }
+  const applianceLabels = {
+    dishwasher:'zmywarka',
+    fridge:'lodówka',
+    oven:'piekarnik',
+    hob:'płyta',
+    hood_under_cabinet:'okap podszafkowy/teleskopowy',
+    hood_chimney:'okap kominowy/wyspowy',
+    microwave:'mikrofala',
+    washer:'pralka',
+    dryer:'suszarka',
+    coffee_machine:'ekspres'
+  };
+  for(const [kind,label] of Object.entries(applianceLabels)){
+    const code = 'appliance.'+kind+'.count';
+    FACT_CALCULATORS[code] = (roomId,cabinet)=>{
+      const {qty} = applianceCountByCode(cabinet,kind);
+      return makeFact(code,qty,{displayValue:qty+' szt.',source:label+' + montaż AGD'});
+    };
   }
   const LABOR_SOURCE_LABELS = {
     'leg.count':'Liczba nóżek', 'hanger.count':'Liczba zawieszek',
@@ -487,10 +475,27 @@
     };
   });
 
+  function applianceFacts(cabinet,cache){
+    const mounted=mountedAppliances(cabinet);
+    const count=code=>mounted.filter(appliance=>appliance.code===code).length;
+    const fronts=frontCountFromParts(cache.frontParts || []);
+    const dishwasher=count('dishwasher'),fridge=count('fridge'),fridge_free=count('fridge_free');
+    const hood=count('hood_under_cabinet')+count('hood_chimney');
+    const pullOut=cabinet.subType==='okap_teleskopowy'||cabinet.details?.hoodVariant==='z_szufladka';
+    return {dishwasher,dishwasher_fronts:dishwasher?fronts:0,oven:count('oven'),microwave:count('microwave'),
+      fridge_free,fridge_unpack:fridge+fridge_free,
+      fridge_fronts:fridge&&!hardwareRequirements().needsFridgeFurnitureHinges?.(cabinet)?fronts:0,
+      hood,hood_drawer:pullOut?hood:0,hob:count('hob')};
+  }
+
   // New operation quantities reuse the same typed requirement rows as MATERIAL.
   (FC.laborCatalogDefinitions?.PDF_QUANTITY_SOURCES || []).forEach(({code})=>{
     FACT_CALCULATORS[code]=(roomId,cabinet,cache)=>{
-      const q=hardwareRequirements().supportQuantities?.(cabinet),standing=text(cabinet.type)==='stojąca';
+      if(code.startsWith('labor.agd.')){
+        const agd=cache.applianceFacts||(cache.applianceFacts=applianceFacts(cabinet,cache));
+        return makeFact(code,agd[code.slice(10)],{source:'sprzęt z wybranym montażem i rzeczywiste fronty'});
+      }
+      const q=hardwareRequirements().supportQuantities?.(cabinet),body=hasBody(cabinet),standing=body&&text(cabinet.type)==='stojąca';
       const rows=cache.drawerRows || [],n={system_external:0,system_inner:0,box_ball_external:0,box_under_external:0,box_inner:0,box:0,inner:0,runners:0,front_catches:0,box_runners:0,under_catches:0,under_holes:0};
       let unknown=!Array.isArray(cache.drawerRows);
       for(const row of rows){
@@ -507,15 +512,12 @@
       }
       n.batch=rows.some(r=>Number(r.qty)>0)?1:0;n.external_batch=n.system_external+n.box_ball_external+n.box_under_external>0?1:0;
       n.system_batch=n.system_external+n.system_inner>0?1:0;n.under_batch=n.under_holes>0?1:0;n.inner_system_batch=n.system_inner>0?1:0;
-      const site={cabinet:1,standing:standing?1:0,hanging_hdf:q?.hanging&&q.hdf?1:0,hanging_18:q?.hanging&&!q.hdf&&/18/.test(text(cabinet.backMaterial))?1:0,hangers:q?.hanging?q.hangers:0};
+      const site={cabinet:Number(body),standing:standing?1:0,hanging_hdf:q?.hanging&&q.hdf?1:0,hanging_18:q?.hanging&&!q.hdf&&/18/.test(text(cabinet.backMaterial))?1:0,hangers:q?.hanging?q.hangers:0};
       site.rail_anchors=site.hanging_hdf*2;site.wall_points=site.hanging_18*2;
       site.standing_level=standing&&q?.legs>0?1:0;site.legs=site.standing_level?q.legs:0;site.hanging_level=q?.hanging&&q.hangers>0?1:0;
-      const agd={};
-      for(const key of ['dishwasher','oven','microwave'])agd[key]=FACT_CALCULATORS['appliance.'+key+'.count'](roomId,cabinet,cache).value;
-      agd.dishwasher_fronts=agd.dishwasher?frontCountFromParts(cache.frontParts || []) || frontQty({qty:cabinet.frontCount}):0;
       const workshop={hood:['okap','okap_podszafkowy','okap_teleskopowy'].includes(text(cabinet.subType))?1:0};
       const lift=cache.liftFacts||(cache.liftFacts=FC.hardwareLiftCatalog?.laborFacts(roomId,cabinet,frontCountFromParts(cache.frontParts || []))||{}),cargo=cache.cargoFacts||(cache.cargoFacts=FC.hardwareCargoCatalog?.laborFacts(roomId,cabinet)||{});
-      const drawer=code.startsWith('labor.drawer.'),value=drawer?(unknown?null:n[code.slice(13)]):code.startsWith('labor.agd.')?agd[code.slice(10)]:code.startsWith('labor.workshop.')?workshop[code.slice(15)]:code.startsWith('labor.lift.')?lift[code.slice(11)]:code.startsWith('labor.cargo.')?cargo[code.slice(12)]:site[code.slice(11)];
+      const drawer=code.startsWith('labor.drawer.'),value=drawer?(unknown?null:n[code.slice(13)]):code.startsWith('labor.workshop.')?workshop[code.slice(15)]:code.startsWith('labor.lift.')?lift[code.slice(11)]:code.startsWith('labor.cargo.')?cargo[code.slice(12)]:site[code.slice(11)];
       return makeFact(code,value,{hasValue:value!=null,source:'centralne wymagania szafki i szuflad',warning:/^labor\.(lift|cargo)\./.test(code)&&value==null?'STOP: brak potwierdzonego kompletu okuć lub frontów.':drawer&&unknown?'STOP: brak jednoznacznego rodzaju szuflady, prowadnic lub frontu; zachowano dane bez zgadywania normy.':''});
     };
   });

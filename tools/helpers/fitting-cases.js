@@ -70,6 +70,9 @@ module.exports=function fittingCases(context,f){
         const test=offset=>{
           controls.toggleHit(row.item,offset);
           assert.ok(mesh.every(Number.isFinite));
+          if(kind==='built-in-fridge'){
+            assert.equal(!!scene.fittings.mesh.length,!!details.requiresFurnitureHinges,'Furniture hinges only on sliding fridge fronts');
+          }
           assert.ok(mesh.slice(row.start,row.end).some((n,i)=>n!==scene.mesh[i+row.start]),kind+' opens');
           assert.deepEqual(mesh.slice(0,row.start),scene.mesh.slice(0,row.start),kind+' static housing');
           assert.deepEqual(mesh.slice(row.end),scene.mesh.slice(row.end),kind+' independent parts');
@@ -95,6 +98,9 @@ module.exports=function fittingCases(context,f){
     module.exercise('tall','bottom');
     view('lodowkowa',{fridgeOption:'wolnostojaca',fridgeFrontCount:2},{height:200},mirrored).exercise('free-fridge',mirrored?'left':'right',2);
     view('lodowkowa',{fridgeOption:'zabudowa',fridgeFrontCount:2},{height:200},mirrored).exercise('built-in-fridge',mirrored?'right':'left',2);
+    view('lodowkowa',{fridgeOption:'zabudowa',fridgeFrontCount:2,requiresFurnitureHinges:true},{height:200},mirrored).exercise('built-in-fridge',mirrored?'right':'left',2);
+    view('lodowkowa',{fridgeOption:'wolnostojaca',fridgeFreeOption:'obudowa'},{height:207,width:65},mirrored).exercise('free-fridge',mirrored?'left':'right',2);
+    assert.equal(view('lodowkowa',{fridgeOption:'wolnostojaca',fridgeFreeOption:'podest'},{height:13.6},mirrored).scene.motions.length,0);
     view('zmywarkowa',{dishWasherWidth:45},{width:45},mirrored).exercise('appliance-front','bottom');
     for(const [subType,kind] of [['pralka','washer'],['suszarka','dryer'],['mikrofalówka','microwave']])
       view(subType,{},{},mirrored).exercise(kind,mirrored?'right':'left');

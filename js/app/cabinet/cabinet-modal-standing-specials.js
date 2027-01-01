@@ -174,36 +174,28 @@
     if(src === 'custom') appendFridgeCustomMaterialFields(ctx, part, label);
   }
 
-  function appendFridgeFurnitureHingeToggle(ctx){
-    const draft = ctx.draft;
-    const d = draft.details || {};
-    const wrap = document.createElement('div');
-    wrap.className = 'cabinet-extra-field cabinet-extra-field--compact';
-    wrap.style.marginBottom = '10px';
-    const chip = document.createElement('label');
-    chip.className = 'rozrys-scope-chip cabinet-labor-appliance__choice' + (d.requiresFurnitureHinges ? ' is-checked' : '');
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = !!d.requiresFurnitureHinges;
-    const span = document.createElement('span');
-    span.textContent = 'Wymaga zawiasów meblowych';
-    const apply = () => {
-      const next = !!cb.checked;
-      draft.details = Object.assign({}, draft.details || {}, { requiresFurnitureHinges: next });
-      if(next) chip.classList.add('is-checked');
-      else chip.classList.remove('is-checked');
-    };
-    cb.addEventListener('change', (event)=>{
-      try{ event.stopPropagation(); }catch(_){}
-      apply();
+  function appendFridgeMount(ctx){
+    const {draft}=ctx;
+    const label=document.createElement('label');
+    label.className='cabinet-extra-field';
+    label.textContent='Mocowanie frontów lodówki';
+    const select=document.createElement('select');
+    select.name='fridge-hinges';
+    for(const [value,title] of [['fixed','Nożycowa · fronty na drzwiach lodówki'],['sliding','Suwakowa · zawiasy meblowe Blum MODUL']]){
+      const option=document.createElement('option');
+      option.value=value;option.textContent=title;
+      select.appendChild(option);
+    }
+    select.value=ns.cabinetHardwareRequirements.needsFridgeFurnitureHinges(draft)?'sliding':'fixed';
+    select.addEventListener('change',()=>{
+      const d=draft.details;
+      d.requiresFurnitureHinges=select.value==='sliding';
+      delete d.fridgeRequiresFurnitureHinges;
+      delete d.needsFurnitureHinges;
+      ctx.renderCabinetModal();
     });
-    chip.addEventListener('click', (event)=>{
-      try{ event.stopPropagation(); }catch(_){}
-    });
-    chip.appendChild(cb);
-    chip.appendChild(span);
-    wrap.appendChild(chip);
-    ctx.container.appendChild(wrap);
+    label.appendChild(select);
+    ctx.container.appendChild(label);
   }
 
   function renderDrawerExtras(ctx){
@@ -521,7 +513,7 @@
         appendFridgeFrontSourceField(ctx, 'lower', 'Dolny front lodówki — materiał');
         appendFridgeFrontSourceField(ctx, 'upper', 'Górny front lodówki — materiał');
       }
-      appendFridgeFurnitureHingeToggle(ctx);
+      appendFridgeMount(ctx);
     }
     toggleFridgeUI();
     draft.details = Object.assign({}, draft.details || {}, {

@@ -6,7 +6,7 @@
   root.FC = root.FC || {};
   const FC = root.FC;
 
-  const VERSION = '20261126_shared_quantities_v1';
+  const VERSION = '20270101_corpus_design_v1';
   const CACHE_FIELD = 'derivedFacts';
   const STATS_LIMIT = 20;
   let computingDepth = 0;
@@ -80,6 +80,7 @@
     return {
       calculatorVersion:VERSION,
       roomId:text(roomId),
+      designMode:room?.settings?.designMode || 'documentation',
       cabinet:cabinetWithoutCache(cabinet),
       ...(cabinet && cabinet.subType==='szuflady' && FC.cabinetCutlist && FC.cabinetCutlist.resolveDrawerFrontGeometry
         ? {drawerFrontGeometry:FC.cabinetCutlist.resolveDrawerFrontGeometry(cabinet,roomId)} : {}),

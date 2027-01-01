@@ -386,6 +386,7 @@ const INDEX_LOAD_GROUPS = [
       "js/app/wycena/wycena-core-offer.js",
       "js/app/wycena/wycena-core-lines.js",
       "js/app/wycena/wycena-core-labor.js",
+      "js/app/material/length-planner.js",
       "js/app/pricing/realization-quote.js",
       "js/app/pricing/labor-work-plan.js",
       "js/app/wycena/wycena-work-plan-view.js",

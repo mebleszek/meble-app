@@ -82,6 +82,8 @@
       starterPrice:userEdited ? false : ((preferred && preferred.starterPrice === true) || (canonical && canonical.starterPrice === true) || (def && def.starterPrice === true)),
       priceUserEditedAt:userEdited ? (editedAt || text(preferred && preferred.priceUserEditedAt || preferred && preferred.userEditedAt) || new Date().toISOString()) : '',
     });
+    // An edited historical row must retain its own duration semantics.
+    if(def?.customTime===true&&!Object.hasOwn(preferred,'customTime'))delete merged.customTime;
     // Only the exact approved factory upgrade may add the fuel binding to an old row.
     // An absent field on the chosen historical record means manual pricing, including zero.
     if(text(def && def.id)==='transport_distance_km'&&!Object.hasOwn(preferred,'unitPriceSource'))delete merged.unitPriceSource;
@@ -508,7 +510,9 @@
   function applyApprovedFactoryRules(rows){
     const sink=DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='realization_sink');
     const silicone=DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='realization_silicone');
-    const previous=[{...sink,timeBlockHours:0.5},{...silicone,timeBlockHours:0.5},...DEFAULT_LABOR_DEFINITIONS
+    const {customTime:unused, ...oldUnderSink} = DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='realization_sink_under');
+    const {customTime:oldTime, ...partition} = DEFAULT_LABOR_DEFINITIONS.find(row=>row.id==='labor_vertical_partition_long');
+    const previous=[{...partition,timeBlockHours:0.5,defaultMultiplier:1.25},{...oldUnderSink,timeBlockHours:1,defaultMultiplier:2},{...sink,timeBlockHours:0.5},{...silicone,timeBlockHours:0.5},...DEFAULT_LABOR_DEFINITIONS
       .filter(row=>['realization_read_cut','realization_own_cut'].includes(row.id)).map(row=>({...row,rateType:'specialist'})),
 { id:'labor_carrying_cabinet', category:'Transport i logistyka', name:'Wnoszenie korpusu / elementów', price:0, usage:'universal', rateType:'helper', quantitySource:'carrying.floor_units', pricingMode:'timeStartStep', quantityMode:'startStep', startHours:0.25, startQty:1, stepEveryQty:1, stepHours:0.0833333333, active:true, internalOnly:true, starterPrice:true, note:'Automat wnoszenia. Program liczy: 15 min startu + 5 min za każdy poziom; dla całego korpusu mnoży przez liczbę pomocników, a po rozkręceniu przez liczbę dużych elementów niewchodzących do windy.' },
 { id:'labor_carrying_disassembly', category:'Transport i logistyka', name:'Rozkręcenie i ponowne skręcenie korpusu', price:0, usage:'universal', rateType:'assembly', quantitySource:'carrying.requires_disassembly', timeBlockHours:1, quantityMode:'linear', active:true, internalOnly:true, starterPrice:true, note:'Osobny automat uruchamiany tylko gdy korpus jest za ciężki do wnoszenia po schodach w całości. Po rozkręceniu program sprawdza duże elementy i dolicza po schodach tylko te, które nie weszły do windy. Czas startowy: 1 h stawki montażowej.' },
@@ -516,12 +520,13 @@
 {id:'labor_daily_break',category:'Organizacja pracy',name:'Przerwa',price:0,usage:'universal',rateType:'workshop',billingScope:'day',dailyStages:'both',quantitySource:'',pricingMode:'time',quantityMode:'linear',timeBlockHours:0.5,active:true,internalOnly:true,starterPrice:true,note:'30 minut raz na dzień pracy, także montażowy, według aktualnej stawki warsztatowej. Czas wchodzi do dostępności dnia przez zwykłą regułę codzienną.'}];
     const stable=value=>JSON.stringify(Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))));
     return rows.map(row=>{
-      if(row.starterPrice!==true||row.priceUserEditedAt||row.userEditedAt)return row;
+      if((row.starterPrice!==true && row.id!=='labor_vertical_partition_long')||row.priceUserEditedAt||row.userEditedAt)return row;
       const old=previous.find(value=>value.id===row.id);
       if(!old)return row;
       const normalized=normalizeDefinition(row),before=normalizeDefinition(old);
       if(Object.keys(row).some(key=>!Object.hasOwn(before,key))||stable(normalized)!==stable(before))return row;
       const current=DEFAULT_LABOR_DEFINITIONS.find(value=>value.id===row.id);
+      if(row.id==='realization_sink_under'||row.id==='labor_vertical_partition_long') return {...row,defaultMultiplier:1,timeBlockHours:current.timeBlockHours,customTime:true};
       const keys=['rateType','note','minimumLevels','liftLevels','disassemblyWeightKg','breakAfterHours','workdayHours','unitPriceSource',...(['realization_sink','realization_silicone'].includes(row.id)?['timeBlockHours']:[])];
       return {...row,...Object.fromEntries(keys.filter(key=>Object.hasOwn(current,key)).map(key=>[key,current[key]]))};
     });

@@ -178,9 +178,9 @@
       klasa_kata:{ value:'lodówkowy 95°' },
       hamulec:{ value:true },
       sprezyna:{ value:true },
-      typ_prowadnika:{ value:'specjalny' },
+      typ_prowadnika:{ value:'lodówkowy' },
       forma_prowadnika:{ value:'krzyżowy' }
-    }, extra);
+    }, {kitchenProducer:'BLUM',...extra});
   }
 
   const DEFAULT_HINGE_REQUIREMENT_FACTORIES = [
@@ -276,8 +276,8 @@
     if(sub === 'lodowkowa'){
       if(!isFridgeBuiltIn(cab)) return noHinge('freestanding_fridge_no_hinges', 'Lodówka wolnostojąca — bez zawiasów meblowych.');
       return needsFridgeFurnitureHinges(cab)
-        ? fridgeHinge('built_in_fridge_furniture_hinges', { note:'Włączone pole „Wymaga zawiasów meblowych”; ilość liczona jak dla innych frontów.' })
-        : noHinge('built_in_fridge_default_no_hinges', 'Lodówka w zabudowie — domyślnie bez zawiasów meblowych; włącz ptaszek przy frontach, jeśli fronty ich wymagają.', { canEnableWithFlag:'requiresFurnitureHinges' });
+        ? fridgeHinge('built_in_fridge_furniture_hinges', { note:'Lodówka suwakowa. Zawiasy meblowe liczone jak dla innych frontów.' })
+        : noHinge('built_in_fridge_default_no_hinges', 'Lodówka nożycowa. Fronty mocowane do drzwi urządzenia bez zawiasów meblowych.', { canEnableWithFlag:'requiresFurnitureHinges' });
     }
 
     if(sub === 'piekarnikowa'){
@@ -513,7 +513,7 @@
         doorKey,
         doorIndex:index,
         doorCount:total,
-        doorLabel:doorLabelForIndex(index, total),
+        doorLabel:cab.subType==='lodowkowa'&&total===2?(index?'Górny front':'Dolny front'):doorLabelForIndex(index, total),
         frontWidthCm:number(panel && panel.w),
         frontHeightCm:number(panel && panel.h),
         frontMaterial:text(panel && panel.material) || text(cab && cab.frontMaterial),
@@ -559,7 +559,7 @@
     const d = details(cab);
     const count = value => Math.max(0, Math.floor(number(value)));
     let legs = 0;
-    if(typeOf(cab) === 'stojąca'){
+    if(typeOf(cab) === 'stojąca'&&FC.cabinetCutlist?.hasRealCorpus?.(cab)!==false){
       const w = number(cab.width), depth = number(cab.depth);
       if(subTypeOf(cab) === 'zmywarkowa') legs = 0;
       else if(['lodowkowa','piekarnikowa'].includes(subTypeOf(cab))) legs = 4;

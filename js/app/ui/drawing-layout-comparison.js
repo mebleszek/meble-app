@@ -48,7 +48,7 @@
     const tower=doors.filter(c=>c.id===entry.locations.oven?.cabinetId).length;
     const kitchen=current.cabinets,installed=(sub)=>kitchen.find(c=>c.subType===sub);
     const fridge=installed('lodowkowa'),hood=installed('okap'),oven=installed('piekarnikowa');
-    const extra=[fridge&&(fridge.details.fridgeOption==='zabudowa'?'lodówka w zabudowie':'lodówka wolnostojąca'),
+    const extra=[fridge&&(fridge.details.fridgeOption==='zabudowa'?'lodówka w zabudowie '+(FC.cabinetHardwareRequirements.needsFridgeFurnitureHinges(fridge)?'suwakowa':'nożycowa'):'lodówka wolnostojąca'),
       hood&&(hood.details.hoodVariant==='z_szufladka'?'okap wysuwany':'okap podszafkowy'),
       sections.some(r=>r.fixtures?.['gas-hob'])?'płyta gazowa':sections.some(r=>r.fixtures?.hob)?'płyta indukcyjna / elektryczna':'',
       oven?.details.ovenModule?.appliances.some(a=>a.kind==='microwave')&&'mikrofalówka'].filter(Boolean);

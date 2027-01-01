@@ -2,11 +2,13 @@ import {copy,equal,fail} from './local-first-values.mjs';
 
 // Owner23.11.2026: append missing approved pricing entries after updating.
 // Preserve private settings; only exact prior factory defaults may be revised.
-const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate',
+const labor=new Set(['project_design_concept','project_design_adaptation','labor_channel_install','labor_channel_workshop','labor_handle_layout','labor_handle_install','pdf_tipon_drill','pdf_tipon_insert','pdf_tipon_plate',
+ 'pdf_fridge_unpack','pdf_hood_unpack','pdf_fridge_front_mount','pdf_hood_drawer_adjust','pdf_hob_unpack','pdf_fridge_free_mount','pdf_dishwasher_unpack',
  'pdf_lift_other_prepare','pdf_lift_other_mount','pdf_lift_hki_prepare','pdf_lift_hki_mill_partial','pdf_lift_hki_mill_full','pdf_lift_arms',
  'pdf_lift_stabilizer_cut','pdf_lift_stabilizer_mount','pdf_lift_other_pack','pdf_lift_other_rehang','pdf_lift_other_gap_adjust',
  'pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
 const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrated_switch|strip|profile)$/.test(id)||/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
+ ||id==='hw_realization_profile_3m'
  ||/^hw_gtv_(?:ua_hexa_\d+(?:_\d+)?_20m|uz_819\d{3}_20)$/.test(id)
  ||/^hw_realization_kitchen_(?:nerka|magic_corner|rack|rack2|cutlery(?:_[345789]00)?|sorter|seal|servo|switch|dimmer|mill|junior|hpl)$/.test(id)
  ||/^hw_simal_(?:mirror_4|shelf_6|f1_optiwhite|f11_mirror|f11_lacobel)$/.test(id)
@@ -132,6 +134,7 @@ function updateHardware(model,candidate,added){
    purchasePriceNet:catalogPriceNet,purchasePriceGross:catalogPriceGross,purchasePrice:catalogPriceGross,quotePriceGross:price,
    marginGross,effectiveMarkupPercent,priceUpdatedAt,priceStatus,note,
    supplierPrices:[{supplierId,catalogPriceNet,catalogPriceGross,enteredPriceType:'gross',priceDate:priceUpdatedAt,priceStatus,useForQuote:true}]};
+  if(['hw_realization_kitchen_switch','hw_realization_kitchen_dimmer'].includes(id))previous.markupPercent=20;
   if(!equal(row,previous))continue;
   if(target!==id){
    if(!existing.has(target)&&!model.hardware.some(r=>r.manufacturer==='Rejs'&&r.symbol===fresh.symbol))continue;
@@ -226,8 +229,15 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
    (added.materials??=[]).push(id);
   }
  }
- for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',['hw_realization_strip','hw_realization_profile']],
-  ['labor',['realization_sink','realization_silicone','realization_read_cut','realization_own_cut']]]){
+ // Only exact prior factory prices qualify. A private edit of any field
+ // (including the supplier, markup, packaging or notes) wins unchanged.
+ const earlierLed={
+  strip:[23.76,19.32,3.96,20],profile:[10.49,8.53,1.75,20.02],
+  supply:[72,58.54,12,20],switch:[36,29.27,6,20],front_switch:[36,29.27,6,20],integrated_switch:[36,29.27,6,20],
+  kitchen_switch:[20.17,16.4,3.36,19.99],kitchen_dimmer:[24.42,19.85,4.07,20],kitchen_seal:[12.29,9.99,2.05,20.02]
+ };
+ for(const [domain,ids] of [['materials',['m4','m5','m7']],['hardware',Object.keys(earlierLed).map(k=>'hw_realization_'+k)],
+  ['labor',['labor_vertical_partition_long','realization_sink','realization_sink_under','realization_silicone','realization_read_cut','realization_own_cut']]]){
   for(const id of ids){
    const index=current[domain].findIndex(row=>row.id===id);
    const fresh=candidate[domain].find(row=>row.id===id);
@@ -246,11 +256,19 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
      previous.purchasePrice=fresh.purchasePrice;
     }
    }else if(domain==='labor'){
-    if(['realization_sink','realization_silicone'].includes(id))previous.timeBlockHours=0.5;
+    if(id==='labor_vertical_partition_long'){
+     previous.timeBlockHours=0.5;previous.defaultMultiplier=1.25;delete previous.customTime;
+    }else if(id==='realization_sink_under'){
+     previous.timeBlockHours=1;previous.defaultMultiplier=2;delete previous.customTime;
+    }else if(['realization_sink','realization_silicone'].includes(id))previous.timeBlockHours=0.5;
     else previous.rateType='specialist';
    }else{
+    const key=id.slice('hw_realization_'.length);
+    const [price,quotePriceNet,marginGross,effectiveMarkupPercent]=earlierLed[key];
+    Object.assign(previous,{technicalParams:{},markupPercent:20,price,quotePriceGross:price,quotePriceNet,marginGross,effectiveMarkupPercent});
+    if(!['strip','kitchen_switch','kitchen_dimmer','kitchen_seal'].includes(key))previous.manufacturer='';
     const symbol=id==='hw_realization_strip'?'REALIZATION-STRIP':'REALIZATION-PROFILE';
-    Object.assign(previous,{symbol,manufacturer:'',supplierId:'local',priceSource:'Hurtownia lokalna',note:'',
+    if(['strip','profile'].includes(key))older=Object.assign(copy(previous),{symbol,manufacturer:'',supplierId:'local',priceSource:'Hurtownia lokalna',note:'',
      supplierPrices:[{supplierId:'local',catalogPriceNet:24.39,catalogPriceGross:30,enteredPriceType:'gross',priceDate:'2026-11-29',priceStatus:'current',useForQuote:true}],
      catalogPriceNet:24.39,catalogPriceGross:30,purchasePriceNet:24.39,purchasePriceGross:30,purchasePrice:30,
      quotePriceNet:29.27,quotePriceGross:36,price:36,marginGross:6,effectiveMarkupPercent:20,priceUpdatedAt:'2026-11-29'});

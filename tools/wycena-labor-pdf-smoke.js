@@ -78,17 +78,17 @@ function main(){
     const r=setup();r.cab.frontCount=1;r.setPanels([{w:60,h:70}]);
     const agd=row=>row.quantitySource.startsWith('labor.agd.');
     const agdMinutes=()=>r.FC.wycenaCoreLines.collectBuiltInAppliances(['kuchnia']).filter(row=>row.sourceKind==='automatic').reduce((sum,row)=>sum+row.hours*60,0);
-    for(const [sub,expected]of [['zmywarkowa',75],['piekarnikowa',30],['mikrofalowka',35]]){
+    for(const [sub,expected]of [['zmywarkowa',90],['piekarnikowa',30],['mikrofalowka',35]]){
       r.cab.subType=sub;near(agdMinutes(),expected);
       r.cab.details.applianceMountingMode='none';near(agdMinutes(),0);
       delete r.cab.details.applianceMountingMode;
     }
-    r.cab.subType='zmywarkowa';r.setPanels([{w:30,h:70},{w:30,h:70}]);near(agdMinutes(),120);
+    r.cab.subType='zmywarkowa';r.setPanels([{w:30,h:70},{w:30,h:70}]);near(agdMinutes(),135);
     assert.ok(!r.details().some(agd),'AGD must not appear again in cabinet labor');
     assert.ok(!r.FC.wycenaCoreLines.collectBuiltInAppliances(['kuchnia']).some(row=>row.laborCode==='dishwasher_mount'),'No legacy AGD duplicate');
-    r.cab.laborItems=[{rateId:'dishwasher_mount',qty:1,note:'legacy AGD'}];near(agdMinutes(),120);
+    r.cab.laborItems=[{rateId:'dishwasher_mount',qty:1,note:'legacy AGD'}];near(agdMinutes(),135);
     assert.ok(!r.details().some(row=>row.sourceKind==='manual'));assert.equal(r.cab.laborItems[0].note,'legacy AGD');
-    console.log('PASS dishwasher 75/120, oven 30, microwave 35 minutes; disabled mounting and manual assignments cannot replace automats');
+    console.log('PASS dishwasher 90/135, oven 30, microwave 35 minutes; disabled mounting and manual assignments cannot replace automats');
   }
   });
   cases.push(()=>{
@@ -207,7 +207,7 @@ function main(){
     r.s.Date=class extends Date{constructor(...args){super(...(args.length?args:['2026-11-05T00:00:00.000Z']));}};
     const before=JSON.stringify(original),updated=r.FC.laborCatalog.ensureDefaultDefinitions(original);
     assert.equal(JSON.stringify(original),before);
-    assert.equal(updated.length,234);
+    assert.equal(updated.length,250);
     for(const row of original){
       const expected=JSON.parse(JSON.stringify(row));
       if(['labor_hole_fi60','labor_pipe_cutout','labor_pipe_boxing','labor_vertical_partition_long'].includes(row.id))expected.priceUserEditedAt='2026-11-05T00:00:00.000Z';
