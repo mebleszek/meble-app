@@ -2,10 +2,12 @@
   'use strict';
   const FC=root.FC=root.FC||{};
   // No changes to the product record, prices or stored projects.
-  const extras=new Set(['nerka','magic_corner','sorter','servo','cutlery','rack','rack2','junior']);
+  const extras=new Set(['nerka','magic_corner','sorter','servo','rack','rack2','junior']);
   function identify(item){
-    const code=String(item.id).replace(/^hw_realization_kitchen_/,''),key=code.replace(/_(nomet|gtv|peka)$/,'');
-    if(item.id==='hw_realization_kitchen_'+code&&extras.has(key))return {key};
+    const key=String(item.id).replace(/^hw_realization_kitchen_/,'');
+    const tray=FC.hardwareCatalogSeedData.cutleryPro.find(row=>item.id==='hw_realization_kitchen_'+row.key);
+    if(tray)return {key:'cutlery',tray};
+    if(item.id==='hw_realization_kitchen_'+key&&extras.has(key))return {key};
     const cargo=FC.hardwareCargoCatalog?.specs.find(c=>c.id===item.id);
     if(cargo)return {key:'cargo',cargo};
     const drawer=FC.hardwareDrawerCatalog?.specFor(item.id);
@@ -19,12 +21,12 @@
     if(/aventos hk|podnośnik.*hk/i.test(name)&&!/zaślep|mocowanie|ogranicznik/i.test(name))return {key:'lift'};
     return null;
   }
-  function sample({key,drawer,cargo,straight,black,plain,gtv}){
+  function sample({key,tray,drawer,cargo,straight,black,plain,gtv}){
     const mesh=[],g=FC.fittingShapes.shapes(mesh),M=FC.fittingModels;
     if(key==='hinge')M.hinge(g,1.3,straight,black,gtv,plain);
     if(key==='lift')M.lift(g,540,350,330,.8,true);
-    if(key==='sorter')M.bins(g,490,320,380);
-    if(key==='cutlery')M.tray(g,530,490,43);
+    if(key==='sorter')M.bins(g,490,300,380);
+    if(key==='cutlery')M.tray(g,tray.width-70,490,45);
     if(key==='servo')M.servo(g,140,350,100,.7);
     if(key==='nerka'||key==='magic_corner')M.corner(g,key,450,720,560,.93);
     if(key==='rack'||key==='rack2')M.rack(g,560,290);

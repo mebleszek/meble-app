@@ -5,7 +5,7 @@
   window.FC = window.FC || {};
   const FC = window.FC;
 
-  const DEFAULT_MANUFACTURERS = ['Blum','GTV','Peka','Nomet','Häfele','Sevroll','Laguna','Hettich'];
+  const DEFAULT_MANUFACTURERS = ['Blum','GTV','Peka','Rejs','Nomet','Häfele','Sevroll','Laguna','Hettich'];
   const DEFAULT_SUPPLIERS = [
     { id:'belmeb', name:'Belmeb', defaultDiscountPercent:0, active:true },
     { id:'gral', name:'PHU GRAL', defaultDiscountPercent:0, active:true },
@@ -21,6 +21,7 @@
     { id:'meble_pl', name:'Meble.pl', defaultDiscountPercent:0, active:true },
     { id:'castorama', name:'Castorama', defaultDiscountPercent:0, active:true },
     { id:'krakow', name:'Okucia Kraków', defaultDiscountPercent:0, active:true },
+    { id:'rejs', name:'REJS (e-rejs.eu)', defaultDiscountPercent:0, active:true },
     { id:'kazi', name:'Kazi-Meb', defaultDiscountPercent:0, active:true },
     { id:'torun', name:'Fronty Toruń', defaultDiscountPercent:0, active:true },
     { id:'tiboni', name:'Tiboni', defaultDiscountPercent:0, active:true },
@@ -171,8 +172,11 @@
       hardwareTypeAuto:autoType,
     };
   }
-  function isRetiredManufacturer(name){ return /^rejs$/i.test(String(name||"").trim()); }
-  function normalizeManufacturerList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_MANUFACTURERS)).filter(name=>!isRetiredManufacturer(name)); }
+  function isRetiredDrawer(row){
+    return /^rejs$/i.test(text(row?.manufacturer)) && (text(row.hardwareCategory || row.category)==='Szuflady / prowadnice'
+      || /^hw_(?:seed_rejs_comfort_box_|(?:bimeb|mf)_rejs_th03_)/i.test(text(row.id)));
+  }
+  function normalizeManufacturerList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_MANUFACTURERS)); }
   function normalizeCategoryList(list){ return uniqueText((Array.isArray(list) ? list : []).concat(DEFAULT_CATEGORIES)); }
   function typeIdFromName(name){ return uidFromName(name || 'typ'); }
   function normalizeTypeDefinition(row){
@@ -645,7 +649,7 @@
     PRICING_MODES,
     BUNDLE_COST_MODES,
     normalizeTechnicalData,
-    normalizeManufacturerList, isRetiredManufacturer,
+    normalizeManufacturerList, isRetiredDrawer,
     normalizeCategoryList,
     normalizeTypeDefinition,
     normalizeTypeList,

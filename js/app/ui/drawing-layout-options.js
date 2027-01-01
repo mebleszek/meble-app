@@ -9,7 +9,7 @@
     custom:['Własna',2,[]]
   };
   const names={cargo:'Cargo',nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',
-    cutlery:'Wkład na sztućce',servo:'SERVO-DRIVE uno',pantry:'Słupek spiżarniany',pantryLed:'LED w słupku',rack:'Ociekarka',led:'Oświetlenie LED',glass:'Witryna',lift:'Podnośniki frontów'};
+    cutlery:'Wkład Rejs na sztućce',servo:'SERVO-DRIVE uno',pantry:'Słupek spiżarniany',pantryLed:'LED w słupku',rack:'Ociekarka',led:'Oświetlenie LED',glass:'Witryna',lift:'Podnośniki frontów'};
   const supplements={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
   const money=n=>n.toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
   function fields(panel,walls,check){
@@ -205,7 +205,7 @@
     if(unavailable)alerts.push('Brak miejsca na wybraną liczbę szafek szufladowych.');
     function supplement(cab,key){
       if(!features.has(key)||!cab)return;
-      const code=key==='rack'?(standard==='economy'?'rack2_nomet':'rack_nomet'):key==='sorter'?'sorter_gtv':key;
+      const code=key==='rack'&&standard==='economy'?'rack2':key;
       const item=key==='glass'?'hw_simal_f1_optiwhite':'hw_realization_kitchen_'+code;
       cab.details.layoutExtra={kind:key,...(rule&&!prices[key]?.price&&!prices[key]?.item?{item}:prices[key])};done.add(key);
     }

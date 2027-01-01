@@ -166,7 +166,7 @@
   function activeHardwareRows(){
     try{
       const rows = ns.catalogStore && ns.catalogStore.getAccessories ? ns.catalogStore.getAccessories() : [];
-      return (Array.isArray(rows) ? rows : []).filter(row=>row && !ns.hardwareCatalog?.isRetiredManufacturer?.(row.manufacturer) && row.active !== false && (!row.status || row.status === 'active'));
+      return (Array.isArray(rows) ? rows : []).filter(row=>row && !ns.hardwareCatalog?.isRetiredDrawer?.(row) && row.active !== false && (!row.status || row.status === 'active'));
     }catch(_){ return []; }
   }
   function uniquePreferenceValues(values){ return [...new Set(values.map(text).filter(Boolean))]; }

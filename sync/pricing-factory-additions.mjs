@@ -8,7 +8,7 @@ const labor=new Set(['labor_channel_install','labor_channel_workshop','labor_han
  'pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
 const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrated_switch|strip|profile)$/.test(id)||/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
  ||/^hw_gtv_(?:ua_hexa_\d+(?:_\d+)?_20m|uz_819\d{3}_20)$/.test(id)
- ||/^hw_realization_kitchen_(?:nerka|magic_corner|rack_nomet|rack2_nomet|cutlery_peka|sorter_gtv|seal|servo|switch|dimmer|mill|junior|hpl)$/.test(id)
+ ||/^hw_realization_kitchen_(?:nerka|magic_corner|rack|rack2|cutlery(?:_[345789]00)?|sorter|seal|servo|switch|dimmer|mill|junior|hpl)$/.test(id)
  ||/^hw_simal_(?:mirror_4|shelf_6|f1_optiwhite|f11_mirror|f11_lacobel)$/.test(id)
  ||/^hw_rik_pb_axispro_(?:p2o_)?kpl\d+[abcd][12]?$/.test(id)
  ||/^hw_rik_pb_0fpo18_\d+$/.test(id)
@@ -29,6 +29,15 @@ const lift=new Set(["hw_gral_lift_duo_37366612","hw_stolmet_lift_duo_37366632","
 // Exact pre-31.12.2026 public offers. Compare the entire normalized row before replacing it.
 // IDs retain their historic shop prefixes. The supplier is determined by supplierId only.
 const previousOffers=[
+ // Pre-REJS-store starter records. Match every field before changing or retiring a row.
+ ["hw_realization_kitchen_rack","","belmeb","Belmeb",80.27,98.73,118.48,96.33,19.75,20,"2026-12-23","review","Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. https://www.belmeb.pl/18210-ociekarkaosaczarka-jednopoziomowa-600-profil-pod-plecowke-metal-chrom.html","Rejs","Ociekarka jednopoziomowa 600"],
+ ["hw_realization_kitchen_rack2","","ntm","NTM",33.74,41.5,49.8,40.49,8.3,20,"2026-12-23","review","Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. https://ntmakcesoriameblowe.pl/pl/p/Ociekarka-REJS-Variant-1-60-biala-dwupoziomowa/3974","Rejs","Ociekarka dwupoziomowa 600"],
+ ["hw_realization_kitchen_cutlery","","belmeb","Belmeb",19.58,24.08,28.9,23.5,4.82,20.02,"2026-12-23","review","Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. https://www.belmeb.pl/16327-wklad-na-sztucce-pro-do-szuflady-600-530x490-bialy.html","Rejs","Wkład na sztućce PRO 600"],
+ ["hw_realization_kitchen_sorter","","stolmet","Stolmet",147.12,180.96,217.15,176.54,36.19,20,"2026-12-23","review","Orientacyjna kwota zakupu brutto. Sprawdź model, stronę i wymiary przed zamówieniem. https://stolmet.pl/pl/producer/REJS/41","Rejs","Segregator PRAKTIKO 600"],
+ ["hw_realization_kitchen_rack_nomet","W-2508-600.G2","bivert","Bivert",93.61,115.14,138.17,112.33,23.03,20,"2026-12-31","current","https://bivert.pl/nomet-ociekarka-jednopoziomowa-600-g2-chrom-w-2508%2C3%2C2512%2C136003","Nomet","Ociekarka jednopoziomowa 600 chrom"],
+ ["hw_realization_kitchen_rack2_nomet","W-2507-600A.G2","bivert","Bivert",74.54,91.69,110.03,89.46,18.34,20,"2026-12-31","current","https://bivert.pl/nomet-ociekarka-dwupoziomowa-standard-600-g2-chr%2C3%2C1661%2C135992","Nomet","Ociekarka dwupoziomowa 600 chrom"],
+ ["hw_realization_kitchen_cutlery_peka","07.6014.CL","bivert","Bivert",45.61,56.1,67.32,54.73,11.22,20,"2026-12-31","current","https://bivert.pl/wklad-classico-kristall-600-540x490-czarny%2C3%2C1662%2C121506","Peka","Wkład na sztućce CLASSICO KRISTALL 600, 540 × 490 mm"],
+ ["hw_realization_kitchen_sorter_gtv","PB-AS-600-2X15","mago","MAGO",80.24,98.69,118.43,96.28,19.74,20,"2026-12-31","current","https://magolodz.pl/segregatory-na-smieci/12451-kosz-do-segregacji-smieci-2x15l-gtv-axispace-600-antracyt-5902801478147.html","GTV","Segregator AXISPACE 600 antracyt, 2 × 15 l"],
  ["hw_gtv_ua_hexa_64_20m","UA-HEXA-64-20M","bimeb","BIMEB",4.73,5.82,6.98,5.67,1.16,19.93,"2026-12-13","current","Cena startowa brutto za sztukę. L 96 mm · rozstaw 64 mm · aluminium, czarny mat, krawędziowy. Źródło ceny: https://bimeb.pl/pl/products/uchwyt-meblowy-aluminiowy-gtv-hexa-64-mm-czarny-mat-u145-4416.html"],
  ["hw_gtv_ua_hexa_256_596_20m","UA-HEXA-256-596-20M","bimeb","BIMEB",21.35,26.26,31.51,25.62,5.25,19.99,"2026-12-13","current","Cena startowa brutto za sztukę. L 596 mm · rozstaw 2 × 256 mm · aluminium, czarny mat, krawędziowy. Źródło ceny: https://bimeb.pl/pl/products/uchwyt-meblowy-krawedziowy-gtv-hexa-596-mm-rozstaw-2-x-256-mm-czarny-mat-12131.html"],
  ["hw_gtv_ua_hexa_352_796_20m","UA-HEXA-352-796-20M","rik","RiK Akcesoria meblowe",20.02,24.62,29.54,24.02,4.92,19.98,"2026-12-13","current","Cena startowa brutto za sztukę. L 796 mm · rozstaw 2 × 352 mm · aluminium, czarny mat, krawędziowy. Źródło ceny: https://e-rik.pl/produkt/uchwyt-krawedziowy-hexa-czarny-796mm/"],
@@ -110,29 +119,36 @@ const previousOffers=[
 function updateHardware(model,candidate,added){
  const offers=new Map(candidate.hardware.map(row=>[row.id,row]));
  const existing=new Map(model.hardware.map((row,i)=>[row.id,i]));
- for(const [id,symbol,supplierId,priceSource,catalogPriceNet,catalogPriceGross,price,quotePriceNet,marginGross,effectiveMarkupPercent,priceUpdatedAt,priceStatus,note] of previousOffers){
-  const index=existing.get(id),fresh=offers.get(id),row=model.hardware[index];
-  if(!row||!fresh||fresh.priceUpdatedAt!=='2026-12-31'||row.supplierId!==supplierId||!['bivert','mago'].includes(fresh.supplierId))continue;
+ const withdrawn=new Set();
+ for(const [id,symbol,supplierId,priceSource,catalogPriceNet,catalogPriceGross,price,quotePriceNet,marginGross,effectiveMarkupPercent,priceUpdatedAt,priceStatus,note,manufacturer,name] of previousOffers){
+  const target=name?id.replace(/_(nomet|peka|gtv)$/,''):id;
+  const index=existing.get(id),fresh=offers.get(target),row=model.hardware[index];
+  if(!row||!fresh||row.supplierId!==supplierId)continue;
+  if(name ? fresh.supplierId!=='rejs'||fresh.priceUpdatedAt!=='2027-01-01'
+          : fresh.priceUpdatedAt!=='2026-12-31'||!['bivert','mago'].includes(fresh.supplierId))continue;
   const supplier=model.suppliers.find(s=>s.id===fresh.supplierId);
   if(!supplier?.active||supplier.defaultDiscountPercent!==0)continue;
-  const previous={...fresh,symbol,supplierId,priceSource,catalogPriceNet,catalogPriceGross,price,quotePriceNet,
+  const previous={...fresh,...(name?{id,manufacturer,name}:{}),symbol,supplierId,priceSource,catalogPriceNet,catalogPriceGross,price,quotePriceNet,
    purchasePriceNet:catalogPriceNet,purchasePriceGross:catalogPriceGross,purchasePrice:catalogPriceGross,quotePriceGross:price,
    marginGross,effectiveMarkupPercent,priceUpdatedAt,priceStatus,note,
    supplierPrices:[{supplierId,catalogPriceNet,catalogPriceGross,enteredPriceType:'gross',priceDate:priceUpdatedAt,priceStatus,useForQuote:true}]};
   if(!equal(row,previous))continue;
-  model.hardware[index]=copy(fresh);
+  if(target!==id){
+   if(!existing.has(target)&&!model.hardware.some(r=>r.manufacturer==='Rejs'&&r.symbol===fresh.symbol))continue;
+   if(model.hardware.some(other=>other.bundleItems?.some(part=>Object.values(part).includes(id))))continue;
+   withdrawn.add(id);
+  }else model.hardware[index]=copy(fresh);
   (added.hardware??=[]).push(id);
  }
- // Owner withdrawal applies to the accessories offer only. Do not edit projects or quotes.
- const retired=name=>/^rejs$/i.test(String(name).trim());
- if(!['rack_nomet','rack2_nomet','sorter_gtv','cutlery_peka'].every(key=>offers.has('hw_realization_kitchen_'+key)))return;
- for(const domain of ['hardware','manufacturers']){
-  model[domain]=model[domain].filter(row=>{
-   if(!retired(domain==='hardware'?row.manufacturer:row))return true;
-   (added[domain]??=[]).push(domain==='hardware'?row.id:row);
-   return false;
-  });
- }
+ // Keep REJS kitchen equipment and private prices. Retire only drawer systems and runners.
+ if(!['rack','rack2','sorter','cutlery'].every(key=>offers.has('hw_realization_kitchen_'+key)))return;
+ model.hardware=model.hardware.filter(row=>{
+  if(withdrawn.has(row.id))return false;
+  if(!/^rejs$/i.test(String(row.manufacturer||'').trim()))return true;
+  if(row.hardwareCategory!=='Szuflady / prowadnice'&&!/^hw_(?:seed_rejs_comfort_box_|(?:bimeb|mf)_rejs_th03_)/i.test(row.id))return true;
+  (added.hardware??=[]).push(row.id);
+  return false;
+ });
 }
 // Read-only proof for two installations starting across the same approved
 // upgrade. The remote must equal the exact migration plan from this code;
@@ -162,7 +178,11 @@ export function planPricingFactoryAdditions({current,candidate,contract:c}){
  append('labor',approvedLabor);
  const symbol=row=>String(row.symbol||'').trim().toUpperCase();
  const existingHandles=new Set(current.hardware.filter(row=>String(row.manufacturer||'').trim().toUpperCase()==='GTV').map(symbol));
- append('hardware',approvedHardware.filter(row=>!/^hw_(?:gtv_(?:ua_hexa|uz_819)|seed_gtv_hexa)/.test(row.id)||!existingHandles.has(symbol(row))));
+ const existingRejs=new Set(current.hardware.filter(row=>/^rejs$/i.test(String(row.manufacturer).trim())&&symbol(row)).map(symbol));
+ append('hardware',approvedHardware.filter(row=>{
+  if(row.manufacturer==='Rejs')return !existingRejs.has(symbol(row));
+  return !/^hw_(?:gtv_(?:ua_hexa|uz_819)|seed_gtv_hexa)/.test(row.id)||!existingHandles.has(symbol(row));
+ }));
  const suppliers=new Set(approvedHardware.map(row=>row.supplierId));
  append('suppliers',candidate.suppliers.filter(row=>suppliers.has(row.id)));
  const manufacturers=new Set(approvedHardware.map(row=>row.manufacturer));

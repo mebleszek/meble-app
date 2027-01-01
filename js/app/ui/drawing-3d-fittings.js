@@ -59,7 +59,10 @@
     }
     const l=left+sideT+8,w=right-left-2*(sideT+8);
     if(w<80)return;
-    if(cutlery)FC.fittingModels.tray(moving.shift(l,bottom+1,front-8),w,length-32,Math.min(43,high-bottom-3));
+    if(cutlery){
+      const width=Math.min(w,cutlery.width-70);
+      FC.fittingModels.tray(moving.shift(l+(w-width)/2,bottom+1,front-8),width,Math.min(length-32,490),Math.min(45,high-bottom-3));
+    }
     if(sorter)FC.fittingModels.bins(moving.shift(l,bottom+1,front-12),w,Math.min(335,top-bottom-40),Math.min(395,length-34));
   }
   function frame(mesh,row){
@@ -105,7 +108,7 @@
       M.lift(g.shift(a.left,row.top,0),a.right-a.left,row.top-row.bottom,depth,t,single);
     }
     if(a.kind==='drawer'&&a.box){
-      drawer(g,a.box,d.drawerModel,z,{top:row.top,cutlery:k.cutlery&&a.key==='drawer-1',sorter:extra?.kind==='sorter'});
+      drawer(g,a.box,d.drawerModel,z,{top:row.top,cutlery:k.cutlery&&a.key==='drawer-1'&&FC.hardwareCatalogSeeds.cutleryForWidth(c.width),sorter:extra?.kind==='sorter'});
     }
     if(!first)return;
     if(k.channel&&a.insideBoxes.length<Number(d.innerDrawerCount)){

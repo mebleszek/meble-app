@@ -367,6 +367,11 @@ async function compareProductionSources(){
     assert.ok(row.cabinets.length);
     f.projectExportContract.validateLocalOwnedRoom(f.layoutOptions.fullRoom(room,row));
     assert.ok(row.cabinets.every(c=>!!c.details.kitchen));
+    const trays=row.cabinets.filter(c=>c.details.kitchen.cutlery);
+    assert.equal(trays.length,key==='economy'?0:1,key+' · wkład PRO');
+    const selected=kind=>row.cabinets.find(c=>c.details.layoutExtra?.kind===kind)?.details.layoutExtra.item;
+    assert.equal(selected('rack'),({economy:'hw_realization_kitchen_rack2',standard:'hw_realization_kitchen_rack'})[key],key);
+    assert.equal(selected('sorter'),key==='economy'?undefined:'hw_realization_kitchen_sorter',key);
     const {drawing:d}=row,panels=d.surfaces.filter(s=>s.kind==='led');
     const returns=d.surfaces.filter(s=>s.kind==='plinth'&&s.sections[0].returnSide);
     assert.ok(returns.length>0,'Open end without a plinth return · '+key);
@@ -503,6 +508,8 @@ async function compareProductionSources(){
   const sortCab=equipped.cabinets.find(c=>c.subType==='zlewowa');
   const extra=calculation(sortCab).hardware.filter(row=>row.name.includes('Segregator odpadów'));
   assert.equal(extra.length,1);assert.equal(extra[0].total,270);
+  const oldSorter={...sortCab,details:{...sortCab.details,layoutExtra:{kind:'sorter',item:'hw_realization_kitchen_sorter_gtv'}}};
+  assert.ok(calculation(oldSorter).hardware.some(row=>row.resolvedHardwareItemId==='hw_realization_kitchen_sorter'&&row.total===139.79));
   const first=calculation(manual),second=calculation(automatic);
   assert.deepEqual(first.bill,second.bill,'Equivalent manual and proposed cabinet has the same material and part dimensions');
   assert.equal(first.labor.total,second.labor.total);

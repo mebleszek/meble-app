@@ -363,13 +363,21 @@
 
 
   const kitchenDate='2026-12-23';
+  // Nominal cabinet width, white PRO SKU and gross price in the manufacturer's shop.
+  const cutleryPro=[
+    [300,'TE13.2664.05.013',19.46], [400,'TE13.2665.05.013',21.76],
+    [500,'TE13.2666.05.013',27.23], [600,'TE13.2667.05.013',31.12],
+    [700,'TE13.2671.05.013',35.62], [800,'TE13.2668.05.013',38.63],
+    [900,'TE13.2669.05.013',41.98],
+  ].map(([width,symbol,gross])=>({width,symbol,gross,key:width===600?'cutlery':'cutlery_'+width}));
   for(const [key,manufacturer,name,supplierId,gross,source,symbol] of [
     ["nerka","GTV","Nerka 450/900","krakow",693.99,"https://www.okuciakrakow.pl/pl/p/POLKA-NAROZNA-GTV-900-NERKA-Antracyt-LEWA-Magic/1277"],
     ["magic_corner","Peka","Magic Corner Arena Classic 450/900","gral",1991.44,"https://phu-gral.eu/kosze-do-szafek-naroznych/peka/magic-corner-standard-arena-classic-silver-450-900-lewy?msg=79061ca755"],
-    ["rack_nomet","Nomet","Ociekarka jednopoziomowa 600 chrom","bivert",115.14,"https://bivert.pl/nomet-ociekarka-jednopoziomowa-600-g2-chrom-w-2508%2C3%2C2512%2C136003","W-2508-600.G2"],
-    ["rack2_nomet","Nomet","Ociekarka dwupoziomowa 600 chrom","bivert",91.69,"https://bivert.pl/nomet-ociekarka-dwupoziomowa-standard-600-g2-chr%2C3%2C1661%2C135992","W-2507-600A.G2"],
-    ["cutlery_peka","Peka","Wkład na sztućce CLASSICO KRISTALL 600, 540 × 490 mm","bivert",56.1,"https://bivert.pl/wklad-classico-kristall-600-540x490-czarny%2C3%2C1662%2C121506","07.6014.CL"],
-    ["sorter_gtv","GTV","Segregator AXISPACE 600 antracyt, 2 × 15 l","mago",98.69,"https://magolodz.pl/segregatory-na-smieci/12451-kosz-do-segregacji-smieci-2x15l-gtv-axispace-600-antracyt-5902801478147.html","PB-AS-600-2X15"],
+    ['rack','Rejs','Ociekarka jednopoziomowa 600, czarny mat','rejs',79.69,'https://e-rejs.eu/ociekarka-jednopoziomowa','WE06.5926.01.061'],
+    ['rack2','Rejs','Ociekarka dwupoziomowa Variant 1 600, biała','rejs',51.56,'https://e-rejs.eu/ociekarka-variant-1','WE06.0826.01.010-2'],
+    ...cutleryPro.map(({key,width,gross,symbol})=>[key,'Rejs','Wkład na sztućce PRO '+width+', biały','rejs',gross,
+      'Szerokość '+(width-100)+'–'+(width-70)+' mm, głębokość 450–490 mm, wysokość 45 mm. Prowadnice 450 lub 500 mm. https://e-rejs.eu/wklad-szufladowy-pro',symbol]),
+    ['sorter','Rejs','Segregator PRAKTIKO 600, podwójny, H300, srebrny','rejs',116.49,'https://e-rejs.eu/pojemnik-na-odpady-praktiko-60-podwojny','WE14.1821.05.049'],
     ["seal","Kazi-Meb","Uszczelka cokołu 18 mm, 3 m","kazi",10.24,"https://kazi-meb.pl/produkt/uszczelka-cokolowa-18mm-transparentna-3m/"],
     ["servo","Blum","SERVO-DRIVE uno do szuflady zlewowej","mf_akcesoria",604.19,"https://mf-akcesoria.pl/blum-akcesoria-i-elementy-szuflad/1644-blum-servo-drive-uno-do-szuflady-zlewozmywakowej.html"],
     ["switch","Häfele","Włącznik kołyskowy Loox5","bivert",16.81,"https://bivert.pl/hafele-833-89-107-przelacznik-naciskowy-d-12-h-13%2C3%2C1649%2C147483","833.89.106"],
@@ -378,7 +386,7 @@
     ["junior","Peka","Cargo Junior 300","tiboni",1106,"https://tiboni.pl/pl/c/Wyposazenie-szuflad-i-szafek-kuchennych/159/3/full"],
     ["hpl","HPL Centrum","Obróbka HPL 12 mm za odcinek","hpl_centrum",1000,"Szacunek właściciela, zastąp wyceną dostawcy."],
   ]){
-    const priceDate=symbol?'2026-12-31':kitchenDate,priceStatus=symbol?'current':'review';
+    const priceDate=supplierId==='rejs'?'2027-01-01':symbol?'2026-12-31':kitchenDate,priceStatus=symbol?'current':'review';
     ACCESSORY_SEEDS.push(seed({
     id:'hw_realization_kitchen_'+key,manufacturer,name,supplierId,symbol:symbol||'',
     quoteBase:'purchaseGross',catalogPriceGross:gross,purchasePriceGross:gross,
@@ -453,6 +461,7 @@
     VERSION:'hardware_catalog_seed_v1',
     PRICE_DATE,
     ACCESSORY_SEEDS,
+    cutleryPro,
     createSeed:seed,
   };
 })();

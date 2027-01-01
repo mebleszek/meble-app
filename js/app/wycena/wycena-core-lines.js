@@ -637,10 +637,10 @@
     const catalogRows = read(()=>sourceCatalog.map(row=>normalizeCandidateItem(row,context)));
     const cabs = source.selectedCabinets(selectedRooms).filter(row=>!cabinetId||row.cabinet.id===cabinetId);
     const append=({ roomId, roomLabel:rl, cabinet })=>{
-      const extra=cabinet.details?.layoutExtra;
+      const extra=cabinet.details?.layoutExtra,selectedId=FC.hardwareCatalogSeeds?.layoutItemId?.(extra?.item,catalogRows)??extra?.item;
       if(extra){
         const names={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
-        const selected=extra.item&&catalogRows.find(row=>row.id===extra.item&&row.status!=='inactive'&&!row.sharedExpense);
+        const selected=selectedId&&catalogRows.find(row=>row.id===selectedId&&row.status!=='inactive'&&!row.sharedExpense);
         const price=extra.item?0:Number(extra.price)||0;
         const simal=extra.item==='hw_simal_f1_optiwhite';
         const k=cabinet.details.kitchen;

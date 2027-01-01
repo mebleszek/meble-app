@@ -25,7 +25,9 @@ Przy automatycznym dopasowaniu tył cokołu na klipsach styka się z przednią k
 
 ### Okucia na rysunku i w cenniku
 
-31.12.2026 · [Wycofanie REJS](../../tools/reports/hardware-catalog-seed-v1.md#dostawcy-31122026). W istniejących regułach wyposażenia dla 600 mm ociekarka dwupoziomowa to Nomet W-2507-600A.G2, jednopoziomowa Nomet W-2508-600.G2, wkład na sztućce Peka 07.6014.CL, pojemniki GTV AXISPACE PB-AS-600-2X15. Cena pochodzi z bieżącej pozycji katalogu.
+01.01.2027 · [Akcesoria REJS](../../tools/reports/hardware-catalog-seed-v1.md#akcesoria-rejs-01012027). Dla 600 mm Projektant dobiera ociekarkę dwupoziomową w Budżetowej i jednopoziomową w Standardowej. Komfortowa i Premium bez ociekarki. Od Standardowej dobiera pod zlew segregator PRAKTIKO, gdy układ na to pozwala. Szuflady i prowadnice REJS pozostają wycofane.
+
+Od Standardowej jeden biały wkład PRO w szufladówce. Najpierw szafka o zgodnej szerokości nominalnej z prowadnicą 450 lub 500 mm. Gdy zostaje wyłącznie niestandardowa szerokość, największy węższy rozmiar i ostrzeżenie o luzie. Gdy brak miejsca, pominięcie z komunikatem. Rozmiar w wycenie i widoku 3D wynika z bieżącej szerokości. Ceny z aktywnego katalogu, istniejące oferty pozostają zamrożone.
 
 Wyposażenie wynika z konfiguracji istniejącej szafki. Otwieranie w widoku 3D wykorzystuje kierunek, zakres ruchu, wymiary i liczbę elementów. Cargo na dwóch szufladach ma jeden wysuw. Nerka i Magic Corner pokazują poglądowy ruch koszy. Bez potwierdzenia kompletu szuflad dla cargo pokazujemy obrys z ostrzeżeniem, o ile znany jest układ. Dobór technologiczny i wycena pozostają niezależne od wizualizacji.
 

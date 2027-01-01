@@ -268,17 +268,19 @@ function runMaterialNodeSmoke(sandbox){
       const row = hw.normalizeAccessory({ id:'set1', name:'Zestaw', manufacturer:'Blum', hardwareUnit:'zestaw', bundleCostMode:'components', bundleItems:[{ itemId:'a', qty:2 }, { itemId:'set1', qty:1 }, { itemId:'a', qty:4 }] }, ()=> 'unused');
       return hw.isBundleUnit('zestaw') && !hw.isBundleUnit('kpl.') && hw.normalizeUnit('para') === 'kpl.' && !hw.UNITS.includes('para') && row.bundleCostMode === 'components' && Array.isArray(row.bundleItems) && row.bundleItems.length === 1 && row.bundleItems[0].qty === 2 && html.includes('id="hardwareBundleFields"') && html.includes('id="hardwareBundleCostMode"') && bundle.includes('bundleItemsDraft.length > 0') && bundle.includes('openPicker') && bundle.includes('priceModalHardwareBundle') && form.includes('clearPairIfSourceEmpty');
     } },
-    { name:'Katalog okuć ma realne seedy Blum/GTV/Peka/Nomet bez REJS', explain:'Pilnuje, że etap seedów dodaje konkretne pozycje zamiast sztucznego placeholdera Zawias Blum.', check:()=> {
+    { name:'Katalog okuć ma realne seedy Blum/GTV/Peka/Nomet i akcesoria REJS bez szuflad', explain:'Pilnuje, że etap seedów dodaje konkretne pozycje zamiast sztucznego placeholdera Zawias Blum.', check:()=> {
       const seeds = FC.hardwareCatalogSeeds;
       const store = FC.catalogStore;
       if(!(seeds && Array.isArray(seeds.ACCESSORY_SEEDS) && typeof seeds.mergeAccessorySeeds === 'function' && store && typeof store.getAccessories === 'function')) return false;
       const manufacturers = new Set(seeds.ACCESSORY_SEEDS.map((row)=> String(row && row.manufacturer || '')));
-      const expected = ['Blum','GTV','Peka','Nomet'];
-      if(manufacturers.has("Rejs") || !expected.every((name)=> manufacturers.has(name))) return false;
+      const expected = ['Blum','GTV','Peka','Nomet','Rejs'];
+      if(!expected.every((name)=> manufacturers.has(name))) return false;
       const merged = seeds.mergeAccessorySeeds([{id:'hw_seed_rejs_comfort_box_h140_500',manufacturer:'Rejs',price:122}, { id:'a1', manufacturer:'Blum', symbol:'B1', name:'Zawias Blum', price:18 }]);
-      if(merged.some((row)=> row.manufacturer==='Rejs' || String(row && row.id || '') === 'a1' || String(row && row.name || '') === 'Zawias Blum')) return false;
+      if(merged.some((row)=> row.id==='hw_seed_rejs_comfort_box_h140_500' || String(row && row.id || '') === 'a1' || String(row && row.name || '') === 'Zawias Blum')) return false;
       const accessories = store.getAccessories();
       const ids = new Set(accessories.map((row)=> String(row && row.id || '')));
+      if(!['rack','rack2','sorter','cutlery'].every(key=>ids.has('hw_realization_kitchen_'+key))) return false;
+      if(accessories.some(row=>row.manufacturer==='Rejs' && row.hardwareCategory==='Szuflady / prowadnice')) return false;
       const required = ['hw_seed_blum_71b3550_173l6100','hw_seed_gtv_fchc_110_soft_euro','hw_seed_peka_snello_150_white','hw_seed_nomet_w2334m_150l_p22'];
       return required.every((id)=> ids.has(id)) && required.every((id)=> { const row = accessories.find((item)=> String(item && item.id || '') === id); return Number(row && row.purchasePriceGross) > 0 && Number(row && row.price) > 0 && String(row && row.priceUpdatedAt || '') === '2026-05-07'; });
     } },
