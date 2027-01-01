@@ -241,3 +241,35 @@ test('P0-B offline packaging binds the exact Rules and signed public candidate w
  assert.equal(assertApplicationRelease(await verifyApplicationRelease({...a,origin})).rulesSha256,rulesSha256);
  await assert.rejects(verifyApplicationRelease({...a,origin,trustedKeySha256:'e3a45a1ef604058306955a6598ac7fd6d8d2bfb2682de53726895e4295a20284'}),/OWNER_TRUST_REQUIRED/);
 });
+
+test('Save preserves a retired existing selection and gives a local-only explanation for unresolved references',async()=>{
+ const {createApplicationCommitter}=await import('../../sync/application-replication.mjs');
+ const rows={fc_projects_v1:'[{"id":"p"}]',fc_investors_v1:'[{"id":"i"}]',fc_quote_snapshots_v1:'[]'};
+ const document={payload:{project:{id:'p',investorId:'i',material:'original'},investor:{id:'i'}}};
+ const pin={head:{revisionId:'old',directoryHash:'a'.repeat(64)},model:{materials:[{id:'original'},{id:'missing'}]}};
+ const stored={document:structuredClone(document),globals:pin};
+ const latest={base:{revisionId:'new',directoryHash:'b'.repeat(64)},json:'{"materials":[]}'};
+ const writes=[];
+ const store={readApplication:async()=>({version:1,rows}),snapshot:async scope=>scope==='globals'?{replica:latest,operations:[]}:
+  {replica:{version:1,base:{generation:1},json:JSON.stringify(stored),editor:{active:true}},operations:[]},
+  commit:async request=>{writes.push(request);return {localConfirmed:true};}};
+ const projectContract={build:async()=>({document}),dependencies:({project})=>[{domain:'material',reference:project.material}]};
+ const c=createApplicationCommitter({store,globalContract:{sources:{materials:["primary"]},validateBundle(){}},projectContract,channel:()=>({kind:'project'})});
+ const save=()=>c.commit('project',{expectedVersion:1,rows},'p');
+ document.payload.project.settings={designMode:'adaptation'};
+ await save();assert.deepEqual(writes[0].value.globals,pin);
+ stored.document.payload.project.investorId='foreign';
+ await assert.rejects(save(),{code:'LF_PROJECT_DEPENDENCY_MISSING'});
+ stored.document.payload.project.investorId='i';
+ document.payload.project.material='missing';
+ let message='';
+ const FC={infoBox:{open:opts=>{message=opts.message;}}};
+ const source=fs.readFileSync(new URL('../../js/app/cloud/application-sync-actions.js',import.meta.url),'utf8');
+ require('node:vm').runInNewContext(source,{window:{FC},crypto});
+ FC.applicationSyncActions.install({save,close(){}});
+ const result=await FC.applicationSyncActions.save();
+ assert.equal(result.code,'LF_PROJECT_DEPENDENCY_MISSING');
+ assert.match(message,/materiału „missing”/);
+ assert.equal(writes.length,1);
+ await assert.rejects(save(),error=>!JSON.stringify(error).includes('missing')&&error.code===result.code);
+});

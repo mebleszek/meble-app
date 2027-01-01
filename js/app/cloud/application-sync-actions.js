@@ -5,6 +5,22 @@
   const code=error?.code || error?.message;
   return /^(LF_|SESSION_|GLOBAL_|CLOUD_)[A-Z0-9_]+$/.test(code||'') ? code : 'LF_APPLICATION_UNCONFIRMED';
  };
+ function saveMessage(error){
+  const code=codeOf(error), missing=error?.projectDependency;
+  const preserved='Zachowano dane projektu i stan edycji. ';
+  if(code!=='LF_PROJECT_DEPENDENCY_MISSING'||!missing)return preserved+code;
+  const kind={material:'materiału',hardware:'okucia',rate:'stawki','drawer-hardware':'systemu szuflad'}[missing.domain];
+  if(!kind)return preserved+code;
+  let name=missing.reference;
+  if(missing.domain==='drawer-hardware'){
+   try{
+    const selector=JSON.parse(name);
+    name=['brand','model','systemKey','runnerSeries','runnerType'].map(key=>selector[key]).filter(Boolean).join(' ');
+   }catch(_){name='';}
+  }
+  name=String(name||'').replace(/\s+/g,' ').trim().slice(0,100);
+  return 'W cenniku nie znaleziono '+kind+(name?' „'+name+'”':'')+'. Sprawdź również preferencje pomieszczenia i zapisane warianty. '+preserved+code;
+ }
  FC.applicationSyncActions={
   installed:()=>!!binding,
   install(controller){
@@ -14,7 +30,7 @@
   save(saveLocal){
    if(!binding)return saveLocal();
    return binding.save({operationId:crypto.randomUUID(),saveLocal}).catch(error=>{
-    FC.infoBox?.open({title:'Zapis projektu niepotwierdzony',message:'Zachowano dane projektu i stan edycji. '+codeOf(error),okOnly:true});
+    FC.infoBox?.open({title:'Zapis projektu niepotwierdzony',message:saveMessage(error),okOnly:true});
     return {ok:false,code:codeOf(error)};
    });
   },
