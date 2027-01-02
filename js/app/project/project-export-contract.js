@@ -110,7 +110,13 @@
     ...fields('legHeightCm blindPart gl gp st sp ovenHeight ovenShelfVentMm hplOvenFillerMm fridgeWidth fridgeNicheHeight',numeric),
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
-  const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
+  const swatchText=(v,p)=>{if(text(v,p).length>100)bad(p);return v;};
+  const frontLacquer=shape({
+    id:(v,p)=>{if(!/^ML1-\d{5}$/.test(ident(v,p))||Number(v.slice(4))<1||Number(v.slice(4))>15000)bad(p);return v;},
+    hex:(v,p)=>{if(!/^#[\dA-F]{6}$/i.test(text(v,p)))bad(p);return v;},
+    name:swatchText,reference:swatchText
+  },['id','hex','name','reference']);
+  const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,frontLacquer,
     studioFurniture:(value,p)=>{if(!FC.studioFurniture)fail('EXPORT_DEPENDENCY_UNAVAILABLE',p);FC.studioFurniture.validate(value);},
     ...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['body','front']),details,
     setId:nullable(ident),...fields('setPreset setRole setName',text),setNumber:nullable(count),
@@ -314,6 +320,7 @@
     unique(value.cabinets.map(c=>c.id),p+'.cabinets');unique(value.sets.map(s=>s.id),p+'.sets');unique(value.fronts.map(f=>f.id),p+'.fronts');
     const cabinets=new Map(value.cabinets.map(c=>[c.id,c])),sets=new Map(value.sets.map(s=>[s.id,s]));
     for(const cab of value.cabinets){
+      if(own(cab,'frontLacquer'))frontLacquer(cab.frontLacquer,p+'.cabinets[].frontLacquer');
       if(!local&&!['standardowa','szuflady'].includes(cab.subType))fail('EXPORT_UNSUPPORTED_STRUCTURE',p+'.cabinets[].subType');
       if(!local&&cab.subType==='szuflady'&&cab.type==='wisząca')fail('EXPORT_UNSUPPORTED_STRUCTURE',p+'.cabinets[]');
       if(!local&&cab.subType==='standardowa'&&Number(cab.frontCount||0)>2)fail('EXPORT_UNSUPPORTED_STRUCTURE',p+'.cabinets[].frontCount');

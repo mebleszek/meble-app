@@ -22,6 +22,7 @@ function fixtureHtml(){
  }
  rows.fc_projects_v1=JSON.stringify(records);
  rows.fc_investors_v1=JSON.stringify(records.map(record=>({id:record.investorId,name:'Syntetyczny '+record.id,__test:true,__testRunId:'pcv-ram-quote-browser',rooms:record.projectData.meta.roomOrder.map(id=>({id,baseType:'kuchnia',name:id,label:id}))})));
+ if(process.argv.includes('--lacquer'))r.s.materials.push({...r.s.materials[1],id:'paint',name:'Lakier standard',materialType:'lakier',priceUnit:'m2'});
  rows.fc_materials_v1=JSON.stringify(r.s.materials.map(m=>({...m,priceUnit:m.materialType==='laminat'?'sheet':m.priceUnit})));
  rows.fc_ui_v1=JSON.stringify({...r.s.uiState,roomType:'room_test_A',entry:'app',activeTab:'wywiad'});
  const index=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
@@ -89,6 +90,17 @@ async function main(){
   await until('window.__fcProjectAutosaveInstalled===true','full business startup with capture autosave');
   assert.equal(await evaluate('window.__fcProjectAutosaveInstalled'),true,'Real startup installs the capture autosave listener');
   const savedProjects=()=>evaluate('JSON.parse(localStorage.getItem("fc_projects_v1"))');
+  if(process.argv.includes('--lacquer')){
+   await require('./helpers/lacquer-picker-browser')({evaluate,send,until,touch,savedProjects,
+     reload:async()=>{
+       const before=loads,start=Date.now();
+       await send('Page.reload',{});
+       while(loads<=before){if(Date.now()-start>30000)throw Error('Palette reload timeout');await delay(25);}
+     }});
+   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+   pass('lacquer picker, save, reopen, cancel, 2D and 3D');
+   return;
+  }
   const initial=await savedProjects(),b=initial.find(r=>r.id==='B'),other=initial.find(r=>r.id==='A').projectData.room_test_B;
   // Capture established catalogs after ordinary first-start seeding, then compare RAW.
   const globals=await evaluate('Object.fromEntries(Object.keys(localStorage).filter(k=>/catalog|materials|accessories|rates|suppliers|manufacturers|categories|types|settings|company|business|sheets|program_defaults|fc_edge|grain/.test(k)).map(k=>[k,localStorage.getItem(k)]))');

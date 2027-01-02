@@ -572,8 +572,6 @@ function renderCabinetModal(){
 
   const draft = cabinetModalState.draft;
   const room = uiState.roomType;
-
-
   function draftHeightIncludesLegs(){
     const det = draft && draft.details && typeof draft.details === 'object' ? draft.details : {};
     const raw = det.heightIncludesLegs;
@@ -679,7 +677,7 @@ function renderCabinetModal(){
   const cmPcvMode = document.getElementById('cmBodyPcvMode');
   if(cmPcvMode) cmPcvMode.value = (draft.bodyPcvMode === 'front' ? 'front' : 'body');
   syncCabinetMaterialVisibility(draft);
-
+  ns.lacquerPicker?.mount(document.getElementById('cmLacquer'),draft,projectData[room],refreshCabinetModalButtons);
   // FRONT COUNT UI
   const fcSel = document.getElementById('cmFrontCount');
   const fcStatic = document.getElementById('cmFrontCountStatic');
@@ -833,6 +831,7 @@ function renderCabinetModal(){
   }
 
   document.getElementById('cmFrontMaterial').onchange = e => {
+    if(e.target.value!=='lakier')delete draft.frontLacquer;
     draft.frontMaterial = e.target.value;
     const first = materials.find(m => m.materialType === draft.frontMaterial);
     draft.frontColor = first ? first.name : '';

@@ -23,6 +23,14 @@ Odbiór na Windows po publikacji 3e250b27. Ręczna synchronizacja przed i po kor
 
 Przy starcie z lokalnej kopii etap ready wyprzedza zakończenie synchronizacji. Raport pozostawał w checking, ponieważ rejestrował wynik tylko podczas initial-project-revisions. Końcowy wynik skanowania, wznowienia online i ręcznej kontroli aktualizuje teraz stan cyklu niezależnie od gotowości ekranu. Nadal chronione są pierwszy błąd i stan blocked. Lokalnie PASS first-sync-error-diagnostics-smoke i header Sync z p0b-quote-access, w tym awaria obserwatora.
 
+## Paleta lakierów
+
+02.01.2027 · W edytorze pojedynczej szafki po wyborze materiału Lakier można przypisać jeden kolor jej frontom. Próbki ML1 mają 15 000 różnych wartości sRGB. Nazwa opisuje rodzinę i stopień jasności. Odcienie o tej samej nazwie rozróżnia HEX. Wyszukiwanie po polsku, pięć propozycji dla HEX, RGB, zdjęcia oraz oszacowania NCS według [ncs-color](https://github.com/m90/ncs-color/tree/3203676d9501fe2e26664832c85c3ac7bf6bc836) z licencją w kodzie. Zdjęcie jest próbkowane lokalnie. Oznaczenia RAL mogą wskazywać wcześniejsze wybory w tym samym pomieszczeniu. Bez oficjalnych danych palet. Przed zamówieniem należy potwierdzić oznaczenie na fizycznym wzorniku.
+
+Opcjonalne `cabinet.frontLacquer` zawiera identyfikator próbki, jej nazwę, HEX oraz oddzielne wpisane oznaczenie. Edycja korzysta ze szkicu szafki. Brak migracji i zmian klucza `frontColor` używanego do wyceny. Identyfikatory ulubionych i ostatnich próbek są lokalnymi preferencjami UI. Oddzielne formularze zestawów, frontów lodówek i ustawień stref, wydruki oraz cenniki nie były zmieniane.
+
+Sprawdzone na Windows od 737694866f0d75635d61695b2228cc20fa5b8f7a. Lokalny Preflight statyczny i wersje zasobów poprawne. `material-catalog-authority-smoke` 30/30, `cabinet-modal-safe-dirty-smoke` 12/12, `project-selective-export-smoke` 68/68. Próba `node tools/pcv-ram-quote-mobile-browser.js --lacquer` w Chromium przy szerokości 393 i 1280 px potwierdziła wybór, próbkę z syntetycznego zdjęcia, zmianę jasności, ulubione, anulowanie, zapis, ponowne otwarcie, kolor SVG, 2D i geometrię 3D z kolorem oraz identyczną pozycję kalkulacji materiału. Bez żądań zewnętrznych. Próba oparta na fikcyjnym projekcie. Pełne CI i odbiór fizycznego telefonu pozostają osobne.
+
 ## Próbnik materiałów
 
 29.12.2026 · feat/material-gallery-20261229. Miniatura przy wierszu materiału otwiera widok producenta. Próbnik współdzieli filtr, grupuje warianty, pozwala zestawić dwa dekory i nie wyświetla cen. To widok tylko do odczytu. Brak zgodności producenta, typu, kodu lub struktury pozostawia zwykły wiersz. Dane nie są dopasowywane przez podobieństwo nazwy. Struktura G8 uwzględnia oznaczenie STG8.

@@ -390,9 +390,35 @@ async function main(){
  count++;
  {
  const galleryEnv=vm.createContext({window:{FC:{}}});
- for(const name of ['decor-sources','material-gallery']){
+ for(const name of ['decor-sources','material-gallery','lacquer-ncs','lacquer-palette']){
    vm.runInContext(fs.readFileSync('js/app/material/'+name+'.js','utf8'),galleryEnv);
  }
+ const colors=galleryEnv.window.FC.lacquerPalette, rows=colors.all();
+ assert.equal(rows.length,15000);
+ for(const key of ['hex','id'])assert.equal(new Set(rows.map(r=>r[key])).size,15000);
+ assert.ok(rows.every(r=>/^#[0-9A-F]{6}$/.test(r.hex)&&colors.get(r.id)===r));
+ const blue=colors.search('jasny III niebieski')[0];
+ assert.equal(blue.name,'Niebieski jasny III');
+ assert.equal(blue.hex,'#92BDE8');
+ assert.equal(colors.adjacent(blue,1).name,'Niebieski jasny IV');
+ assert.equal(colors.adjacent(blue,-1).name,'Niebieski jasny II');
+ assert.equal(colors.search('ZIELEN BUTELKOWA')[0].name,'Zieleń butelkowa');
+ assert.equal(colors.search('antracyt')[0].name,'Antracyt');
+ for(const input of [blue.hex,'RGB(146, 189, 232)','146 189 232']){
+   assert.equal(colors.search(input).length,5);
+   assert.equal(colors.search(input)[0],blue);
+ }
+ assert.equal(colors.hex(colors.parse('NCS S 5000-N').rgb),'#7F7F7F');
+ assert.equal(colors.search('s 2030-y50r').length,5);
+ for(const bad of ['NCS S 8090-Y','NCS 1020-R30Y','NCS S 3020-N','NCS 5000-N20R','RGB 256 0 0','#XX'])assert.equal(colors.search(bad).length,0,bad);
+ assert.equal(colors.parse('RAL 7016').kind,'ral');
+ assert.equal(colors.parse('7016').rgb,undefined);
+ const cabinet={frontMaterial:'lakier',frontColor:'Standard',frontLacquer:blue};
+ assert.equal(colors.paint(cabinet),blue.hex);
+ assert.equal(colors.paint(cabinet,{material:'akryl'}),null);
+ assert.equal(colors.paint({...cabinet,frontMaterial:'laminat'}),null);
+ assert.equal(colors.paint({...cabinet,frontLacquer:{hex:'url(x)'}}),null);
+ count++;
  const {materialGallery:gallery,decorSources}=galleryEnv.window.FC;
  const oak=Object.freeze({manufacturer:'Egger',symbol:'H1180 ST37 650x38',materialType:'blat',hasGrain:true});
  const sample=gallery.lookup(oak);

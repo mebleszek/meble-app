@@ -191,7 +191,7 @@
         }
         if(part.ghost)continue;
       }
-      const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
+      const fill = part.kind==='appliance-front'?(frontFill&&FC.lacquerPalette?.paint(cab,part)||'#e7ecee'):['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
       if(cab.details?.layoutExtra?.kind==='glass')rect(x+w*.1,y+h*.06,w*.8,h*.88,'#aacbd8',stroke);
       if(part.kind==='open'){
@@ -228,7 +228,7 @@
     const A = FC.cabinetAppearance, extra = A.heightIncludesLegs(cab) ? 0 : A.legsMm(cab,options?.room);
     const image=node(null,'svg',{viewBox:`-24 -24 ${width+48} ${height+48+extra}`,width:72,height:82,'aria-hidden':'true',class:'cabinet-pattern-preview'});
     node(image,'rect',{x:0,y:0,width,height,class:'drawing2d-cabinet-face',fill:'#f0f3f4'});
-    elevation(image,cab,{left:0,top:0,right:width,bottom:height},options);
+    elevation(image,cab,{left:0,top:0,right:width,bottom:height},{frontFill:part=>FC.lacquerPalette?.paint(cab,part),...options});
     return image;
   }
   function plan(group,cab,a,b,style,room,item){

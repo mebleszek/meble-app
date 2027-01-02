@@ -88,6 +88,8 @@
     svg('title',{},group,[name,`${o.width} × ${o.height} mm`,...alert].join(' · '));
   }
   function surface(cabinet){
+    const paint=FC.lacquerPalette?.paint(cabinet);
+    if(paint)return {color:paint,wood:false};
     const name = String(cabinet.frontColor||cabinet.bodyColor||'');
     const wood = /dąb|dęb|orzech|sosn|jesion|buk|olcha|brzoz|oak|walnut/i.test(name);
     if(root.CSS?.supports('color',name) && name!=='transparent') return {color:name,wood};
@@ -150,7 +152,7 @@
       const parts=cornerElevation(item,room);
       FC.cabinetAppearanceSvg?.elevation(group,c,{left,right,top,bottom},{room,style:appearance?.[FC.cabinetAppearance.key(c)],
         showFronts:(parts!==null||p.rotation===0)&&!sharedMembers?.has(p.cabinetId),mirrored:parts===null&&p.mirrored,parts,floorTop:p.elevation+dimensions.height,showDirection:true,
-        frontFill:mode==='outline'?null:part=>surface({frontColor:part.color}).color});
+        frontFill:mode==='outline'?null:part=>FC.lacquerPalette?.paint(c,part)||surface({frontColor:part.color}).color});
     }
     if(right-left>=350 && bottom-top>=180){
       dimension(label(group,(left+right)/2,(top+bottom)/2+16,`${dimensions.span} mm`,'drawing2d-cabinet-label'));

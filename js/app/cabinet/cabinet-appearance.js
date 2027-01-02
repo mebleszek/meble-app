@@ -208,7 +208,7 @@
     const fronts = saved?.length ? saved : FC.cabinetFronts?.previewFrontsForCabinet(room || {settings:{legHeight:10,bottomHeight:82}},cab) || [];
     const height = Number(cab.height) - (cab.type==='stojąca' && heightIncludesLegs(cab)?legsMm(cab,room)/10:0);
     return fronts.map(front=>{
-      const piece = {kind,x,y,w:front.width/cab.width,h:front.height/height,color:front.color};
+      const piece = {kind,x,y,w:front.width/cab.width,h:front.height/height,color:front.color,material:front.material};
       if(stack)y += piece.h+gap/10/height;
       else x += piece.w;
       return piece;

@@ -346,7 +346,8 @@
         const lower=overhang?low-overhang.bottom:Math.max(part.kind==='dishwasher'?floor+kick:low,high-(part.y+part.h)*height+2);
         const bottom=mount?.drawer&&part.kind==='door'?Math.max(lower,mount.base+2):lower;
         if(to<=from||top<=bottom)continue;
-        const fill=color(part.color||c.frontColor,[.85,.88,.86]);
+        const paint=FC.lacquerPalette?.paint(c,part);
+        const fill=paint?FC.lacquerPalette.channels(paint).map(n=>n/255):color(part.color||c.frontColor,[.85,.88,.86]);
         const panel=scaledFront(finishSlab,from,to,bottom,top);
         const isDrawer=part.kind==='drawer'&&!corner&&!part.handleExcluded,boxParts=isDrawer?faceDrawers[drawerIndex++]:null;
         const drawerView={from,to,low:bottom,high:top,length,depth,tint:body,floorTint:color(boxParts?.bottom.material,body)};
@@ -370,7 +371,7 @@
           const mill=integrated&&A.opening(c)==='mill';
           if(mill)milledFace(panel,top-bottom,7,23,fill);
           E.dishwasherDoor(panel,integrated?fill:metal,metal,integrated,mill,()=>{
-            if(integrated)decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
+            if(integrated&&!paint)decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
           });
           if(integrated&&handleFamily&&part.handleKey)purchasedHandle(panel,part,H.resolve(c,part,handleLayout),p.mirrored,23,16);
           else if(integrated)hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
@@ -383,8 +384,8 @@
         else if(A.opening(c)==='mill'&&part.handleKey&&!part.handleExcluded)
           milledFace(panel,top-bottom,0,thickness,fill);
         else finishSlab(from,to,bottom,top,0,thickness,/hob/.test(part.kind)?graphite:fill);
-        if(!glazed&&!/hob/.test(part.kind))decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
-        if(!glazed&&details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:[(b.x-a.x)/length,0,(b.y-a.y)/length]});
+        if(!paint&&!glazed&&!/hob/.test(part.kind))decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
+        if(!paint&&!glazed&&details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:[(b.x-a.x)/length,0,(b.y-a.y)/length]});
         if(handleFamily&&part.handleKey)purchasedHandle(
           scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
           part,H.resolve(c,part,handleLayout),corner?inside:p.mirrored,thickness,thickness);
