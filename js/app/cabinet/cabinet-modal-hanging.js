@@ -100,6 +100,7 @@
     if(st==='uchylne'&&d.flapVendor==='hafele'&&(d.flapKind||'DUO')==='DUO')
       addSelect('Kąt otwarcia DUO','flapAngle',[{v:'',t:'Wybierz kąt'},{v:'75',t:'75°'},{v:'90',t:'90°'},{v:'110',t:'110°'}]);
     if(st === 'narozna_l') renderCornerLExtraDetails(ctx);
+    if(st==='ociekarka'){ns.dishRack.fields(ctx);return true;}
     if(st === 'okap'){
       const {hoodDrawerDefault} = ns.cabinetAppearance;
       draft.details ??= {};
@@ -267,7 +268,7 @@
       }
     } else {
       if(ctx.fcLabelEl) ctx.fcLabelEl.textContent = 'Ilość frontów';
-      setFcOptions(draft.subType==='standardowa'&&!draft.setId?[0,1,2]:[1,2]);
+      setFcOptions(['standardowa','ociekarka'].includes(draft.subType)&&!draft.setId?[0,1,2]:[1,2]);
     }
 
     ctx.ensureFrontCountRulesSafe(draft);

@@ -51,6 +51,8 @@ Próby Windows na kopiach i danych syntetycznych. Statyczny Preflight i wersje z
 
 Chromium `node tools/pcv-ram-quote-mobile-browser.js --lacquer` na syntetycznym projekcie. Import, anulowanie, zapis, ponowne otwarcie, ceny, strony, wykluczenia, SVG i geometria 3D, zestaw, preferencje i front lodówki. Próby bez połączeń zewnętrznych. Bez publikacji, operacji na aktywnych danych ani odbioru na fizycznym telefonie. Wynik pełnego CI osobno.
 
+02.01.2027 · Właściciel zlecił wydanie z zachowaniem równoległych zmian. Integracja z [ociekarkami REJS](https://github.com/mebleszek/meble-app/pull/278) w osobnej kopii. W Chrome po przejściu od otwartej szafki do dwóch frontów pozostawały wyłączone pola materiału, palety i usługi. Formularz odświeża teraz te pola po zmianie liczby frontów, a otwarta szafka pomija sprawdzanie wariantu lakieru. Test 0 → 2 → 0 przeszedł po poprawce. Plik prywatny i import do aktywnego katalogu pozostają poza wydaniem.
+
 ## Próbnik materiałów
 
 29.12.2026 · feat/material-gallery-20261229. Miniatura przy wierszu materiału otwiera widok producenta. Próbnik współdzieli filtr, grupuje warianty, pozwala zestawić dwa dekory i nie wyświetla cen. To widok tylko do odczytu. Brak zgodności producenta, typu, kodu lub struktury pozostawia zwykły wiersz. Dane nie są dopasowywane przez podobieństwo nazwy. Struktura G8 uwzględnia oznaczenie STG8.

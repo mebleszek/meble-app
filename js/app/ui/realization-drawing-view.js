@@ -51,7 +51,7 @@
     select(group,'Włącznik','workSwitch',options,lighting?.switch);
   }
 
-  function surfaceForm(fields,draft,walls){
+  function surfaceForm(fields,draft,walls,room){
     const work=draft.work||{};
     const group=node('fieldset',{class:'drawing2d-surface-size'});
     group.append(node('legend',{},'Czynności do wyceny'));
@@ -90,7 +90,17 @@
           [['front','Przód · 10 mm'],['middle','Środek'],['back','Tył · 10 mm'],['custom','Własne położenie']],work.profilePosition);
         numberField(group,'Początek frezu od przodu (mm)','profileOffset',work.profileOffset??10);
         const offset=group.lastElementChild;
+        const rack=FC.rackPanels?.contains(draft,room)&&select(group,'Oświetlenie przy ociekarce','rackLight',[
+          ['gap','Przerwa przy ociekarce'],['rear','W tylnej zaślepce · frez 18 mm od tyłu'],
+          ['frame','Profil naklejany na stelaż · wspólny włącznik'],
+          ['sensor','Profil naklejany na stelaż · osobny czujnik dłoni']
+        ],work.rackLight);
         function refresh(){
+          if(rack){
+            rack.parentElement.hidden=!enabled.checked;
+            rack.options[1].disabled=position.value!=='back';
+            if(rack.value==='rear'&&position.value!=='back')rack.value='gap';
+          }
           offset.hidden=!enabled.checked||position.value!=='custom';
           position.parentElement.hidden=!enabled.checked;
         }
@@ -126,7 +136,8 @@
       return {...draft.work,templates,joints,sinkCuts:number(data,'workSinkCuts'),hobCuts:number(data,'workHobCuts'),sinks:number(data,'workSinks'),sinkUndermounts:number(data,'workSinkUndermounts'),
         hobMounts:number(data,'workHobMounts'),gasHobMounts:number(data,'workGasHobMounts')};
     }
-    return {...draft.work,templates,...(data.has('profilePosition')?{profilePosition:data.get('profilePosition'),profileOffset:number(data,'profileOffset')}:{}),glued:data.get('workMount')==='glue',shorten:checked(data,'workShorten'),narrow:checked(data,'workNarrow'),
+    const {rackLight,...previous}=draft.work||{};
+    return {...previous,templates,...(data.has('rackLight')&&checked(data,'workLed')?{rackLight:data.get('rackLight')}:{}),...(data.has('profilePosition')?{profilePosition:data.get('profilePosition'),profileOffset:number(data,'profileOffset')}:{}),glued:data.get('workMount')==='glue',shorten:checked(data,'workShorten'),narrow:checked(data,'workNarrow'),
       fitLength:number(data,'workFit'),sockets:number(data,'workSockets'),
       lighting:{enabled:checked(data,'workLed'),supply:checked(data,'workSupply'),switch:data.get('workSwitch')||'none'}};
   }

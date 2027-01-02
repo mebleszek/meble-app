@@ -323,7 +323,7 @@ function checkKitchenFinishes(f,room,rules){
 
 async function compareProductionSources(){
   const {fixture}=require('./project-navigation-blockers-smoke'),{FC:f,s}=fixture(),roomId='room_k';
-  for(const name of ['shared/calc','ui/drawing-geometry','ui/drawing-surfaces','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
+  for(const name of ['shared/calc','cabinet/cabinet-dish-rack','ui/drawing-geometry','ui/drawing-surfaces','ui/dish-rack-panels','ui/drawing-countertop-joints','ui/drawing-materials','ui/drawing-canvas',
     'cabinet/oven-module','project/project-export-contract','ui/drawing-layout-suggestions','ui/drawing-layout-options','ui/kitchen-settings','ui/kitchen-standards','ui/survey-math','ui/kitchen-planner','ui/kitchen-budget','ui/drawing-layout-library','project/drawing-cut-parts','material/material-part-options','cabinet/studio-cabinet-import']){
     const file=path.join(__dirname,'..','js/app',name+'.js');vm.runInContext(fs.readFileSync(file,'utf8'),s,{filename:file});
   }
@@ -379,7 +379,13 @@ async function compareProductionSources(){
     const trays=row.cabinets.filter(c=>c.details.kitchen.cutlery);
     assert.equal(trays.length,key==='economy'?0:1,key+' · wkład PRO');
     const selected=kind=>row.cabinets.find(c=>c.details.layoutExtra?.kind===kind)?.details.layoutExtra.item;
-    assert.equal(selected('rack'),({economy:'hw_realization_kitchen_rack2',standard:'hw_realization_kitchen_rack'})[key],key);
+    assert.equal(selected('rack'),({economy:'hw_realization_kitchen_rack2_white_800',standard:'hw_realization_kitchen_rack_black_800'})[key],key);
+    if(selected('rack')){
+      const rack=row.cabinets.find(c=>f.dishRack.is(c));
+      assert.ok(rack);
+      assert.equal(f.dishRack.selected(rack).width,Math.round(rack.width*10));
+      assert.ok(!f.cabinetCutlist.getCabinetCutList(rack,room).some(p=>p.name==='Wieniec dolny'));
+    }
     assert.equal(selected('sorter'),key==='economy'?undefined:'hw_realization_kitchen_sorter',key);
     const {drawing:d}=row,panels=d.surfaces.filter(s=>s.kind==='led');
     const returns=d.surfaces.filter(s=>s.kind==='plinth'&&s.sections[0].returnSide);
@@ -395,6 +401,22 @@ async function compareProductionSources(){
       assert.equal(r.depth,Math.round(c.depth*10)-(c.openingSystem==='podchwyt'?18:0));
       assert.ok([15,18].includes(c.details.kitchen.bottomExtension));
       assert.equal(r.cutAllowance.near,18);
+    }
+    if(key==='standard'){
+      const panel=panels.find(s=>f.rackPanels.contains(s,current));
+      assert.ok(panel,'Panel over the rack must retain its cabinet references');
+      for(const mode of ['gap','rear','frame','sensor']){
+        const restored=JSON.parse(JSON.stringify(current));
+        const active=restored.drawing2d.surfaces.find(s=>s.id===panel.id);
+        Object.assign(active.work,{rackLight:mode,profilePosition:'back',lighting:{enabled:true,supply:true,switch:'toggle'}});
+        f.projectExportContract.validateLocalOwnedRoom(restored);
+        const plan=f.rackPanels.requireValid(active,restored);
+        assert.equal(plan.sections.filter(p=>p.rackPart==='rear').length,1);
+        assert.deepEqual(Array.from(plan.lights.filter(p=>p.rackPart),p=>p.rackPart),mode==='gap'?[]:[mode==='rear'?'rear':'frame']);
+        const preview=f.drawing3dScene.build({room:restored,walls,surfaces:[active],items:[],obstacles:[]});
+        assert.ok(preview.mesh.every(Number.isFinite));
+        assert.equal(preview.marks.filter(m=>m.led).length,plan.lights.length);
+      }
     }
     assert.equal(JSON.stringify(layout),before);
   }
@@ -513,6 +535,18 @@ async function compareProductionSources(){
     }).sort();
     const labor=f.wycenaCoreLabor.collectCabinetLabor([roomId])[0],hardware=f.wycenaCoreLines.collectAccessories([roomId]);
     return {one,bill:Array.from(bill),labor,hardware};
+  }
+  for(const [series,suffix,total] of [['black','',95.63],['white','2',61.87]]){
+    const rack=structuredClone(automatic);
+    f.dishRack.configure(rack,series);
+    const priced=calculation(rack).hardware.filter(row=>row.resolvedHardwareItemId==='hw_realization_kitchen_rack'+suffix);
+    assert.equal(priced.length,1);assert.equal(priced[0].total,total);
+    const legacy={...rack,subType:'standardowa'};
+    assert.ok(f.cabinetCutlist.getCabinetCutList(legacy,room).some(p=>p.name==='Wieniec dolny'));
+    assert.equal(f.dishRack.plan(rack,'standard',{price:222},[],room),true);
+    f.dishRack.refresh(rack,room);
+    const custom=calculation(rack).hardware.filter(row=>row.name.includes('Ociekarka'));
+    assert.equal(custom.length,1);assert.equal(custom[0].total,222);
   }
   const sortCab=equipped.cabinets.find(c=>c.subType==='zlewowa');
   const extra=calculation(sortCab).hardware.filter(row=>row.name.includes('Segregator odpadów'));

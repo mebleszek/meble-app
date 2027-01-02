@@ -198,6 +198,24 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
  await field('fridgeServicesLowerFinish','paint.smooth.matt.white');
  assert.equal(await evaluate('document.querySelector("#fridgeServicesLowerFinish").value'),'paint.smooth.matt.white');
  await evaluate(`(()=>{
+   const draft=cabinetModalState.draft;
+   cabinetModalState.chosen='wisząca';
+   Object.assign(draft,{type:'wisząca',width:60,height:72,depth:36,frontCount:0,frontMaterial:'lakier',frontColor:'Lakier standard',details:{}});
+   delete draft.frontService;
+   window.FC.dishRack.configure(draft,'black');
+   window.FC.cabinetModal.renderCabinetModal();
+ })()`);
+ const rackControls=()=>evaluate('[document.querySelector("#cmFrontMaterial").disabled,document.querySelector("#cmServices").hidden,document.querySelector("#cmLacquer").hidden]');
+ assert.deepEqual(await rackControls(),[true,true,true]);
+ await field('cmFrontCount','2');
+ assert.deepEqual(await rackControls(),[false,false,false]);
+ await field('cmServicesType','smooth');
+ const complete=()=>evaluate('window.FC.cabinetFrontServices.complete(cabinetModalState.draft)');
+ assert.equal(await complete(),false);
+ await field('cmFrontCount','0');
+ assert.deepEqual(await rackControls(),[true,true,true]);
+ assert.equal(await complete(),true);
+ await evaluate(`(()=>{
    const api=window.FC,room=projectData.room_test_A;
    cabinetModalState.chosen='zestaw';cabinetModalState.setPreset='C';
    api.cabinetModalSetWizard.renderSetWizardMode({});

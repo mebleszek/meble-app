@@ -71,7 +71,9 @@
   // Distances measured to the beginning of the groove, from the finished front edge.
   function profile(section,work){
     const depth=section.depth;
-    const start=({front:10,back:depth-26,middle:(depth-16)/2,custom:work?.profileOffset})[work?.profilePosition]??10;
+    // On the rear cover the groove must also clear the 16 mm support and the HDF spline at 10–13 mm.
+    const back=depth-16-(section.rackPart==='rear'?16+2:10);
+    const start=({front:10,back,middle:(depth-16)/2,custom:work?.profileOffset})[work?.profilePosition]??10;
     return {start,width:16,flange:20,fits:start>=2&&start+18<=depth};
   }
   // Wall coordinates in mm, shared by the preview, panel machining and profile check.

@@ -204,7 +204,7 @@
       if(back&&c.backMaterial!=='Brak')c.backMaterial=back.name;
       c.bodyPcvMode=higher?'front':'body';
       k.hinges=standard==='economy'?'gtv':standard==='standard'?'mixed':'soft';
-      if(['standardowa','okap'].includes(c.subType)&&!k.channel)c.frontCount=mm(c.width)>rules.doorWidth?2:1;
+      if(['standardowa','okap','ociekarka'].includes(c.subType)&&!k.channel)c.frontCount=mm(c.width)>rules.doorWidth?2:1;
       if(c.subType!=='lodowkowa'||d.fridgeOption==='zabudowa')
         c.openingSystem=k.tier===2&&c.subType!=='rogowa_slepa'?'TIP-ON':upper&&standard!=='economy'?'podchwyt':open[rule.opening];
       if(c.height>150&&rule.opening==='hexa'&&!upper&&!(c.subType==='lodowkowa'&&d.fridgeOption!=='zabudowa'))(entry.drawing.handleLayouts??={})[c.id]={orientation:'vertical'};
@@ -329,15 +329,21 @@
       const parts=segments({cabinetIds:[],...section},kind==='wall'?panel:finish,kind);
       if(kind==='led'){
         // Keep each cut independent. Only bind whole supports, never duplicate a cabinet across cuts.
-        for(const [index,row] of parts.entries()){
+        let connected=false;
+        for(const row of parts){
           row.cabinetIds=uppers.filter(c=>{
             const p=place(c);
             return p.wallId===row.wallId&&p.elevation===row.elevation+row.height&&p.along>=row.along&&
               p.along+mm(c.width)<=row.along+row.length;
           }).map(c=>c.id);
           const current={...room,cabinets:entry.cabinets,drawing2d:draw};
-          draw.surfaces.push({id:uid(),kind,materialId,sections:FC.drawingSurfaces.withOffsets(kind,current,[row],more.plane),work:index?{...work,lighting:{...work.lighting,supply:false,switch:'none'}}:work,...more});
+          const surface={id:uid(),kind,materialId,sections:FC.drawingSurfaces.withOffsets(kind,current,[row],more.plane),work,...more};
+          const lit=work.lighting.enabled&&FC.rackPanels?.project(surface,current)?.lights.length!==0;
+          if(!lit||connected)surface.work={...work,lighting:{enabled:lit,supply:false,switch:'none'}};
+          if(lit)connected=true;
+          draw.surfaces.push(surface);
         }
+        return connected;
       }else if(kind==='wall'&&work.sockets&&parts.length>1){
         for(const row of parts){
           const sockets=draw.obstacles.filter(o=>o.kind==='socket'&&o.wallId===row.wallId&&o.along>=row.along&&o.along<row.along+row.length&&o.elevation>=row.elevation&&o.elevation<row.elevation+row.height).length;
@@ -422,8 +428,8 @@
     let supplied=false;
     for(const {row,lit,profile} of runs){
       const supply=lit&&!supplied;
-      add('led',row,finish.id,{...(lit?profile:{profilePosition}),kitchenFit:fit,lighting:{enabled:lit,supply,switch:supply?(premium?'integrated':'toggle'):'none'}},{plane:'horizontal'});
-      if(lit){done.add('led');supplied=true;}
+      const connected=add('led',row,finish.id,{...(lit?profile:{profilePosition}),kitchenFit:fit,lighting:{enabled:lit,supply,switch:supply?(premium?'integrated':'toggle'):'none'}},{plane:'horizontal'});
+      if(connected){done.add('led');supplied=true;}
     }
     if(panel)backsplashes(ctx,counters.flatMap(s=>s.sections),panel,fit,add);
   }

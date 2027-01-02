@@ -184,6 +184,7 @@
     windowCut:shape({obstacleId:ident,along:wallOffset,width:wallMeasure,depth:wallMeasure},['obstacleId','along','width','depth'])},
     ['wallId','cabinetIds',...Object.keys(surfaceGeometry)]);
   const surfaceWork=shape({
+    rackLight:oneOf(['gap','rear','frame','sensor']),
     profilePosition:oneOf(['front','middle','back','custom']),profileOffset:wallOffset,
     kitchenFit:oneOf(['straight','comfort','precise','uneven','wave','corner']),kitchenSide:boolean,kitchenSeal:boolean,kitchenHpl:boolean,
     glued:boolean,shorten:boolean,narrow:boolean,fitLength:numeric,templates:array(text),

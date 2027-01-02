@@ -744,10 +744,10 @@ function renderCabinetModal(){
 
   fcSel.onchange = () => {
     if(fcSel.value==='')return;
-    const wasOpen=draft.frontCount===0;
+    const wasOpen=ns.cabinetFronts?.isOpenStandard?.(draft);
     draft.frontCount = Number(fcSel.value);
     if(draft.frontService){delete draft.frontService.sides;ensureFrontCountRulesSafe(draft);renderCabinetModal();return;}
-    if(draft.subType==='standardowa'&&(wasOpen||draft.frontCount===0)){renderCabinetModal();return;}
+    if(wasOpen||ns.cabinetFronts?.isOpenStandard?.(draft)){renderCabinetModal();return;}
     ensureFrontCountRulesSafe(draft);
     if(cabinetModalState.mode==='add'&&appearance&&draftPatternKeys.get(draft)!==appearance.key(draft)){
       renderCabinetModal();
@@ -798,8 +798,7 @@ function renderCabinetModal(){
       ensureFrontCountRulesSafe(draft);
       ns.ovenModuleView?.refresh(draft);
       ns.cabinetModalFields.refreshDrawerEditor();
-
-      // Szuflady systemowe GTV/Rejs nie są już blokowane w formularzu.
+      ns.dishRack?.refresh(draft,room);
       // Szafka zapisuje wymaganie techniczne, a WYCENA dobiera konkretny wpis z katalogu albo pokazuje brak ceny.
       applyAventosValidationUISafe(room, draft);
       refreshCabinetHardwareRequirementsPanel();

@@ -339,12 +339,12 @@
     });
     dialog.showModal();
   }
-  function surfaceBoxes({walls,wall,surfaces=[]}){
+  function surfaceBoxes({walls,wall,surfaces=[],room}){
     const G = FC.drawingGeometry, byWall = new Map(walls.map(row=>[row.id,row]));
     const resolved=FC.drawingCountertopJoints.resolveAll(surfaces,walls);
     return surfaces.flatMap(surface=>(surface.kind==='countertop'
       ? resolved.get(surface.id).pieces
-      : wall?surface.sections:surface.sections.flatMap(row=>FC.drawingSurfaces.pieces(surface,row))).flatMap(section=>{
+      : FC.rackPanels?.project(surface,room)?.sections??(wall?surface.sections:surface.sections.flatMap(row=>FC.drawingSurfaces.pieces(surface,row)))).flatMap(section=>{
       const support = byWall.get(section.wallId);
       if(!support || (wall && wall.id!==section.wallId)) return [];
       const cross=surface.kind==='closing-side'||section.returnSide;
@@ -359,7 +359,7 @@
     const rows = surfaceBoxes(options);
     for(const {surface,section,box,support} of rows){
       const {left,right,top,bottom} = box;
-      const name = M.names[surface.kind], width = right-left, height = bottom-top;
+      const name = ({rear:'Zaślepka tylna',side:'Zaślepka boczna'})[section.rackPart]||M.names[surface.kind], width = right-left, height = bottom-top;
       const nameAndWall = name+' · '+FC.drawingGeometry.wallName(support);
       const styleKind=M.isFittingPart(surface.kind)?'wall':surface.kind;
       const layer=styleKind==='wall'&&surface.kind!=='wall'&&surface.kind!=='panel'?'finishes':styleKind;
@@ -439,11 +439,11 @@
       }
     }
   }
-  function frame({walls,items,obstacles,wall,preview,surfaces}){
+  function frame({walls,items,obstacles,wall,preview,surfaces,room}){
     const corners = [
       ...items.filter(item=>!wall || item.p.wallId===wall.id).map(item=>itemBox(item,wall)),
       ...obstacles.filter(item=>!wall || item.o.wallId===wall.id).map(item=>obstacleBox(item,wall)),
-      ...surfaceBoxes({walls,wall,surfaces}).map(row=>row.box)
+      ...surfaceBoxes({walls,wall,surfaces,room}).map(row=>row.box)
     ];
     if(wall){
       corners.push({left:0,top:0,right:wall.length,bottom:wall.height+120});

@@ -110,6 +110,7 @@
         .map(([name,details,frontCount])=>{
           const sample = {type,subType,details,width:Number(details.dishWasherWidth)||60,
             height:subType==='lodowkowa'?190:subType==='piekarnikowa'?110:78,depth:56,frontCount:frontCount ?? (details.ovenModule?1:2)};
+          if(subType==='ociekarka'&&FC.dishRack){sample.depth=36;FC.dishRack.configure(sample,'black');}
           return {key:key(sample),type,name:name?title+' · '+name:title,sample};
         })
     ));

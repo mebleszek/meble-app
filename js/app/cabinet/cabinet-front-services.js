@@ -204,6 +204,7 @@
   }
   function complete(c,show){
     const source=c||setDrafts.get(document.getElementById('setServices'));
+    if(FC.cabinetFronts?.isOpenStandard?.(source))return true;
     const choices=source?.subType==='lodowkowa'?FC.frontServices.fridgeKeys(source).map(k=>source.fridgeFinishes?.[k]):[source];
     if(choices.some(item=>/^paint\.(smooth|english|ribbed)$/.test(item?.frontService?.id))){
       show?.('Uzupełnij cenę frontu','Wybierz wykończenie i grupę cenową lakieru.');
