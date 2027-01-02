@@ -413,6 +413,26 @@ async function main(){
  for(const bad of ['NCS S 8090-Y','NCS 1020-R30Y','NCS S 3020-N','NCS 5000-N20R','RGB 256 0 0','#XX'])assert.equal(colors.search(bad).length,0,bad);
  assert.equal(colors.parse('RAL 7016').kind,'ral');
  assert.equal(colors.parse('7016').rgb,undefined);
+ const groups=Array(9).fill(0), matched=new Set();
+ for(let number=1000;number<10000;number++){
+   const entry=colors.parse(String(number));
+   if(!entry.swatchId)continue;
+   const candidates=colors.search('RAL '+number);
+   assert.equal(candidates.length,5,number);
+   assert.equal(new Set(candidates.map(r=>r.id)).size,5,number);
+   assert.equal(candidates[0].id,entry.swatchId,number);
+   assert.ok(candidates.every(r=>colors.get(r.id)===r));
+   groups[Math.floor(number/1000)-1]++;
+   matched.add(entry.swatchId);
+ }
+ assert.deepEqual(groups,[30,14,25,12,25,37,38,20,15]);
+ assert.equal(matched.size,216);
+ for(const query of ['7016','RAL7016','ral-7016','  Ral   7016  '])assert.equal(colors.search(query)[0].name,'Antracyt');
+ for(const query of ['RAL 0000','RAL 6031','RAL 7017','RAL 9999','RAL 70160','RAL 5012-A','RAL--7016'])assert.equal(colors.search(query).length,0,query);
+ for(const code of [2017,6039,9012])assert.equal(colors.search(String(code)).length,5);
+ assert.equal(colors.parse('RAL 6038').effect,'fluorescencji');
+ assert.equal(colors.parse('RAL 9006').effect,'efektu metalicznego');
+ assert.equal(colors.parse('RAL 1036').effect,'efektu perłowego');
  const cabinet={frontMaterial:'lakier',frontColor:'Standard',frontLacquer:blue};
  assert.equal(colors.paint(cabinet),blue.hex);
  assert.equal(colors.paint(cabinet,{material:'akryl'}),null);

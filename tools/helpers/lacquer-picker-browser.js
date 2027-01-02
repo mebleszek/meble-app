@@ -23,7 +23,19 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
  await field('cmFrontMaterial','lakier');
  assert.equal(await evaluate('document.querySelector("#cmFrontColor").value'),'Lakier standard');
  await open();
+ await query('RAL 7016');
+ assert.equal(await evaluate('document.querySelector(".lacquer-caption strong").textContent'),'Antracyt');
+ assert.equal(await evaluate('document.querySelectorAll(".lacquer-picker .decor-card").length'),5);
+ assert.equal(await evaluate(`!!document.querySelector('.lacquer-preview svg [fill="#353B40"]')`),true);
+ assert.equal(await evaluate('!!'+cab+'.frontLacquer'),false);
+ await picture('ral-mobile');
+ await query('RAL 9999');
+ assert.equal(await evaluate('document.querySelectorAll(".lacquer-picker .decor-card").length'),0);
+ assert.equal(await evaluate('document.querySelector(".lacquer-selection .btn-primary").disabled'),true);
+ await query('RAL 6038');
+ assert.ok(await evaluate('document.querySelector(".lacquer-picker [role=status]").textContent.includes("fluorescencji")'));
  await query('RAL 5012');
+ assert.equal(await evaluate('document.querySelector(".lacquer-picker .decor-sample[aria-pressed=true]").parentElement.dataset.id'),'ML1-09626');
  await query('#92bde8');
  assert.equal(await evaluate('document.querySelector("#lacquerReference").value'),'RAL 5012');
  assert.equal(await evaluate('document.querySelectorAll(".lacquer-picker .decor-card").length'),5);
@@ -64,7 +76,9 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
  await touch('.lacquer-picker .lacquer-tools button:nth-child(2)');
  assert.equal(await evaluate('document.querySelectorAll(".lacquer-picker .decor-card").length'),1);
  await query('5012');
- assert.equal(await evaluate('document.querySelectorAll(".lacquer-picker .decor-card").length'),1);
+ assert.equal(await evaluate('document.querySelectorAll(".lacquer-picker .decor-card").length'),5);
+ assert.equal(await evaluate('document.querySelector(".lacquer-picker .decor-card").dataset.id'),saved.frontLacquer.id);
+ assert.equal(await evaluate('document.querySelector(".lacquer-caption strong").textContent'),saved.frontLacquer.name);
  await evaluate(`(async()=>{
    const photo=document.createElement('canvas');photo.width=photo.height=50;
    const context=photo.getContext('2d');context.fillStyle='#92BDE8';context.fillRect(0,0,50,50);
@@ -97,5 +111,14 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
  await choose();
  await evaluate('document.querySelector(".lacquer-picker").closest(".panel-box__body").scrollTop=0');
  await picture('palette-desktop');
+ await query('RAL 7016');
+ assert.equal(await evaluate(`new Set(Array.from(document.querySelectorAll('.lacquer-picker .decor-card'),n=>n.offsetTop)).size`),1);
+ await picture('ral-desktop');
+ await confirm();
+ assert.deepEqual(await evaluate(cab+'.frontLacquer'),saved.frontLacquer);
+ await touch('#cabinetModalSave');
+ await until(cab+'.frontLacquer?.reference==="RAL 7016"','automatic swatch saved');
+ assert.deepEqual(await evaluate(cab+'.frontLacquer'),{id:'ML1-00003',hex:'#353B40',name:'Antracyt',reference:'RAL 7016'});
+ assert.equal(await evaluate(cab+'.frontColor'),saved.frontColor);
  assert.equal(await prices(),raw);
 };

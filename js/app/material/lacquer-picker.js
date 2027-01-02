@@ -20,7 +20,17 @@
     return node;
   }
   const labelOf=row=>row.name+' · '+row.hex;
-  const refKey=value=>String(value||'').toUpperCase().replace(/[\s-]/g,'').replace(/^RAL(?=\d{4}$)/,'');
+  // Prefer a deliberate correction on this cabinet, then previous choices in
+  // this room. Never write an automatic suggestion to a draft before confirmation.
+  function previousChoices(room,draft,code){
+    const ids=new Set();
+    for(const cab of [draft,...(room?.cabinets||[])]){
+      if(!palette.paint(cab))continue;
+      const ref=palette.parse(cab.frontLacquer.reference);
+      if(ref.kind==='ral'&&ref.code===code)ids.add(cab.frontLacquer.id);
+    }
+    return Array.from(ids,palette.get).filter(Boolean);
+  }
   const labelClass='muted-tag xs';
   function mount(host,draft,room,onChange){
     if(!host)return;
@@ -162,10 +172,14 @@
       if(parsed.rgb){
         message=(parsed.kind==='ncs'?'Szacunkowy kolor NCS · ':'')+palette.hex(parsed.rgb)+' · 5 najbliższych próbek';
       }else if(parsed.kind==='ral'){
-        const local=(room?.cabinets||[]).filter(c=>palette.paint(c)&&refKey(c.frontLacquer.reference)===refKey(query));
-        const ids=[...new Set(local.map(c=>c.frontLacquer.id))].filter(palette.get);
-        if(ids.length)results=ids.map(palette.get);
-        message=ids.length?'Twoje dopasowania w tym pomieszczeniu.':'Numer RAL pozostaje w oznaczeniu. Dobierz próbkę ze wzornika lub wpisz HEX albo RGB w wyszukiwarce.';
+        const saved=previousChoices(room,draft,parsed.code);
+        const preferred=new Set(saved.map(row=>row.id));
+        results=saved.concat(results.filter(row=>!preferred.has(row.id))).slice(0,Math.max(5,saved.length));
+        chosen=results[0]||null;
+        if(chosen)custom.value=chosen.hex;
+        message=saved.length?'Najpierw Twoje dopasowania z tego pomieszczenia.':
+          chosen?'Nasza propozycja i cztery zbliżone odcienie.':'Brak tego numeru w RAL Classic. Sprawdź kod lub dobierz kolor ręcznie.';
+        if(parsed.effect)message+=' Podgląd barwy bazowej bez '+parsed.effect+'.';
       }else if(parsed.kind==='invalid')message='Sprawdź zapis, np. NCS S 5000-N, RAL 7016, #4488CC lub RGB 68 136 204.';
       info.textContent=message;
       info.append(note);

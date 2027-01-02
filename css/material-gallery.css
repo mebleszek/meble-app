@@ -11,6 +11,9 @@
 .lacquer-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .lacquer-picker .muted-tag{color:#475569}
 .lacquer-picker .decor-card{justify-content:flex-start}
+@media(min-width:940px){
+  .lacquer-picker .decor-grid:has(>.decor-card:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
+}
 .lacquer-picker .decor-card:has([aria-pressed=true]){border-color:#0284c7}
 .lacquer-picker .lacquer-selection:after{content:"";position:absolute;inset:100% 0 auto;height:24px;background:white}
 .lacquer-picker .lacquer-selection .btn-primary:disabled{opacity:.55}
