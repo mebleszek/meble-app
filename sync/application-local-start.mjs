@@ -24,7 +24,7 @@ export function mountLocalStart({document:doc,assertAccess,work}){
     const target=choice={action:furniture};
     if(!fc?.workModeHub){
       finish=work.begin(button,'Otwieranie…',true);
-      try{await import('../js/app/ui/work-mode-hub.js?v=20261230_fittings_1');}
+      try{await import('../js/app/ui/work-mode-hub.js?v=20270102_front_services_1');}
       catch(_){return;} // Normal dispatch still opens the menu after startup.
     }
     if(closed||choice!==target)return;
