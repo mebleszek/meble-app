@@ -71,6 +71,15 @@ async function main(){
  assert.equal(openingInfo('podchwyt').handleQty,0);assert.equal(openingInfo('korytkowy').handleQty,0);
  assert.equal(openingInfo('nakładany UZ-819 GTV').handleQty,2);
  const H=f.cabinetHandles;
+ const routed={...opening,openingSystem:'Frez UKW wybiórczy'};
+ const millFace={kind:'door',width:1400,height:800,fromFloor:100,hinge:'left',handleKey:'door-1'};
+ assert.equal(H.catalog.ukw.length,H.catalog.hexa.length);
+ H.catalog.ukw.forEach((row,index)=>{
+   const a=H.resolve(routed,millFace,{},row.sku),b=H.resolve({...opening,openingSystem:H.HEXA},millFace,{},H.catalog.hexa[index].sku);
+   assert.equal(a.issue,undefined);assert.equal(a.kind,'ukw');
+   assert.equal(a.model.length,b.model.length);assert.equal(a.center,b.center);assert.equal(a.edge,b.edge);
+ });
+ assert.equal(f.cabinetHardwareRequirements.getOpeningInfo('kuchnia',routed,[{qty:2}]).handleQty,0);
  for(const [axis,d,hexa,uz] of [['horizontal',300,96,129],['horizontal',450,190,161],['horizontal',600,225,225],
   ['horizontal',1210,596,439],['vertical',720,290,129],['vertical',2000,796,225],['horizontal',250,96,undefined]]){
   assert.equal(H.chooseSize('hexa',axis,d)?.model.length,hexa);
@@ -119,6 +128,10 @@ async function main(){
  assert.equal(choice('tip').openingSystem,'TIP-ON');
  assert.equal(choice('turn').handleOrientation,'vertical');
  assert.equal(choice('short').handleFitSku,'UZ-819096-20');
+ const milled={width:18,frontMaterial:'lakier',openingSystem:'Frez UKW wybiórczy'};
+ const shortCut=review(milled).options.find(row=>row.value==='short');
+ assert.equal(shortCut.changes.handleFitSku,'UKW-50');
+ assert.equal(openingParts({...draft,...milled,...shortCut.changes}).length,0,'A cut is never a purchased handle');
  assert.deepEqual({...review({width:23}).options.find(row=>row.value==='single').changes},{frontCount:1,handleOrientation:'vertical'});
  assert.equal(review({width:23,height:25}).options.find(row=>row.value==='single').changes.openingSystem,'TIP-ON');
  assert.ok(!review({width:23}).options.some(row=>row.value==='short'),'A 129 mm handle cannot be placed on a 115 mm door');
@@ -423,9 +436,55 @@ async function main(){
  count++;
  {
  const galleryEnv=vm.createContext({window:{FC:{}}});
- for(const name of ['decor-sources','material-gallery']){
+ for(const name of ['decor-sources','material-gallery','lacquer-ncs','lacquer-palette']){
    vm.runInContext(fs.readFileSync('js/app/material/'+name+'.js','utf8'),galleryEnv);
  }
+ const colors=galleryEnv.window.FC.lacquerPalette, rows=colors.all();
+ assert.equal(rows.length,15000);
+ for(const key of ['hex','id'])assert.equal(new Set(rows.map(r=>r[key])).size,15000);
+ assert.ok(rows.every(r=>/^#[0-9A-F]{6}$/.test(r.hex)&&colors.get(r.id)===r));
+ const blue=colors.search('jasny III niebieski')[0];
+ assert.equal(blue.name,'Niebieski jasny III');
+ assert.equal(blue.hex,'#92BDE8');
+ assert.equal(colors.adjacent(blue,1).name,'Niebieski jasny IV');
+ assert.equal(colors.adjacent(blue,-1).name,'Niebieski jasny II');
+ assert.equal(colors.search('ZIELEN BUTELKOWA')[0].name,'Zieleń butelkowa');
+ assert.equal(colors.search('antracyt')[0].name,'Antracyt');
+ for(const input of [blue.hex,'RGB(146, 189, 232)','146 189 232']){
+   assert.equal(colors.search(input).length,5);
+   assert.equal(colors.search(input)[0],blue);
+ }
+ assert.equal(colors.hex(colors.parse('NCS S 5000-N').rgb),'#7F7F7F');
+ assert.equal(colors.search('s 2030-y50r').length,5);
+ for(const bad of ['NCS S 8090-Y','NCS 1020-R30Y','NCS S 3020-N','NCS 5000-N20R','RGB 256 0 0','#XX'])assert.equal(colors.search(bad).length,0,bad);
+ assert.equal(colors.parse('RAL 7016').kind,'ral');
+ assert.equal(colors.parse('7016').rgb,undefined);
+ const groups=Array(9).fill(0), matched=new Set();
+ for(let number=1000;number<10000;number++){
+   const entry=colors.parse(String(number));
+   if(!entry.swatchId)continue;
+   const candidates=colors.search('RAL '+number);
+   assert.equal(candidates.length,5,number);
+   assert.equal(new Set(candidates.map(r=>r.id)).size,5,number);
+   assert.equal(candidates[0].id,entry.swatchId,number);
+   assert.ok(candidates.every(r=>colors.get(r.id)===r));
+   groups[Math.floor(number/1000)-1]++;
+   matched.add(entry.swatchId);
+ }
+ assert.deepEqual(groups,[30,14,25,12,25,37,38,20,15]);
+ assert.equal(matched.size,216);
+ for(const query of ['7016','RAL7016','ral-7016','  Ral   7016  '])assert.equal(colors.search(query)[0].name,'Antracyt');
+ for(const query of ['RAL 0000','RAL 6031','RAL 7017','RAL 9999','RAL 70160','RAL 5012-A','RAL--7016'])assert.equal(colors.search(query).length,0,query);
+ for(const code of [2017,6039,9012])assert.equal(colors.search(String(code)).length,5);
+ assert.equal(colors.parse('RAL 6038').effect,'fluorescencji');
+ assert.equal(colors.parse('RAL 9006').effect,'efektu metalicznego');
+ assert.equal(colors.parse('RAL 1036').effect,'efektu perłowego');
+ const cabinet={frontMaterial:'lakier',frontColor:'Standard',frontLacquer:blue};
+ assert.equal(colors.paint(cabinet),blue.hex);
+ assert.equal(colors.paint(cabinet,{material:'akryl'}),null);
+ assert.equal(colors.paint({...cabinet,frontMaterial:'laminat'}),null);
+ assert.equal(colors.paint({...cabinet,frontLacquer:{hex:'url(x)'}}),null);
+ count++;
  const {materialGallery:gallery,decorSources}=galleryEnv.window.FC;
  const oak=Object.freeze({manufacturer:'Egger',symbol:'H1180 ST37 650x38',materialType:'blat',hasGrain:true});
  const sample=gallery.lookup(oak);

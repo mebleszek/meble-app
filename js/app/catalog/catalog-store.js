@@ -402,7 +402,11 @@
 
   function normalizeHardwareSettings(settings){
     try{
-      if(hardwareCatalog && typeof hardwareCatalog.normalizeSettings === 'function') return hardwareCatalog.normalizeSettings(settings);
+      if(hardwareCatalog && typeof hardwareCatalog.normalizeSettings === 'function'){
+        const out=hardwareCatalog.normalizeSettings(settings);
+        if(settings?.subcontractors)out.subcontractors=clone(settings.subcontractors);
+        return out;
+      }
     }catch(_){ }
     return Object.assign({}, DEFAULT_HARDWARE_SETTINGS, settings || {});
   }
@@ -665,9 +669,26 @@
     return getHardwareSuppliers();
   }
 
-  function getHardwareSettings(){ return Object.assign({}, cache.hardwareSettings || DEFAULT_HARDWARE_SETTINGS); }
+  function getHardwareSettings(){
+    const {subcontractors,...ordinary}=cache.hardwareSettings || DEFAULT_HARDWARE_SETTINGS;
+    return ordinary;
+  }
+  function getSubcontractors(){return clone(cache.hardwareSettings?.subcontractors||[]);}
+  function saveSubcontractors(rows){
+    FC.frontServices.validate(rows);
+    const next={...getHardwareSettings(),subcontractors:clone(rows)};
+    const data=FC.globalDataContract;
+    if(data?.encode&&data.encode({version:1,ownerUid:'x'.repeat(256),domain:'hardwareSettings',recordId:'singleton',value:next}).length>data.MAX_RECORD_BYTES)
+      throw Error('Cennik przekracza rozmiar obsługiwany przez synchronizację.');
+    writeList('hardwareSettings',next);
+    cache.hardwareSettings=next;
+    refreshHardwareRuntimeSettings();
+    return getSubcontractors();
+  }
   function saveHardwareSettings(settings){
     const next = normalizeHardwareSettings(settings);
+    delete next.subcontractors;
+    if(cache.hardwareSettings?.subcontractors)next.subcontractors=getSubcontractors();
     writeList('hardwareSettings', next);
     cache.hardwareSettings = next;
     refreshHardwareRuntimeSettings();
@@ -814,6 +835,7 @@
     getHardwareSuppliers,
     saveHardwareSuppliers,
     getHardwareSettings,
+    getSubcontractors,saveSubcontractors,
     saveHardwareSettings,
     getHardwareCategories,
     saveHardwareCategories,

@@ -1,6 +1,7 @@
 (function(root){
   'use strict';
   const FC=root.FC=root.FC||{};
+  const {purchasedHandle,frontThickness,milledFace}=FC.drawing3dFronts;
   const rect=(x,z,x2,z2)=>[{x,y:z},{x:x2,y:z},{x:x2,y:z2},{x,y:z2}];
   const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
   const same=(a,b)=>a.x===b.x&&a.y===b.y;
@@ -152,59 +153,6 @@
     panel.profile=slab.profile;
     return panel;
   }
-  function purchasedHandle(panel,front,result,mirrored,depth,thickness){
-    if(!result||result.issue)return;
-    const {model,orientation,center,cross,kind,edge}=result, vertical=orientation==='vertical';
-    const color=[.13,.14,.15];
-    const start=center-model.length/2,end=center+model.length/2;
-    const coords=(along,across)=>{
-      const x=vertical?across:along,y=vertical?along:across;
-      return [mirrored?1-x/front.width:x/front.width,1-y/front.height];
-    };
-    if(kind==='uz'){
-      const box=(from,to,back,outside)=>{
-        const [u0,v0]=coords(from,cross-4.25),[u1,v1]=coords(to,cross+4.25);
-        panel(Math.min(u0,u1),Math.max(u0,u1),Math.min(v0,v1),Math.max(v0,v1),back,outside,color);
-      };
-      const span=FC.cabinetHandles.mountedSpan(model);
-      for(const screw of [center-span/2,center+span/2])box(screw-4.25,screw+4.25,depth,depth+21);
-      const bar=[{x:-3,y:21},{x:3,y:21},{x:4.25,y:22.25},{x:4.25,y:26.25},
-        {x:3,y:27.5},{x:-3,y:27.5},{x:-4.25,y:26.25},{x:-4.25,y:22.25}];
-      panel.profile(start,end,bar,(point,along,across,outside)=>
-        panel.xyz(point,...coords(along,cross+across),depth+outside),color,2);
-      return;
-    }
-    const sign=edge==='top'||edge==='left'?1:-1;
-    const seatedEdge=vertical&&front.paired?cross+2*sign:cross;
-    const overlap=Math.max(depth+4,40);
-    const profile=[
-      [15,-1.7],[15,0],[-.25,0],[-.25,overlap-8],[.25,overlap-5],[1.75,overlap-2],
-      [4.5,overlap-.4],[7,overlap],[7.3,overlap-1.6],[5.3,overlap-2],[3,overlap-3.5],
-      [.8,overlap-6],[-1.85,overlap-8],[-1.85,-1.7]
-    ].map(([x,y])=>({x,y}));
-    // Round the two exposed tips, keeping the full catalogue length at the mounting edge.
-    const radius=4;
-    panel.profile(start,end,profile,(point,along,across,outside)=>{
-      const rise=Math.max(0,outside-overlap+radius);
-      const trim=radius-Math.sqrt(Math.max(0,radius*radius-rise*rise));
-      const u=along===start?start+trim:along===end?end-trim:along;
-      return panel.xyz(point,...coords(u,seatedEdge+sign*across),depth-thickness+outside);
-    },color,radius,[.7,.74,.72,.84,1,1.35,1.65,1.23,.9,.82,.95,1.3,1.1,.8]);
-  }
-  function frontThickness(c,part){
-    const material=FC.catalogSelectors?.findSheetMaterial?.(part.color||c.frontColor);
-    const thickness=Number(material?.thicknessMm??material?.thickness);
-    return thickness>=10&&thickness<=35?thickness:18;
-  }
-  // Visual J section in the front finish, entirely inside the original panel envelope.
-  function milledFace(panel,height,back,front,color){
-    const depth=front-back, lip=Math.min(24,height/3);
-    const profile=[[0,0],[.28,0],[.28,.6],[.34,.78],[.52,.88],[.7,.8],
-      [.81,.61],[.81,.38],[.94,.38],[1,.44],[1,height/lip],[0,height/lip]];
-    panel.profile(0,1,profile.map(([x,y])=>({x,y})),(point,along,x,y)=>
-      panel.xyz(point,along,1-y*lip/height,back+x*depth),color,0,
-      [1,.51,.55,.63,.79,.91,.85,1,.95,.89,.72,.82]);
-  }
   function hardware(slab,c,kind,mirrored,depth,style){
     const opening=FC.cabinetAppearance.opening(c);
     if(opening==='mill')return;
@@ -347,8 +295,10 @@
         const lower=overhang?low-overhang.bottom:Math.max(part.kind==='dishwasher'?floor+kick:low,high-(part.y+part.h)*height+2);
         const bottom=mount?.drawer&&part.kind==='door'?Math.max(lower,mount.base+2):lower;
         if(to<=from||top<=bottom)continue;
-        const fill=color(part.color||c.frontColor,[.85,.88,.86]);
+        const paint=FC.lacquerPalette?.paint(c,part);
+        const fill=paint?FC.lacquerPalette.channels(paint).map(n=>n/255):color(part.color||c.frontColor,[.85,.88,.86]);
         const panel=scaledFront(finishSlab,from,to,bottom,top);
+        const cut=handleFamily==='ukw'&&part.handleKey?H.resolve(c,part,handleLayout):null;
         const isDrawer=part.kind==='drawer'&&!corner&&!part.handleExcluded,boxParts=isDrawer?faceDrawers[drawerIndex++]:null;
         const drawerView={from,to,low:bottom,high:top,length,depth,tint:body,floorTint:color(boxParts?.bottom.material,body)};
         if(boxParts)E.drawerBox(finishSlab,boxParts,{...drawerView,railsOnly:true});
@@ -369,9 +319,9 @@
         if(dishwasher){
           const integrated=part.kind==='appliance-front',metal=finishes(style('dishwasher')).front;
           const mill=integrated&&A.opening(c)==='mill';
-          if(mill)milledFace(panel,top-bottom,7,23,fill);
+          if(mill)milledFace(panel,top-bottom,7,23,fill,part,cut,p.mirrored);
           E.dishwasherDoor(panel,integrated?fill:metal,metal,integrated,mill,()=>{
-            if(integrated)decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
+            if(integrated&&!paint)decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
           });
           if(integrated&&handleFamily&&part.handleKey)purchasedHandle(panel,part,H.resolve(c,part,handleLayout),p.mirrored,23,16);
           else if(integrated)hardware(panel,c,part.kind,p.mirrored,23,cabinetStyle);
@@ -382,10 +332,10 @@
         const glazed=displayCase&&['door','flap'].includes(part.kind);
         if(glazed)displayCase.door(finishSlab,from,to,bottom,top,length,thickness);
         else if(A.opening(c)==='mill'&&part.handleKey&&!part.handleExcluded)
-          milledFace(panel,top-bottom,0,thickness,fill);
+          milledFace(panel,top-bottom,0,thickness,fill,part,cut,corner?inside:p.mirrored);
         else finishSlab(from,to,bottom,top,0,thickness,/hob/.test(part.kind)?graphite:fill);
-        if(!glazed&&!/hob/.test(part.kind))decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
-        if(!glazed&&details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:[(b.x-a.x)/length,0,(b.y-a.y)/length]});
+        if(!paint&&!glazed&&!/hob/.test(part.kind))decor?.face(start,finishSlab,c,part.color||c.frontColor,part.w*length,part.h*height);
+        if(!paint&&!glazed&&details&&details.grained(part.color||c.frontColor))details.marks.push({start,end:mesh.length,grain:[(b.x-a.x)/length,0,(b.y-a.y)/length]});
         if(handleFamily&&part.handleKey)purchasedHandle(
           scaledFront(finishSlab,x,x+part.w,high-(part.y+part.h)*height,high-part.y*height),
           part,H.resolve(c,part,handleLayout),corner?inside:p.mirrored,thickness,thickness);
@@ -419,8 +369,13 @@
         const panels=H?.sharedPanels(fronts,height,high)||[],item=members[0],start=mesh.length;
         for(const [index,front] of fronts.entries()){
           const w=Math.round(front.width*10), thickness=family?frontThickness(c,front):18,from=mesh.length;
-          slab((x+1)/width,(x+w-1)/width,high-height+1,high-1,0,thickness,color(front.color,[.85,.88,.86]));
-          details?.decor?.face(from,slab,c,front.color||c.frontColor,w,height);
+          const paint=FC.lacquerPalette?.paint(c,front);
+          const fill=paint?FC.lacquerPalette.channels(paint).map(n=>n/255):color(front.color,[.85,.88,.86]);
+          if(FC.frontServices?.isMill(c)&&panels[index]){
+            const panel=scaledFront(slab,(x+1)/width,(x+w-1)/width,high-height+1,high-1);
+            milledFace(panel,height-2,0,thickness,fill,panels[index],family==='ukw'?H.resolve(c,panels[index],H.get(room,c)):null,false);
+          }else slab((x+1)/width,(x+w-1)/width,high-height+1,high-1,0,thickness,fill);
+          if(!paint)details?.decor?.face(from,slab,c,front.color||c.frontColor,w,height);
           if(family)purchasedHandle(scaledFront(slab,x/width,(x+w)/width,high-height,high),panels[index],
             H.resolve(c,panels[index],H.get(room,c)),false,thickness,thickness);
           if(details&&panels[index])details.record(item,panels[index],from,mesh.length,slab,x/width,(x+w)/width,high-height,high,depth);

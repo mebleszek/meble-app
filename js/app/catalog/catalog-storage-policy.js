@@ -90,7 +90,10 @@
       error.cause = cause;
       throw error;
     }
-    if(legacy && legacy !== primary && readRaw(storage, legacy) != null) removeRaw(storage, legacy);
+    // LOCAL-FIRST reconciles the settings aliases after this transaction.
+    // Removing a populated alias here would look like a second, conflicting change.
+    const managed=logicalKey==='hardwareSettings'&&value?.subcontractors&&window.FC?.applicationWrite?.globals;
+    if(!managed&&legacy && legacy !== primary && readRaw(storage, legacy) != null) removeRaw(storage, legacy);
     return value;
   }
 

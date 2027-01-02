@@ -124,6 +124,15 @@
     const ratio=(placement.x+seam)/front.width;
     const fx=x+(mirrored?1-ratio:ratio)*w;
     const fy=y+placement.y/front.height*h;
+    if(result.kind==='ukw'){
+      const ox=vertical?((placement.edge==='left')!==!!mirrored?1:-1)*10*w/front.width:0;
+      const oy=vertical?0:(placement.edge==='top'?1:-1)*10*h/front.height;
+      node(mark,'line',{x1:fx+ox-(vertical?0:length/2),x2:fx+ox+(vertical?0:length/2),
+        y1:fy+oy-(vertical?length/2:0),y2:fy+oy+(vertical?length/2:0),
+        stroke:'#46545e','stroke-width':Math.max(3,scale*9),'stroke-linecap':'round','data-opening-system':'ukw',
+        'data-handle-orientation':placement.orientation});
+      return;
+    }
     node(mark,'rect',{x:fx-(vertical?cross:length)/2,y:fy-(vertical?length:cross)/2,width:vertical?cross:length,
       height:vertical?length:cross,rx:Math.min(cross/2,2),fill:result.issue?'#9b6828':'#22282a',
       'data-opening-system':result.kind,'data-handle-sku':result.model.sku,
@@ -191,7 +200,7 @@
         }
         if(part.ghost)continue;
       }
-      const fill = part.kind==='appliance-front'?'#e7ecee':['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
+      const fill = part.kind==='appliance-front'?(frontFill&&FC.lacquerPalette?.paint(cab,part)||'#e7ecee'):['blind','open'].includes(part.kind)?'#83909832':frontFill?.(part)||(choice==='contrast'?'#aabdc750':'none');
       rect(x,y,w,h,fill,{...stroke,'data-cabinet-piece':part.kind});
       if(cab.details?.layoutExtra?.kind==='glass')rect(x+w*.1,y+h*.06,w*.8,h*.88,'#aacbd8',stroke);
       if(part.kind==='open'){
@@ -228,7 +237,7 @@
     const A = FC.cabinetAppearance, extra = A.heightIncludesLegs(cab) ? 0 : A.legsMm(cab,options?.room);
     const image=node(null,'svg',{viewBox:`-24 -24 ${width+48} ${height+48+extra}`,width:72,height:82,'aria-hidden':'true',class:'cabinet-pattern-preview'});
     node(image,'rect',{x:0,y:0,width,height,class:'drawing2d-cabinet-face',fill:'#f0f3f4'});
-    elevation(image,cab,{left:0,top:0,right:width,bottom:height},options);
+    elevation(image,cab,{left:0,top:0,right:width,bottom:height},{frontFill:part=>FC.lacquerPalette?.paint(cab,part),...options});
     return image;
   }
   function plan(group,cab,a,b,style,room,item){
@@ -238,6 +247,7 @@
     const point = t => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
     const kind=A.opening(cab), length=Math.hypot(b.x-a.x,b.y-a.y);
     const H=FC.cabinetHandles, family=H?.series(H.openingCabinet(cab).openingSystem);
+    if(family==='ukw')return;
     if(family&&length){
       const settings=H.get(room,cab), panels=item?.shared||H.panelParts(cab,room,item?.top);
       let sharedX=0;

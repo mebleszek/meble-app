@@ -6,18 +6,20 @@
   const sizes=(rows,prefix,suffix)=>Object.freeze(rows.map(([length,spacing,sku])=>Object.freeze({
     length,spacing:Object.freeze(Array.isArray(spacing)?spacing:[spacing]),sku:sku||prefix+String(spacing).padStart(3,'0')+suffix
   })));
-  const catalog=Object.freeze({
-    hexa:sizes([
+  const hexa=sizes([
       [50,32,'UA-HEXA-32-20M'],[96,64,'UA-HEXA-64-20M'],[150,96,'UA-HEXA-96-20M'],
       [190,160,'UA-HEXA-160-20M'],[225,192,'UA-HEXA-192-20M'],[290,256,'UA-HEXA-256-20M'],
       [360,320,'UA-HEXA-320-20M'],[596,[256,256],'UA-HEXA-256-596-20M'],
       [796,[352,352],'UA-HEXA-352-796-20M'],[1200,[352,352,352],'UA-HEXA-1200-20M']
-    ]),
+    ]);
+  const catalog=Object.freeze({
+    hexa,ukw:Object.freeze(hexa.map(r=>Object.freeze({...r,sku:'UKW-'+r.length}))),
     uz:sizes([[129,96],[161,128],[193,160],[225,192],[289,256],[353,320],[439,416],[511,480]],'UZ-819','-20')
   });
   const series=mode=>String(mode||'').trim().toLowerCase()===HEXA.toLowerCase()?'hexa':
-    String(mode||'').trim().toLowerCase()===UZ.toLowerCase()?'uz':null;
-  const titles={hexa:'GTV HEXA czarny mat',uz:'GTV UZ-819 czarny'};
+    String(mode||'').trim().toLowerCase()===UZ.toLowerCase()?'uz':
+    String(mode||'').trim().toLowerCase()==='frez ukw wybiórczy'?'ukw':null;
+  const titles={hexa:'GTV HEXA czarny mat',uz:'GTV UZ-819 czarny',ukw:'Frez UKW wybiórczy'};
   const edgeTitles={top:'góra',bottom:'dół',left:'lewa',right:'prawa',center:'środek'};
   const eligible=new Set(['door','drawer','flap','cargo','built-in-fridge','appliance-front','corner-l','carousel']);
   const round=value=>Math.round(value*1000)/1000;
@@ -66,7 +68,7 @@
     if(range[1]<range[0])return null;
     const tall=zone==='tall';
     const installedEdge=vertical?(front.hinge==='left'?'right':'left'):edge;
-    const targetCross=kind==='hexa'?(vertical?(installedEdge==='left'?0:front.width):
+    const targetCross=kind!=='uz'?(vertical?(installedEdge==='left'?0:front.width):
       installedEdge==='bottom'?front.height:0):
       vertical?(installedEdge==='left'?37:front.width-37):
         tall?front.fromFloor+front.height-950:
@@ -101,8 +103,8 @@
     const edge=flap?(hinge==='bottom'?'top':'bottom'):
       zone==='upper'?'bottom':'top';
     const saved=requestedSku===undefined?settings.overrides?.[front.handleKey]:null;
-    if(kind==='hexa'&&axis==='horizontal'&&tall)
-      return {issue:'OPENING_HANDLE_TALL_HEXA',proposal:'vertical',kind,axis};
+    if(kind!=='uz'&&axis==='horizontal'&&tall)
+      return {issue:kind==='ukw'?'OPENING_HANDLE_TALL_UKW':'OPENING_HANDLE_TALL_HEXA',proposal:'vertical',kind,axis};
     const expectedEdge=axis==='vertical'?(front.hinge==='left'?'right':'left'):edge;
     if(saved&&(saved.series!==kind||saved.orientation!==axis||saved.edge!==expectedEdge||saved.topology&&saved.topology!==front.topology))
       return {issue:'OPENING_HANDLE_OVERRIDE_CONFLICT',kind,axis};
@@ -124,6 +126,7 @@
   function message(issue){
     return ({
       OPENING_HANDLE_TALL_HEXA:'Wysoki front. Wybierz pionowy HEXA, aby uchwyt znalazł się w zasięgu ręki.',
+      OPENING_HANDLE_TALL_UKW:'Wysoki front. Wybierz pionowy frez UKW, aby pochwyt znalazł się w zasięgu ręki.',
       OPENING_HANDLE_TALL_HEIGHT:'Środek uchwytu na wysokości 950 mm nie mieści się na tym froncie. Potwierdź inną pozycję.',
       OPENING_HANDLE_OVERRIDE_CONFLICT:'Zapisaną korektę trzeba dostosować do aktualnych wymiarów i orientacji.',
       OPENING_HANDLE_FIT_UNCONFIRMED:'Brak wariantu pasującego do montażu na tym froncie.'
@@ -175,7 +178,7 @@
   function status(result){
     if(!result)return '';
     if(result.issue)return message(result.issue);
-    return titles[result.kind]+' · '+result.model.length+' mm · '+result.model.sku+
+    return titles[result.kind]+' · '+result.model.length+' mm'+(result.kind==='ukw'?'':' · '+result.model.sku)+
       (result.shortest?' · najkrótszy na życzenie':result.fallback?' · wariant poniżej zalecanego przedziału':'')+
       (result.clamped?' · pozycja skorygowana do obrębu frontu':'');
   }
@@ -209,6 +212,7 @@
     for(const panel of panels){
       const result=resolve(cab,panel,layout);
       if(result.issue)return unresolved(result.issue);
+      if(result.kind==='ukw')continue;
       const {sku,length}=result.model;
       const row=grouped.get(sku)||{kind:'opening',hardwareGroup:'accessories',category:'Inne',
         exactSymbol:true,expectedManufacturer:'GTV',expectedSymbol:sku,expectedUnit:'szt.',

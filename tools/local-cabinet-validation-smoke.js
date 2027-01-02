@@ -150,7 +150,7 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
  assert.equal(A.write({[sample.key]:'contrast',invented:'handles'}),true);
  assert.deepEqual(clone(A.read()),{[sample.key]:'contrast'});
  assert.equal(A.key({...sample.sample,width:90,height:95}),sample.key);
- for(const name of ['ui/drawing-geometry','ui/drawing-canvas','ui/drawing-3d-equipment','ui/drawing-3d-scene'])
+ for(const name of ['ui/drawing-geometry','ui/drawing-canvas','ui/drawing-3d-equipment','ui/drawing-3d-fronts','ui/drawing-3d-scene'])
   new Function('window',fs.readFileSync('js/app/'+name+'.js','utf8'))(r.s);
  r.s.document={createElement:()=>({getContext:()=>({fillStyle:'#000000'})})};
  r.FC.drawingCanvas={...r.FC.drawingCanvas,cabinetFinish:()=>({color:'#fbfaf5'})};

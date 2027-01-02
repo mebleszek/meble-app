@@ -8,6 +8,17 @@ const { makeMiniDocument } = require('./app-dev-smoke-lib/mini-document');
 const ROOT = path.resolve(__dirname, '..');
 const GLOBAL = 'fc_program_defaults_v1';
 const clone = value=> JSON.parse(JSON.stringify(value));
+{
+  // Start can read the saved zone before the room preferences module is ready.
+  const window={FC:{utils:{clone}}};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT,'js/app/shared/schema.js'),'utf8'),{window});
+  const frontLacquer={id:'ML1-00003',hex:'#353B40',name:'Antracyt',reference:'RAL 7016'};
+  const raw={zones:{lower:{frontMaterial:'lakier',frontLacquer,handleOrientation:'vertical'}}};
+  const zone=window.FC.schema.normalizeRoomPreferences(raw).zones.lower;
+  assert.deepEqual(clone(zone.frontLacquer),frontLacquer);
+  assert.notEqual(zone.frontLacquer,frontLacquer);
+  assert.equal(zone.handleOrientation,'vertical');
+}
 function runtime(){
   const rows = new Map(); const writes = [];
   const ui = { begin:0, save:0, choices:[], picked:null, bulk:null };

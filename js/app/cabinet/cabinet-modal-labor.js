@@ -171,6 +171,7 @@
         if(!options && control.value === '') delete draft.details[key];
         else if(options||control.checkValidity?.()!==false)draft.details[key] = options ? control.value :
           Math.max(0,decimal?Number(control.value):Math.floor(Number(control.value)||0));
+        if(key==='hingeDrilling'&&control.value==='workshop'&&draft.frontService?.drilling)delete draft.frontService.drilling;
         if(typeof rerender === 'function') rerender();
       });
       wrap.appendChild(control);box.appendChild(wrap);

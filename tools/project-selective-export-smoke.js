@@ -67,6 +67,21 @@ test('Native stores: one explicit investor/project, all rooms, dates and counts;
  assert.equal(JSON.stringify(out).includes('Fikcyjny projekt B'),false);assert.ok(out.warnings.includes('DATA_RESTORE_IS_NOT_QUOTE_RECALCULATION'));
  assert.ok(r.storage.reads.every(k=>[P,I,S,'fc_current_investor_v1','fc_current_project_id_v1'].includes(k)),r.storage.reads.join(','));
 });
+test('Lacquer swatch and customer reference survive export and restart separately from price keys',async()=>{
+ const chosen={id:'ML1-00003',name:'Antracyt',hex:'#353B40',reference:'RAL 7016'};
+ const r=fixture();
+ const service={id:'paint.smooth.matt.white',double:false,sides:{'front.door.left':true}};
+ r.mutate(p=>{const cab=p.projectData.kuchnia.cabinets[0];cab.frontLacquer=chosen;cab.frontService=service;cab.handleFitSku="UKW-50";cab.openingSystem="Frez UKW wybiórczy";});
+ const before=r.rows(),out=await success(r),again=await success(fixture(before));
+ assert.equal(out.document.payload.project.projectData.kuchnia.cabinets[0].handleFitSku,'UKW-50');
+ assert.deepEqual(clone(out.document.payload.project.projectData.kuchnia.cabinets[0].frontLacquer),chosen);
+ assert.deepEqual(clone(out.document.payload.project.projectData.kuchnia.cabinets[0].frontService),service);
+ assert.equal(out.document.integrity.payloadSha256,again.document.integrity.payloadSha256);
+ for(const patch of [{hex:'url(x)'},{id:'ML1-15001'},{reference:'x'.repeat(101)}]){
+  const bad=fixture();bad.mutate(p=>{p.projectData.kuchnia.cabinets[0].frontLacquer={...chosen,...patch};});
+  await refused(bad,'EXPORT_INVALID_FIELD');
+ }
+});
 test('Drawer bottom choice survives the closed export and restart; unsupported colors stay refused',async()=>{
  for(const color of ['white','grey']){
   const r=fixture();r.mutate(p=>{

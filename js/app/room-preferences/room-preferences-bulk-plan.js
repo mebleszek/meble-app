@@ -129,15 +129,23 @@
   function countPlainCabinetFronts(room, cab, zoneKey){
     const fronts = getFronts(room).filter((front)=> String(front && front.cabId || '') === String(cab && cab.id || ''));
     const target = resolveZoneFront(room, zoneKey, cab || {});
+    if(target.frontLacquer&&JSON.stringify(target.frontLacquer)!==JSON.stringify(cab?.frontLacquer))return fronts.length||1;
     if(fronts.length){
       return fronts.filter((front)=> different(front.material, target.material) || different(front.color, target.color)).length;
     }
     return (different(cab && cab.frontMaterial, target.material) || different(cab && cab.frontColor, target.color)) ? 1 : 0;
   }
 
-  function countSourceFronts(room, fronts, zoneKey){
+  function countSourceFronts(room, fronts, zoneKey,cabinets){
     const target = resolveZoneFront(room, zoneKey, {});
-    return fronts.filter((front)=> frontSourceKey(front) === zoneKey && (different(front.material, target.material) || different(front.color, target.color))).length;
+    return fronts.filter(front=>{
+      if(frontSourceKey(front)!==zoneKey)return false;
+      if(different(front.material,target.material)||different(front.color,target.color))return true;
+      if(!target.frontLacquer)return false;
+      const expected=JSON.stringify(target.frontLacquer);
+      return front.setId?cabinets.some(c=>c.setId===front.setId&&JSON.stringify(c.frontLacquer)!==expected):
+        JSON.stringify(cabinets.find(c=>c.id===front.cabId)?.fridgeFinishes?.[front.frontMaterialSource?.part]?.frontLacquer)!==expected;
+    }).length;
   }
 
   function finishZone(kind, section, room, cabinetsById){
@@ -251,7 +259,7 @@
           const cab = cabinetsById.get(String(front.cabId || ''));
           return cab && text(cab.subType) === 'lodowkowa' && frontSourceKey(front) === zoneKey;
         });
-        addCount(plan, zoneKey, 'front', countSourceFronts(room, sourceFronts, zoneKey));
+        addCount(plan, zoneKey, 'front', countSourceFronts(room, sourceFronts, zoneKey,cabinets));
       });
     }
 

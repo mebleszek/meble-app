@@ -54,13 +54,14 @@
     }
   }
 
-  function populateOpeningOptionsTo(selectEl, typeVal, selected){
+  function populateOpeningOptionsTo(selectEl, typeVal, selected, draft){
     if(!selectEl) return;
     selectEl.innerHTML = '';
     const isHanging = typeVal === 'wisząca';
     const options = isHanging
       ? ['uchwyt klienta','podchwyt','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','korytkowy','UKW']
       : ['uchwyt klienta','TIP-ON','krawędziowy HEXA GTV','nakładany UZ-819 GTV','UKW','korytkowy'];
+    if(ns.frontServices?.smooth(draft))options.push(ns.frontServices.full,ns.frontServices.partial);
     options.forEach(function(v){
       const o = document.createElement('option');
       o.value = v;

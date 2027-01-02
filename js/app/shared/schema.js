@@ -48,6 +48,7 @@
           bodyColor: text(src.bodyColor || legacySrc.bodyColor),
           frontMaterial: text(src.frontMaterial || legacySrc.frontMaterial),
           frontColor: text(src.frontColor || legacySrc.frontColor),
+          ...(isPlainObject(src.frontLacquer)?{frontLacquer:clone(src.frontLacquer)}:{}),
           backMaterial: text(src.backMaterial || legacySrc.backMaterial),
           ...(['horizontal','vertical'].includes(src.handleOrientation) ? { handleOrientation:src.handleOrientation } : {}),
           openingSystem: text(src.openingSystem || legacySrc.openingSystem)

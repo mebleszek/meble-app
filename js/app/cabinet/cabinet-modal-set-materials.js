@@ -110,7 +110,7 @@
   }
 
   ns.cabinetModalSetMaterials = {
-    populateSelectors,handleDraft,
+    populateSelectors,handleDraft,refreshOrientation,
     getSpec,
     populateBackOptionsTo
   };

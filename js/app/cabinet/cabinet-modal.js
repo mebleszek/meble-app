@@ -415,9 +415,9 @@ function populateBodyColorsTo(selectEl, selected){
   selectEl.innerHTML = '';
 }
 
-function populateOpeningOptionsTo(selectEl, typeVal, selected){
+function populateOpeningOptionsTo(selectEl, typeVal, selected, draft){
   const api = getCabinetModalFieldsApi();
-  if(api && typeof api.populateOpeningOptionsTo === 'function') return api.populateOpeningOptionsTo(selectEl, typeVal, selected);
+  if(api && typeof api.populateOpeningOptionsTo === 'function') return api.populateOpeningOptionsTo(selectEl, typeVal, selected, draft);
   if(!selectEl) return;
   selectEl.innerHTML = '';
 }
@@ -567,8 +567,6 @@ function renderCabinetModal(){
 
   const draft = cabinetModalState.draft;
   const room = uiState.roomType;
-
-
   function draftHeightIncludesLegs(){
     const det = draft && draft.details && typeof draft.details === 'object' ? draft.details : {};
     const raw = det.heightIncludesLegs;
@@ -670,10 +668,12 @@ function renderCabinetModal(){
 
   populateFrontColorsTo(document.getElementById('cmFrontColor'), draft.frontMaterial || 'laminat', draft.frontColor || '');
   populateBodyColorsTo(document.getElementById('cmBodyColor'), draft.bodyColor || '');
-  populateOpeningOptionsTo(document.getElementById('cmOpeningSystem'), draft.type, draft.openingSystem || 'uchwyt klienta');
+  populateOpeningOptionsTo(document.getElementById('cmOpeningSystem'), draft.type, draft.openingSystem || 'uchwyt klienta',draft);
   const cmPcvMode = document.getElementById('cmBodyPcvMode');
   if(cmPcvMode) cmPcvMode.value = (draft.bodyPcvMode === 'front' ? 'front' : 'body');
   syncCabinetMaterialVisibility(draft);
+  ns.lacquerPicker?.mount(document.getElementById('cmLacquer'),draft,projectData[room],refreshCabinetModalButtons);
+  ns.cabinetFrontServices?.mount(document.getElementById('cmServices'),draft,room,()=>{renderCabinetModal();refreshCabinetModalButtons();},refreshCabinetModalButtons);
   getCabinetModalFinalizeApi().directionField?.(draft,room);
 
   // FRONT COUNT UI
@@ -723,6 +723,12 @@ function renderCabinetModal(){
     if(field)field.disabled=!!ns.cabinetFronts?.isOpenStandard?.(draft);
   }
   cmSubType.onchange = () => {
+    if(cmSubType.value==='lodowkowa')ns.cabinetFrontServices?.reset(draft);
+    if(draft.subType==='lodowkowa'&&cmSubType.value!=='lodowkowa'){
+      delete draft.fridgeFinishes;
+      ns.cabinetFrontServices?.reset(draft);
+    }
+    if(draft.frontService)delete draft.frontService.sides;
     delete draft.details?.patternDimensionsLocked;
     applySubTypeRulesSafe(room, draft, cmSubType.value);
     ensureFrontCountRulesSafe(draft);
@@ -735,9 +741,10 @@ function renderCabinetModal(){
 
   fcSel.onchange = () => {
     if(fcSel.value==='')return;
-    const wasOpen=draft.frontCount===0;
+    const wasOpen=ns.cabinetFronts?.isOpenStandard?.(draft);
     draft.frontCount = Number(fcSel.value);
-    if(draft.subType==='standardowa'&&(wasOpen||draft.frontCount===0)){renderCabinetModal();return;}
+    if(draft.frontService){delete draft.frontService.sides;ensureFrontCountRulesSafe(draft);renderCabinetModal();return;}
+    if(wasOpen||ns.cabinetFronts?.isOpenStandard?.(draft)){renderCabinetModal();return;}
     ensureFrontCountRulesSafe(draft);
     if(cabinetModalState.mode==='add'&&appearance&&draftPatternKeys.get(draft)!==appearance.key(draft)){
       renderCabinetModal();
@@ -828,6 +835,8 @@ function renderCabinetModal(){
   }
 
   document.getElementById('cmFrontMaterial').onchange = e => {
+    ns.cabinetFrontServices?.reset(draft);
+    if(e.target.value!=='lakier')delete draft.frontLacquer;
     draft.frontMaterial = e.target.value;
     const first = materials.find(m => m.materialType === draft.frontMaterial);
     draft.frontColor = first ? first.name : '';

@@ -512,6 +512,7 @@
       };
       if(cntSel) cntSel.onchange = updateHint;
       updateHint();
+      if(!isSetEdit)ns.cabinetFrontServices?.bindSet(projectData[uiState.roomType]);
     }
 
     refreshSetLaunchers();
@@ -671,6 +672,7 @@
     updateSetFrontSourceUI();
 
     wireSetParamsLiveUpdate(set.presetId);
+    ns.cabinetFrontServices?.bindSet(projectData[uiState.roomType],set);
   }
 
   function getNextSetNumber(room){
@@ -745,6 +747,7 @@
       }
 
       const formMaterials = getSetMaterialSpecFromUI(room);
+      if(ns.cabinetFrontServices?.complete(null,showCabinetInfo)===false)return false;
       const oldSet=projectData[room]?.sets?.find(s=>s.id===cabinetModalState.setEditId);
       if(oldSet?.handleFitSku&&ns.cabinetModalSetMaterials.handleDraft(room)?.cab.handleFitSku)formMaterials.handleFitSku=oldSet.handleFitSku;
       const setMaterials=ns.cabinetModalFinalize.applyHandleDecision?.(formMaterials,decision)||formMaterials;
@@ -788,6 +791,12 @@
         }
         Object.assign(out,handles);
         out.openingSystem = setMaterials.openingSystem || out.openingSystem || base.openingSystem || 'uchwyt klienta';
+        ns.cabinetFrontServices?.applySet(out);
+        if(out.frontService&&decision?.changes?.frontCount&&decision.changes.frontCount!==Number(cntEl.value))delete out.frontService.sides;
+        if(frontMaterial==='lakier'&&frontSourceSpec.source!=='custom'){
+          const swatch=ns.roomPreferences?.resolveZoneDefaults?.(room,frontSourceSpec.source,{}).frontLacquer;
+          if(swatch)out.frontLacquer=cloneSafe(swatch);
+        }
         out.backMaterial = setMaterials.backMaterial || out.backMaterial || base.backMaterial || 'HDF 3mm biała';
         if(setMaterials.backPosition)out.details.backPosition=setMaterials.backPosition;
         out.setId = setId;

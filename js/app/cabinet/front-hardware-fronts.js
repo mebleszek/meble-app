@@ -227,7 +227,10 @@ function getCabinetFrontPartsForLocalDraft(room, cab, sourceContext){
 
     const Wr = Math.round(W * 10) / 10;
     const Hr = Math.round(H * 10) / 10;
-    const materialKey = `Front: ${mat}${col ? ` • ${col}` : ''}`;
+    const fridge=cab.fridgeFinishes&&role?.startsWith('front.fridge.')?
+      ns.frontMaterialSource?.resolveFridgeFront(room,cab,role.split('.')[2]):null;
+    const actual=fridge?.material||mat,shade=fridge?.color||col;
+    const materialKey = `Front: ${actual}${shade ? ` • ${shade}` : ''}`;
     const key = `${materialKey}|${Wr}|${Hr}`;
 
     if(acc.has(key)){

@@ -62,8 +62,8 @@
     },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
   const handleOrientation=oneOf(['horizontal','vertical']);
-  const handleFitSku=oneOf(['UZ-819096-20','UA-HEXA-32-20M']);
-  const zone=shape({handleOrientation,...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});
+  const handleFitSku=oneOf(['UZ-819096-20','UA-HEXA-32-20M','UKW-50']);
+  const zone=shape({handleOrientation,...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front']),frontLacquer:(v,p)=>frontLacquer(v,p)});
   const drawer=(v,p)=>{
     if(v===null)return null;
     if(!obj(v))bad(p);
@@ -112,7 +112,18 @@
     ...fields('legHeightCm blindPart gl gp st sp ovenHeight ovenShelfVentMm hplOvenFillerMm fridgeWidth fridgeNicheHeight',numeric),
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
-  const cabinet=shape({handleOrientation,handleFitSku,id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
+  const swatchText=(v,p)=>{if(text(v,p).length>100)bad(p);return v;};
+  const frontLacquer=shape({
+    id:(v,p)=>{if(!/^ML1-\d{5}$/.test(ident(v,p))||Number(v.slice(4))<1||Number(v.slice(4))>15000)bad(p);return v;},
+    hex:(v,p)=>{if(!/^#[\dA-F]{6}$/i.test(text(v,p)))bad(p);return v;},
+    name:swatchText,reference:swatchText
+  },['id','hex','name','reference']);
+  const frontService=shape({id:ident,double:boolean,sides:dict(boolean),samples:count,
+    ...fields('credit supplied thick drilling gold grain express',boolean)},['id']);
+  const fridgeFinish=shape({frontMaterial:oneOf(['lakier','akryl']),frontLacquer,frontService},['frontMaterial']);
+  const fridgeFinishes=shape({single:fridgeFinish,lower:fridgeFinish,upper:fridgeFinish});
+  const cabinet=shape({handleOrientation,handleFitSku,id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,frontLacquer,frontService,
+    fridgeFinishes,
     studioFurniture:(value,p)=>{if(!FC.studioFurniture)fail('EXPORT_DEPENDENCY_UNAVAILABLE',p);FC.studioFurniture.validate(value);},
     ...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['body','front']),details,
     setId:nullable(ident),...fields('setPreset setRole setName',text),setNumber:nullable(count),
@@ -200,7 +211,7 @@
       along:magnitude,depth:magnitude,height:magnitude,value:measured,source:oneOf(['manual','laser']),note:text},
       ['id','wallId','kind','along','depth','height','value','source','note'])),revisions:array(wallMeasure),lines:array(surveyLine),zero:magnitude,transfer:measured,accepted:caption,notes:array(shape({id:ident,wallId:wallMeasure,along:magnitude,height:magnitude,note:caption},['id','wallId','along','height','note']))},['readings','revisions']),
     handleLayouts:dict(shape({orientation:oneOf(['horizontal','vertical']),hinges:dict(oneOf(['top','bottom','left','right'])),overrides:dict(shape({
-      center:(v,p)=>positive(number(v,p),p),series:oneOf(['hexa','uz']),orientation:oneOf(['horizontal','vertical']),
+      center:(v,p)=>positive(number(v,p),p),series:oneOf(['hexa','uz','ukw']),orientation:oneOf(['horizontal','vertical']),
       sku:ident,topology:text,edge:oneOf(['top','bottom','left','right','center'])
     },['center','series','orientation','edge']))})),
     finish:shape({fillerFit:numeric,fillerLength:count,plinth:numeric,plinthCut:count,silicone:numeric})},['version','walls','placements']);
@@ -317,6 +328,9 @@
     unique(value.cabinets.map(c=>c.id),p+'.cabinets');unique(value.sets.map(s=>s.id),p+'.sets');unique(value.fronts.map(f=>f.id),p+'.fronts');
     const cabinets=new Map(value.cabinets.map(c=>[c.id,c])),sets=new Map(value.sets.map(s=>[s.id,s]));
     for(const cab of value.cabinets){
+      if(own(cab,'frontLacquer'))frontLacquer(cab.frontLacquer,p+'.cabinets[].frontLacquer');
+      if(own(cab,'frontService'))frontService(cab.frontService,p+'.cabinets[].frontService');
+      if(own(cab,'fridgeFinishes'))fridgeFinishes(cab.fridgeFinishes,p+'.cabinets[].fridgeFinishes');
       if(!local&&!['standardowa','szuflady'].includes(cab.subType))fail('EXPORT_UNSUPPORTED_STRUCTURE',p+'.cabinets[].subType');
       if(!local&&cab.subType==='szuflady'&&cab.type==='wisząca')fail('EXPORT_UNSUPPORTED_STRUCTURE',p+'.cabinets[]');
       if(!local&&cab.subType==='standardowa'&&Number(cab.frontCount||0)>2)fail('EXPORT_UNSUPPORTED_STRUCTURE',p+'.cabinets[].frontCount');

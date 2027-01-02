@@ -75,6 +75,8 @@
       : '';
     const bodyMeta = [cab.bodyColor || '', cab.backMaterial || ''].filter(Boolean).join(' • ') || '—';
     const frontMeta = [cab.frontMaterial || '', cab.frontColor || ''].filter(Boolean).join(' • ') || '—';
+    const swatch = window.FC.lacquerPalette?.paint(cab) ? cab.frontLacquer : null;
+    const lacquer = swatch ? [swatch.name,swatch.hex,swatch.reference&&'wpisano „'+swatch.reference+'”'].filter(Boolean).join(' · ') : '';
     const copy = document.createElement('div');
     copy.className = 'cabinet-header__copy cabinet-card-shell__copy';
     copy.innerHTML = `
@@ -83,6 +85,8 @@
       <div class="cabinet-header__meta">Front: ${frontMeta}</div>
       <div class="cabinet-header__meta">${cab.width} × ${cab.height} × ${cab.depth}</div>
     `;
+    if(lacquer)copy.children[2].append(' · '+lacquer);
+    if(cab.frontService&&window.FC.frontServices)copy.children[2].append(' · '+window.FC.frontServices.summary(cab.frontService));
     if(FC.studioFurniture?.isCabinet(cab)){
       const model=cab.studioFurniture;
       copy.children[0].textContent=`#${displayIndex} • ${model.name}`;
@@ -163,6 +167,7 @@
 
         <div class="ro-box"><div class="muted xs">Otwieranie</div><div class="ro-val">${cab.openingSystem || ''}</div></div>
       `;
+      if(lacquer)ro.children[4].append(document.createTextNode(lacquer));
       body.appendChild(ro);
 
 

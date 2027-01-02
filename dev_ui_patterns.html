@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <link rel="stylesheet" href="css/material-gallery.css?v=20261229_decor_gallery_v1">
+  <link rel="stylesheet" href="css/material-gallery.css?v=20270102_lacquer_2">
   <title>Wzorce UI aplikacji</title>
   <link rel="stylesheet" href="css/base-ui.css?v=20260605_hinge_tipon_dynamic_features_v1">
   <link rel="stylesheet" href="css/app-runtime.css?v=20261230_fittings_1">
@@ -206,6 +206,16 @@
             <button type="button" class="decor-sample"><span class="decor-picture"><span class="decor-status">Brak zdjęcia</span></span><strong>Dekor</strong><span class="muted-tag xs">Producent · symbol · typ</span></button>
             <button type="button" class="btn" aria-pressed="false">Do porównania</button>
           </div>
+        </div>
+      </article>
+      <article class="pattern-card" data-ui-pattern="lacquer-sample">
+        <h2>Paleta lakierów</h2>
+        <div class="pattern-preview lacquer-picker investor-card-sync">
+          <div class="ui-pattern-field"><label class="label-help" for="patternColor">Znajdź kolor</label>
+            <input id="patternColor" type="search" class="input investor-form-input" value="Niebieski jasny III"></div>
+          <div class="decor-grid"><div class="decor-card">
+            <button type="button" class="decor-sample" aria-pressed="true"><span class="decor-picture" style="background-color:#92BDE8"></span><strong>Niebieski jasny III</strong><span class="muted-tag xs">#92BDE8</span></button>
+          </div></div>
         </div>
       </article>
       <article class="pattern-card" data-ui-pattern="modal-shell">
@@ -478,16 +488,16 @@
     </section>
   </main>
   <script src="js/app/cabinet/oven-module.js?v=20261201_cabinet_patterns_v1"></script>
-  <script src="js/app/cabinet/cabinet-fronts.js?v=20261230_fittings_1"></script>
+  <script src="js/app/cabinet/cabinet-fronts.js?v=20270102_rack_fronts_1"></script>
   <script src="js/app/ui/app-icons.js?v=kuchnie_3"></script>
   <script>
     for (const name of ['people','chart','databaseBackup']) {
       document.getElementById('settingsIconSamples').appendChild(window.FC.appIcons.create(name,'app-icon-svg'));
     }
   </script>
-  <script src="js/app/cabinet/cabinet-handles.js?v=20261211_wnetrza_ar_v1"></script>
-  <script src="js/app/cabinet/cabinet-appearance.js?v=20261230_fittings_1"></script>
-  <script src="js/app/ui/cabinet-appearance-svg.js?v=20261229_cokol_1"></script>
+  <script src="js/app/cabinet/cabinet-handles.js?v=20270102_ukw_fit_1"></script>
+  <script src="js/app/cabinet/cabinet-appearance.js?v=20270102_rack_fronts_1"></script>
+  <script src="js/app/ui/cabinet-appearance-svg.js?v=20270102_front_services_1"></script>
   <script src="js/app/ui/drawing-mobile.js?v=20261207_countertop_workflow_v1"></script>
   <script>
     (() => {

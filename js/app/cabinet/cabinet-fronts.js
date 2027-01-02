@@ -44,6 +44,7 @@ function getSubTypeOptionsForType(typeVal){
 }
 
 function applyTypeRules(room, updated, typeVal){
+  const mill=window.FC?.frontServices?.smooth(updated)&&window.FC.frontServices.isMill(updated)?updated.openingSystem:null;
   ns.dishRack?.clear(updated);
   if(typeVal === 'wisząca'){
     updated.subType = 'standardowa';
@@ -77,6 +78,7 @@ function applyTypeRules(room, updated, typeVal){
     // Moduł standardowy domyślnie jak drzwi (1/2 do wyboru)
     if(![0,1,2].includes(updated.frontCount)) updated.frontCount = 2;
   }
+  if(mill)updated.openingSystem=mill;
   updated.type = typeVal;
   cleanDrawerTrash(updated);
   return updated;

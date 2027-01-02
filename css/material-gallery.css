@@ -7,6 +7,42 @@
 .decor-picture{display:grid;place-items:center;position:relative;width:100%;height:100%;background:#f1f5f9}
 .decor-picture img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0}
 .decor-picture img.is-ready{opacity:1}
+.lacquer-chip{display:inline-block;width:24px;height:24px;border:1px solid #cbd5e1;border-radius:6px;vertical-align:middle;flex:none;margin-right:8px}
+.lacquer-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.lacquer-picker .muted-tag{color:#475569}
+.lacquer-picker .decor-card{justify-content:flex-start}
+@media(min-width:940px){
+  .lacquer-picker .decor-grid:has(>.decor-card:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+.lacquer-picker .decor-card:has([aria-pressed=true]){border-color:#0284c7}
+.lacquer-picker .lacquer-selection:after{content:"";position:absolute;inset:100% 0 auto;height:24px;background:white}
+.lacquer-picker .lacquer-selection .btn-primary:disabled{opacity:.55}
+.lacquer-picker .lacquer-tools{row-gap:6px}
+.lacquer-picker .lacquer-fields input.input{width:100%;min-width:0}
+.lacquer-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lacquer-fields .ui-pattern-field{min-width:0}
+.lacquer-fields .label-help{margin:0;min-height:32px}
+.lacquer-tools,.lacquer-preview{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lacquer-tools input[type=color]{padding:2px;width:48px;height:42px;border:1px solid #cbd5e1;border-radius:10px;background:white;cursor:pointer}
+.lacquer-tools .btn{min-height:40px;padding:8px 12px}
+.lacquer-tools [aria-pressed=true]{color:#075985;background:#e0f2fe;border-color:#0284c7}
+.lacquer-picker .decor-sample{cursor:pointer}
+.lacquer-picker .decor-sample[aria-pressed=true]{outline:2px solid #0284c7;outline-offset:0}
+.lacquer-picker .decor-picture{border:1px solid #cbd5e1}
+.lacquer-photo{display:block;max-width:100%;max-height:34dvh;cursor:crosshair;margin:8px auto}
+.lacquer-selection{position:sticky;bottom:0;background:white;display:grid;gap:10px;padding:10px 4px;margin:0 -4px;border-top:1px solid #cbd5e1}
+.lacquer-caption{flex:1;min-width:120px;overflow-wrap:anywhere}
+.lacquer-selection .rozrys-picker-footer-actions{flex-wrap:wrap}
+.lacquer-preview .cabinet-pattern-preview{width:54px;height:62px}
+.lacquer-preview .decor-thumb{cursor:default}
+.lacquer-picker [hidden],#cmLacquer[hidden]{display:none}
+@media(max-height:520px){.lacquer-selection{position:static}}
+@media(max-width:680px){
+  .lacquer-picker .lacquer-tools .btn{padding:7px 9px}
+  .lacquer-picker .decor-sample .decor-picture{aspect-ratio:2}
+  .lacquer-picker .lacquer-tools{gap:6px}
+  .lacquer-picker .lacquer-fields{gap:8px}
+}
 .decor-status{color:#475569;font-size:12px;line-height:1.2;text-align:center;padding:4px}
 .decor-thumb:focus-visible,.decor-sample:focus-visible,.decor-zoom:focus-visible{outline:3px solid #0284c7;outline-offset:-3px}
 .decor-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;background:white;padding:8px 0;position:sticky;top:0;z-index:1}

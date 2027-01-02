@@ -88,6 +88,8 @@
     svg('title',{},group,[name,`${o.width} × ${o.height} mm`,...alert].join(' · '));
   }
   function surface(cabinet){
+    const paint=FC.lacquerPalette?.paint(cabinet);
+    if(paint)return {color:paint,wood:false};
     const name = String(cabinet.frontColor||cabinet.bodyColor||'');
     const wood = /dąb|dęb|orzech|sosn|jesion|buk|olcha|brzoz|oak|walnut/i.test(name);
     if(root.CSS?.supports('color',name) && name!=='transparent') return {color:name,wood};
@@ -150,7 +152,7 @@
       const parts=cornerElevation(item,room);
       FC.cabinetAppearanceSvg?.elevation(group,c,{left,right,top,bottom},{room,style:appearance?.[FC.cabinetAppearance.key(c)],
         showFronts:(parts!==null||p.rotation===0)&&!sharedMembers?.has(p.cabinetId),mirrored:parts===null&&p.mirrored,parts,floorTop:p.elevation+dimensions.height,showDirection:true,
-        frontFill:mode==='outline'?null:part=>surface({frontColor:part.color}).color});
+        frontFill:mode==='outline'?null:part=>FC.lacquerPalette?.paint(c,part)||surface({frontColor:part.color}).color});
     }
     if(right-left>=350 && bottom-top>=180){
       dimension(label(group,(left+right)/2,(top+bottom)/2+16,`${dimensions.span} mm`,'drawing2d-cabinet-label'));
@@ -193,9 +195,10 @@
       for(const [index,front] of fronts.entries()){
         const width=Math.round(front.width*10);
         const rect=svg('rect',{x,y:top,width,height,class:'drawing2d-cabinet-face'},face);
-        const color=surface({frontColor:front.color}).color;
+        const color=FC.lacquerPalette?.paint(c,front)||surface({frontColor:front.color}).color;
         if(mode!=='outline'&&color)rect.style.setProperty('--drawing2d-fill',color);
         if(panels&&H.series(c.openingSystem))FC.cabinetAppearanceSvg.handle(face,c,panels[index],{x,y:top,w:width,h:height},H.get(room,c));
+        if(c.openingSystem===FC.frontServices?.full&&FC.frontServices)svg('line',{x1:x,x2:x+width,y1:top+10,y2:top+10,stroke:'#46545e','stroke-width':6},face);
         if(panels)FC.cabinetAppearanceSvg.direction(face,H.movement(c,panels[index],room),x,top,width,height);
         x+=width;
       }

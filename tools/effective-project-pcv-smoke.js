@@ -215,6 +215,73 @@ test('Optimizer placement keys remain unique for different project parts; incomp
  delete parts[0].effectivePcv.edges.h2;
  assert.throws(()=>r.FC.rozrysEngine.computePlan({unit:'mm'},parts,options),e=>e.code==='PROJECT_PCV_INVALID_EDGES');
 });
+test('Outsourced fronts replace only their own area and include each fee once',async()=>{
+ const r=fixture();
+ load(r,'js/app/material/front-services.js');load(r,'js/app/wycena/wycena-front-services.js');
+ const api=r.FC.frontServices,style='paint.smooth.matt.white',other='paint.english.super.all';
+ const row=(id,net,unit='m2',extra={})=>({id,net,unit,markup:60,name:id,source:'Test',vat:23,...extra});
+ const rates=api.validate([row(style,100),row(other,200),row('fee.matt',50,'%'),row('fee.gloss',70,'%'),
+   row('fee.small',10,'order',{threshold:1}),row('fee.partial',12,'szt'),row('fee.supplied',-10),row('fee.thick',20),
+   row('paint.smooth.gloss.deep',100),row('aqua.M1.19.1',200,'m2',{markup:50}),row('aqua.M1.19.2',310,'m2',{markup:50}),
+   row('aqua.M2.19.2',400,'m2',{markup:50}),row('option.express',60,'%',{markup:50})]);
+ r.FC.catalogStore={getSubcontractors:()=>rates};
+ const book=api.index(rates);
+ assert.throws(()=>api.validate([...rates,rates[0]]));
+ const cost=(id,d=true,extra={})=>api.price(book,{frontMaterial:id.startsWith('aqua')?'akryl':'lakier',frontService:{id,...extra}},d).sale;
+ near(cost(other),590.4);near(cost('paint.smooth.gloss.deep'),334.56);
+ near(cost(style,true,{thick:true,supplied:true}),314.88);
+ near(cost('aqua.M1.19',false),369);near(cost('aqua.M1.19'),571.95);
+ near(cost('aqua.M1.19',true,{express:true}),915.12);
+ assert.throws(()=>cost('aqua.M2.19',false));assert.throws(()=>cost('fee.matt',false));
+ const material='Front testowy';
+ r.s.materials.push({id:'m3',name:material,materialType:'lakier',priceUnit:'m2',price:800,purchasePrice:400});
+ seed(r,p=>{
+   const list=p.room.cabinets;
+   list.forEach(c=>Object.assign(c,{frontMaterial:'lakier',frontColor:material}));
+   list[0].frontService={id:style,sides:{'front.door.left':true}};
+   list[0].openingSystem=api.partial;
+ });
+ const calc=(scope={includeCorpus:false})=>r.FC.wycenaCoreMaterialPlan.collectMaterialLines(r.quote(),select(['room'],scope),options);
+ const lines=await calc();
+ near(lines.find(x=>x.name===material).qty,.42);
+ const fronts=lines.filter(x=>x.catalogId===style);
+ assert.equal(fronts.length,2);
+ near(fronts[0].qty,.21);near(fronts[1].qty,.21);near(fronts[0].unitPrice,196.8);near(fronts[1].unitPrice,295.2);
+ assert.equal(lines.filter(x=>x.catalogId==='fee.small').length,1);
+ assert.equal(lines.find(x=>x.catalogId==='fee.partial').qty,2);
+ load(r,'js/app/quote/quote-snapshot.js');
+ const snapshot=r.FC.quoteSnapshot.buildSnapshot({id:'frozen-test',materialLines:lines});
+ const frozen=JSON.stringify(snapshot);
+ assert.equal(snapshot.lines.materials.length,lines.length);
+ rates[0].net=125;
+ assert.notEqual((await calc()).find(x=>x.catalogId===style).unitPrice,fronts[0].unitPrice);
+ assert.equal(JSON.stringify(snapshot),frozen);
+ rates[0].net=100;
+ assert.equal((await calc({includeFronts:false})).some(x=>x.catalogId),false);
+ seed(r,p=>p.room.cabinets.forEach(c=>{c.width=80;c.frontService={id:style};}));
+ assert.equal((await calc()).some(x=>x.catalogId==='fee.small'),false);
+ rates[0].net=null;await assert.rejects(calc());rates[0].net=100;
+ drawers(r);
+ for(const drawerLayout of ['ratio:1:2:1','ratio:1:2:3','ratio:1:2:1:2']){
+   seed(r,p=>{const c=p.room.cabinets[0];c.openingSystem='TIP-ON';c.width=60;c.details.drawerLayout=drawerLayout;c.frontService.sides={'front-2':true};});
+   const panels=r.FC.cabinetCutlist.requireDrawerFrontGeometry(r.s.projectData.room.cabinets[0],'room').panels;
+   const double=(await calc()).find(x=>x.catalogId===style&&x.unitPrice===295.2);
+   near(double.qty,Math.round(panels[1].heightMm)*600/1e6);
+ }
+ seed(r,p=>{
+   const c=p.room.cabinets[0];
+   delete c.frontService;
+   Object.assign(c,{height:200,subType:'lodowkowa',
+     details:{fridgeFrontCount:'2',fridgeOption:'zabudowa',fridgeFrontSourceLower:'custom',fridgeFrontCustomMaterialLower:'lakier',
+       fridgeFrontCustomColorLower:material,fridgeFrontSourceUpper:'custom',fridgeFrontCustomMaterialUpper:'lakier',fridgeFrontCustomColorUpper:material},
+     fridgeFinishes:{lower:{frontMaterial:'lakier',frontService:{id:style,double:true}},
+       upper:{frontMaterial:'lakier',frontService:{id:'paint.smooth.gloss.deep'}}}});
+ });
+ const fridge=await calc();
+ assert.equal(fridge.length,2);
+ near(fridge.find(x=>x.catalogId===style).qty,.432);
+ near(fridge.find(x=>x.catalogId==='paint.smooth.gloss.deep').qty,.708);
+});
 test('Real stock adapter subtracts only used quantities and never packs the same physical part twice',async()=>{
  const r=fixture();assert.equal(r.api.setEdges(address(),{w2:true}).ok,true);
  load(r,'js/app/rozrys/rozrys-sheet-model.js');load(r,'js/app/rozrys/rozrys-stock.js');

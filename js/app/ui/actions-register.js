@@ -192,6 +192,7 @@
     'close-mode-hub': ({event}) => { try{ if(FC.views && FC.views.openHome) FC.views.openHome(); }catch(_){ } return true; },
     'open-sheet-materials': ({event}) => openPriceCatalog('materials'),
     'open-accessories': ({event}) => openPriceCatalog('accessories'),
+    'open-subcontractors': () => { FC.frontServicesUI.open(); return true; },
     'open-quote-rates': ({event}) => openPriceCatalog('quoteRates'),
     'open-workshop-services': ({event}) => openPriceCatalog('workshopServices'),
 

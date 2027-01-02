@@ -163,6 +163,11 @@ async function handleRepair(){
   const before=JSON.stringify(data);
   r.edit();
   const button=r.get('cabinetModalSave');
+  const service={id:'paint.smooth.matt.white',double:true,sides:{'front.door.left':false}};
+  const single=r.FC.cabinetModalFinalize.applyHandleDecision({frontCount:2,frontService:service},{changes:{frontCount:1}});
+  assert.equal(single.frontService.double,true);
+  assert.equal(single.frontService.sides,undefined);
+  assert.equal(service.sides['front.door.left'],false,'The original draft must stay intact');
   assert.equal(button.textContent,'Dopasuj uchwyty');
   assert.equal(button.disabled,false);
   assert.equal(r.FC.cabinetModalDraft.isEditDirty(),false);

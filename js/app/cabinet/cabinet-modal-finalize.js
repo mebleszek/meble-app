@@ -5,6 +5,7 @@
   function getValidationApi(){ return (window.FC && window.FC.cabinetModalValidation) || {}; }
   function getSetWizardApi(){ return (window.FC && window.FC.cabinetModalSetWizard) || {}; }
   function validateBottomColor(room,draft,showInfo){
+    if(ns.cabinetFrontServices?.complete(draft,showInfo)===false)return false;
     if(draft.subType==='ociekarka'){
       const problem=ns.dishRack.refresh(draft,room);
       if(problem){showInfo?.('Sprawdź ociekarkę',problem);return false;}
@@ -303,6 +304,10 @@
   function applyHandleDecision(cab,decision){
     if(!decision)return cab;
     const next={...cab,...decision.changes};
+    if(next.frontService&&next.frontCount!==cab.frontCount){
+      next.frontService={...next.frontService};
+      delete next.frontService.sides;
+    }
     if(decision.changes.openingSystem||decision.changes.handleOrientation||decision.changes.frontCount||decision.reset)delete next.handleFitSku;
     return next;
   }
