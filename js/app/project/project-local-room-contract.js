@@ -27,6 +27,8 @@
    }
    if(cab.studioFurniture!==undefined)fail('EXPORT_INVALID_FIELD');
    if(!['stojąca','wisząca','moduł'].includes(cab.type)||!fronts.getSubTypeOptionsForType(cab.type).some(option=>option.v===cab.subType))fail('EXPORT_UNSUPPORTED_STRUCTURE');
+   if(cab.subType==='ociekarka'&&(cab.details.layoutExtra?.kind!=='rack'||!FC.dishRack||
+     FC.dishRack.check(cab,FC.dishRack.selected(cab),room)))fail('EXPORT_INVALID_GEOMETRY');
    const oven = FC.ovenModule?.isModule(cab);
    if(oven && (cab.setId||!FC.ovenModule.layout(cab)))fail('EXPORT_INVALID_GEOMETRY');
    if(!oven && cab.details.ovenModule!==undefined)fail('EXPORT_INVALID_FIELD');

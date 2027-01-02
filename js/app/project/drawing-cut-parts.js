@@ -62,7 +62,8 @@
         const resolved=resolvedById.get(surface.id);
         if(!resolved.valid)fail('DRAWING_COUNTERTOP_CUT_INVALID','Sprawdź wymiary połączeń blatu w RYSUNKU.');
         const material=FC.catalogSelectors.findSheetMaterial(item.name)?.id===id?item.name:id;
-        for(const [index,section] of resolved.pieces.entries()){
+        const plan=FC.rackPanels?.requireValid(surface,room);
+        for(const [index,section] of (plan?.sections||resolved.pieces).entries()){
           const flat=countertop||surface.kind==='led'&&surface.plane!=='vertical';
           const strip=blend(surface.kind)||surface.work?.kitchenFit==='corner';
           const allowance=section.cutAllowance;
@@ -70,6 +71,26 @@
           if(!blank.every(n=>Number.isSafeInteger(n)&&n>0))fail('DRAWING_CUT_ALLOWANCE_INVALID','Sprawdź wymiary formatki z naddatkiem.');
           const source={roomId,surfaceId:surface.id,wallId:section.wallId,index,materialId:id};
           const sourceSig='rysunek|'+JSON.stringify(source);
+          if(section.rackPart){
+            const side=section.rackPart==='side',long=side?section.depth:section.length;
+            const size=side?section.length:section.depth;
+            const base={drawingSource:source,sourceSig,qty:1,grainMode:'default',lockRotation:item.hasGrain===true};
+            const led=plan.lights.includes(section);
+            result.push({...base,material,materialId:id,thicknessMm:item.thicknessMm,w:long,h:Math.max(100,size),
+              drawingEdges:{h1:true,h2:true,w2:true},name:'Ociekarka • zaślepka '+(side?'boczna':'tylna • nut 3 × 12 od 10 mm')+
+                ' • gotowa '+size+' mm, zapas w formatce'+(led?' • frez LED 16 mm od '+FC.drawingSurfaces.profile(section,surface.work).start+' mm od przodu':'')});
+            if(!side){
+              const plate=FC.cabinetDrawerRequirements.bottomMaterial(section.rackCabinet,16);
+              const row=plate&&FC.catalogSelectors.findSheetMaterial({materialId:plate.materialId});
+              if(!row||row.id!==plate.materialId||Number(row.thicknessMm)!==16)
+                fail('DRAWING_MATERIAL_REQUIRED','Sprawdź płytę szufladową 16 mm na bazówkę ociekarki.');
+              const origin={...source,materialId:row.id};
+              result.push({...base,drawingSource:origin,sourceSig:'rysunek|'+JSON.stringify(origin),
+                material:row.name,materialId:row.id,thicknessMm:16,w:long,h:100,lockRotation:row.hasGrain===true,
+                name:'Ociekarka • bazówka za HDF • frez 3 × 12 od 10 mm • pióro HDF 3 × 20 mm'});
+            }
+            continue;
+          }
           const name=(FC.drawingSurfaces?.names[surface.kind]||(countertop?'Blat':'Panel ścienny'))+' • '+FC.drawingGeometry.wallName(section.wallId,drawing.walls);
           const joint=section.stripDepth?'Pasek przykręcany':section.baseDepth||surface.kind==='top-filler'?
             'L · bazówka '+(section.baseDepth??55)+' mm · frez i nut 3 × 12 od 10 mm · klejone pióro HDF 3 × 20 mm':'';
@@ -82,7 +103,7 @@
           result.push({material,materialId:id,thicknessMm:item.thicknessMm,name:note?name+' • '+note:name,
             w:blank[0],h:blank[1],qty:1,sourceSig,grainMode:'default',
             drawingSource:source,...(allowance?{cutAllowance:allowance}:{}),
-            ...(strip?{drawingEdges:coveredEdges}:surface.kind==='led'?{drawingEdges:{w2:true}}:{}),
+            ...(strip?{drawingEdges:coveredEdges}:surface.kind==='led'?{drawingEdges:flat?coveredEdges:{w2:true}}:{}),
             lockRotation:product(item)&&(countertop||item.hasGrain===true)});
         }
       }

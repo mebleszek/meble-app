@@ -16,7 +16,7 @@ function getSubTypeOptionsForType(typeVal){
       { v:'rogowa_slepa', t:'Rogowa ślepa' },
       { v:'narozna_l', t:'Narożna L' },
       { v:'dolna_podblatowa', t:'Dolna podblatowa' },
-      { v:'okap', t:'Okapowa' },
+      { v:'okap', t:'Okapowa' }, { v:'ociekarka', t:'Z ociekarką' },
       { v:'uchylne', t:'Uchylne (klapa)' }
     ];
   }
@@ -43,8 +43,8 @@ function getSubTypeOptionsForType(typeVal){
   return [{ v:'standardowa', t:'Standardowa' }];
 }
 
-/* Apply rules */
 function applyTypeRules(room, updated, typeVal){
+  ns.dishRack?.clear(updated);
   if(typeVal === 'wisząca'){
     updated.subType = 'standardowa';
     updated.height = calculateAvailableTopHeight(room);
@@ -155,7 +155,7 @@ function applySubTypeRules(room, updated, subTypeVal){
       if(![0,1,2].includes(updated.frontCount)) updated.frontCount = 2;
     }
   }
-
+  if(subTypeVal==='ociekarka')ns.dishRack.configure(updated,'black');else ns.dishRack?.clear(updated);
   updated.subType = subTypeVal;
   if(!(updated.type==='moduł' && subTypeVal==='piekarnikowa') && updated.details?.ovenModule)delete updated.details.ovenModule;
   if(!(updated.type==='wisząca' && subTypeVal==='okap') && updated.details?.hoodVariant)delete updated.details.hoodVariant;
@@ -330,7 +330,7 @@ if(updated.type === 'stojąca' && subTypeVal === 'zmywarkowa'){
     }
   }
   if(updated.type === 'wisząca'){
-    if(typeof updated.frontCount !== 'number' || (updated.frontCount === 0 && subTypeVal!=='standardowa')) updated.frontCount = 2;
+    if(typeof updated.frontCount !== 'number' || (updated.frontCount === 0 && !['standardowa','ociekarka'].includes(subTypeVal))) updated.frontCount = 2;
   }
 
   cleanDrawerTrash(updated);
@@ -395,7 +395,7 @@ function getFlapFrontCountFromDetails(details){
 
 
 function isOpenStandard(cab){
-  return cab?.subType==='standardowa' && cab.frontCount===0 && !cab.setId
+  return ['standardowa','ociekarka'].includes(cab?.subType) && cab.frontCount===0 && !cab.setId
     && ['stojąca','wisząca','moduł'].includes(cab.type);
 }
 function ensureFrontCountRules(cab){

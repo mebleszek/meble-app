@@ -370,11 +370,32 @@
     [700,'TE13.2671.05.013',35.62], [800,'TE13.2668.05.013',38.63],
     [900,'TE13.2669.05.013',41.98],
   ].map(([width,symbol,gross])=>({width,symbol,gross,key:width===600?'cutlery':'cutlery_'+width}));
+  // Width is nominal cabinet width, not the clear span between sides.
+  const rackSpecs=[];
+  function rackRange(series,levels,name,page,depth,prefix,finish,prices){
+    for(const [index,width] of [400,450,500,600,700,800,900].entries()){
+      if(!prices[index])continue;
+      const symbol='WE06.'+prefix+[23,24,25,26,51,27,28][index]+'.01.'+finish+
+        (series==='white'?([400,500,600].includes(width)?'-2':'-1'):'');
+      const code=levels===1?'rack':'rack2';
+      const key=width===600&&['black','white'].includes(series)?code:code+'_'+series+'_'+width;
+      rackSpecs.push({id:'hw_realization_kitchen_'+key,key,width,levels,series,name,depth,symbol,
+        gross:prices[index],source:'https://e-rejs.eu/ociekarka-'+page});
+    }
+  }
+  rackRange('black',1,'Czarny mat','jednopoziomowa',270,'59','061',[55.31,72.59,62.99,79.69,0,102.63,117.38]);
+  rackRange('chrome',1,'Chrom','jednopoziomowa',270,'59','001',[70.90,103.70,0,0,148.49,128.72,146.51]);
+  rackRange('effect',1,'Efekt chrom','jednopoziomowa',270,'59','062',[29.52,36.90,0,0,0,0,56.89]);
+  rackRange('white',2,'Variant 1 · biały','variant-1',270,'08','010',[42.23,42.98,45.20,51.56,55.93,63.73,66.60]);
+  rackRange('v3black',2,'Variant 3 · czarny mat','variant-3',280,'58','061',[58.56,65.71,0,0,95.14,105.68,0]);
+  rackRange('v3chrome',2,'Variant 3 · chrom','variant-3',280,'58','001',[75.80,83.43,88.76,107.91,0,0,162.78]);
+  rackRange('v3effect',2,'Variant 3 · efekt chrom','variant-3',280,'58','062',[39.36,41.21,0,0,63.35,0,73.80]);
   for(const [key,manufacturer,name,supplierId,gross,source,symbol] of [
     ["nerka","GTV","Nerka 450/900","krakow",693.99,"https://www.okuciakrakow.pl/pl/p/POLKA-NAROZNA-GTV-900-NERKA-Antracyt-LEWA-Magic/1277"],
     ["magic_corner","Peka","Magic Corner Arena Classic 450/900","gral",1991.44,"https://phu-gral.eu/kosze-do-szafek-naroznych/peka/magic-corner-standard-arena-classic-silver-450-900-lewy?msg=79061ca755"],
-    ['rack','Rejs','Ociekarka jednopoziomowa 600, czarny mat','rejs',79.69,'https://e-rejs.eu/ociekarka-jednopoziomowa','WE06.5926.01.061'],
-    ['rack2','Rejs','Ociekarka dwupoziomowa Variant 1 600, biała','rejs',51.56,'https://e-rejs.eu/ociekarka-variant-1','WE06.0826.01.010-2'],
+    ...rackSpecs.map(({key,levels,name,width,gross,source,symbol})=>[key,'Rejs',
+      key==='rack'?'Ociekarka jednopoziomowa 600, czarny mat':key==='rack2'?'Ociekarka dwupoziomowa Variant 1 600, biała':
+        'Ociekarka '+(levels===1?'jednopoziomowa ':'dwupoziomowa ')+width+' · '+name,'rejs',gross,source,symbol]),
     ...cutleryPro.map(({key,width,gross,symbol})=>[key,'Rejs','Wkład na sztućce PRO '+width+', biały','rejs',gross,
       'Szerokość '+(width-100)+'–'+(width-70)+' mm, głębokość 450–490 mm, wysokość 45 mm. Prowadnice 450 lub 500 mm. https://e-rejs.eu/wklad-szufladowy-pro',symbol]),
     ['sorter','Rejs','Segregator PRAKTIKO 600, podwójny, H300, srebrny','rejs',116.49,'https://e-rejs.eu/pojemnik-na-odpady-praktiko-60-podwojny','WE14.1821.05.049'],
@@ -386,7 +407,7 @@
     ["junior","Peka","Cargo Junior 300","tiboni",1106,"https://tiboni.pl/pl/c/Wyposazenie-szuflad-i-szafek-kuchennych/159/3/full"],
     ["hpl","HPL Centrum","Obróbka HPL 12 mm za odcinek","hpl_centrum",1000,"Szacunek właściciela, zastąp wyceną dostawcy."],
   ]){
-    const priceDate=supplierId==='rejs'?'2027-01-01':symbol?'2026-12-31':kitchenDate,priceStatus=symbol?'current':'review';
+    const priceDate=key.startsWith('rack')&&key.includes('_')?'2027-01-02':supplierId==='rejs'?'2027-01-01':symbol?'2026-12-31':kitchenDate,priceStatus=symbol?'current':'review';
     ACCESSORY_SEEDS.push(seed({
     id:'hw_realization_kitchen_'+key,manufacturer,name,supplierId,symbol:symbol||'',
     ...(['switch','dimmer'].includes(key)?{markupPercent:100}:{}),
@@ -471,7 +492,7 @@
     VERSION:'hardware_catalog_seed_v1',
     PRICE_DATE,
     ACCESSORY_SEEDS,
-    cutleryPro,
+    cutleryPro,rackSpecs,
     createSeed:seed,
   };
 })();

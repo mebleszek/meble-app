@@ -6,16 +6,16 @@
     survey:()=>import(moduleUrl('ui/drawing-survey.js?v=20261228_pomiary_1')).then(()=>FC.drawingSurvey),
     load:()=>import(moduleUrl('investor/delivery-simulator.js?v=transport_wyposazenie')).then(()=>FC.deliverySimulator),
     layouts:()=>Promise.all([import(moduleUrl('ui/kitchen-planner.js?v=20261231_agd_1')),import(moduleUrl('ui/kitchen-settings.js?v=kuchnie_1')),
-      import(moduleUrl('ui/kitchen-standards.js?v=20270101_rejs_2')),import(moduleUrl('ui/kitchen-comparison-print.js?v=kuchnie_1')),
+      import(moduleUrl('ui/kitchen-standards.js?v=20270102_rack_1')),import(moduleUrl('ui/kitchen-comparison-print.js?v=kuchnie_1')),
       import(moduleUrl('ui/kitchen-budget.js?v=20261231_agd_1')),
       import(moduleUrl('ui/drawing-layout-library.js?v=20261230_session_1')),
       import(moduleUrl('ui/drawing-layout-mode.js?v=kuchnie_1')),import(moduleUrl('ui/drawing-layout-suggestions.js?v=20270101_design_1')),
-      import(moduleUrl('ui/drawing-layout-options.js?v=20270101_design_1')),import(moduleUrl('ui/drawing-layout-comparison.js?v=20270101_design_1'))]).then(()=>FC.drawingLayoutSuggestions),
+      import(moduleUrl('ui/drawing-layout-options.js?v=20270102_rack_1')),import(moduleUrl('ui/drawing-layout-comparison.js?v=20270101_design_1'))]).then(()=>FC.drawingLayoutSuggestions),
     motion:()=>Promise.all([import(moduleUrl('ui/drawing-3d-motion.js?v=20261231_agd_1')),
       prepare('fittings')]).then(()=>FC.drawing3dMotion),
     fittings:()=>Promise.all([import(moduleUrl('ui/fitting-shapes.js?v=20261231_mechanisms_1')),
-      import(moduleUrl('ui/fitting-models.js?v=20261231_mechanisms_1')),
-      import(moduleUrl('ui/drawing-3d-fittings.js?v=20270101_design_1'))]).then(()=>FC.drawing3dFittings),
+      import(moduleUrl('ui/fitting-models.js?v=20270102_rack_1')),
+      import(moduleUrl('ui/drawing-3d-fittings.js?v=20270102_rack_1'))]).then(()=>FC.drawing3dFittings),
     ar:()=>import(moduleUrl('ui/drawing-3d-ar.js?v=20261229_witryna_1')).then(()=>FC.drawingRoomAr),
   };
   const requests=new Map();let warming=false;
@@ -56,7 +56,7 @@
     const active={};
     gallery=active;
     active.dispose=()=>active.view?.dispose();
-    void import(moduleUrl('ui/fitting-gallery.js?v=20270101_rejs_2')).then(()=>{
+    void import(moduleUrl('ui/fitting-gallery.js?v=20270102_rack_1')).then(()=>{
       if(gallery===active&&allowed())active.view=FC.fittingGallery.mount(host,item);
     }).catch(()=>{ /* A preview must never block the price form. */ });
   }

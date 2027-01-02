@@ -144,9 +144,9 @@
     g.box(0,w*.66,4,h,-d*.76,-d*.76+4,pearl);
     g.box(w*.66,w,4,h,-d*.44,-d*.44+4,pearl);
   }
-  function rack(g,w,d){
-    const {steel,nickel,titanium}=FC.fittingShapes.palette;
-    g.box(0,w,0,8,-d,0,titanium);
+  function rack(g,w,d,finish,tray=true){
+    const {titanium}=FC.fittingShapes.palette,steel=finish||FC.fittingShapes.palette.steel,nickel=finish||FC.fittingShapes.palette.nickel;
+    if(tray)g.box(0,w,0,8,-d,0,titanium);
     for(const z of [-d+8,-10])g.rod([0,24,z],[w,24,z],5,steel);
     for(let x=6;x<w;x+=24){
       g.rod([x,24,-d+8],[x,24,-d*.28],2.5,nickel);

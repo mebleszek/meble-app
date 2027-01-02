@@ -205,8 +205,7 @@
     if(unavailable)alerts.push('Brak miejsca na wybraną liczbę szafek szufladowych.');
     function supplement(cab,key){
       if(!features.has(key)||!cab)return;
-      const code=key==='rack'&&standard==='economy'?'rack2':key;
-      const item=key==='glass'?'hw_simal_f1_optiwhite':'hw_realization_kitchen_'+code;
+      const item=key==='glass'?'hw_simal_f1_optiwhite':'hw_realization_kitchen_'+key;
       cab.details.layoutExtra={kind:key,...(rule&&!prices[key]?.price&&!prices[key]?.item?{item}:prices[key])};done.add(key);
     }
     const system=features.has('magic_corner')?'magic_corner':'nerka';
@@ -217,13 +216,13 @@
     const sink=entry.locations.sink;
     supplement(floor.find(c=>c.id===sink?.cabinetId),'sorter');
     const normal=uppers.filter(c=>c.subType==='standardowa');
-    const rack=normal.find(c=>sink&&place(c).wallId===sink.wallId&&place(c).along<=sink.along+300&&place(c).along+c.width*10>sink.along+300);
-    if(rack&&features.has('rack')){supplement(rack,'rack');rack.details.shelves=0;}
+    const rack=normal.find(c=>c.details.kitchen?.tier!==2&&sink&&place(c).wallId===sink.wallId&&place(c).along<=sink.along+300&&place(c).along+c.width*10>sink.along+300);
+    if(rack&&features.has('rack')&&FC.dishRack.plan(rack,standard,prices.rack,alerts,room))done.add('rack');
     const glass=normal.find(c=>!c.details.layoutExtra&&(!rule||c.width>=40&&c.width<=90&&c.height>=45&&
       ![sink,entry.locations.hob].some(p=>p&&p.wallId===place(c).wallId&&p.along+300>=place(c).along&&p.along+300<place(c).along+c.width*10)));
     supplement(glass,'glass');
     if(rule)FC.kitchenStandards.equip(ctx);
-    if(!rule&&features.has('led'))for(const [i,c] of normal.entries()){
+    if(!rule&&features.has('led'))for(const [i,c] of normal.filter(c=>c.subType!=='ociekarka').entries()){
       c.details.cabinetLed={bottom:true,supply:i===0,switch:i?'none':'front',partitions:[],traverse:0};done.add('led');
     }
     if(features.has('lift')&&!rule)for(const cab of [...high,...normal].filter(c=>c.subType==='standardowa'&&!c.details.layoutExtra)){

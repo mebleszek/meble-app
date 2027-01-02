@@ -430,7 +430,7 @@
     if(effType === 'wisząca' || effType === 'moduł'){
       const crownDepth = back.kind==='hdf'&&effType==='wisząca' ? Math.max(0,d-2) : d;
       parts.push({ name:'Wieniec górny', partRoleIds:['body.top'], qty:1, a:wIn, b:crownDepth, dims:`${fmt(wIn)} × ${fmt(crownDepth)}`, material: bodyMat });
-      parts.push({ name:'Wieniec dolny', partRoleIds:['body.bottom'], qty:1, a:wIn, b:crownDepth, dims:`${fmt(wIn)} × ${fmt(crownDepth)}`, material: bodyMat });
+      if(cab.subType!=='ociekarka')parts.push({ name:'Wieniec dolny', partRoleIds:['body.bottom'], qty:1, a:wIn, b:crownDepth, dims:`${fmt(wIn)} × ${fmt(crownDepth)}`, material: bodyMat });
     }
 
     if(podest){

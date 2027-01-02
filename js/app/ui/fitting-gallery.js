@@ -6,6 +6,8 @@
   function identify(item){
     const key=String(item.id).replace(/^hw_realization_kitchen_/,'');
     const tray=FC.hardwareCatalogSeedData.cutleryPro.find(row=>item.id==='hw_realization_kitchen_'+row.key);
+    const rack=FC.dishRack?.byId(item.id);
+    if(rack)return {key:rack.levels===2?'rack2':'rack',rack};
     if(tray)return {key:'cutlery',tray};
     if(item.id==='hw_realization_kitchen_'+key&&extras.has(key))return {key};
     const cargo=FC.hardwareCargoCatalog?.specs.find(c=>c.id===item.id);
@@ -21,7 +23,7 @@
     if(/aventos hk|podnośnik.*hk/i.test(name)&&!/zaślep|mocowanie|ogranicznik/i.test(name))return {key:'lift'};
     return null;
   }
-  function sample({key,tray,drawer,cargo,straight,black,plain,gtv}){
+  function sample({key,tray,rack,drawer,cargo,straight,black,plain,gtv}){
     const mesh=[],g=FC.fittingShapes.shapes(mesh),M=FC.fittingModels;
     if(key==='hinge')M.hinge(g,1.3,straight,black,gtv,plain);
     if(key==='lift')M.lift(g,540,350,330,.8,true);
@@ -29,8 +31,11 @@
     if(key==='cutlery')M.tray(g,tray.width-70,490,45);
     if(key==='servo')M.servo(g,140,350,100,.7);
     if(key==='nerka'||key==='magic_corner')M.corner(g,key,450,720,560,.93);
-    if(key==='rack'||key==='rack2')M.rack(g,560,290);
-    if(key==='rack2')M.rack(g.shift(0,255,0),560,290);
+    if(key==='rack'||key==='rack2'){
+      const width=(rack?.width||600)-40,tint=rack&&FC.dishRack.tint(rack);
+      M.rack(g,width,rack?.depth||290,tint);
+      if(key==='rack2')M.rack(g.shift(0,315,0),width,225,tint,rack?.series!=='white');
+    }
     if(key==='junior'||key==='cargo')M.cargo(g,cargo?.width||300,Math.max(720,cargo?.minHeight||0),cargo?.depth||470,135,cargo?.model||'');
     if(key==='drawer'){
       const d=drawer.lengthMm,h=Math.max(50,drawer.installHeightMm-25),tint=FC.fittingShapes.palette.titanium;

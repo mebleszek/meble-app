@@ -139,7 +139,7 @@ test('confirmed furniture trips share installation travel and still apply to del
  assert.equal(r.run(r.collections(),['A'],{deliveryTrips:3,services:{delivery:false,assembly:false,carrying:false}}).schedule.trips,0);
 });
 test('scope and day metadata survive closed 14-domain validation and cannot accept an unknown scope',()=>{
- const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,250);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
+ const {model,context}=require('./helpers/code-global-catalogs').buildCodeCatalogs();assert.equal(model.labor.length,256);context.FC.globalDataContract.validateBundle(model);const bad=clone(model);bad.labor[0].billingScope='guess';assert.throws(()=>context.FC.globalDataContract.validateBundle(bad),e=>e.code==='GLOBAL_VALUE_INVALID');
 });
 test('snapshot normalizers preserve frozen schedule, provenance and third-person cost; old offers gain NO schedule',()=>{
  const r=setup(),c=r.collections();c.labor=[{hours:6,total:1500,rateType:'assembly'}];const plan=r.run(c,['A'],{helperHours:2.5});
@@ -243,6 +243,8 @@ test('realization uses one settlement per address, unique orders, mutually exclu
  const schedule=result.schedule.assembly;
  near(schedule.totalMinutes,projected+schedule.days*schedule.travelMinutes+(schedule.conditionalOccurrences.labor_daily_break||0)*30);
 });
+test('REJS rack, actual opening, allowances, three edges, support, shared L setup and four lighting modes',
+  ()=>require('./helpers/rack-cases')(setup()));
 test('kitchen tray uses only REJS, follows a changed price and refuses an unavailable item',()=>{
  const r=setup(),f=r.FC;r.load('js/app/pricing/realization-quote.js');
  r.load('js/app/catalog/hardware-catalog-seed-data.js');r.load('js/app/catalog/hardware-catalog-seeds.js');
@@ -582,19 +584,19 @@ test('the LED panel decor reaches physical stock, PCV and purchasing',()=>{
  const room={preferences:{surfaceMaterials:{led:sheet.id}},drawing2d:{walls:[],surfaces:[{id:'led',kind:'led'}]}};
  const part=f.drawingCutParts.parts({kuchnia:room},['kuchnia'])[0];
  assert.deepEqual([part.materialId,part.w,part.h],[sheet.id,1100,300]);
- assert.equal(part.drawingEdges.w2,true);
- assert.equal(f.drawingCutParts.edgeMeters([part]),1.1);
+ assert.deepEqual(clone(part.drawingEdges),{w1:true,w2:true,h1:true,h2:true});
+ assert.equal(f.drawingCutParts.edgeMeters([part]),2.8);
  r.project.kuchnia=room;
  f.projectPcvOverrides={withCalculationRead:read=>read()};
  r.load('js/app/project/project-pcv-resolver.js');
  for(const rotated of [false,true]){
-  const placement={key:f.drawingCutParts.signature(part),rotated,edgeW1:false,edgeW2:!rotated,edgeH1:false,edgeH2:rotated};
+  const placement={key:f.drawingCutParts.signature(part),rotated,edgeW1:true,edgeW2:true,edgeH1:true,edgeH2:true};
   const attach=()=>f.projectPcvResolver.attachPlanProvenance({sheets:[{placements:[placement]}]},[part],{complete:true});
   assert.deepEqual(clone(attach().sheets[0].placements[0].drawingSource),clone(part.drawingSource));
   placement.edgeW2=rotated;placement.edgeH2=!rotated;
   assert.throws(attach,{code:'PROJECT_PCV_PLACEMENT_EDGES_MISMATCH'});
  }
- assert.equal(f.drawingCutParts.edgeMeters([part]),1.1);
+ assert.equal(f.drawingCutParts.edgeMeters([part]),2.8);
  delete room.preferences.surfaceMaterials.led;
  assert.throws(()=>f.drawingCutParts.parts({kuchnia:room},['kuchnia']),{code:'DRAWING_MATERIAL_REQUIRED'});
 });

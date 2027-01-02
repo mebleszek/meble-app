@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {fixture}=require('./project-selective-export-smoke');
 const clone=x=>JSON.parse(JSON.stringify(x));
-const r=fixture();for(const f of ['cabinet/front-material-source','cabinet/cabinet-appearance','cloud/cloud-pilot-contract','project/business-project-contract'])new Function('window',fs.readFileSync('js/app/'+f+'.js','utf8'))(r.s);
+const r=fixture();for(const f of ['cabinet/cabinet-dish-rack','cabinet/front-material-source','cabinet/cabinet-appearance','cloud/cloud-pilot-contract','project/business-project-contract'])new Function('window',fs.readFileSync('js/app/'+f+'.js','utf8'))(r.s);
 let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.businessProjectContract,fronts=r.FC.cabinetFronts;
 (async()=>{
  const {projectApplicationRows}=await import('../sync/application-replication.mjs');
@@ -11,6 +11,7 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
   const project=r.row();for(const value of Object.values(project.projectData))if(value&&Array.isArray(value.cabinets)){value.cabinets=[];value.fronts=[];value.sets=[];delete value.production;delete value.layout;}const room=project.projectData.kuchnia;room.cabinets=[];room.fronts=[];room.sets=[];delete room.production;delete room.layout;
   room.settings={...room.settings,legHeight:10,bottomHeight:82};
   const cab={id:'native',type,subType:opt.v,width:90,height:type==='stojąca'?100:80,depth:60,frontCount:2,bodyColor:'laminat',frontMaterial:'laminat',frontColor:'',backMaterial:'HDF',details:{shelves:2,ovenHeight:60,gl:100,gp:60,st:100,sp:60,blindPart:20,fridgeOption:'zabudowa',fridgeFrontCount:'2',drawerSystem:'skrzynkowe',drawerLayout:'3_1_2_2',podFrontMode:'drzwi'}};
+  if(opt.v==='ociekarka')r.FC.dishRack.configure(cab,'v3chrome');
   if(opt.v==='lodowkowa')cab.height=210;
   if(type==='moduł'&&opt.v==='piekarnikowa')Object.assign(cab,{height:140,details:{ovenModule:{cover:'door',appliances:[{kind:'microwave',heightMm:380},{kind:'tall',heightMm:600}]}}});
   room.cabinets.push(cab);r.s.projectData=project.projectData;fronts.generateFrontsForCabinet('kuchnia',cab);
@@ -41,7 +42,12 @@ let sequence=0;r.FC.utils.uid=()=> 'generated-'+(++sequence);const c=r.FC.busine
    assert.equal(c.validate(payload),true,'Owned synchronization accepts native '+type+'/'+opt.v);
    assert.throws(()=>r.FC.projectExportContract.validateOwnedRoom(room),e=>e.code==='EXPORT_UNSUPPORTED_STRUCTURE','Selective export profile stays closed');
   }
-  if(opt.v==='piekarnikowa'){
+  if(opt.v==='ociekarka'){
+   const invalid=clone(payload);
+   invalid.project.projectData.kuchnia.cabinets[0].details.layoutExtra.item='hw_realization_kitchen_rack';
+   assert.throws(()=>c.validate(invalid,{local:true}),e=>e.reason==='EXPORT_INVALID_GEOMETRY');
+  }
+  if(['piekarnikowa','ociekarka'].includes(opt.v)){
    const rows={fc_projects_v1:JSON.stringify([project]),fc_investors_v1:JSON.stringify([payload.investor]),fc_quote_snapshots_v1:'[]'};
    const outcome=await c.build({getItem:k=>rows[k]??null},project.id);
    assert.equal(outcome.ok,true);

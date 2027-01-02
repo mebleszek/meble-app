@@ -8,8 +8,8 @@ module.exports=function fittingCases(context,f){
   }
   const gallery=f.fittingGallery;
   assert.equal(gallery.identify({id:'screw',name:'Wkręt do montażu zawiasu'}),null);
-  const known=['nerka','magic_corner','sorter','cutlery','rack','rack2','cutlery_300','cutlery_400','cutlery_500','cutlery_700','cutlery_800','cutlery_900','servo','junior'].map(key=>({id:'hw_realization_kitchen_'+key}));
-  known.push({id:'hinge',name:'Zawias GTV 110°'},{id:'lift',name:'AVENTOS HK-S'},...f.hardwareCargoCatalog.specs);
+  const known=['nerka','magic_corner','sorter','cutlery','cutlery_300','cutlery_400','cutlery_500','cutlery_700','cutlery_800','cutlery_900','servo','junior'].map(key=>({id:'hw_realization_kitchen_'+key}));
+  known.push({id:'hinge',name:'Zawias GTV 110°'},{id:'lift',name:'AVENTOS HK-S'},...f.hardwareCargoCatalog.specs,...f.hardwareCatalogSeedData.rackSpecs);
   for(const family of ['gtv_axis_pro','blum_tandembox_antaro','blum_merivobox','blum_legrabox']){
     const spec=f.hardwareDrawerCatalog.allSpecs().find(row=>row.family===family&&row.productKind==='system');
     assert.ok(spec,family);known.push(spec);

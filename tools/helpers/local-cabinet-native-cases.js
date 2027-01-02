@@ -67,6 +67,16 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   // This case isolates the new rear mounting choice; other variants retain HDF.
   if(!baseProbe){
    await fill('#cmBackMaterial','HDF 3mm biała');
+   if(variant==='ociekarka'){
+    await fill('#cmDepth','36');await fill('#cmWidth','65');
+    await tap('#cabinetModalSave');await until('!!document.querySelector(".info-box")&&'+ready);
+    assert.match(await evaluate('document.querySelector(".info-box").textContent'),/650 mm/);
+    await tap('.info-box button');await fill('#cmWidth','60');
+    assert.match(await evaluate('document.querySelector("#cmDishRackStatus").textContent'),/5926/);
+    await fill('#cmExtraSelectRackLevels','2');await fill('#cmExtraSelectRackModel','v3chrome');
+    await fill('#cmWidth','90');await fill('#cmExtraSelectDrawerBottomColor','grey');
+    assert.match(await evaluate('document.querySelector("#cmDishRackStatus").textContent'),/5828/);
+   }
    if(index===0&&variant==='standardowa'){
     await fill('#cmBackMaterial','18 mm pod kolor korpusu');
     await fill('#cmExtraSelectBackPosition','');const beforeBack=await evaluate('JSON.stringify(projectData)');await tap('#cabinetModalSave');
@@ -141,6 +151,10 @@ module.exports=async({getBrowser,tap,fill,until,reopen,baseProbe=false})=>{
   await until(modal+'==="none"&&'+ready);
   const cab=await evaluate('projectData[uiState.roomType].cabinets.at(-1)');assert.equal(cab.subType,variant);assert.equal(cab.type,type);assert.ok(!before.includes(cab.id));ids.push({id:cab.id,field:variant==='narozna_l'?'cmST':'cmDepth',value:variant==='narozna_l'?101:61,bottom:needsBottom?cab.details.drawerBottomColor:null,back:index===0&&variant==='standardowa'?cab.details.backPosition:null,system:index===0&&variant==='szuflady',cargoModel:variant==='cargo'?cab.details.cargoModel:null});
   if(type==='moduł'&&variant==='piekarnikowa')ids.at(-1).oven=true;
+  if(variant==='ociekarka'){
+   assert.equal(cab.details.layoutExtra.item,'hw_realization_kitchen_rack2_v3chrome_900');
+   assert.equal(cab.details.drawerBottomColor,'grey');ids.at(-1).bottom='grey';
+  }
   if(index===0&&variant==='szuflady')assert.equal(cab.details.drawerLoadKg,'40');
   if(variant==='uchylne')assert.equal(cab.details.flapIntegration,type==='wisząca'?'full':'partial','The explicit HKi choice is persisted, not both configurations at once');
   if(variant==='okap'){

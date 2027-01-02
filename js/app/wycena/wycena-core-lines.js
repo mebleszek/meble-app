@@ -640,8 +640,8 @@
       const extra=cabinet.details?.layoutExtra,selectedId=FC.hardwareCatalogSeeds?.layoutItemId?.(extra?.item,catalogRows)??extra?.item;
       if(extra){
         const names={nerka:'Nerka',magic_corner:'Magic Corner',sorter:'Segregator odpadów',rack:'Ociekarka',glass:'Przeszklenie frontu'};
-        const selected=selectedId&&catalogRows.find(row=>row.id===selectedId&&row.status!=='inactive'&&!row.sharedExpense);
-        const price=extra.item?0:Number(extra.price)||0;
+        const price=extra.item&&cabinet.subType!=='ociekarka'?0:Number(extra.price)||0;
+        const selected=!price&&selectedId&&catalogRows.find(row=>row.id===selectedId&&row.status!=='inactive'&&!row.sharedExpense);
         const simal=extra.item==='hw_simal_f1_optiwhite';
         const k=cabinet.details.kitchen;
         if(simal&&k?.glassShelves){
