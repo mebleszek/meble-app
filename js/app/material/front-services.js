@@ -69,11 +69,19 @@
     }
     return result;
   }
+  // Fractional rates can leave a half cent just below the tie in binary.
+  // Snap only within floating-point precision, keeping Math.round's signed rule.
+  function wholeCents(value){
+    if(Number.isInteger(value))return value;
+    const half=Math.floor(value)+0.5;
+    return Math.round(Math.abs(value-half)<=2*Number.EPSILON*Math.abs(value)?half:value);
+  }
   function component(row,base=1){
     if(!row||!Number.isFinite(row.net))throw Error('Uzupełnij stawkę w cenniku usług'+(row?' · '+title(row):'')+'.');
     const net=row.unit==='%'?base*row.net/100:row.net;
-    const gross=round(net*(1+row.vat/100));
-    return {row,net,gross,sale:round(gross*(1+row.markup/100))};
+    const grossCents=wholeCents(net*(100+row.vat));
+    const saleCents=grossCents+wholeCents(grossCents*row.markup/100);
+    return {row,net,gross:grossCents/100,sale:saleCents/100};
   }
   function price(book,c,double){
     const s=c.frontService,id=s.id,isAcrylic=acrylic(id);

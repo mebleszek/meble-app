@@ -23,7 +23,9 @@
   const info=label=>el('div','muted-tag xs',label);
   const number=field=>field.value.trim()===''?null:field.valueAsNumber;
   function open(){
-    const initial=api.catalog(),snapshot=JSON.stringify(initial);
+    // Saving a catalogue may reorder object keys without changing any rates.
+    const serialize=FC.dataBackupHash.stableStringify;
+    const initial=api.catalog(),snapshot=serialize(initial);
     const form=el('div','lacquer-picker'),body=el('div','lacquer-picker'),status=info('');
     let rows=initial,pending=false,query='',page=0;
     status.setAttribute('role','status');
@@ -79,11 +81,13 @@
           const data=JSON.parse(await f.text());
           if(data.format!=='front-services-v1')throw Error('Wybierz plik cennika usług.');
           const incoming=api.index(api.validate(data.rows)),old=api.index(rows);
-          const changed=rows.filter(r=>incoming.has(r.id)&&JSON.stringify(incoming.get(r.id))!==JSON.stringify(r)).length;
+          const changed=rows.filter(r=>incoming.has(r.id)&&serialize(incoming.get(r.id))!==serialize(r)).length;
           for(const [id,r] of incoming)old.set(id,r);
           rows=api.validate([...old.values()]);
-          query='';page=0;list();
-          status.textContent='Podgląd importu · '+incoming.size+' pozycji, w tym '+changed+' zmian aktualnych stawek. Zatwierdź przez Zapisz.';
+          query='';page=0;
+          const canSave=list();
+          status.textContent='Podgląd importu · Pozycji w pliku '+incoming.size+' · Zmienionych stawek '+changed+'. '+
+            (canSave?'Zatwierdź przez Zapisz.':'Nie ma zmian do zapisania.');
         }catch(error){report(error);}
         file.value='';
       };
@@ -93,7 +97,7 @@
           pending=true;body.inert=true;
           const next=api.validate(rows);
           const write=()=>{
-            if(snapshot!==JSON.stringify(api.catalog()))throw Error('Cennik zmienił się w czasie edycji. Otwórz go ponownie.');
+            if(snapshot!==serialize(api.catalog()))throw Error('Cennik zmienił się w czasie edycji. Otwórz go ponownie.');
             FC.catalogStore.saveSubcontractors(next);
             return {ok:true};
           };
@@ -103,7 +107,7 @@
         }catch(error){report(error);}
         finally{pending=false;body.inert=false;}
       },'btn-primary');
-      save.disabled=snapshot===JSON.stringify(rows);
+      save.disabled=snapshot===serialize(rows);
       tools.append(file,button('Importuj cennik',()=>file.click()),button('Dodaj REHAU z MAGO',()=>edit(null)),button('Anuluj',()=>FC.panelBox.close()),save);
       body.append(tools);
       const search=input(body,'Szukaj po nazwie, rodzaju lub kodzie',query,'search');
@@ -128,6 +132,7 @@
       }
       search.oninput=()=>{query=search.value;page=0;draw();};
       body.append(result);draw();
+      return !save.disabled;
     }
     list();
     FC.panelBox.open({title:'Cennik usług podwykonawców',contentNode:form,width:'860px',boxClass:'panel-box--rozrys',dismissOnOverlay:false,dismissOnEsc:false});

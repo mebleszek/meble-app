@@ -57,6 +57,16 @@ Chromium `node tools/pcv-ram-quote-mobile-browser.js --lacquer` na syntetycznym 
 
 02.01.2027 · Integracja poprawionego pakietu 6cd58781 z [dopasowaniem uchwytów #280](https://github.com/mebleszek/meble-app/pull/280). Przed drugą próbą sprawdzono zmianę dwóch skrzydeł na jedno, wariant UKW 50 mm na życzenie bez zakupu uchwytu, eksport, zachowanie orientacji i próbki lakieru oraz ukrycie kierunku po przejściu na front angielski. Korekta liczby frontów czyści wyjątki dla pojedynczych skrzydeł, pozostawiając wspólny wybór stron. Próba Chrome zawiera też powtórną kontrolę ociekarki i zestawu. Po odtworzeniu katalogu ponownie porównano model i reguły z poprzednim wydaniem. W wygenerowanym pliku zmieniły się wyłącznie sumy źródeł. Po odtworzeniu błędu próby zestawu na 5bbadb6e uwzględniono korektę c3f0f81a i powtórzono kontrolę.
 
+## Porównanie stawek i zaokrąglanie
+
+02.01.2027 · Po [wydaniu #279](https://github.com/mebleszek/meble-app/actions/runs/53235252488) i odrębnej zgodzie właściciela zapisano prywatny cennik usług na Windows. Po ponownym otwarciu sprawdzono 29 stron. Podgląd tego samego pliku liczył 290 zmian z powodu innej kolejności pól po zapisie. Po uporządkowaniu pól kopii kontrolnej potwierdzono zgodność wszystkich wartości. Podgląd zamknięto bez drugiego zapisu.
+
+Na `fix/front-service-prices-20270102` od `39ac0b5a7e539b878e7475519ccc8b0e1fe6763d` licznik zmian, przycisk Zapisz i kontrola równoległej edycji korzystają z tej samej metody porównywania pól. Program nalicza narzut od ceny zakupu brutto wyrażonej w pełnych groszach. Dla każdego składnika nadal oblicza VAT przed narzutem. Przy dokładnej połowie grosza zaokrągla w stronę większej wartości. Nie ma migracji ani przeliczenia zapisanych ofert.
+
+Przed poprawką test Chrome zgłosił dziewięć pozornych zmian, a próba ceny jednostkowej wykazała brak grosza. Po poprawce Chrome na osobnym profilu potwierdził brak zmian po odwróceniu kolejności pól i rekordów, wykrycie jednej zmienionej stawki, ochronę równoległej edycji oraz ponowne otwarcie. Porównanie kopii w pamięci potwierdziło 290 zgodnych pozycji. Wśród cen za m² korekta dotyczy 12 wariantów. Dodatkowo sprawdzono dopłaty procentowe na przykładowej podstawie i odmowę obliczenia dla trzech pustych cen. Sprawdzono 740 020 kombinacji kwot, VAT i narzutów względem obliczeń całkowitoliczbowych.
+
+Windows · statyczny Preflight, wersje zasobów i zgodność wygenerowanego katalogu poprawne. `effective-project-pcv-smoke` 33/33 z kontrolą zamrożonej oferty, `app-dev-smoke` 110/110, `global-data-write-safety-smoke` 32/32, `material-catalog-authority-smoke` 30/30, `pcv-ram-quote-mobile-browser --lacquer` poprawny. Pełne CI, publikacja oraz odbiór na fizycznym telefonie osobno.
+
 ## Próbnik materiałów
 
 29.12.2026 · feat/material-gallery-20261229. Miniatura przy wierszu materiału otwiera widok producenta. Próbnik współdzieli filtr, grupuje warianty, pozwala zestawić dwa dekory i nie wyświetla cen. To widok tylko do odczytu. Brak zgodności producenta, typu, kodu lub struktury pozostawia zwykły wiersz. Dane nie są dopasowywane przez podobieństwo nazwy. Struktura G8 uwzględnia oznaczenie STG8.

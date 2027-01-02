@@ -134,7 +134,7 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
      {...row,id:'fee.matt',unit:'%',net:50},{...row,id:'fee.partial',unit:'szt',net:12},
      {...row,id:'fee.small',unit:'order',threshold:1,net:10}]};
    const show=async()=>{
-   api.frontServicesUI.open();
+     api.frontServicesUI.open();
      const f=document.querySelector('.panel-box__body input[type=file]'),dt=new DataTransfer();
      dt.items.add(new File([JSON.stringify(data)],'test.json',{type:'application/json'}));f.files=dt.files;
      await f.onchange();
@@ -142,9 +142,27 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
    await show();api.panelBox.close();
    if(store.getSubcontractors().length)throw Error('Import changed live prices before Save');
    await show();
-   const b=[...document.querySelectorAll('.panel-box__body button')].find(x=>x.textContent==='Zapisz');
+   const save=()=>[...document.querySelectorAll('.panel-box__body button')].find(x=>x.textContent==='Zapisz');
+   const status=()=>document.querySelector('.panel-box__body [role=status]').textContent;
+   const b=save();
    if(b.disabled)throw Error(document.querySelector('.panel-box__body').textContent);
    await b.onclick();
+   const saved=store.getSubcontractors();
+   data.rows=saved.map(row=>Object.fromEntries(Object.entries(row).reverse())).reverse();
+   await show();
+   if(!save().disabled||!status().includes('Zmienionych stawek 0.')||!status().includes('Nie ma zmian do zapisania.'))
+     throw Error('Identical import: '+status());
+   api.panelBox.close();
+   data.rows[0].net+=1;
+   await show();
+   if(save().disabled||!status().includes('Zmienionych stawek 1.'))throw Error('Changed import: '+status());
+   const concurrent=saved.map(row=>row.id==='fee.small'?{...row,threshold:2}:row);
+   store.saveSubcontractors(concurrent);
+   await save().onclick();
+   if(!status().includes('Cennik zmienił się')||JSON.stringify(store.getSubcontractors())!==JSON.stringify(concurrent))
+     throw Error('Concurrent edit was not protected');
+   api.panelBox.close();
+   store.saveSubcontractors(saved);
    return [store.getSubcontractors().length,JSON.stringify(base)===JSON.stringify(store.getHardwareSettings())];
  })()`);
  assert.deepEqual(services,[9,true]);

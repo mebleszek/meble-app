@@ -215,6 +215,24 @@ test('Optimizer placement keys remain unique for different project parts; incomp
  delete parts[0].effectivePcv.edges.h2;
  assert.throws(()=>r.FC.rozrysEngine.computePlan({unit:'mm'},parts,options),e=>e.code==='PROJECT_PCV_INVALID_EDGES');
 });
+test('Front service prices round VAT and markup separately, including half cents',()=>{
+ const r=fixture();
+ load(r,'js/app/material/front-services.js');
+ const api=r.FC.frontServices;
+ const rate={id:'aqua.TEST.19.1',name:'Test',unit:'m2',source:'Test',vat:23,markup:50};
+ for(const [net,gross,sale] of [[15,18.45,27.68],[35,43.05,64.58],[16.5,20.30,30.45],[15.01,18.46,27.69]]){
+   const row={...rate,net},book=api.index(api.validate([row]));
+   const price=api.price(book,{frontMaterial:'akryl',frontService:{id:'aqua.TEST.19'}},false);
+   assert.equal(price.gross,gross);
+   assert.equal(price.sale,sale);
+ }
+ const marked=markup=>api.component({...rate,vat:0,net:1,markup}).sale;
+ assert.equal(marked(12.49),1.12);
+ assert.equal(marked(12.5),1.13);
+ assert.equal(marked(12.51),1.13);
+ assert.equal(api.component({...rate,id:'fee.supplied',net:-15}).sale,-27.67);
+ assert.equal(api.component({...rate,id:'option.grain',unit:'%',net:30},50).sale,27.68);
+});
 test('Outsourced fronts replace only their own area and include each fee once',async()=>{
  const r=fixture();
  load(r,'js/app/material/front-services.js');load(r,'js/app/wycena/wycena-front-services.js');
