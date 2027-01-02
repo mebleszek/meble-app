@@ -17,7 +17,8 @@ Próby lokalne na danych syntetycznych, bez operacji LIVE
 - [Katalogi](../code-global-catalogs-smoke.js) 15/15. [Kalkulacja](../labor-work-plan-smoke.js) 45 grup. [Próby ociekarki](../helpers/rack-cases.js) obejmują zmianę szerokości i serii, rozkrój, PCV, bazówkę, dopasowanie, światło, zasilanie i sterowanie.
 - [Projektant](../design-tools-smoke.js) cztery standardy, dobór 800 zamiast 600 mm, zachowanie starej szafki, jedna cena albo ręczna dopłata, odczyt czterech wariantów LED i geometria 3D. [Galeria](../helpers/fitting-cases.js) wszystkie 34 modele.
 - [Walidacja](../local-cabinet-validation-smoke.js) 21 wariantów wraz z odtworzeniem danych projektu. [Chrome 158 Windows](../helpers/local-cabinet-native-cases.js) w oddzielnym profilu DEMO, odmowa 650 mm przed zapisem, zmiana na Variant 3 chrom 900, 26 szafek po restarcie offline. Próba formularza poprzedza ostatnie korekty dopłaty i geometrii LED, które sprawdzono odrębnie w kalkulatorze i scenie.
-- Brak odbioru na telefonie, na danych właściciela i aktualizacji ze starego workera. Pełny Preflight dopiero przy wydaniu.
+- [Pierwszy Preflight #278](https://github.com/mebleszek/meble-app/actions/runs/53230228532) zatrzymały trzy testy ze starymi liczebnościami. Porównanie ze zbiorem 73769486 wykazało dokładnie 32 nowe warianty i 6 nowych norm, bez zmian wcześniejszych rekordów. Korekta kontroluje też nazwy ID norm i liczbę nowych wariantów.
+- Po korekcie Windows DEMO potwierdził aktualizację ze starego workera i ponowny start. PDF 13/13. Próba cennika potwierdziła 61 → 256 norm, zapis i zachowanie prywatnych wpisów. Później lokalny adapter nie potwierdził zamknięcia Chrome w limicie czasu, pełny wynik tego scenariusza oceniamy w CI. Bez próby na telefonie i na danych właściciela.
 
 ## Akcesoria REJS 01.01.2027
 
