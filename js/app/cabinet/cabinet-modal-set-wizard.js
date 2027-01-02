@@ -744,13 +744,13 @@
         return false;
       }
 
-      const setMaterials = getSetMaterialSpecFromUI(room);
+      const formMaterials = getSetMaterialSpecFromUI(room);
       const oldSet=projectData[room]?.sets?.find(s=>s.id===cabinetModalState.setEditId);
-      if(oldSet?.handleFitSku&&ns.cabinetModalSetMaterials.handleDraft(room)?.cab.handleFitSku)setMaterials.handleFitSku=oldSet.handleFitSku;
-      const chosen=ns.cabinetModalFinalize.applyHandleDecision?.(setMaterials,decision)||setMaterials;
-      const handles={...(chosen.handleOrientation?{handleOrientation:chosen.handleOrientation}:{}),...(chosen.handleFitSku?{handleFitSku:chosen.handleFitSku}:{})};
+      if(oldSet?.handleFitSku&&ns.cabinetModalSetMaterials.handleDraft(room)?.cab.handleFitSku)formMaterials.handleFitSku=oldSet.handleFitSku;
+      const setMaterials=ns.cabinetModalFinalize.applyHandleDecision?.(formMaterials,decision)||formMaterials;
+      const handles={...(setMaterials.handleOrientation?{handleOrientation:setMaterials.handleOrientation}:{}),...(setMaterials.handleFitSku?{handleFitSku:setMaterials.handleFitSku}:{})};
       if(setMaterials.backMaterial==='18 mm pod kolor korpusu'&&!['internal','external'].includes(setMaterials.backPosition)){showCabinetInfo('Wybierz montaż pleców','Plecy 18 mm wymagają wyboru: wewnętrzne albo zewnętrzne.');return false;}
-      const frontCount = chosen.frontCount||Number(cntEl.value || 1);
+      const frontCount = setMaterials.frontCount||Number(cntEl.value || 1);
       const customFrontMaterial = matEl.value || 'laminat';
       const customFrontColor = colEl.value || '';
       const frontSourceSpec = getSetFrontSourceSpecFromUI(customFrontMaterial, customFrontColor);
@@ -769,7 +769,7 @@
       const setId = isEdit ? cabinetModalState.setEditId : uidSafe();
 
       const setNumber=isEdit&&typeof oldSet?.number==='number'?oldSet.number:getNextSetNumber(room);
-      if(isEdit)finalize.syncHandleLayout?.(projectData[room],setId,chosen,decision);
+      if(isEdit)finalize.syncHandleLayout?.(projectData[room],setId,setMaterials,decision);
 
       const base = makeDefaultCabinetDraftForRoom(room) || {};
       const priorMembers = isEdit ? projectData[room].cabinets.filter(cab=>cab.setId===setId) : [];
@@ -787,7 +787,7 @@
           out.frontColor = first ? first.name : '';
         }
         Object.assign(out,handles);
-        out.openingSystem = chosen.openingSystem || out.openingSystem || base.openingSystem || 'uchwyt klienta';
+        out.openingSystem = setMaterials.openingSystem || out.openingSystem || base.openingSystem || 'uchwyt klienta';
         out.backMaterial = setMaterials.backMaterial || out.backMaterial || base.backMaterial || 'HDF 3mm biała';
         if(setMaterials.backPosition)out.details.backPosition=setMaterials.backPosition;
         out.setId = setId;
@@ -835,7 +835,7 @@
         }
       }catch(_){ }
 
-      const setRecord = { id:setId, presetId:presetId, number:setNumber, params:params, bodyColor:setMaterials.bodyColor, backMaterial:setMaterials.backMaterial,...(setMaterials.backPosition?{backPosition:setMaterials.backPosition}:{}), openingSystem:chosen.openingSystem,...handles, frontCount:frontCount, frontMaterial:frontMaterial, frontColor:frontColor, frontSource:serializedFrontSource };
+      const setRecord = { id:setId, presetId:presetId, number:setNumber, params:params, bodyColor:setMaterials.bodyColor, backMaterial:setMaterials.backMaterial,...(setMaterials.backPosition?{backPosition:setMaterials.backPosition}:{}), openingSystem:setMaterials.openingSystem,...handles, frontCount:frontCount, frontMaterial:frontMaterial, frontColor:frontColor, frontSource:serializedFrontSource };
       if(isEdit){
         projectData[room].sets = projectData[room].sets.map(function(set){ return set && set.id === setId ? setRecord : set; });
       } else {
