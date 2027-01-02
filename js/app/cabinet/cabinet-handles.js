@@ -293,7 +293,7 @@
     const sizes=pair.map(p=>p.width).join(' i ');
     const title=narrow?'Wąskie fronty ('+sizes+' mm). Oba poniżej 290 mm.'+(current.issue?' Sprawdź uchwyty.':''):
       message(current.issue);
-    return {title,options};
+    return {title,options,issue:current.issue};
   }
 
   function orphaned(layout,panels){

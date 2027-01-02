@@ -603,7 +603,7 @@
     const catalogError='opening_hardware_unresolved';
     const messages=issues.map(row=>row.roomLabel+' · Szafka #'+row.index+' · '+row.cabinet+' · '+row.label+'. '+
       (row.code===catalogError?'Brak jednoznacznej pozycji z ceną.':handles.message(row.code)));
-    if(issues.some(row=>row.code!==catalogError))messages.push('W edycji szafki kliknij „Zapisz zmiany”, żeby wybrać rozwiązanie. Ręczne ustawienia znajdziesz w Rysunku pod „Korekta położenia uchwytów”.');
+    if(issues.some(row=>row.code!==catalogError))messages.push('Otwórz szafkę i wybierz „Dopasuj uchwyty”. W zestawie wybierz „Zapisz zmiany”. W Rysunku możesz też użyć opcji „Korekta położenia uchwytów”.');
     if(issues.some(row=>row.code===catalogError))messages.push('Sprawdź w cenniku okuć symbol, producenta, aktywność, jednostkę i cenę uchwytu.');
     throw selectionApi.createQuoteValidationError(issues[0].code,'Sprawdź uchwyty',messages.join('\n'),{issues});
   }

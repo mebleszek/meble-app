@@ -407,6 +407,10 @@
     saveRegularCabinetDraft,
     handleTopSaveClick,
     bindTopSaveButton,directionField,applyHandleDecision,syncHandleLayout,
+    needsHandleRepair(cab,roomId){
+      return !!(cab&&ns.cabinetHandles?.series(ns.cabinetHandles.openingCabinet(cab).openingSystem)
+        &&reviewHandles(cab,projectData[roomId])?.issue);
+    },
     confirmSet(save){
       const check=checkDraft(uiState.roomType,{});
       if(!check)return save();

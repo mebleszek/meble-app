@@ -266,11 +266,12 @@ function refreshCabinetModalButtons(){
     cancel.className = dirty ? 'btn btn-danger' : 'btn btn-primary';
   }
   if(save){
-    save.textContent = 'Zapisz zmiany';
+    const repair=!dirty&&getCabinetModalFinalizeApi().needsHandleRepair?.(cabinetModalState.draft,uiState.roomType);
+    save.textContent = repair ? 'Dopasuj uchwyty' : 'Zapisz zmiany';
     save.className = 'btn btn-success';
-    save.style.display = dirty ? 'inline-flex' : 'none';
-    save.disabled = !dirty;
-    if(dirty){
+    save.style.display = dirty||repair ? 'inline-flex' : 'none';
+    save.disabled = !dirty&&!repair;
+    if(dirty||repair){
       const validation = validateAventosForDraftSafe(uiState.roomType, cabinetModalState.draft);
       if(validation && validation.ok === false) save.disabled = true;
     }
