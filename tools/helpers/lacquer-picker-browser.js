@@ -121,4 +121,100 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
  assert.deepEqual(await evaluate(cab+'.frontLacquer'),{id:'ML1-00003',hex:'#353B40',name:'Antracyt',reference:'RAL 7016'});
  assert.equal(await evaluate(cab+'.frontColor'),saved.frontColor);
  assert.equal(await prices(),raw);
+ const services=await evaluate(`(async()=>{
+   const api=window.FC,store=api.catalogStore,base=store.getHardwareSettings();
+   const row={net:100,vat:23,markup:60,unit:'m2',name:'Test',source:'Dane testowe'};
+   const data={format:'front-services-v1',rows:[
+     {...row,id:'paint.smooth.matt.white',name:'Gładki · mat · biały'},
+     {...row,id:'paint.smooth.matt.deep',name:'Gładki · mat · nasycony'},
+     {...row,id:'paint.english.matt.pastel',name:'Angielski · mat · pastelowy'},
+     {...row,id:'aqua.M1.19.1',name:'Biały',markup:50},
+     {...row,id:'aqua.M1.19.2',name:'Biały',markup:50,net:150},
+     {...row,id:'aqua.M2.19.2',name:'Kremowy',markup:50,net:200},
+     {...row,id:'fee.matt',unit:'%',net:50},{...row,id:'fee.partial',unit:'szt',net:12},
+     {...row,id:'fee.small',unit:'order',threshold:1,net:10}]};
+   const show=async()=>{
+   api.frontServicesUI.open();
+     const f=document.querySelector('.panel-box__body input[type=file]'),dt=new DataTransfer();
+     dt.items.add(new File([JSON.stringify(data)],'test.json',{type:'application/json'}));f.files=dt.files;
+     await f.onchange();
+   };
+   await show();api.panelBox.close();
+   if(store.getSubcontractors().length)throw Error('Import changed live prices before Save');
+   await show();
+   const b=[...document.querySelectorAll('.panel-box__body button')].find(x=>x.textContent==='Zapisz');
+   if(b.disabled)throw Error(document.querySelector('.panel-box__body').textContent);
+   await b.onclick();
+   return [store.getSubcontractors().length,JSON.stringify(base)===JSON.stringify(store.getHardwareSettings())];
+ })()`);
+ assert.deepEqual(services,[9,true]);
+ await edit();
+ await field('cmServicesType','smooth');
+ await field('cmServicesFinish','paint.smooth.matt.deep');
+ assert.ok(await evaluate('document.querySelector("#cmOpeningSystem").textContent.includes("Frez UKW wybiórczy")'));
+ await field('cmOpeningSystem','Frez UKW wybiórczy');
+ await evaluate('document.querySelector("#cmServices input[type=checkbox]").click()');
+ assert.ok(await evaluate('document.querySelector("#cmServices").textContent.includes("295,20")'));
+ await picture('front-services');
+ await touch('#cabinetModalSave');
+ await until(cab+'.frontService?.double===true','save front service');
+ assert.equal(await evaluate(cab+'.openingSystem'),'Frez UKW wybiórczy');
+ const mesh=await evaluate(`(()=>{
+   const c=${cab},scene=window.FC.drawing3dScene;
+   return ['TIP-ON','Frez UKW','Frez UKW wybiórczy'].map(openingSystem=>{
+     const m=scene.sample({cabinet:{...c,openingSystem},appearance:{}}).mesh;
+     return m.every(Number.isFinite)?m.length:0;
+   });
+ })()`);
+ assert.ok(mesh[0]>0&&mesh[1]>mesh[0]&&mesh[2]>mesh[1],JSON.stringify(mesh));
+ await evaluate('window.FC.actions.dispatch("session-save",{});window.FC.infoBox.close()');
+ await reload();
+ await until('!!window.FC?.wycenaTabDebug&&typeof projectData!=="undefined"','service restart');
+ assert.equal(await evaluate('window.FC.catalogStore.getSubcontractors().length'),9);
+ assert.equal(await evaluate(cab+'.frontService.double'),true);
+ await edit();
+ await field('cmServicesType','english');
+ assert.equal(await evaluate('document.querySelector("#cmOpeningSystem").textContent.includes("Frez UKW")'),false);
+ assert.equal(await evaluate('document.querySelector("#cmOpeningSystem").value'),'uchwyt klienta');
+ await field('cmFrontMaterial','akryl');
+ await field('cmServicesType','aqua.M2.19');
+ assert.equal(await evaluate('document.querySelector("#cmServices input").disabled'),true);
+ assert.equal(await evaluate('document.querySelector("#cmServices input").checked'),true);
+ await field('cmServicesType','aqua.M1.19');
+ await evaluate('document.querySelectorAll("#cmServices input[type=checkbox]")[1].click()');
+ assert.ok(await evaluate('document.querySelector("#cmServices input").indeterminate'));
+ await touch('#cabinetModalSave');
+ await until(cab+'.frontService?.id==="aqua.M1.19"','acrylic saved');
+ assert.equal(await evaluate(cab+'.frontService.sides["front.door.left"]'),true);
+ assert.equal(await evaluate('!!'+cab+'.frontLacquer'),false);
+ await edit();
+ await field('cmSubType','lodowkowa');
+ await evaluate(`(()=>{
+   const api=window.FC,control=document.querySelector('#cmFridgeFrontCustomMaterialLower');
+   if(!control)throw Error('Missing fridge material '+document.querySelector('#cmExtraDetails').textContent);
+ })()`);
+ await field('cmFridgeFrontCustomMaterialLower','lakier');
+ await field('fridgeServicesLowerType','smooth');
+ await field('fridgeServicesLowerFinish','paint.smooth.matt.white');
+ assert.equal(await evaluate('document.querySelector("#fridgeServicesLowerFinish").value'),'paint.smooth.matt.white');
+ await evaluate(`(()=>{
+   const api=window.FC,room=projectData.room_test_A;
+   cabinetModalState.chosen='zestaw';cabinetModalState.setPreset='C';
+   api.cabinetModalSetWizard.renderSetWizardMode({});
+ })()`);
+ await field('setFrontSource','custom');
+ await field('setFrontMaterial','lakier');
+ await field('setServicesType','smooth');
+ await field('setServicesFinish','paint.smooth.matt.deep');
+ assert.ok(await evaluate('document.querySelector("#setOpeningSystem").textContent.includes("Frez UKW wybiórczy")'));
+ await field('setServicesType','english');
+ assert.equal(await evaluate('document.querySelector("#setOpeningSystem").textContent.includes("Frez UKW")'),false);
+ const zone=await evaluate(`(()=>{
+   const api=window.FC,room={preferences:{zones:{lower:{frontMaterial:'lakier',frontColor:'Lakier standard',frontLacquer:${JSON.stringify(saved.frontLacquer)}}}}};
+   const draft=api.roomPreferences.applyZoneDefaultsToDraft(room,{type:'stojąca'});
+   const choice=api.wywiadRoomPreferences.buildInlineForm('room_test_A',api.roomPreferences.getRoomPreferences(room));
+   return [draft.frontLacquer,choice.textContent.includes('RAL 5012')];
+ })()`);
+ assert.deepEqual(zone,[saved.frontLacquer,true]);
+ assert.equal(await prices(),raw);
 };

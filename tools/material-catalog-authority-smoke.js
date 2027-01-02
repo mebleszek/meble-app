@@ -71,6 +71,15 @@ async function main(){
  assert.equal(openingInfo('podchwyt').handleQty,0);assert.equal(openingInfo('korytkowy').handleQty,0);
  assert.equal(openingInfo('nakładany UZ-819 GTV').handleQty,2);
  const H=f.cabinetHandles;
+ const routed={...opening,openingSystem:'Frez UKW wybiórczy'};
+ const millFace={kind:'door',width:1400,height:800,fromFloor:100,hinge:'left',handleKey:'door-1'};
+ assert.equal(H.catalog.ukw.length,H.catalog.hexa.length);
+ H.catalog.ukw.forEach((row,index)=>{
+   const a=H.resolve(routed,millFace,{},row.sku),b=H.resolve({...opening,openingSystem:H.HEXA},millFace,{},H.catalog.hexa[index].sku);
+   assert.equal(a.issue,undefined);assert.equal(a.kind,'ukw');
+   assert.equal(a.model.length,b.model.length);assert.equal(a.center,b.center);assert.equal(a.edge,b.edge);
+ });
+ assert.equal(f.cabinetHardwareRequirements.getOpeningInfo('kuchnia',routed,[{qty:2}]).handleQty,0);
  for(const [axis,d,hexa,uz] of [['horizontal',300,96,129],['horizontal',450,190,161],['horizontal',600,225,225],
   ['horizontal',1210,596,439],['vertical',720,290,129],['vertical',2000,796,225],['horizontal',250,96,undefined]]){
   assert.equal(H.chooseSize('hexa',axis,d)?.model.length,hexa);

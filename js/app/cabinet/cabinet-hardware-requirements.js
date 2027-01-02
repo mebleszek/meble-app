@@ -574,7 +574,7 @@
   }
   function getOpeningInfo(room,cab,frontParts){
     const mode=text(cab && cab.openingSystem).toLowerCase();
-    const kind=FC.cabinetHandles?.series(mode),hexa=kind==='hexa',handle=mode==='uchwyt klienta'||!!kind,tipon=mode==='tip-on';
+    const kind=FC.cabinetHandles?.series(mode),hexa=kind==='hexa',handle=mode==='uchwyt klienta'||hexa||kind==='uz',tipon=mode==='tip-on';
     if(!handle&&!tipon)return {ok:true,handleQty:0,hexaQty:0,tiponQty:0};
     if(!Array.isArray(frontParts)||frontParts.some(p=>!Number.isInteger(Number(p.qty))||Number(p.qty)<0))return {ok:false,code:'OPENING_FRONTS_UNCONFIRMED'};
     let qty=frontParts.reduce((sum,p)=>sum+Number(p.qty),0);

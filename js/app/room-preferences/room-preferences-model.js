@@ -101,6 +101,7 @@
     return {
       bodyColor: text(src.bodyColor || legacySrc.bodyColor),
       frontMaterial: text(src.frontMaterial || legacySrc.frontMaterial),
+      ...(isPlainObject(src.frontLacquer)?{frontLacquer:clone(src.frontLacquer)}:{}),
       frontColor: text(src.frontColor || legacySrc.frontColor),
       backMaterial: text(src.backMaterial || legacySrc.backMaterial),
       openingSystem: text(src.openingSystem || legacySrc.openingSystem),
@@ -490,6 +491,7 @@
     const src = source && typeof source === 'object' ? source : {};
     if(text(src.bodyColor)) out.bodyColor = text(src.bodyColor);
     if(text(src.frontMaterial)) out.frontMaterial = text(src.frontMaterial);
+    if(src.frontLacquer&&out.frontMaterial==='lakier')out.frontLacquer=clone(src.frontLacquer);
     if(text(src.frontColor)) out.frontColor = text(src.frontColor);
     if(text(src.backMaterial)) out.backMaterial = text(src.backMaterial);
     if(text(src.openingSystem)) out.openingSystem = text(src.openingSystem);
@@ -517,6 +519,8 @@
     Object.keys(resolved).forEach((field)=>{
       resolved[field] = getEffectiveZonePreference(prefs, zoneOrType, field, resolved[field]).value;
     });
+    const zone=getZonePreferences(prefs,zoneOrType);
+    if(resolved.frontMaterial==='lakier'&&zone.frontLacquer)resolved.frontLacquer=zone.frontLacquer;
     return resolved;
   }
 
@@ -531,6 +535,7 @@
     const resolved = resolveZoneDefaults(room, zoneOrType, fallback);
     return {
       material: text(resolved.frontMaterial),
+      ...(resolved.frontLacquer?{frontLacquer:resolved.frontLacquer}:{}),
       color: text(resolved.frontColor),
       frontMaterial: text(resolved.frontMaterial),
       frontColor: text(resolved.frontColor)
@@ -659,7 +664,7 @@
 
   function hasMeaningfulZone(zone){
     const normalized = normalizeZonePreferences(zone);
-    return Object.keys(DEFAULT_ZONE_PREFERENCES).some((key)=> !!text(normalized[key]));
+    return !!normalized.frontLacquer||Object.keys(DEFAULT_ZONE_PREFERENCES).some((key)=> !!text(normalized[key]));
   }
 
   function hasMeaningfulHardwareProducers(preferences){

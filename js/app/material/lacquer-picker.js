@@ -32,7 +32,7 @@
     return Array.from(ids,palette.get).filter(Boolean);
   }
   const labelClass='muted-tag xs';
-  function mount(host,draft,room,onChange){
+  function mount(host,draft,room,onChange,restore){
     if(!host)return;
     host.replaceChildren();
     host.hidden=!draft||draft.frontMaterial!=='lakier'||draft.subType==='lodowkowa'||FC.cabinetFronts?.isOpenStandard?.(draft);
@@ -41,10 +41,10 @@
     const launch=button('',()=>open(launch,draft,room,choice=>{
       if(choice)draft.frontLacquer=choice;
       else delete draft.frontLacquer;
-      mount(host,draft,room,onChange);
+      mount(host,draft,room,onChange,restore);
       onChange();
       host.querySelector('button')?.focus({preventScroll:true});
-    }),'investor-choice-launch');
+    },restore),'investor-choice-launch');
     const value=el('span','rozrys-choice-launch__value');
     if(saved)value.append(dot(saved.hex));
     value.append(el('span','rozrys-choice-launch__label',saved?labelOf(saved):'Wybierz kolor lakieru'));
@@ -52,7 +52,7 @@
     host.append(el('label','label-help','Kolor lakieru'),launch);
     if(saved?.reference)host.append(el('div',labelClass,'Wpisano „'+saved.reference+'”'));
   }
-  function open(trigger,draft,room,confirm){
+  function open(trigger,draft,room,confirm,restore){
     const prefs=FC.uiState?.get()?.lacquerSwatches||{};
     const list=name=>Array.isArray(prefs[name])?prefs[name].filter(id=>palette.get(id)):[];
     const favorites=new Set(list('favorites')), recent=list('recent');
@@ -222,7 +222,7 @@
     });
     show();
     FC.panelBox.open({title:'Paleta lakierów',contentNode:form,position:'center',width:'940px',
-      boxClass:'panel-box--rozrys decor-panel',onClose:()=>{if(trigger.isConnected)trigger.focus({preventScroll:true});}});
+      boxClass:'panel-box--rozrys decor-panel',onClose:()=>{restore?.();if(trigger.isConnected)trigger.focus({preventScroll:true});}});
   }
   FC.lacquerPicker={mount};
 })();

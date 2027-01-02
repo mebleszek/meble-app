@@ -86,6 +86,7 @@
       <div class="cabinet-header__meta">${cab.width} × ${cab.height} × ${cab.depth}</div>
     `;
     if(lacquer)copy.children[2].append(' · '+lacquer);
+    if(cab.frontService&&window.FC.frontServices)copy.children[2].append(' · '+window.FC.frontServices.summary(cab.frontService));
     if(FC.studioFurniture?.isCabinet(cab)){
       const model=cab.studioFurniture;
       copy.children[0].textContent=`#${displayIndex} • ${model.name}`;

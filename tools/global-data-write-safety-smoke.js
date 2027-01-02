@@ -69,6 +69,35 @@ function runtime(seed = {}, initialFailure){
 }
 const tests = [], test = (name, fn)=>tests.push([name,fn]);
 function rejects(fn){ assert.throws(fn, error=>error.code === 'GLOBAL_WRITE_FAILED' && !!error.key); }
+test('Subcontractor prices survive repeated local-first writes and stay outside hardware exports',async()=>{
+  const {reconcileGlobalAliases}=await import('../sync/application-authority.mjs');
+  const r=runtime(),store=r.FC.catalogStore,key='fc_hardware_settings_v1';
+  r.load('js/app/material/front-services.js');
+  const sources={hardwareSettings:[key,'hardwareSettings']};
+  r.FC.applicationWrite={globals:op=>op()};
+  const before=JSON.stringify(store.getHardwareSettings());
+  for(const name of sources.hardwareSettings)r.rows.set(name,before);
+  const save=operation=>{
+    const original=Object.fromEntries(r.rows);
+    operation();
+    const after=reconcileGlobalAliases(original,Object.fromEntries(r.rows),{sources});
+    assert.equal(after[key],after.hardwareSettings);
+    r.rows.set('hardwareSettings',after[key]);
+  };
+  const rate={id:'paint.smooth.matt.white',net:100,vat:23,markup:60,unit:'m2',name:'Test',source:'Test'};
+  save(()=>store.saveSubcontractors([rate]));
+  rate.net=101;
+  assert.equal(store.getSubcontractors()[0].net,100);
+  save(()=>store.saveSubcontractors([rate]));
+  save(()=>store.saveHardwareSettings({...store.getHardwareSettings(),defaultMarkupPercent:31}));
+  assert.equal(store.getHardwareSettings().subcontractors,undefined);
+  r.fail(key);
+  rejects(()=>store.saveSubcontractors([{...rate,net:250}]));
+  assert.equal(store.getSubcontractors()[0].net,101);
+  const restarted=runtime(Object.fromEntries(r.rows)).FC.catalogStore;
+  assert.deepEqual(clone(restarted.getSubcontractors()),[rate]);
+  assert.equal(restarted.getHardwareSettings().defaultMarkupPercent,31);
+});
 const saves = [
   ['sheetMaterials','getSheetMaterials', r=>r.FC.catalogStore.savePriceList('materials',[{id:'user_material',name:'USER board',manufacturer:'USER',symbol:'U-1',price:999,materialType:'laminat'}])],
   ['accessories','getAccessories', r=>r.FC.catalogStore.savePriceList('accessories',[{id:'user_hw',name:'USER hinge',manufacturer:'USER',symbol:'UH',hardwareCategory:'Zawiasy',price:123}])],

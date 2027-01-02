@@ -32,6 +32,8 @@
     delete cloned.setName;
     delete cloned.setNumber;
     delete cloned.frontLacquer;
+    delete cloned.fridgeFinishes;
+    ns.cabinetFrontServices?.reset(cloned);
     // A new cabinet defaults to the lowest OEM class. A saved cabinet keeps
     // its own choice; the full-height rule is applied to the new draft itself.
     if(cloned.details){

@@ -70,9 +70,11 @@ test('Native stores: one explicit investor/project, all rooms, dates and counts;
 test('Lacquer swatch and customer reference survive export and restart separately from price keys',async()=>{
  const chosen={id:'ML1-00003',name:'Antracyt',hex:'#353B40',reference:'RAL 7016'};
  const r=fixture();
- r.mutate(p=>{p.projectData.kuchnia.cabinets[0].frontLacquer=chosen;});
+ const service={id:'paint.smooth.matt.white',double:false,sides:{'front.door.left':true}};
+ r.mutate(p=>{const cab=p.projectData.kuchnia.cabinets[0];cab.frontLacquer=chosen;cab.frontService=service;});
  const before=r.rows(),out=await success(r),again=await success(fixture(before));
  assert.deepEqual(clone(out.document.payload.project.projectData.kuchnia.cabinets[0].frontLacquer),chosen);
+ assert.deepEqual(clone(out.document.payload.project.projectData.kuchnia.cabinets[0].frontService),service);
  assert.equal(out.document.integrity.payloadSha256,again.document.integrity.payloadSha256);
  for(const patch of [{hex:'url(x)'},{id:'ML1-15001'},{reference:'x'.repeat(101)}]){
   const bad=fixture();bad.mutate(p=>{p.projectData.kuchnia.cabinets[0].frontLacquer={...chosen,...patch};});

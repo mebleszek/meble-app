@@ -195,9 +195,10 @@
       for(const [index,front] of fronts.entries()){
         const width=Math.round(front.width*10);
         const rect=svg('rect',{x,y:top,width,height,class:'drawing2d-cabinet-face'},face);
-        const color=surface({frontColor:front.color}).color;
+        const color=FC.lacquerPalette?.paint(c,front)||surface({frontColor:front.color}).color;
         if(mode!=='outline'&&color)rect.style.setProperty('--drawing2d-fill',color);
         if(panels&&H.series(c.openingSystem))FC.cabinetAppearanceSvg.handle(face,c,panels[index],{x,y:top,w:width,h:height},H.get(room,c));
+        if(c.openingSystem===FC.frontServices?.full&&FC.frontServices)svg('line',{x1:x,x2:x+width,y1:top+10,y2:top+10,stroke:'#46545e','stroke-width':6},face);
         if(panels)FC.cabinetAppearanceSvg.direction(face,H.movement(c,panels[index],room),x,top,width,height);
         x+=width;
       }

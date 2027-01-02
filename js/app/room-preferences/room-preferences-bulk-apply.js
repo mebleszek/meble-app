@@ -110,8 +110,12 @@
       if(!selection.zones[zoneKey]) return;
       const target = resolveZoneFront(room, zoneKey, cab);
       let changed = 0;
+      if(cab.frontMaterial!==target.material){ns.cabinetFrontServices?.reset(cab);delete cab.frontLacquer;}
       changed += setIfDifferent(cab, 'frontMaterial', target.material);
       changed += setIfDifferent(cab, 'frontColor', target.color);
+      if(target.frontLacquer&&JSON.stringify(target.frontLacquer)!==JSON.stringify(cab.frontLacquer)){
+        cab.frontLacquer={...target.frontLacquer};changed++;
+      }
       if(changed){
         regenerateCabinetFronts(room, cab);
         counters.front += 1;
@@ -134,6 +138,20 @@
       let changed = 0;
       changed += setIfDifferent(front, 'material', target.material);
       changed += setIfDifferent(front, 'color', target.color);
+      const owner=cabinetsById.get(String(front.cabId||'')),part=front.frontMaterialSource?.part;
+      if(owner?.subType==='lodowkowa'&&part){
+        const finish=owner.fridgeFinishes?.[part];
+        if(finish&&finish.frontMaterial!==target.material){
+          delete owner.fridgeFinishes[part];
+          if(!Object.keys(owner.fridgeFinishes).length)delete owner.fridgeFinishes;
+          if(ns.frontServices?.isMill(owner))owner.openingSystem='uchwyt klienta';
+        }
+        if(target.frontLacquer&&JSON.stringify(finish?.frontLacquer)!==JSON.stringify(target.frontLacquer)){
+          (owner.fridgeFinishes||={})[part]={...owner.fridgeFinishes[part],frontMaterial:target.material,frontLacquer:{...target.frontLacquer}};
+          changed++;
+        }
+      }
+      if(front.setId&&target.frontLacquer&&cabinets.some(c=>c.setId===front.setId&&JSON.stringify(c.frontLacquer)!==JSON.stringify(target.frontLacquer)))changed++;
       if(changed){
         counters.front += 1;
         if(text(front.cabId)) touchedFridgeCabIds.add(text(front.cabId));
@@ -156,8 +174,10 @@
       setIfDifferent(set, 'frontColor', target.color);
       cabinets.forEach((cab)=>{
         if(!cab || text(cab.setId) !== text(set.id)) return;
+        if(cab.frontMaterial!==target.material){ns.cabinetFrontServices?.reset(cab);delete cab.frontLacquer;}
         setIfDifferent(cab, 'frontMaterial', target.material);
         setIfDifferent(cab, 'frontColor', target.color);
+        if(target.frontLacquer)cab.frontLacquer={...target.frontLacquer};
       });
     });
   }

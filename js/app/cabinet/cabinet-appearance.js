@@ -43,6 +43,7 @@
     if(system==='korytkowy')return cab.details?.kitchen?.mill?'mill':'channel';
     if(system==='uchwyt klienta')return 'customer';
     if(system==='ukw')return 'edge';
+    if(system==='frez ukw'||system==='frez ukw wybiórczy')return 'mill';
     return '';
   }
   // The cut front already includes extensions. Distribute that excess only in the views.
@@ -209,6 +210,7 @@
     const height = Number(cab.height) - (cab.type==='stojąca' && heightIncludesLegs(cab)?legsMm(cab,room)/10:0);
     return fronts.map(front=>{
       const piece = {kind,x,y,w:front.width/cab.width,h:front.height/height,color:front.color,material:front.material};
+      if(front.frontMaterialSource?.part)piece.fridgePart=front.frontMaterialSource.part;
       if(stack)y += piece.h+gap/10/height;
       else x += piece.w;
       return piece;

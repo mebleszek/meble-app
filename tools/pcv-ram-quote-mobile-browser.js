@@ -23,6 +23,7 @@ function fixtureHtml(){
  rows.fc_projects_v1=JSON.stringify(records);
  rows.fc_investors_v1=JSON.stringify(records.map(record=>({id:record.investorId,name:'Syntetyczny '+record.id,__test:true,__testRunId:'pcv-ram-quote-browser',rooms:record.projectData.meta.roomOrder.map(id=>({id,baseType:'kuchnia',name:id,label:id}))})));
  if(process.argv.includes('--lacquer'))r.s.materials.push({...r.s.materials[1],id:'paint',name:'Lakier standard',materialType:'lakier',priceUnit:'m2'});
+ if(process.argv.includes('--lacquer'))r.s.materials.push({...r.s.materials[1],id:'acrylic',name:'Akryl standard',materialType:'akryl',priceUnit:'m2'});
  rows.fc_materials_v1=JSON.stringify(r.s.materials.map(m=>({...m,priceUnit:m.materialType==='laminat'?'sheet':m.priceUnit})));
  rows.fc_ui_v1=JSON.stringify({...r.s.uiState,roomType:'room_test_A',entry:'app',activeTab:'wywiad'});
  const index=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');

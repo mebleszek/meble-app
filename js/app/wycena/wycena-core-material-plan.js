@@ -412,14 +412,16 @@
     const roomsText = (aggregate && Array.isArray(aggregate.selectedRooms) ? aggregate.selectedRooms : []).map(source.roomLabel).join(', ');
     const edgeBasis = opts.studioEdgeBasis || (opts.pcvMode === 'project' ? FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope})) : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope));
     const lines = [];
+    const services=FC.wycenaFrontServices?.plan(edgeBasis?.details,edgeBasis?.project);
     let drawingEdgeMeters=0;
     for(const material of materialsOrdered){
       if(opts.yieldUI)await opts.yieldUI();
       assertCurrent();
       const group = aggregate && aggregate.groups ? aggregate.groups[material] : null;
-      const selectedParts = FC.rozrysScope && typeof FC.rozrysScope.getGroupPartsForScope === 'function'
+      const scoped = FC.rozrysScope && typeof FC.rozrysScope.getGroupPartsForScope === 'function'
         ? FC.rozrysScope.getGroupPartsForScope(group, scope)
         : ((group && group.parts) || group && group.allParts || []);
+      const selectedParts=services?services.ordinary(scoped||[]):scoped;
       if(!selectedParts || !selectedParts.length) continue;
       drawingEdgeMeters+=FC.drawingCutParts?.edgeMeters(selectedParts)||0;
       const priceItem = catalog.materialPriceLookup(material);
@@ -446,6 +448,7 @@
       lines.push(line);
     }
 
+    if(services)lines.push(...services.finish());
     const edgeSplit = edgeBasis && edgeBasis.edgeMetersByMode ? edgeBasis.edgeMetersByMode : { body:Number(edgeBasis && edgeBasis.edgeMeters) || 0, front:0 };
     const rawBodyEdgeMeters = round((Number(edgeSplit.body)||0)+drawingEdgeMeters,3);
     const rawFrontEdgeMeters = round(Number(edgeSplit.front) || 0, 3);

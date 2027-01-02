@@ -199,6 +199,21 @@
       refreshers.push(field.refresh);
       grid.appendChild(field.wrap);
     });
+    const palette=h('div',{class:'wywiad-zone-field'});
+    grid.appendChild(palette);
+    refreshers.push(()=>{
+      const frontMaterial=api.getEffectiveZonePreference(draft,zoneKey,'frontMaterial','laminat').value;
+      if(frontMaterial!=='lakier'){palette.hidden=true;delete zone.frontLacquer;return;}
+      const choice={type:'stojąca',subType:'standardowa',width:60,height:80,frontCount:2,details:{},frontMaterial,frontColor:zone.frontColor,frontLacquer:zone.frontLacquer};
+      ns.lacquerPicker?.mount(palette,choice,{},()=>{
+        if(choice.frontLacquer)zone.frontLacquer=choice.frontLacquer;
+        else delete zone.frontLacquer;
+        refreshAll();
+      },()=>{
+        const form=palette.closest('.wywiad-room-preferences-modal');
+        if(form&&!form.isConnected)showPreferencesForm(form);
+      });
+    });
     const custom = h('div', { class:'wywiad-zone-field' });
     custom.appendChild(h('label', { class:'wywiad-zone-field__label', text:'Kolor PCV korpusu', for:'roomPcvColor_' + zoneKey }));
     const input = h('input', { id:'roomPcvColor_' + zoneKey, type:'text', class:'investor-form-input', 'data-pcv-custom-zone':zoneKey });
@@ -385,6 +400,9 @@
     if(!(ns.panelBox && typeof ns.panelBox.open === 'function')) return false;
     const draft = api && typeof api.getRoomPreferences === 'function' ? api.getRoomPreferences(room) : {};
     const form = buildForm(room, draft);
+    return showPreferencesForm(form);
+  }
+  function showPreferencesForm(form){
     ns.panelBox.open({
       title:'Preferencje materiałów i kolorów',
       contentNode: form,

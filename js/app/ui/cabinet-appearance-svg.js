@@ -124,6 +124,15 @@
     const ratio=(placement.x+seam)/front.width;
     const fx=x+(mirrored?1-ratio:ratio)*w;
     const fy=y+placement.y/front.height*h;
+    if(result.kind==='ukw'){
+      const ox=vertical?((placement.edge==='left')!==!!mirrored?1:-1)*10*w/front.width:0;
+      const oy=vertical?0:(placement.edge==='top'?1:-1)*10*h/front.height;
+      node(mark,'line',{x1:fx+ox-(vertical?0:length/2),x2:fx+ox+(vertical?0:length/2),
+        y1:fy+oy-(vertical?length/2:0),y2:fy+oy+(vertical?length/2:0),
+        stroke:'#46545e','stroke-width':Math.max(3,scale*9),'stroke-linecap':'round','data-opening-system':'ukw',
+        'data-handle-orientation':placement.orientation});
+      return;
+    }
     node(mark,'rect',{x:fx-(vertical?cross:length)/2,y:fy-(vertical?length:cross)/2,width:vertical?cross:length,
       height:vertical?length:cross,rx:Math.min(cross/2,2),fill:result.issue?'#9b6828':'#22282a',
       'data-opening-system':result.kind,'data-handle-sku':result.model.sku,
@@ -238,6 +247,7 @@
     const point = t => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
     const kind=A.opening(cab), length=Math.hypot(b.x-a.x,b.y-a.y);
     const H=FC.cabinetHandles, family=H?.series(H.openingCabinet(cab).openingSystem);
+    if(family==='ukw')return;
     if(family&&length){
       const settings=H.get(room,cab), panels=item?.shared||H.panelParts(cab,room,item?.top);
       let sharedX=0;

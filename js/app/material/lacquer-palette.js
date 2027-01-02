@@ -180,6 +180,10 @@
     return distinct.concat(rest);
   }
   function paint(cab,part){
+    if(cab?.subType==='lodowkowa'){
+      const finish=cab.fridgeFinishes?.[part?.fridgePart];
+      return finish?.frontMaterial==='lakier'&&part?.material==='lakier'&&/^#[0-9a-f]{6}$/i.test(finish.frontLacquer?.hex)?finish.frontLacquer.hex:null;
+    }
     const entry=cab?.frontLacquer;
     if(!entry || cab.frontMaterial!=='lakier' || (part?.material&&part.material!=='lakier') ||
         (part?.color&&part.color!==cab.frontColor) || cab.subType==='lodowkowa' ||

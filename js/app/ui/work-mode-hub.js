@@ -11,6 +11,7 @@
       actions:[
         { label:'Materiały', action:'open-sheet-materials', tone:'neutral' },
         { label:'Akcesoria', action:'open-accessories', tone:'neutral' },
+        { label:'Cennik usług podwykonawców', action:'open-subcontractors', tone:'neutral' },
         { label:'Cennik robocizny i usług', action:'open-quote-rates', tone:'neutral' },
         { label:'Lista inwestorów', action:'open-investors-list', tone:'neutral' },
         { label:'Nowy inwestor', action:'new-investor', tone:'primary' },

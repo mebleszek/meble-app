@@ -513,6 +513,7 @@
       };
       if(cntSel) cntSel.onchange = updateHint;
       updateHint();
+      if(!isSetEdit)ns.cabinetFrontServices?.bindSet(projectData[uiState.roomType]);
     }
 
     refreshSetLaunchers();
@@ -671,6 +672,7 @@
     updateSetFrontSourceUI();
 
     wireSetParamsLiveUpdate(set.presetId);
+    ns.cabinetFrontServices?.bindSet(projectData[uiState.roomType],set);
   }
 
   function getNextSetNumber(room){
@@ -744,6 +746,7 @@
       }
 
       const setMaterials = getSetMaterialSpecFromUI(room);
+      if(ns.cabinetFrontServices?.complete(null,showCabinetInfo)===false)return false;
       if(setMaterials.backMaterial==='18 mm pod kolor korpusu'&&!['internal','external'].includes(setMaterials.backPosition)){showCabinetInfo('Wybierz montaż pleców','Plecy 18 mm wymagają wyboru: wewnętrzne albo zewnętrzne.');return false;}
       const frontCount = Number(cntEl.value || 1);
       const customFrontMaterial = matEl.value || 'laminat';
@@ -787,6 +790,11 @@
           out.frontColor = first ? first.name : '';
         }
         out.openingSystem = setMaterials.openingSystem || out.openingSystem || base.openingSystem || 'uchwyt klienta';
+        ns.cabinetFrontServices?.applySet(out);
+        if(frontMaterial==='lakier'&&frontSourceSpec.source!=='custom'){
+          const swatch=ns.roomPreferences?.resolveZoneDefaults?.(room,frontSourceSpec.source,{}).frontLacquer;
+          if(swatch)out.frontLacquer=cloneSafe(swatch);
+        }
         out.backMaterial = setMaterials.backMaterial || out.backMaterial || base.backMaterial || 'HDF 3mm biała';
         if(setMaterials.backPosition)out.details.backPosition=setMaterials.backPosition;
         out.setId = setId;

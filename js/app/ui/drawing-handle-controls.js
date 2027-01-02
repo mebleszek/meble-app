@@ -124,7 +124,7 @@
           for(const row of H.catalog[family]){
             const check=H.resolve(cab,front,draft,row.sku);
             if(check.issue&&!check.model)continue;
-            sizes.append(node('option',{value:row.sku},row.length+' mm · '+row.sku));
+            sizes.append(node('option',{value:row.sku},row.length+' mm'+(family==='ukw'?'':' · '+row.sku)));
           }
           sizes.value=draft.overrides?.[front.handleKey]?.sku||'';
           sizes.onchange=()=>{

@@ -2,7 +2,7 @@
 02.01.2027. [Reguły](AGENTS.md).
 
 ## 1. USTALONE
-- 02.01.2027 zgoda na własną paletę lakierów i automatyczny dobór po numerze RAL bez czekania na odpowiedź. Osobno pozostają wydanie, ceny, usługi i uchwyty.
+- 02.01.2027 zgoda na własną paletę lakierów i automatyczny dobór po numerze RAL bez czekania na odpowiedź. Następnie zgoda na pozostałe ustalenia o usługach, cenach i frezach. Druga strona według wykończenia także przy frontach angielskich i ryflowanych. Import do danych właściciela i wydanie osobno.
 - 02.01.2027 zgoda na naprawę zapisu, domyślne projektowanie od podstaw i wydanie.
 - 01.01.2027 zgoda na [wycenę projektu, AGD, cokołów i LED](docs/agents/PRICING.md#zakres-projektu-i-rzeczywiste-korpusy), próby na kopii pomieszczenia w Windows i wydanie.
 - 01.01.2027 [REJS bez szuflad, wszystkie rozmiary PRO ze sklepu REJS, bez zamienników](tools/reports/hardware-catalog-seed-v1.md#akcesoria-rejs-01012027).
@@ -19,6 +19,7 @@
 - 26.12.2026 zgoda na mniejsze logo, postęp startu i aktualizacji, pomiar etapów i odroczenie funkcji niepotrzebnych na Start wraz z wydaniem. Dostęp, potwierdzanie zapisu i ochrona przed aktualizacją w trakcie pracy pozostają obowiązkowe. W poprzednim pakiecie szafek właściciel wyłączył próby na Windowsie.
 
 ## 2. WDROŻONE
+- [Fronty i usługi podwykonawców](tools/reports/materialy-prywatne-20261228.md#fronty-i-usługi-podwykonawców) od d405fa9e na tej samej gałęzi palety. Prywatny plik poza repozytorium. Próby lokalne na Windows, bez importu do stolarni. CI_PENDING.
 - [Paleta lakierów](tools/reports/materialy-prywatne-20261228.md#paleta-lakierów) na [feat/lacquer-palette-20270102](https://github.com/mebleszek/meble-app/tree/feat/lacquer-palette-20270102) od [73769486](https://github.com/mebleszek/meble-app/actions/runs/53218929527). Po bb26583a automatyczny dobór 216/216 numerów Classic, pierwszeństwo korekt w pomieszczeniu. Chromium na danych syntetycznych. CI_PENDING, bez publikacji.
 - [Wycena #276](https://github.com/mebleszek/meble-app/pull/276) z 84 porównaniami na kopiach. Na bazie 5d8bf7c2 w fix/room-project-design-save-20270102 poprawiono [domyślny zakres](docs/agents/PRICING.md#zakres-projektu-i-rzeczywiste-korpusy) i zapis po wycofaniu pozycji. Tylko przy niezmienionych zależnościach można zachować poprzednią sprawdzoną wersję cennika. Windows, 3 zapisy z ponownym otwarciem i 207 kopii. Wynik wydania w Actions dla danej rewizji.
 - [Próbnik z Dysku](tools/reports/projektant-20261229.md#próbnik-z-dysku-google) [#266](https://github.com/mebleszek/meble-app/pull/266), co 24 h [#267](https://github.com/mebleszek/meble-app/pull/267).
@@ -43,7 +44,7 @@
 - **27.12, zgoda na poprawkę i wydanie.** [Start i pasek synchronizacji](https://github.com/mebleszek/meble-app/actions/runs/52139654136) bez dodatkowej listy. Po potwierdzeniu czystej kopii P0-B, katalogu i rejestru można korzystać z widoków podczas kontroli w tle. Pierwszeństwo wyboru użytkownika przed kolejnością modyfikacji. Wymagane potwierdzenie aktualności i prawa edycji. Pełne kontrole dla zaległych zapisów, odzyskiwania i świeżych instalacji. Zaufany profil zachowuje start offline z ponownym połączeniem. Osobno mierzyć Start, gotowość widoków i koniec synchronizacji.
 
 ## 4. NASTĘPNY RUCH
-Paleta czeka na decyzję o wydaniu. Przed komercyjnym udostępnieniem sprawdzić warunki używania oznaczeń RAL.
+Paleta i usługi czekają na decyzję o wspólnym wydaniu. Po aktualizacji urządzeń osobno zatwierdzić prywatny import. Przed komercyjnym udostępnieniem sprawdzić warunki używania oznaczeń RAL.
 
 Na telefonie zmierzyć czas 4 wariantów, ocenić rzut, ściany i 3D po ponownym otwarciu. Sprawdzić ponowne otwarcie parametrów po zapisie zakresu i szafki bez pleców po wycenie. Pomiar od okna w obie strony, zapis, ponowne otwarcie i wydruk obu wersji. Porównać pierwszy i kolejny start. Dalej [ROADMAP](ROADMAP.md).
 

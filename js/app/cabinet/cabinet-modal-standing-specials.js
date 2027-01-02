@@ -169,9 +169,17 @@
     const draft = ctx.draft;
     const key = makeFridgeSourceKey(part);
     const options = getFrontSourceOptions();
-    ctx.addSelect(label, key, options, ()=>{ ctx.renderCabinetModal(); });
+    ctx.addSelect(label, key, options, ()=>{
+      if(draft.fridgeFinishes){
+        delete draft.fridgeFinishes[part];
+        if(!Object.keys(draft.fridgeFinishes).length)delete draft.fridgeFinishes;
+        if(ns.frontServices?.isMill(draft))draft.openingSystem='uchwyt klienta';
+      }
+      ctx.renderCabinetModal();
+    });
     const src = String((draft.details && draft.details[key]) || 'custom');
     if(src === 'custom') appendFridgeCustomMaterialFields(ctx, part, label);
+    ns.cabinetFrontServices?.fridge(ctx,part);
   }
 
   function appendFridgeMount(ctx){
