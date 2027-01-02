@@ -49,6 +49,7 @@
           frontMaterial: text(src.frontMaterial || legacySrc.frontMaterial),
           frontColor: text(src.frontColor || legacySrc.frontColor),
           backMaterial: text(src.backMaterial || legacySrc.backMaterial),
+          ...(['horizontal','vertical'].includes(src.handleOrientation) ? { handleOrientation:src.handleOrientation } : {}),
           openingSystem: text(src.openingSystem || legacySrc.openingSystem)
         };
       }

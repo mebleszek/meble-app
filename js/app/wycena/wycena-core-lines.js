@@ -565,15 +565,55 @@
     }catch(_){ return null; }
   }
 
+  function accessoryCutlist(roomId,cabinet){
+    if(!FC.cabinetCutlist?.getCabinetCutList)return [];
+    const parts=FC.roomQuoteSources?.enabled()?FC.roomQuoteSources.cutlist(cabinet,roomId):FC.cabinetCutlist.getCabinetCutList(cabinet,roomId);
+    return Array.isArray(parts)?parts:[];
+  }
+
+  // Inspect the same front geometry and SKU as the priced line. No priced result
+  // or catalog view survives the preflight or crosses an asynchronous boundary.
+  function validateHandles(selectedRooms){
+    const handles=FC.cabinetHandles;
+    if(!handles)return;
+    const numbers=new Map(),issues=[],symbols=new Map();
+    let catalog;
+    for(const {roomId,roomLabel,cabinet} of source.selectedCabinets(selectedRooms)){
+      const index=(numbers.get(roomId)||0)+1;
+      numbers.set(roomId,index);
+      if(FC.studioFurniture?.isCabinet(cabinet)||!handles.series(handles.openingCabinet(cabinet)?.openingSystem))continue;
+      for(const part of accessoryCutlist(roomId,cabinet)){
+        const req=part.hardwareRequirement;
+        if(!req||req.kind!=='opening')continue;
+        let code=req.fitIssue;
+        if(!code&&req.exactSymbol){
+          const symbol=text(req.expectedSymbol);
+          if(!symbols.has(symbol)){
+            catalog??=getAccessoryCatalogRows();
+            symbols.set(symbol,catalog.filter(row=>text(row?.symbol)===symbol).map(row=>normalizeCandidateItem(row)));
+          }
+          try{resolveHardwareRequirement(req,roomId,part.material,symbols.get(symbol));}
+          catch(error){if(error.code!=='opening_hardware_unresolved')throw error;code=error.code;}
+        }
+        if(code)issues.push({code,roomId,roomLabel,cabinetId:cabinet.id,index,label:req.label,
+          cabinet:[cabinet.type,cabinet.subType,cabinet.width+' × '+cabinet.height+' cm'].filter(Boolean).join(' · ')});
+      }
+    }
+    if(!issues.length)return;
+    const catalogError='opening_hardware_unresolved';
+    const messages=issues.map(row=>row.roomLabel+' · Szafka #'+row.index+' · '+row.cabinet+' · '+row.label+'. '+
+      (row.code===catalogError?'Brak jednoznacznej pozycji z ceną.':handles.message(row.code)));
+    if(issues.some(row=>row.code!==catalogError))messages.push('W edycji szafki kliknij „Zapisz zmiany”, żeby wybrać rozwiązanie. Ręczne ustawienia znajdziesz w Rysunku pod „Korekta położenia uchwytów”.');
+    if(issues.some(row=>row.code===catalogError))messages.push('Sprawdź w cenniku okuć symbol, producenta, aktywność, jednostkę i cenę uchwytu.');
+    throw selectionApi.createQuoteValidationError(issues[0].code,'Sprawdź uchwyty',messages.join('\n'),{issues});
+  }
+
   function collectAccessoryPartsForCabinet(roomId, cabinet){
     const centralHinges = collectCentralHingeRequirementParts(roomId, cabinet);
     const parts = [];
     if(Array.isArray(centralHinges)) parts.push.apply(parts, centralHinges);
 
-    const cutlist = FC.cabinetCutlist && typeof FC.cabinetCutlist.getCabinetCutList === 'function'
-      ? ((FC.roomQuoteSources?.enabled()?FC.roomQuoteSources.cutlist(cabinet,roomId):FC.cabinetCutlist.getCabinetCutList(cabinet,roomId)) || [])
-      : [];
-    (Array.isArray(cutlist) ? cutlist : []).forEach((part)=>{
+    accessoryCutlist(roomId,cabinet).forEach((part)=>{
       const req = part && part.hardwareRequirement && typeof part.hardwareRequirement === 'object' ? part.hardwareRequirement : null;
       if(Array.isArray(centralHinges) && isHingeRequirement(req)) return;
       parts.push(part);
@@ -926,9 +966,9 @@
     return rows;
   }
 
-  function collectElementLines(selectionOverride){
+  function collectElementLines(selectionOverride,preparedAggregate){
     const normalizedSelection = selectionApi.normalizeQuoteSelection(selectionOverride);
-    const aggregate = source.getSelectedAggregate(normalizedSelection);
+    const aggregate = preparedAggregate || source.getSelectedAggregate(normalizedSelection);
     const scope = normalizedSelection.materialScope;
     const materialsOrdered = source.getScopedMaterials(aggregate, normalizedSelection);
     const rows = new Map();
@@ -1007,6 +1047,7 @@
     }),
     studioEquipment,
     collectBuiltInAppliances,
+    validateHandles,
     collectElementLines,
     collectClientPdfDetails,
   };

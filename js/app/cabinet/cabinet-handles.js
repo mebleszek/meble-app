@@ -24,7 +24,10 @@
   const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
   const model=(kind,sku)=>catalog[kind]?.find(row=>row.sku===sku);
   const owner=cab=>cab?.setId||cab?.id;
-  const get=(room,cab)=>room?.drawing2d?.handleLayouts?.[owner(cab)]||{};
+  function get(room,cab){
+    const layout=room?.drawing2d?.handleLayouts?.[owner(cab)]||{};
+    return layout.orientation||!cab?.handleOrientation?layout:{...layout,orientation:cab.handleOrientation};
+  }
   const mountedSpan=row=>row.spacing.reduce((sum,n)=>sum+n,0);
 
   function chooseSize(kind,axis,dimension,fits=()=>true){
@@ -87,7 +90,8 @@
     const flap=front.kind==='flap', drawer=front.kind==='drawer';
     const hinge=settings.hinges?.[front.handleKey];
     if(!front.paired&&['left','right'].includes(hinge))front={...front,hinge};
-    const axis=flap||drawer?'horizontal':orientations.includes(settings.orientation)?settings.orientation:'horizontal';
+    const preferred=settings.orientation||cab.handleOrientation;
+    const axis=flap||drawer?'horizontal':orientations.includes(preferred)?preferred:'horizontal';
     const D=axis==='vertical'?front.height:front.width;
     if(!Number.isFinite(D)||D<=0||!(front.width>0&&front.height>0))return {issue:'OPENING_HANDLE_FIT_UNCONFIRMED',kind,axis};
     const hasHeight=Number.isFinite(front.fromFloor);
@@ -108,10 +112,13 @@
     const sku=requestedSku||saved?.sku;
     const selection=sku?{model:model(kind,sku),fallback:false}:
       chooseSize(kind,axis,D,row=>!!automatic(row));
-    const row=selection?.model, placement=row&&attempt(row);
+    // Only the explicit choice in the narrow-front dialog may exceed the
+    // preferred proportions. Geometry, saved corrections and SKU still apply.
+    const shortest=!selection&&!saved&&!requestedSku&&cab.handleFitSku===catalog[kind][0].sku;
+    const row=selection?.model||(shortest?catalog[kind][0]:null), placement=row&&attempt(row);
     if(!placement)return {issue:saved?'OPENING_HANDLE_OVERRIDE_CONFLICT':'OPENING_HANDLE_FIT_UNCONFIRMED',kind,axis};
     if(tall&&placement.clamped&&!saved)return {issue:'OPENING_HANDLE_TALL_HEIGHT',proposal:placement,model:row,kind,axis};
-    return {...placement,model:row,kind,fallback:selection.fallback,heightFromFloor:hasHeight?round(front.fromFloor+front.height-placement.y):undefined};
+    return {...placement,model:row,kind,fallback:selection?.fallback===true,shortest,heightFromFloor:hasHeight?round(front.fromFloor+front.height-placement.y):undefined};
   }
 
   function message(issue){
@@ -169,7 +176,7 @@
     if(!result)return '';
     if(result.issue)return message(result.issue);
     return titles[result.kind]+' · '+result.model.length+' mm · '+result.model.sku+
-      (result.fallback?' · wariant poniżej zalecanego przedziału':'')+
+      (result.shortest?' · najkrótszy na życzenie':result.fallback?' · wariant poniżej zalecanego przedziału':'')+
       (result.clamped?' · pozycja skorygowana do obrębu frontu':'');
   }
 
@@ -212,6 +219,83 @@
     return [...grouped.values()];
   }
 
+  // Evaluate the physical doors the draft would produce, without borrowing
+  // the old fronts of an edited cabinet or changing the room before consent.
+  function draftPanels(room,cab,set){
+    if(set){
+      const params=set.params;
+      const height=Number(params.hB)+Number(params.hTop)+(Number(params.hM)||0);
+      const width=params.presetId==='A'?Number(params.w1)+Number(params.w2):Number(params.w);
+      const left=params.presetId==='A'?Number(params.w1):Math.round(width*5)/10;
+      const fronts=(cab.frontCount===1?[width]:[left,width-left]).map(width=>({width}));
+      return sharedPanels(fronts,Math.round(height*10)-FC.cabinetAppearance.legsMm(cab,room),Math.round(height*10));
+    }
+    const fronts=FC.cabinetFronts.previewFrontsForCabinet(room,cab);
+    const data={...room,fronts};
+    return panelParts(cab,data,top(cab,data)).filter(front=>front.handleKey);
+  }
+
+  function reviewDraft(room,cab,orientation,set){
+    const original=get(room,cab), axis=orientation||original.orientation||'horizontal';
+    const kind=series(openingCabinet(cab).openingSystem);
+    const manual=!!Object.keys(original.overrides||{}).length;
+    const evaluate=(changes={},reset=false)=>{
+      const candidate={...cab,...changes};
+      if(changes.handleOrientation||changes.frontCount||changes.openingSystem||reset)delete candidate.handleFitSku;
+      const layout={...original,orientation:changes.handleOrientation||axis};
+      if(reset)delete layout.overrides;
+      const panels=draftPanels(room,candidate,set);
+      const issue=kind&&candidate.openingSystem!=='TIP-ON'&&(
+        orphaned(layout,panels).length?'OPENING_HANDLE_OVERRIDE_CONFLICT':
+        panels.map(front=>resolve(candidate,front,layout)?.issue).find(Boolean)
+      );
+      return {changes,reset,panels,issue};
+    };
+    const current=evaluate(), panels=current.panels;
+    const pair=panels.filter(p=>p.kind==='door'&&p.paired);
+    const narrow=pair.length===2&&pair.every(p=>p.width<290)&&(set||FC.cabinetFronts.cabinetAllowsFrontCount(cab));
+    if(!narrow&&!current.issue)return null;
+    const options=[];
+    function suggest(value,label,description,changes,accept=()=>true){
+      let next=evaluate(changes);
+      if(next.issue==='OPENING_HANDLE_OVERRIDE_CONFLICT'&&manual)next=evaluate(changes,true);
+      if(next.issue||!accept(next.panels))return;
+      if(next.reset)description+=' Zastąpi ręczną korektę uchwytów.';
+      options.push({value,label,description,changes,reset:next.reset});
+      return true;
+    }
+    if(narrow){
+      const single=(description,extra)=>suggest('single','Zmień na 1 front',description,{frontCount:1,...extra},
+        rows=>rows.filter(p=>p.kind==='door').length===1);
+      const turn=axis==='vertical'?'horizontal':'vertical';
+      if(!single('Jedno skrzydło zamiast dwóch wąskich.')&&kind&&
+        !single('Uchwyt '+(turn==='vertical'?'pionowo':'poziomo')+' na jednym skrzydle.',{handleOrientation:turn})){
+        single('Jeden front z TIP-ON bez uchwytu.',{openingSystem:'TIP-ON'});
+      }
+      if(!current.issue)suggest('keep','Zostaw 2 fronty','Zachowaj obecne otwieranie.',{});
+    }
+    if(kind){
+      if(current.issue==='OPENING_HANDLE_OVERRIDE_CONFLICT'){
+        suggest('reset','Dopasuj automatycznie','Dobierz rozmiar i położenie ponownie.',{});
+      }
+      if(panels.some(p=>!['drawer','flap'].includes(p.kind))){
+        const vertical=axis!=='vertical';
+        suggest('turn',vertical?'Ustaw pionowo':'Ustaw poziomo',
+          (narrow?'Zostaw 2 fronty. ':'')+'Zachowaj '+titles[kind]+'.',{handleOrientation:vertical?'vertical':'horizontal'});
+      }
+      if(current.issue==='OPENING_HANDLE_FIT_UNCONFIRMED'&&!manual){
+        const first=catalog[kind][0];
+        suggest('short',narrow?'Zostaw 2 fronty i kierunek':'Zachowaj kierunek',
+          'Użyj najkrótszego uchwytu '+first.length+' mm poza zalecanymi proporcjami.',{handleFitSku:first.sku});
+      }
+      suggest('tip','Wybierz TIP-ON',(narrow?'Zostaw 2 fronty. ':'')+'Otwieranie przez naciśnięcie, bez uchwytów.',{openingSystem:'TIP-ON'});
+    }
+    const sizes=pair.map(p=>p.width).join(' i ');
+    const title=narrow?'Wąskie fronty ('+sizes+' mm). Oba poniżej 290 mm.'+(current.issue?' Sprawdź uchwyty.':''):
+      message(current.issue);
+    return {title,options};
+  }
+
   function orphaned(layout,panels){
     const keys=new Set(panels.map(front=>front.handleKey));
     return Object.keys(layout.overrides||{}).filter(key=>!keys.has(key));
@@ -224,6 +308,6 @@
     return {...drawing,handleLayouts:Object.fromEntries(entries)};
   }
 
-  FC.cabinetHandles={catalog,series,titles,edgeTitles,orientations,HEXA,UZ,owner,get,model,mountedSpan,
+  FC.cabinetHandles={reviewDraft,catalog,series,titles,edgeTitles,orientations,HEXA,UZ,owner,get,model,mountedSpan,
     chooseSize,faces,resolve,measurements,message,status,eligible,panelParts,movement,sharedPanels,purchaseRows,prune,openingCabinet,hasFurnitureFronts,top,orphaned};
 })(typeof window!=='undefined'?window:globalThis);

@@ -61,7 +61,9 @@
       },['count','gross','vat','km'])]))),
     },['visits','payments','cutting']),
   },['id','kind','createdAt','updatedAt']);
-  const zone=shape({...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});
+  const handleOrientation=oneOf(['horizontal','vertical']);
+  const handleFitSku=oneOf(['UZ-819096-20','UA-HEXA-32-20M']);
+  const zone=shape({handleOrientation,...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['','body','front'])});
   const drawer=(v,p)=>{
     if(v===null)return null;
     if(!obj(v))bad(p);
@@ -110,7 +112,7 @@
     ...fields('legHeightCm blindPart gl gp st sp ovenHeight ovenShelfVentMm hplOvenFillerMm fridgeWidth fridgeNicheHeight',numeric),
     fridgeFrontSources:shape({single:materialSource,lower:materialSource,upper:materialSource}),
     ...fields('fridgeFrontSourceSingle fridgeFrontSourceLower fridgeFrontSourceUpper fridgeFrontCustomMaterialSingle fridgeFrontCustomMaterialLower fridgeFrontCustomMaterialUpper fridgeFrontCustomColorSingle fridgeFrontCustomColorLower fridgeFrontCustomColorUpper',text)});
-  const cabinet=shape({id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
+  const cabinet=shape({handleOrientation,handleFitSku,id:ident,type:oneOf(['stojąca','wisząca','moduł']),subType:text,width:positive,height:positive,depth:positive,frontCount:count,
     studioFurniture:(value,p)=>{if(!FC.studioFurniture)fail('EXPORT_DEPENDENCY_UNAVAILABLE',p);FC.studioFurniture.validate(value);},
     ...fields('bodyColor frontMaterial frontColor backMaterial openingSystem bodyPcvCustomColor',text),bodyPcvMode:oneOf(['body','front']),details,
     setId:nullable(ident),...fields('setPreset setRole setName',text),setNumber:nullable(count),
@@ -118,7 +120,7 @@
     // Explicit technical exclusion: any contents remain local and are never projected.
     derivedFacts:()=>excluded,_derivedFacts:()=>excluded
   },['id','type','subType','width','height','depth','details']);
-  const set=shape({id:ident,presetId:oneOf(['A','C','D']),number:count,backPosition:oneOf(['','internal','external']),
+  const set=shape({handleOrientation,handleFitSku,id:ident,presetId:oneOf(['A','C','D']),number:count,backPosition:oneOf(['','internal','external']),
     ...fields('bodyColor backMaterial openingSystem frontMaterial frontColor',text),frontCount:oneOf([1,2]),frontSource:setSource,
     params:shape({presetId:oneOf(['A','C','D']),...fields('w1 w2 w hB hM hTop dBottom dModule blende',numeric)})},['id','presetId','frontCount','params']);
   const front=shape({id:ident,cabId:nullable(ident),setId:nullable(ident),setNumber:nullable(count),...fields('material color',text),width:positive,height:positive,note:text,frontMaterialSource:serializedSource},['id','width','height']);

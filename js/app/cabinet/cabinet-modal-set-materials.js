@@ -64,6 +64,34 @@
 
     populateOpeningOptionsTo(openingSel, 'stojąca', base.openingSystem || 'uchwyt klienta');
     if(openingSel && base.openingSystem) openingSel.value = base.openingSystem;
+    const axis=document.getElementById('setHandleOrientation');
+    if(axis){
+      axis.value=base.handleOrientation||'horizontal';
+      axis.onchange=()=>ns.cabinetChoiceLaunchers?.refreshCabinetChoices?.(document.getElementById('cabinetModal'));
+      if(openingSel)openingSel.onchange=refreshOrientation;
+      refreshOrientation();
+    }
+  }
+
+  function refreshOrientation(){
+    const axis=document.getElementById('setHandleOrientation');
+    if(axis?.parentElement)axis.parentElement.style.display=ns.cabinetHandles?.series(document.getElementById('setOpeningSystem')?.value)?'':'none';
+  }
+
+  function handleDraft(roomId){
+    const params=ns.cabinetModalSetWizard.getSetParamsFromUI(cabinetModalState.setPreset);
+    if(!params)return null;
+    const id=cabinetModalState.setEditId, room=projectData[roomId];
+    const spec=getSpec(), previous=room.sets?.find(s=>s.id===id);
+    const cab={id,setId:id,subType:'standardowa',type:'stojąca',details:{},
+      openingSystem:spec.openingSystem,handleOrientation:spec.handleOrientation,
+      frontCount:Number(document.getElementById('setFrontCount')?.value||1),
+      width:params.w||params.w1+params.w2,height:params.hB};
+    if(previous?.handleFitSku&&previous.openingSystem===cab.openingSystem&&previous.frontCount===cab.frontCount
+      && previous.handleOrientation===cab.handleOrientation&&['w','w1','w2','hB','hM','hTop','presetId'].every(k=>previous.params?.[k]===params[k])){
+      cab.handleFitSku=previous.handleFitSku;
+    }
+    return {cab,params};
   }
 
   function getSpec(defaults){
@@ -75,12 +103,14 @@
       bodyColor: text((bodySel && bodySel.value) || base.bodyColor || ''),
       backMaterial: text((backSel && backSel.value) || base.backMaterial || 'HDF 3mm biała'),
       ...(text(document.getElementById('setBackPosition')?.value)?{backPosition:text(document.getElementById('setBackPosition').value)}:{}),
+      ...(['horizontal','vertical'].includes(document.getElementById('setHandleOrientation')?.value)?
+        {handleOrientation:document.getElementById('setHandleOrientation').value}:{}),
       openingSystem: text((openingSel && openingSel.value) || base.openingSystem || 'uchwyt klienta')
     };
   }
 
   ns.cabinetModalSetMaterials = {
-    populateSelectors,
+    populateSelectors,handleDraft,
     getSpec,
     populateBackOptionsTo
   };

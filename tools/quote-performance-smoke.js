@@ -22,6 +22,33 @@ function runtime(){
 }
 const math=value=>JSON.stringify(value,(key,value)=>['generatedAt','generatedDate','diagnostics','performance','__projectPcvCandidate'].includes(key)?undefined:value);
 
+test('Invalid handles in every affected cabinet stop the quote before sheet layout',async()=>{
+ for(const badFit of [true,false]){
+  const r=runtime(),fc=r.FC,record=fc.projectStore.getById('A');
+  for(const index of [0,2])record.projectData.room_test_A.cabinets[index].openingSystem=fc.cabinetHandles.UZ;
+  fc.projectStore.upsert(record);r.s.projectData=fc.project.load();
+  if(badFit)fc.cabinetHandles.purchaseRows=(_,cab)=>[{kind:'opening',label:cab.openingSystem,qty:0,fitIssue:'OPENING_HANDLE_FIT_UNCONFIRMED'}];
+  else fc.catalogStore.getAccessories=()=>[];
+  let planned=false;fc.wycenaCoreMaterialPlan.collectMaterialLines=async()=>{planned=true;throw Error('layout already running');};
+  await assert.rejects(fc.wycenaCore.collectQuoteData({pcvMode:'project',projectId:'A',selection:r.deps.getOfferDraft().selection}),e=>{
+   assert.equal(e.code,badFit?'OPENING_HANDLE_FIT_UNCONFIRMED':'opening_hardware_unresolved',e.message);
+   assert.ok(e.quoteValidation);assert.match(e.message,/UZ-819/);assert.match(e.message,/#1/);assert.match(e.message,/#3/);assert.doesNotMatch(e.message,/#2/);
+   assert.match(e.message,badFit?/Korekta położenia uchwytów/:/cennik/i);return true;
+  });
+  assert.equal(planned,false);assert.equal(fc.quoteSnapshotStore.listForProject('A').length,0);
+ }
+});
+test('One fresh aggregate per quote, progress and independent reference math',async()=>{
+ const r=runtime(),fc=r.FC,options={pcvMode:'project',projectId:'A',selection:r.deps.getOfferDraft().selection};
+ const steps=[],read=fc.wycenaCoreSource.getSelectedAggregate,lines=fc.wycenaCoreLines.collectElementLines;let reads=0;
+ fc.wycenaCoreSource.getSelectedAggregate=function(...args){reads++;return read.apply(this,args);};
+ const result=await fc.wycenaCore.collectQuoteData({...options,reportProgress:step=>steps.push(step)});
+ assert.equal(reads,1);assert.match(steps.join('|'),/uchwyt.*Rozkrój 1\/.*robocizna.*Podsumowanie/i);
+ fc.wycenaCoreLines.collectElementLines=selection=>lines(selection);
+ const reference=await fc.wycenaCore.collectQuoteData(options);assert.equal(reads,3);
+ assert.equal(math(result),math(reference));
+});
+
 test('Project record summary normalizes the real payload once and keeps detached data/counts',()=>{
  const r=runtime(),records=JSON.parse(r.s.localStorage.getItem('fc_projects_v1'));
  const normalize=r.FC.schema.normalizeProject;let calls=0;r.FC.schema.normalizeProject=function(...args){calls++;return normalize.apply(this,args);};
@@ -129,7 +156,7 @@ test('Generate waits for a pending local write, deduplicates gestures and never 
   r.state.lastQuote={id:'deleted'};r.state.previewSnapshotId='deleted';
   r.FC.infoBox={open:notified};r.FC.quoteOfferStore.prepareGeneration=async()=>{prepared++;return true;};
   r.FC.applicationWrite={whenIdle:()=>idle,async project(){calls++;throw Error('LF_IDB_ABORTED');}};
-  const buttons=[];const h=(tag,attrs={})=>{const el={textContent:attrs.text||'',disabled:false,appendChild(){},setAttribute(k,v){this[k]=v;},addEventListener(){}};if(tag==='button')buttons.push(el);return el;};
+  const buttons=[],headings=[];const h=(tag,attrs={})=>{const el={textContent:attrs.text||'',disabled:false,appendChild(){},setAttribute(k,v){this[k]=v;},addEventListener(){}};if(tag==='button')buttons.push(el);if(tag==='h3')headings.push(el);return el;};
   r.FC.wycenaTabShell.renderTopbar(h(),{},null,{...r.deps,h});
   const button=buttons.find(el=>el['data-action']==='wycena-generate');assert.equal(button.textContent,'Wyceń');
   r.FC.wycenaGenerateAction.run();r.FC.wycenaGenerateAction.run();
@@ -137,6 +164,7 @@ test('Generate waits for a pending local write, deduplicates gestures and never 
   assert.equal(button.disabled,true,'Repeated Calculate is disabled immediately, not after synchronization');
   r.FC.wycenaTabShell.renderTopbar(h(),{},null,{...r.deps,h});
   const refreshed=buttons.filter(el=>el['data-action']==='wycena-generate').at(-1);
+  assert.match(headings.at(-1).textContent,/Sprawdzam dane/);assert.equal(headings.at(-1)['aria-live'],'polite');
   assert.equal(refreshed.textContent,'Liczę…');assert.equal(refreshed.disabled,true,'Incoming source render must not revert the pending state');
   await Promise.resolve();assert.equal(calls,0);
   r.state.lastQuote=null;r.state.previewSnapshotId='';
@@ -146,6 +174,7 @@ test('Generate waits for a pending local write, deduplicates gestures and never 
   assert.equal(r.state.lastQuote,null);assert.equal(r.state.previewSnapshotId,'');
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(button.textContent,'Wyceń');assert.equal(button.disabled,false,'A refused/changed-owner preparation restores its own button');
+  assert.equal(headings.at(-1).textContent,'Wycena');
   assert.equal(refreshed.textContent,'Wyceń');assert.equal(refreshed.disabled,false,'Completion restores the latest rendered button as well');
  }
 });
@@ -191,7 +220,16 @@ test('Independent room labor shares verified sources and preserves complete ordi
  let active=false,readingSource=false,captures=0,verificationCaptures=0,readLines,catalogReads=0;const source=fc.roomProjectModel.quoteSource,labor=fc.wycenaCoreLabor.collectCabinetLabor;
  const accessories=fc.catalogStore.getAccessories;
  fc.catalogStore.getAccessories=function(...args){if(active)catalogReads++;return accessories.apply(this,args);};
- fc.roomProjectModel.quoteSource=function(...args){if(active){if(readingSource)captures++;else verificationCaptures++;}return source.apply(this,args);};
+ // Element lines consume the already verified aggregate. Count its original
+ // proof at the source and reject a redundant second one in this phase.
+ let aggregating=false,aggregateCount=0;
+ const aggregate=fc.wycenaCoreSource.getSelectedAggregate;
+ fc.wycenaCoreSource.getSelectedAggregate=function(...args){aggregating=true;aggregateCount++;try{return aggregate.apply(this,args);}finally{aggregating=false;}};
+ fc.roomProjectModel.quoteSource=function(...args){
+  if(active&&readingSource)captures++;
+  if((active||aggregating)&&!readingSource)verificationCaptures++;
+  return source.apply(this,args);
+ };
  const calculationSource=fc.projectPcvOverrides.calculationSource;
  fc.projectPcvOverrides.calculationSource=function(...args){const parent=readingSource;readingSource=true;try{return calculationSource.apply(this,args);}finally{readingSource=parent;}};
  const elements=fc.wycenaCoreLines.collectElementLines,verifiedRead=fc.projectPcvOverrides.withCalculationRead;
@@ -204,6 +242,7 @@ test('Independent room labor shares verified sources and preserves complete ordi
  assert.equal(catalogReads,1,'The complete accessory list is read once during the entire synchronous phase');
  assert.ok(result.laborLines.length>0&&result.totals.grand>0);
  assert.equal(captures,rooms.length+1,'One all-room quantity source and one per selected room');
+ assert.equal(aggregateCount,1,'Element lines must reuse the material aggregate');
  assert.equal(verificationCaptures,3,'PCV source capture and its two fresh revision checks must remain outside the quantity-source cache');
  assert.equal(s.localStorage.getItem('fc_projects_v1'),before,'Derived calculations must not rewrite a room project');
  assert.equal(JSON.stringify(s.projectData),beforeRam,'Quoting detached independent rooms must not warm or replace the active RAM project');

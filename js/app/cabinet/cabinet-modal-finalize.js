@@ -143,7 +143,7 @@
     const showInfo = ctx && ctx.showCabinetInfo;
     const renderCabinetsFn = ctx && ctx.renderCabinets;
     const closeFn = ctx && ctx.closeCabinetModal;
-    const draft = ctx && ctx.draft;
+    let draft = ctx && ctx.draft;
 
     try{
       if(!uiState || !uiState.roomType){
@@ -157,7 +157,8 @@
       if(invalidDepth){invalidDepth.reportValidity();return false;}
       syncDraftFromCabinetModalFormSafe(draft);
       const draftApi = ns.cabinetModalDraft;
-      if(!isAddMode() && draftApi && typeof draftApi.isEditDirty === 'function' && !draftApi.isEditDirty()) return false;
+      draft=applyHandleDecision(checkSize(draft),ctx.handleDecision);
+      if(!ctx.handleDecision && !isAddMode() && draftApi && typeof draftApi.isEditDirty === 'function' && !draftApi.isEditDirty()) return false;
       ensureFrontCountRulesSafe(draft);
       cleanDrawerTrashSafe(draft);
 
@@ -217,6 +218,7 @@
         projectData[room].drawing2d = ctx.surfaceDrawing;
       }
 
+      if(!isAddMode())syncHandleLayout(projectData[room],cabinetModalState.editingId,draft,ctx.handleDecision);
       persistProjectAndUi();
 
       const afterCount = (projectData[room].cabinets || []).length;
@@ -251,13 +253,93 @@
       const setApi = getSetWizardApi();
       const inSetMode = !!(setApi && typeof setApi.isSetModeActive === 'function' && setApi.isSetModeActive());
       if(inSetMode){
-        return setApi.saveSetDraft();
-        return true;
+        return setApi.saveSetDraft(ctx.handleDecision);
       }
       return saveRegularCabinetDraft(ctx);
     } finally {
       try{ if(e && e.target && typeof e.target.blur === 'function') e.target.blur(); }catch(_){ }
     }
+  }
+
+  function directionField(draft,roomId){
+    const select=document.getElementById('cmHandleOrientation');
+    if(!select)return;
+    const H=ns.cabinetHandles, cover=H?.openingCabinet(draft);
+    const show=!!H?.series(cover?.openingSystem)&&!ns.cabinetFronts.isOpenStandard(draft)
+      && !['szuflady','uchylne','barkowa'].includes(cover.subType)
+      && !(draft.subType==='lodowkowa'&&draft.details?.fridgeOption==='wolnostojaca')
+      && !(draft.subType==='dolna_podblatowa'&&['szuflady','brak'].includes(draft.details?.podFrontMode));
+    if(select.parentElement)select.parentElement.style.display=show?'':'none';
+    if(!show)return;
+    if(cabinetModalState.mode==='edit'&&!cabinetModalState.initialComparableDraft){
+      const orientation=H.get(projectData[roomId],draft).orientation;
+      if(orientation)draft.handleOrientation=orientation;
+    }
+    select.value=draft.handleOrientation||'horizontal';
+    select.onchange=()=>{
+      draft.handleOrientation=select.value;
+      delete draft.handleFitSku;
+      ns.cabinetModal?.renderCabinetModal?.();
+    };
+  }
+
+  function reviewHandles(cab,room,set){
+    const H=ns.cabinetHandles;
+    if(!H?.reviewDraft||!ns.cabinetFronts?.previewFrontsForCabinet||!ns.cabinetAppearance)return null;
+    if(!set&&!H.series(H.openingCabinet(cab).openingSystem)&&Number(cab.frontCount)!==2)return null;
+    try{return H.reviewDraft(room,cab,cab.handleOrientation,set);}
+    catch(error){
+      if(error.code==='INVALID_DRAWER_FRONT_GEOMETRY')return null; // Existing drawer form gives the precise error on Save.
+      throw error;
+    }
+  }
+
+  async function askHandles(review){
+    const options=review.options.concat({value:'back',label:'Wróć do edycji'});
+    const selected=await ns.cabinetChoiceLaunchers.choose({title:review.title,options});
+    return review.options.find(option=>option.value===selected)||null;
+  }
+
+  function applyHandleDecision(cab,decision){
+    if(!decision)return cab;
+    const next={...cab,...decision.changes};
+    if(decision.changes.openingSystem||decision.changes.handleOrientation||decision.changes.frontCount||decision.reset)delete next.handleFitSku;
+    return next;
+  }
+
+  // The drawing can hold a manual direction and separate per-door corrections.
+  // Change only this owner and discard overrides only after explicit consent.
+  function syncHandleLayout(room,owner,cab,decision){
+    const saved=room.drawing2d?.handleLayouts?.[owner];
+    if(!saved)return;
+    const layout={...saved};
+    if(decision?.reset)delete layout.overrides;
+    if(layout.orientation&&cab.handleOrientation)layout.orientation=cab.handleOrientation;
+    if(!decision?.reset&&saved.orientation===layout.orientation)return;
+    room.drawing2d={...room.drawing2d,handleLayouts:{...room.drawing2d.handleLayouts,[owner]:layout}};
+  }
+
+  function checkSize(draft){
+    const was=cabinetModalState.initialDraft;
+    if(!draft.handleFitSku||!was||!['width','height','frontCount','subType'].some(k=>draft[k]!==was[k]))return draft;
+    const updated={...draft};
+    delete updated.handleFitSku;
+    return updated;
+  }
+
+  function checkDraft(roomId,ctx){
+    const room=projectData[roomId], draft=ctx.draft;
+    const set=getSetWizardApi().isSetModeActive?.()?ns.cabinetModalSetMaterials?.handleDraft?.(roomId):null;
+    if(!set&&!draft)return null;
+    const cab=set?.cab||{...draft,details:{...draft.details}};
+    if(!set)ensureFrontCountRulesSafe(cab);
+    const review=reviewHandles(set?cab:checkSize(cab),room,set);
+    if(!review)return null;
+    const baseline=JSON.stringify(set||draft),roomBefore=JSON.stringify(room),project=ns.projectStore?.getCurrentProjectId();
+    const current=()=>uiState.roomType===roomId&&JSON.stringify(projectData[roomId])===roomBefore&&project===ns.projectStore?.getCurrentProjectId()
+      && (set?JSON.stringify(ns.cabinetModalSetMaterials.handleDraft(roomId))===baseline:
+        cabinetModalState.draft===draft&&JSON.stringify(draft)===baseline);
+    return {review,current};
   }
 
   function bindTopSaveButton(ctx){
@@ -290,7 +372,10 @@
             if(adapt) surfaceDrawing = ns.drawingSurfaces.apply(preview.drawing,preview.changes);
           }
         }
-        const save = event=>(!preview || preview.current()) && handleTopSaveClick(event,{...ctx,surfaceDrawing});
+        const check=checkDraft(uiState.roomType,ctx);
+        const handleDecision=check?await askHandles(check.review):null;
+        if(check&&(!handleDecision||!check.current()))return false;
+        const save=event=>(!preview||preview.current())&&(!check||check.current())&&handleTopSaveClick(event,{...ctx,surfaceDrawing,handleDecision});
         return await (ns.applicationWrite ? ns.applicationWrite.draftHandler(save)(e) : save(e));
       }finally{
         btn.disabled = false;
@@ -321,6 +406,11 @@
     isAddMode,
     saveRegularCabinetDraft,
     handleTopSaveClick,
-    bindTopSaveButton,
+    bindTopSaveButton,directionField,applyHandleDecision,syncHandleLayout,
+    confirmSet(save){
+      const check=checkDraft(uiState.roomType,{});
+      if(!check)return save();
+      return askHandles(check.review).then(choice=>!!choice&&check.current()&&save(choice));
+    },
   };
 })();

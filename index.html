@@ -856,6 +856,13 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <label>Otwieranie</label>
 <select class="cabinet-choice-source" data-choice-placeholder="Wybierz system otwierania" data-choice-title="Wybierz system otwierania" id="cmOpeningSystem"></select>
 </div>
+<div style="display:none">
+<label for="cmHandleOrientation">Kierunek uchwytu</label>
+<select class="cabinet-choice-source cabinet-dynamic-choice-source" data-choice-title="Kierunek uchwytu" data-launcher-label="Kierunek uchwytu" id="cmHandleOrientation">
+<option value="horizontal">Poziomo</option>
+<option value="vertical">Pionowo</option>
+</select>
+</div>
 <div>
 <label>PCV korpusu</label>
 <select class="cabinet-choice-source" data-choice-placeholder="Wybierz PCV korpusu" data-choice-title="Wybierz PCV korpusu" id="cmBodyPcvMode">
@@ -903,6 +910,13 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <div>
 <label>Otwieranie</label>
 <select class="cabinet-choice-source set-front-choice-source" data-choice-placeholder="Wybierz otwieranie zestawu" data-choice-title="Wybierz otwieranie zestawu" data-launcher-label="Otwieranie zestawu" id="setOpeningSystem"></select>
+</div>
+<div style="display:none">
+<label for="setHandleOrientation">Kierunek uchwytu</label>
+<select class="cabinet-choice-source cabinet-dynamic-choice-source" data-choice-title="Kierunek uchwytu" data-launcher-label="Kierunek uchwytu" id="setHandleOrientation">
+<option value="horizontal">Poziomo</option>
+<option value="vertical">Pionowo</option>
+</select>
 </div>
 </div>
 </div>
@@ -1126,12 +1140,12 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/utils.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/help-registry.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/migrate.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="startup-foundation" defer="" src="js/app/shared/schema.js?v=20270101_design_1"></script>
+<script data-load-group="startup-foundation" defer="" src="js/app/shared/schema.js?v=20270102_handles_1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/storage.js?v=20261015_cloud1b"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/settings/program-defaults-store.js?v=kuchnie_1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/cabinet/studio-furniture.js?v=20261213_wspolny_rozrys_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/cabinet/oven-module.js?v=20261201_cabinet_patterns_v1"></script>
-<script data-load-group="startup-foundation" defer="" src="js/app/cabinet/cabinet-handles.js?v=20261211_wnetrza_ar_v1"></script>
+<script data-load-group="startup-foundation" defer="" src="js/app/cabinet/cabinet-handles.js?v=20270102_handles_1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/cabinet/cabinet-appearance.js?v=20270102_rack_1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/ui/cabinet-appearance-svg.js?v=20261229_cokol_1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/settings/company-profile-store.js?v=dostawy_zrodla"></script>
@@ -1156,9 +1170,9 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/data-backup-records.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/shared/data-backup-store.js?v=20261025_storage_recovery_idb_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/project/project-model.js?v=20261123_drawer_construction_v1"></script>
-<script data-load-group="startup-foundation" defer="" src="js/app/room-preferences/room-preferences-model.js?v=20270101_rejs_1"></script>
-<script data-load-group="startup-foundation" defer="" src="js/app/room-preferences/room-preferences-bulk-plan.js?v=20261226_korpusy_szuflady_v1"></script>
-<script data-load-group="startup-foundation" defer="" src="js/app/room-preferences/room-preferences-bulk-apply.js?v=20261226_korpusy_szuflady_v1"></script>
+<script data-load-group="startup-foundation" defer="" src="js/app/room-preferences/room-preferences-model.js?v=20270102_handles_1"></script>
+<script data-load-group="startup-foundation" defer="" src="js/app/room-preferences/room-preferences-bulk-plan.js?v=20270102_handles_1"></script>
+<script data-load-group="startup-foundation" defer="" src="js/app/room-preferences/room-preferences-bulk-apply.js?v=20270102_handles_1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/project/project-store.js?v=20261118_room_quote_v1"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/project/project-file-recovery.js?v=20261012_c2_0b"></script>
 <script data-load-group="startup-foundation" defer="" src="js/app/project/project-bridge.js?v=20261114_cabinet_drafts_v1"></script>
@@ -1314,7 +1328,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="app-runtime" defer="" src="js/app/project/project-pcv-overrides.js?v=20261210_studio_editor_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/project/project-pcv-resolver.js?v=kuchnie_pcv_1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/project/project-pcv-policy.js?v=20261031_historical_owner_v1"></script>
-<script data-load-group="app-runtime" defer="" src="js/app/project/project-export-contract.js?v=20270102_rack_1"></script>
+<script data-load-group="app-runtime" defer="" src="js/app/project/project-export-contract.js?v=20270102_handles_1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/project/project-local-room-contract.js?v=20270102_rack_1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/project/business-project-contract.js?v=transport_wyposazenie"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/project/project-selective-export.js?v=20261015_cloud1b"></script>
@@ -1357,7 +1371,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="app-runtime" defer="" src="js/app/ui/accordion-behavior.js?v=20261206_finance_from_quote_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-settings.js?v=20270102_design_1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-hardware-producers.js?v=20260908_drawer_system_save_fix_v1"></script>
-<script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-preferences.js?v=20261230_fittings_1"></script>
+<script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-preferences.js?v=20270102_handles_1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/wywiad-room-preferences-bulk-modal.js?v=20261226_korpusy_szuflady_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/ui/studio-furniture-interaction.js?v=20261210_studio_editor_v1"></script>
 <script data-load-group="app-runtime" defer="" src="js/app/cabinet/studio-cabinet-import.js?v=20261211_projektant_kuchni_v1"></script>
@@ -1379,11 +1393,11 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-fronts.js?v=20270102_rack_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-dish-rack.js?v=20270102_rack_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-validation.js?v=20260628_drawer_systems_materials_v1"></script>
-<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-draft.js?v=20261211_projektant_kuchni_v1"></script>
+<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-draft.js?v=20270102_handles_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-fields.js?v=20261226_korpusy_szuflady_v2"></script>
-<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-finalize.js?v=20270102_rack_1"></script>
-<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-set-materials.js?v=20261123_drawer_construction_v1"></script>
-<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-set-wizard.js?v=20261127_drawing_mobile_v1"></script>
+<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-finalize.js?v=20270102_handles_1"></script>
+<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-set-materials.js?v=20270102_handles_1"></script>
+<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-set-wizard.js?v=20270102_handles_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-standing-corner-standard.js?v=20261201_cabinet_patterns_v1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-standing-specials.js?v=20270101_design_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-standing-extras.js?v=20260628_drawer_systems_materials_v1"></script>
@@ -1393,11 +1407,11 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-module.js?v=20261231_preferred_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/oven-module-view.js?v=20261208_agd_realistic_dimensions_v1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-cargo.js?v=20261125_quote_preparation_v1"></script>
-<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-choice-launchers.js?v=20260628_drawer_systems_materials_v1"></script>
+<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-choice-launchers.js?v=20270102_handles_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal-labor.js?v=20270101_design_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-hardware-requirements-panel.js?v=20261123_drawer_construction_v1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/ui/realization-drawing-view.js?v=20270102_rack_1"></script>
-<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal.js?v=20270102_rack_1"></script>
+<script data-load-group="cabinet-wywiad" defer="" src="js/app/cabinet/cabinet-modal.js?v=20270102_handles_1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/investor/investor-project-repository.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/investor/investor-project-runtime.js?v=20261118_room_quote_v1"></script>
 <script data-load-group="cabinet-wywiad" defer="" src="js/app/investor/investor-project-patches.js?v=20261118_room_quote_v1"></script>
@@ -1430,7 +1444,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/ui/survey-view.js?v=20261228_pomiary_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/ui/drawing-editor-controls.js?v=20261231_agd_2"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/ui/drawing-surface-fixtures.js?v=PAKIET-10"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/ui/drawing-handle-controls.js?v=20261208_hexa_uz819_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/ui/drawing-handle-controls.js?v=20270102_handles_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/ui/drawing-surface-controls.js?v=20270102_rack_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/material/material-cut-allowance-view.js?v=20261202_cut_allowance_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/tabs/drawing-editor.js?v=20261228_pomiary_1"></script>
@@ -1464,15 +1478,15 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-utils.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-catalog.js?v=20261108_material_catalog_authority_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-source.js?v=20261129_surface_materials_v1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-material-plan.js?v=20261230_session_1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-material-plan.js?v=20270102_handles_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-offer.js?v=20261224_quote_logistics_documents_v2"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-lines.js?v=20270102_rack_1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-lines.js?v=20270102_handles_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core-labor.js?v=20270101_design_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/material/length-planner.js?v=20270101_design_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/pricing/realization-quote.js?v=20270102_rack_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/pricing/labor-work-plan.js?v=PAKIET-09"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-work-plan-view.js?v=PAKIET-09"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core.js?v=20261230_session_1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-core.js?v=20270102_handles_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-context-repair.js?v=20261019_project_context"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-helpers.js?v=20260628_drawer_systems_materials_v1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-dom.js?v=20260628_drawer_systems_materials_v1"></script>
@@ -1500,7 +1514,7 @@ body #main-login.local-start-active:not([hidden]){display:block!important;place-
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-preview.js?v=20261224_quote_logistics_documents_v2"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-diagnostics.js?v=20261019_project_context"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/app/quote/quote-route-request.js?v=20261124_quote_route_request_v1"></script>
-<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-shell.js?v=20261227_compact_sync_v1"></script>
+<script data-load-group="tabs-quote-wycena" defer="" src="js/app/wycena/wycena-tab-shell.js?v=20270102_handles_1"></script>
 <script data-load-group="tabs-quote-wycena" defer="" src="js/tabs/wycena.js?v=20261128_open_quote_history_v1"></script>
 
 <!-- load-group: optimizer-and-stock | Optimizer / stock base -->

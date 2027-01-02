@@ -104,6 +104,18 @@
 
   function different(a, b){ return text(a) !== text(b); }
 
+  function openingChanges(cab, defaults){
+    const changes = {};
+    if(text(defaults.openingSystem) && different(cab.openingSystem, defaults.openingSystem)){
+      changes.openingSystem = defaults.openingSystem;
+    }
+    if(defaults.handleOrientation && ns.roomPreferences.canSetHandleOrientation(cab)
+      && different(cab.handleOrientation || 'horizontal', defaults.handleOrientation)){
+      changes.handleOrientation = defaults.handleOrientation;
+    }
+    return Object.keys(changes).length ? changes : null;
+  }
+
   function addCount(bucket, zoneKey, fieldKey, amount){
     const qty = Number(amount) || 0;
     if(!qty) return;
@@ -216,7 +228,7 @@
       const back=backChange(cab,defaults,normalized);
       if(back?.needsChoice)plan.needsBackPosition=true;
       if(back?.changed)addCount(plan,zoneKey,'back',1);
-      if(normalized.fields.opening && different(cab.openingSystem, defaults.openingSystem)) addCount(plan, zoneKey, 'opening', 1);
+      if(normalized.fields.opening && openingChanges(cab, defaults)) addCount(plan, zoneKey, 'opening', 1);
       if(normalized.fields.pcv && different(cab.bodyPcvMode || 'body', defaults.bodyPcvMode || 'body')) addCount(plan, zoneKey, 'pcv', 1);
     });
 
@@ -275,7 +287,7 @@
     FIELD_KEYS: FIELD_KEYS.slice(),
     ZONE_LABELS: clone(ZONE_LABELS),
     FIELD_LABELS: clone(FIELD_LABELS),
-    backChange,normalizeSelection,
+    backChange,openingChanges,normalizeSelection,
     zoneForCabinet,
     resolveZoneDefaults,
     resolveZoneFront,

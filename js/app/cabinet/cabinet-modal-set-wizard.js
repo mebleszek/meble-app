@@ -497,9 +497,8 @@
       ['setBodyColor','setBackMaterial','setOpeningSystem'].forEach(function(id){
         const el = document.getElementById(id);
         if(el){
-          // The rear mounting field is conditional on the selected material.
-          // Preserve its reveal/hide hook when refreshing the wizard launchers.
-          const updateBack = id === 'setBackMaterial' ? el.onchange : null;
+          // Preserve conditional mounting and handle controls.
+          const updateBack = id !== 'setBodyColor' ? el.onchange : null;
           el.onchange = function(){ if(updateBack) updateBack.call(this); refreshSetLaunchers(); };
         }
       });
@@ -651,6 +650,7 @@
       bodyColor: set.bodyColor || '',
       backMaterial: set.backMaterial || '',
       backPosition:set.backPosition||'',
+      handleOrientation:ns.cabinetHandles?.get(projectData[uiState.roomType],set)?.orientation||'horizontal',
       openingSystem: set.openingSystem || ''
     }));
     if(bodySel && set.bodyColor) bodySel.value = set.bodyColor;
@@ -705,10 +705,11 @@
   }
 
   function createOrUpdateSetFromWizard(){
-    return ns.applicationWrite ? ns.applicationWrite.draftHandler(saveSetDraft)() : saveSetDraft();
+    const save=decision=>ns.applicationWrite ? ns.applicationWrite.draftHandler(()=>saveSetDraft(decision))() : saveSetDraft(decision);
+    return ns.cabinetModalFinalize.confirmSet?.(save)??save();
   }
 
-  function saveSetDraft(){
+  function saveSetDraft(decision){
     try{
       const state = (window.FC && FC.uiState && typeof FC.uiState.get === 'function') ? FC.uiState.get() : (typeof uiState !== 'undefined' ? uiState : {});
       const room = state.roomType || (uiState && uiState.roomType);
@@ -744,8 +745,12 @@
       }
 
       const setMaterials = getSetMaterialSpecFromUI(room);
+      const oldSet=projectData[room]?.sets?.find(s=>s.id===cabinetModalState.setEditId);
+      if(oldSet?.handleFitSku&&ns.cabinetModalSetMaterials.handleDraft(room)?.cab.handleFitSku)setMaterials.handleFitSku=oldSet.handleFitSku;
+      const chosen=ns.cabinetModalFinalize.applyHandleDecision?.(setMaterials,decision)||setMaterials;
+      const handles={...(chosen.handleOrientation?{handleOrientation:chosen.handleOrientation}:{}),...(chosen.handleFitSku?{handleFitSku:chosen.handleFitSku}:{})};
       if(setMaterials.backMaterial==='18 mm pod kolor korpusu'&&!['internal','external'].includes(setMaterials.backPosition)){showCabinetInfo('Wybierz montaż pleców','Plecy 18 mm wymagają wyboru: wewnętrzne albo zewnętrzne.');return false;}
-      const frontCount = Number(cntEl.value || 1);
+      const frontCount = chosen.frontCount||Number(cntEl.value || 1);
       const customFrontMaterial = matEl.value || 'laminat';
       const customFrontColor = colEl.value || '';
       const frontSourceSpec = getSetFrontSourceSpecFromUI(customFrontMaterial, customFrontColor);
@@ -763,13 +768,8 @@
       const isEdit = !!(cabinetModalState && cabinetModalState.setEditId);
       const setId = isEdit ? cabinetModalState.setEditId : uidSafe();
 
-      let setNumber;
-      if(isEdit){
-        const old = (projectData[room].sets || []).find(function(set){ return set && set.id === setId; });
-        setNumber = old && typeof old.number === 'number' ? old.number : getNextSetNumber(room);
-      } else {
-        setNumber = getNextSetNumber(room);
-      }
+      const setNumber=isEdit&&typeof oldSet?.number==='number'?oldSet.number:getNextSetNumber(room);
+      if(isEdit)finalize.syncHandleLayout?.(projectData[room],setId,chosen,decision);
 
       const base = makeDefaultCabinetDraftForRoom(room) || {};
       const priorMembers = isEdit ? projectData[room].cabinets.filter(cab=>cab.setId===setId) : [];
@@ -786,7 +786,8 @@
           const first = (typeof materials !== 'undefined' && Array.isArray(materials)) ? materials.find(function(m){ return m && m.materialType === out.frontMaterial; }) : null;
           out.frontColor = first ? first.name : '';
         }
-        out.openingSystem = setMaterials.openingSystem || out.openingSystem || base.openingSystem || 'uchwyt klienta';
+        Object.assign(out,handles);
+        out.openingSystem = chosen.openingSystem || out.openingSystem || base.openingSystem || 'uchwyt klienta';
         out.backMaterial = setMaterials.backMaterial || out.backMaterial || base.backMaterial || 'HDF 3mm biała';
         if(setMaterials.backPosition)out.details.backPosition=setMaterials.backPosition;
         out.setId = setId;
@@ -834,7 +835,7 @@
         }
       }catch(_){ }
 
-      const setRecord = { id:setId, presetId:presetId, number:setNumber, params:params, bodyColor:setMaterials.bodyColor, backMaterial:setMaterials.backMaterial,...(setMaterials.backPosition?{backPosition:setMaterials.backPosition}:{}), openingSystem:setMaterials.openingSystem, frontCount:frontCount, frontMaterial:frontMaterial, frontColor:frontColor, frontSource:serializedFrontSource };
+      const setRecord = { id:setId, presetId:presetId, number:setNumber, params:params, bodyColor:setMaterials.bodyColor, backMaterial:setMaterials.backMaterial,...(setMaterials.backPosition?{backPosition:setMaterials.backPosition}:{}), openingSystem:chosen.openingSystem,...handles, frontCount:frontCount, frontMaterial:frontMaterial, frontColor:frontColor, frontSource:serializedFrontSource };
       if(isEdit){
         projectData[room].sets = projectData[room].sets.map(function(set){ return set && set.id === setId ? setRecord : set; });
       } else {
