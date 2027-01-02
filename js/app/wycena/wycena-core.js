@@ -130,6 +130,25 @@
     if(FC.roomQuoteSources?.enabled()){roomSelection=selectedRooms;roomRevision=FC.roomQuoteSources.revision(selectedRooms);}
     perf.counts.cabinetCount = cabinetCountForRooms(selectedRooms);
 
+    // Each verification gets a fresh synchronous scope. Source proofs and
+    // prepared quantities must never be retained across an await.
+    const prepared=fn=>FC.roomQuoteSources?.enabled()&&FC.workQuantityPrepared?.withCalculationRead
+      ? FC.workQuantityPrepared.withCalculationRead(fn) : fn();
+    const readVerified=fn=>read(()=>prepared(()=>FC.roomQuoteSources?.enabled()
+      ? FC.projectPcvOverrides.withCalculationRead(fn) : fn()));
+    const progress=typeof options?.reportProgress==='function'?options.reportProgress:null;
+    const yieldBrowser=async()=>{
+      if(window.scheduler?.yield)await window.scheduler.yield();
+      else await new Promise(resolve=>window.setTimeout(resolve,0));
+    };
+    const yieldUI=async()=>{await yieldBrowser();assertCurrent();};
+    if(progress){
+      calculationOptions.reportProgress=progress;
+      progress('Sprawdzam uchwyty');
+      await yieldUI();
+    }
+    readVerified(()=>deps.lines.validateHandles?.(selectedRooms));
+
     let cabinetFactsSummary = null;
     let sectionStart = perfNow();
     try{
@@ -149,14 +168,10 @@
     }
 
     sectionStart = perfNow();
-    // Yield only outside isolated source, catalog and PCV reads. One estimate owns its iterators.
-    const yieldUI=async()=>{
-      if(window.scheduler?.yield)await window.scheduler.yield();
-      else await new Promise(resolve=>window.setTimeout(resolve,0));
-      assertCurrent();
-    };
-    if(layoutRoom)calculationOptions.yieldUI=yieldUI;
-    const aggregate = read(()=>deps.source.getSelectedAggregate(normalizedSelection,calculationOptions));
+    // collectMaterialLines verifies the owner immediately after each yield.
+    if(layoutRoom||progress)calculationOptions.yieldUI=yieldBrowser;
+    if(progress){progress('Materiały');await yieldUI();}
+    const aggregate=read(()=>prepared(()=>deps.source.getSelectedAggregate(normalizedSelection,calculationOptions)));
     if(layoutRoom)await yieldUI();
     const materialLines = await deps.materialPlan.collectMaterialLines(aggregate, normalizedSelection,calculationOptions);
     assertCurrent();
@@ -164,7 +179,8 @@
 
     function* collectRemaining(){
       sectionStart = perfNow();
-      const elementLines = deps.lines.collectElementLines(normalizedSelection);
+      // collectMaterialLines has just revalidated the complete project aggregate.
+      const elementLines = deps.lines.collectElementLines(normalizedSelection,calculationOptions.pcvMode==='project'?aggregate:null);
       if(layoutRoom)yield;
       let accessoryCatalog;
       const catalogRead=rows=>{accessoryCatalog=rows;};
@@ -214,12 +230,11 @@
     };
     const collectCatalogRemaining = ()=> FC.catalogSelectors?.withReadSnapshot
       ? FC.catalogSelectors.withReadSnapshot(advance) : advance();
-    const collectSources=()=>FC.projectPcvOverrides.withCalculationRead(collectCatalogRemaining);
-    const nextChunk=()=>read(()=>FC.roomQuoteSources?.enabled()
-      ? (FC.workQuantityPrepared?.withCalculationRead?FC.workQuantityPrepared.withCalculationRead(collectSources):collectSources()) : collectCatalogRemaining());
+    const nextChunk=()=>readVerified(collectCatalogRemaining);
     let chunk=nextChunk();
     while(!chunk.done){await yieldUI();chunk=nextChunk();}
     const {elementLines,accessoryLines,agdLines,quoteRateLines,projectLines,laborLines,carryingLines,workPlan}=chunk.value;
+    if(progress){progress('Podsumowanie');await yieldUI();}
     const incomplete=[laborLines,projectLines,carryingLines,agdLines,quoteRateLines].flat().flatMap(row=>Array.isArray(row.details)?row.details:[row]).filter(row=>row.sourceKind==='automatic-blocked');
     if(incomplete.length)throw createQuoteValidationError('labor_automation_incomplete','Niekompletna automatyka','Nie zapisano nowej wyceny. Uzupełnij dane lub rozstrzygnij konflikt: '+incomplete.map(row=>row.name).join(', '));
     const commercial = deps.offer.collectCommercialDraft(draft);
@@ -298,8 +313,8 @@
     }
     if(FC.roomQuoteSources?.enabled())result.sourceProjects=await FC.roomQuoteSources.references(selectedRooms,options.offlineQuote);
     assertCurrent();
-    if(calculationOptions.pcvMode==='project')FC.projectPcvResolver.registerQuoteCalculation(result,aggregate,
-      Object.assign({},calculationOptions,{materialScope:normalizedSelection.materialScope}),initialDraft);
+    if(calculationOptions.pcvMode==='project')prepared(()=>FC.projectPcvResolver.registerQuoteCalculation(result,aggregate,
+      Object.assign({},calculationOptions,{materialScope:normalizedSelection.materialScope}),initialDraft));
     recordQuotePerformance(perf);
     return result;
   }

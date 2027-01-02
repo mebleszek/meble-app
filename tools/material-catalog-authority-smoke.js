@@ -105,6 +105,39 @@ async function main(){
  const room={cabinets:[hood,ready,narrow],sets:[],fronts:[],settings:{legHeight:10}};
  for(const cab of room.cabinets)room.fronts.push(...f.cabinetFronts.previewFrontsForCabinet(room,cab).map(front=>({...front,cabId:cab.id})));
  const openingParts=cab=>f.cabinetCutlist.getCabinetCutList(cab,room).filter(part=>part.hardwareRequirement?.kind==='opening');
+ {
+ const draft={...ready,id:'wall',width:30,height:40,frontCount:2};
+ const review=(patch={},data=room)=>H.reviewDraft(data,{...draft,...patch});
+ const before=JSON.stringify(room);
+ const options=review().options,choice=name=>options.find(row=>row.value===name).changes;
+ assert.match(review().title,/150.*290/);
+ assert.equal(review({width:58}),null,'Two 290 mm fronts are not narrow');
+ assert.equal(review({width:57.9}),null,'One 290 mm front does not satisfy the two-front condition');
+ assert.ok(review({width:57.8}).options.some(row=>row.value==='keep'));
+ assert.ok(review({width:56,openingSystem:'uchwyt klienta'}).options.some(row=>row.value==='single'));
+ assert.equal(choice('single').frontCount,1);
+ assert.equal(choice('tip').openingSystem,'TIP-ON');
+ assert.equal(choice('turn').handleOrientation,'vertical');
+ assert.equal(choice('short').handleFitSku,'UZ-819096-20');
+ assert.deepEqual({...review({width:23}).options.find(row=>row.value==='single').changes},{frontCount:1,handleOrientation:'vertical'});
+ assert.equal(review({width:23,height:25}).options.find(row=>row.value==='single').changes.openingSystem,'TIP-ON');
+ assert.ok(!review({width:23}).options.some(row=>row.value==='short'),'A 129 mm handle cannot be placed on a 115 mm door');
+ assert.ok(!review({frontCount:1,width:20,height:30}).options.some(row=>row.value==='turn'),'Do not propose an impossible turn');
+ for(const [key,qty] of [['single',1],['turn',2],['short',2]]){
+   const value={...draft,...choice(key)};
+   const data={...room,cabinets:[value],fronts:f.cabinetFronts.previewFrontsForCabinet(room,value)};
+   const parts=f.cabinetCutlist.getCabinetCutList(value,data).filter(p=>p.hardwareRequirement?.kind==='opening');
+   assert.equal(parts[0].hardwareRequirement.expectedSymbol,'UZ-819096-20');
+   assert.equal(parts[0].qty,qty);
+ }
+ const manual={...room,drawing2d:{handleLayouts:{wall:{orientation:'horizontal',overrides:{'door-1':{...override,edge:'bottom'}}}}}};
+ assert.ok(review({},manual).options.some(row=>row.value==='turn'&&row.reset));
+ assert.equal(manual.drawing2d.handleLayouts.wall.overrides['door-1'].center,300);
+ assert.equal(H.get(manual,{...draft,handleOrientation:'vertical'}).orientation,'horizontal','Drawing correction has precedence');
+ assert.equal(JSON.stringify(room),before,'Checking suggestions must not persist the draft');
+ const shared=H.reviewDraft(room,{...draft,type:'stojąca',setId:'test',height:82},'vertical',{params:{presetId:'C',w:30,hB:82,hTop:130}});
+ assert.ok(shared.options.some(row=>row.value==='single')&&shared.options.some(row=>row.value==='keep'));
+ }
  const hoodOpening=openingParts(hood);
  const bodyHeight=hood.height-4.5;
  assert.equal(f.cabinetCutlist.getCabinetCutList(hood,room).find(p=>p.name==='Bok').a,bodyHeight);

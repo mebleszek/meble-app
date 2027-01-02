@@ -229,6 +229,20 @@ test('No save, normalization, recovery or session lifecycle API is invoked by ex
  r.FC.investors.getById=forbidden;r.FC.projectModel.normalizeProjectData=forbidden;
  const out=await success(r);assert.equal(out.document.payload.project.id,'A');
 });
+test('Handle direction and confirmed narrow size survive export without accepting arbitrary choices',async()=>{
+ const r=fixture();
+ r.mutate(p=>{
+   const room=p.projectData.kuchnia;
+   room.preferences.zones.upper.handleOrientation='vertical';
+   Object.assign(room.cabinets[0],{handleOrientation:'horizontal',handleFitSku:'UZ-819096-20'});
+ });
+ const room=(await success(r)).document.payload.project.projectData.kuchnia;
+ assert.equal(room.preferences.zones.upper.handleOrientation,'vertical');
+ assert.equal(room.cabinets[0].handleOrientation,'horizontal');
+ assert.equal(room.cabinets[0].handleFitSku,'UZ-819096-20');
+ r.mutate(p=>p.projectData.kuchnia.cabinets[0].handleOrientation='diagonal');
+ await refused(r,'EXPORT_INVALID_FIELD');
+});
 test('Room preference drawer selections retain shared domain keys; incomplete choices refuse',async()=>{
  const r=fixture();r.mutate(p=>p.projectData.kuchnia.preferences.drawerPreference={kind:'system',systemKey:'blum_tandembox_antaro'});let out=await success(r);assert.equal(out.document.payload.project.projectData.kuchnia.preferences.drawerPreference.systemKey,'blum_tandembox_antaro');
  r.mutate(p=>p.projectData.kuchnia.preferences.drawerPreference={kind:'box',runnerType:'undermount',manufacturer:'TEST',runnerSeries:'SERIES TEST'});out=await success(r);assert.equal(out.document.payload.project.projectData.kuchnia.preferences.drawerPreference.runnerSeries,'SERIES TEST');

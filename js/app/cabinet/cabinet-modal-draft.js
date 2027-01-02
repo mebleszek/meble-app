@@ -26,6 +26,8 @@
   function sanitizeClonedCabinet(cab){
     const cloned = cloneSafe(cab || {});
     cloned.id = null;
+    delete cloned.handleFitSku;
+    delete cloned.handleOrientation;
     delete cloned.setId;
     delete cloned.setPreset;
     delete cloned.setRole;
