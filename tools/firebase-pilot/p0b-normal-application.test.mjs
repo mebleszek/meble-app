@@ -90,7 +90,15 @@ async function addCabinet(device,width,drawer){
   await select('cmExtraSelectDrawerBottomColor','white');
   if(drawer.push)await select('cmOpeningSystem','TIP-ON');
  }
- await page.locator('#cabinetModalSave').click();await page.locator('#cabinetModal').waitFor({state:'hidden'});
+ await page.locator('#cabinetModalSave').click();
+ if(!drawer&&width<58){
+  const dialog=page.locator('.rozrys-choice-modal');
+  await dialog.waitFor({state:'visible'});
+  assert.equal(await dialog.locator('.rozrys-choice-modal__title').innerText(),
+    'Wąskie fronty ('+(width*5)+' i '+(width*5)+' mm). Oba poniżej 290 mm.');
+  await dialog.getByText('Zostaw 2 fronty',{exact:true}).click();
+ }
+ await page.locator('#cabinetModal').waitFor({state:'hidden'});
 }
 async function cleanApplication(t,{deployment=false,full=true,quoteProbe=false,quoteReadBudget=false,quoteAcceptance=false,quoteAcceptanceRace=false,quotePromotion=false,quoteStaging=false,quoteVariants=false,quoteDuplicate=false,quoteRemoval=false,quoteFilm=false,manualQuote=false,startupDraft=false,accessResume=false,presenceReconnect=false,cloudRestoreProbe=false,p1=false}={}){
  await runNormalApplication(t,{deployment,p0bRegistry:true,factoryLabor:p1==='tab-save'||deployment&&quoteReadBudget,currentFactoryCatalogs:['offline-quote','reservation'].includes(p1),quoteReservationCandidate:p1==='reservation',realMainAuth:presenceReconnect||quoteVariants,testOwner:startupDraft?'synthetic-startup-draft-owner':manualQuote?'synthetic-manual-quote-'+manualQuote+'-owner':quoteFilm?'synthetic-phone-flow-'+quoteFilm+'-owner':quoteRemoval?'synthetic-quote-removal-'+quoteRemoval+'-owner':presenceReconnect?'synthetic-presence-reconnect-owner':accessResume?'synthetic-background-owner':quoteDuplicate?'synthetic-duplicate-owner':p1?'synthetic-p1-'+p1+'-owner':deployment&&quoteProbe?'synthetic-signed-room-quote-owner':quoteVariants?'synthetic-quote-variants-owner':quotePromotion?'synthetic-quote-promotion-owner':quoteStaging?'synthetic-quote-staging-owner':quoteAcceptanceRace?'synthetic-room-acceptance-race-owner':quoteProbe?'synthetic-room-quote-owner':deployment?'synthetic-room-signed-owner':'synthetic-room-normal-owner',startupProbe:async({phone,computer,device,configure,login,restartProbe,source,env,ownerUid,until})=>{

@@ -158,7 +158,7 @@
       const actions=node('div',{class:'drawing2d-handle-actions'});
       const apply=makeButton('Zastosuj',()=>{
         const layouts={...drawing.handleLayouts};
-        if((draft.orientation||'horizontal')==='horizontal'&&!draft.overrides&&!draft.hinges)delete layouts[owner];
+        if((draft.orientation||'horizontal')===(cab.handleOrientation||'horizontal')&&!draft.overrides&&!draft.hinges)delete layouts[owner];
         else layouts[owner]=structuredClone(draft);
         if(JSON.stringify(layouts)===JSON.stringify(drawing.handleLayouts||{})){
           active=null;refresh();return;

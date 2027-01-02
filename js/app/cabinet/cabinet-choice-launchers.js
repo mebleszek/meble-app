@@ -409,6 +409,7 @@
   }
 
   FC.cabinetChoiceLaunchers = {
+    choose:options=>getChoiceApi().openRozrysChoiceOverlay(options),
     SAFE_FIELD_CONFIG,
     buildOptions,
     cleanupLauncher,

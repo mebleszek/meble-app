@@ -154,6 +154,35 @@ function openClean(){
   return r;
 }
 
+async function handleRepair(){
+  const r=runtime(),data=r.sandbox.projectData;
+  for(const name of ['oven-module','cabinet-appearance','cabinet-handles']){
+    vm.runInContext(fs.readFileSync(path.join(ROOT,'js/app/cabinet/'+name+'.js'),'utf8'),r.sandbox);
+  }
+  Object.assign(data.kuchnia.cabinets[0],{width:30,frontCount:2,openingSystem:r.FC.cabinetHandles.UZ});
+  const before=JSON.stringify(data);
+  r.edit();
+  const button=r.get('cabinetModalSave');
+  const service={id:'paint.smooth.matt.white',double:true,sides:{'front.door.left':false}};
+  const single=r.FC.cabinetModalFinalize.applyHandleDecision({frontCount:2,frontService:service},{changes:{frontCount:1}});
+  assert.equal(single.frontService.double,true);
+  assert.equal(single.frontService.sides,undefined);
+  assert.equal(service.sides['front.door.left'],false,'The original draft must stay intact');
+  assert.equal(button.textContent,'Dopasuj uchwyty');
+  assert.equal(button.disabled,false);
+  assert.equal(r.FC.cabinetModalDraft.isEditDirty(),false);
+  r.FC.cabinetChoiceLaunchers={choose:async()=> 'back'};
+  await button.emit('click');
+  assert.equal(JSON.stringify(data),before);
+  assert.equal(r.metrics.begins,0);
+  r.FC.cabinetChoiceLaunchers.choose=async()=> 'turn';
+  await button.emit('click');
+  assert.equal(data.kuchnia.cabinets[0].handleOrientation,'vertical');
+  assert.equal(r.metrics.saves,1);
+  r.edit();
+  assertButtons(r,false);
+}
+
 async function dirtyAndRevert(){
   const r = openClean(); const before = JSON.stringify(r.sandbox.projectData);
   const baseline = JSON.stringify(r.state.initialDraft);
@@ -300,6 +329,7 @@ module.exports = { runtime, assertButtons };
 if(require.main === module) (async()=>{
   const scenarios = [
     ['edit opens clean with independent local baseline', openClean],
+    ['Unmodified old cabinet can resolve missing handles, Back preserves clean state',handleRepair],
     ['60 -> 70 -> 60 updates dirty buttons and returns clean', dirtyAndRevert],
     ['derived facts, obsolete drawer fields and equivalent values stay clean', derivedAndEquivalent],
     ['local cancel confirms, respects WRÓĆ, and never rolls back the project', localCancel],

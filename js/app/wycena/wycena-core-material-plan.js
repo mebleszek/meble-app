@@ -410,11 +410,17 @@
     const scope = selectionApi.decodeMaterialScope(selectionOverride);
     const materialsOrdered = source.getScopedMaterials(aggregate, selectionOverride);
     const roomsText = (aggregate && Array.isArray(aggregate.selectedRooms) ? aggregate.selectedRooms : []).map(source.roomLabel).join(', ');
-    const edgeBasis = opts.studioEdgeBasis || (opts.pcvMode === 'project' ? FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope})) : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope));
+    const verifyAggregate=()=>{
+      const check=()=>FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope}));
+      return FC.roomQuoteSources?.enabled()&&FC.workQuantityPrepared?.withCalculationRead?FC.workQuantityPrepared.withCalculationRead(check):check();
+    };
+    const edgeBasis = opts.studioEdgeBasis || (opts.pcvMode === 'project' ? verifyAggregate() : collectEdgeMetersFromMaterialSource(aggregate && aggregate.selectedRooms, scope));
     const lines = [];
     const services=FC.wycenaFrontServices?.plan(edgeBasis?.details,edgeBasis?.project);
     let drawingEdgeMeters=0;
+    let materialIndex=0;
     for(const material of materialsOrdered){
+      opts.reportProgress?.('Rozkrój '+(++materialIndex)+'/'+materialsOrdered.length);
       if(opts.yieldUI)await opts.yieldUI();
       assertCurrent();
       const group = aggregate && aggregate.groups ? aggregate.groups[material] : null;
@@ -460,9 +466,13 @@
     if(rawFrontEdgeMeters > 0){
       lines.push(buildEdgeLine({ mode:'front', rawMeters:rawFrontEdgeMeters, priceItem:findEdgePriceItem('front'), roomsText }));
     }
+    if(opts.reportProgress){
+      opts.reportProgress('Okucia i robocizna');
+      if(opts.yieldUI)await opts.yieldUI();
+    }
     assertCurrent();
     if(opts.pcvMode === 'project'){
-      const after=FC.projectPcvResolver.validateAggregate(aggregate,Object.assign({},opts,{materialScope:scope}));
+      const after=verifyAggregate();
       if(after.revision!==edgeBasis.revision)throw FC.projectPcvResolver.error('READ_CONFLICT');
     }
     return lines;

@@ -266,11 +266,12 @@ function refreshCabinetModalButtons(){
     cancel.className = dirty ? 'btn btn-danger' : 'btn btn-primary';
   }
   if(save){
-    save.textContent = 'Zapisz zmiany';
+    const repair=!dirty&&getCabinetModalFinalizeApi().needsHandleRepair?.(cabinetModalState.draft,uiState.roomType);
+    save.textContent = repair ? 'Dopasuj uchwyty' : 'Zapisz zmiany';
     save.className = 'btn btn-success';
-    save.style.display = dirty ? 'inline-flex' : 'none';
-    save.disabled = !dirty;
-    if(dirty){
+    save.style.display = dirty||repair ? 'inline-flex' : 'none';
+    save.disabled = !dirty&&!repair;
+    if(dirty||repair){
       const validation = validateAventosForDraftSafe(uiState.roomType, cabinetModalState.draft);
       if(validation && validation.ok === false) save.disabled = true;
     }
@@ -546,6 +547,7 @@ function renderCabinetModal(){
     const setApi = getCabinetModalSetWizardApi();
     if(setApi && typeof setApi.renderSetWizardMode === 'function'){
       setApi.renderSetWizardMode({ isSetEdit, saveTopBtn });
+      getCabinetModalFinalizeApi().bindTopSaveButton?.({showCabinetInfo});
       return;
     }
     return;
@@ -560,13 +562,6 @@ function renderCabinetModal(){
     saveTopBtn.style.display = 'inline-flex';
     saveTopBtn.disabled = false;
     // IMPORTANT: when leaving set mode, reset the CTA label so it doesn't stick as "Dodaj zestaw".
-    saveTopBtn.textContent = (cabinetModalState.mode === 'edit') ? 'Zapisz zmiany' : 'Dodaj';
-  }
-
-  // pokazujemy Zatwierdź w nagłówku dopiero gdy jest formularz
-  if(saveTopBtn){
-    saveTopBtn.style.display = 'inline-flex';
-    saveTopBtn.disabled = false;
     saveTopBtn.textContent = (cabinetModalState.mode === 'edit') ? 'Zapisz zmiany' : 'Dodaj';
   }
 
@@ -679,6 +674,8 @@ function renderCabinetModal(){
   syncCabinetMaterialVisibility(draft);
   ns.lacquerPicker?.mount(document.getElementById('cmLacquer'),draft,projectData[room],refreshCabinetModalButtons);
   ns.cabinetFrontServices?.mount(document.getElementById('cmServices'),draft,room,()=>{renderCabinetModal();refreshCabinetModalButtons();},refreshCabinetModalButtons);
+  getCabinetModalFinalizeApi().directionField?.(draft,room);
+
   // FRONT COUNT UI
   const fcSel = document.getElementById('cmFrontCount');
   const fcStatic = document.getElementById('cmFrontCountStatic');
@@ -848,7 +845,7 @@ function renderCabinetModal(){
   document.getElementById('cmFrontColor').onchange = e => { draft.frontColor = e.target.value; };
   document.getElementById('cmBackMaterial').onchange = e => { draft.backMaterial = e.target.value; renderCabinetModal(); };
   document.getElementById('cmBodyColor').onchange = e => { draft.bodyColor = e.target.value; renderCabinetModal(); };
-  document.getElementById('cmOpeningSystem').onchange = e => { draft.openingSystem = e.target.value; renderCabinetModal(); };
+  document.getElementById('cmOpeningSystem').onchange = e => { draft.openingSystem = e.target.value; delete draft.handleFitSku; renderCabinetModal(); };
   const _cmBodyPcvMode = document.getElementById('cmBodyPcvMode');
   if(_cmBodyPcvMode) _cmBodyPcvMode.onchange = e => { draft.bodyPcvMode = String(e.target.value || '') === 'front' ? 'front' : 'body'; };
 

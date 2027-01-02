@@ -94,7 +94,12 @@
         if(back.position)cab.details={...cab.details,backPosition:back.position};
         counters.back++;
       }
-      if(selection.fields.opening) counters.opening += setIfDifferent(cab, 'openingSystem', defaults.openingSystem);
+      const opening = selection.fields.opening && getPlanner().openingChanges(cab, defaults);
+      if(opening){
+        Object.assign(cab, opening);
+        delete cab.handleFitSku;
+        counters.opening++;
+      }
       if(selection.fields.pcv) counters.pcv += setIfDifferent(cab, 'bodyPcvMode', defaults.bodyPcvMode || 'body');
     });
   }
@@ -195,7 +200,13 @@
         const child=(roomData.cabinets||[]).find(c=>c.setId===set.id&&c.details?.backPosition);
         if(!set.backPosition&&child) set.backPosition=child.details.backPosition;
       }
-      if(selection.fields.opening) setIfDifferent(set, 'openingSystem', defaults.openingSystem);
+      if(selection.fields.opening){
+        if(getPlanner().openingChanges(set,defaults))delete set.handleFitSku;
+        setIfDifferent(set, 'openingSystem', defaults.openingSystem);
+        if(defaults.handleOrientation && (roomData.cabinets || []).some(c=>c?.setId === set.id && ns.roomPreferences.canSetHandleOrientation(c))){
+          setIfDifferent(set, 'handleOrientation', defaults.handleOrientation);
+        }
+      }
       if(selection.fields.pcv) setIfDifferent(set, 'bodyPcvMode', defaults.bodyPcvMode || 'body');
     });
   }

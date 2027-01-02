@@ -71,8 +71,9 @@ test('Lacquer swatch and customer reference survive export and restart separatel
  const chosen={id:'ML1-00003',name:'Antracyt',hex:'#353B40',reference:'RAL 7016'};
  const r=fixture();
  const service={id:'paint.smooth.matt.white',double:false,sides:{'front.door.left':true}};
- r.mutate(p=>{const cab=p.projectData.kuchnia.cabinets[0];cab.frontLacquer=chosen;cab.frontService=service;});
+ r.mutate(p=>{const cab=p.projectData.kuchnia.cabinets[0];cab.frontLacquer=chosen;cab.frontService=service;cab.handleFitSku="UKW-50";cab.openingSystem="Frez UKW wybiórczy";});
  const before=r.rows(),out=await success(r),again=await success(fixture(before));
+ assert.equal(out.document.payload.project.projectData.kuchnia.cabinets[0].handleFitSku,'UKW-50');
  assert.deepEqual(clone(out.document.payload.project.projectData.kuchnia.cabinets[0].frontLacquer),chosen);
  assert.deepEqual(clone(out.document.payload.project.projectData.kuchnia.cabinets[0].frontService),service);
  assert.equal(out.document.integrity.payloadSha256,again.document.integrity.payloadSha256);
@@ -242,6 +243,20 @@ test('No save, normalization, recovery or session lifecycle API is invoked by ex
  for(const k of ['getById','readAll','getCurrentRecord','prepareProjectDataForPersistence'])r.FC.projectStore[k]=forbidden;
  r.FC.investors.getById=forbidden;r.FC.projectModel.normalizeProjectData=forbidden;
  const out=await success(r);assert.equal(out.document.payload.project.id,'A');
+});
+test('Handle direction and confirmed narrow size survive export without accepting arbitrary choices',async()=>{
+ const r=fixture();
+ r.mutate(p=>{
+   const room=p.projectData.kuchnia;
+   room.preferences.zones.upper.handleOrientation='vertical';
+   Object.assign(room.cabinets[0],{handleOrientation:'horizontal',handleFitSku:'UZ-819096-20'});
+ });
+ const room=(await success(r)).document.payload.project.projectData.kuchnia;
+ assert.equal(room.preferences.zones.upper.handleOrientation,'vertical');
+ assert.equal(room.cabinets[0].handleOrientation,'horizontal');
+ assert.equal(room.cabinets[0].handleFitSku,'UZ-819096-20');
+ r.mutate(p=>p.projectData.kuchnia.cabinets[0].handleOrientation='diagonal');
+ await refused(r,'EXPORT_INVALID_FIELD');
 });
 test('Room preference drawer selections retain shared domain keys; incomplete choices refuse',async()=>{
  const r=fixture();r.mutate(p=>p.projectData.kuchnia.preferences.drawerPreference={kind:'system',systemKey:'blum_tandembox_antaro'});let out=await success(r);assert.equal(out.document.payload.project.projectData.kuchnia.preferences.drawerPreference.systemKey,'blum_tandembox_antaro');

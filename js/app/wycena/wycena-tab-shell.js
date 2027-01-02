@@ -3,39 +3,32 @@
   window.FC = window.FC || {};
   const FC = window.FC;
 
-  // Odpowiedzialność modułu: shell/render głównej zakładki WYCENA oraz akcje topbara.
-  // Nie przechowuje stanu samodzielnie — stan dostaje przez getState/setState z tabs/wycena.js.
+  // WYCENA keeps tab state in tabs/wycena.js and tracks pending gestures here.
 
   function normalizeDeps(deps){ return deps && typeof deps === 'object' ? deps : {}; }
   function getFn(deps, key, fallback){ return deps && typeof deps[key] === 'function' ? deps[key] : fallback; }
 
   function showQuoteValidationError(err){
     try{
-      if(FC.infoBox && typeof FC.infoBox.open === 'function'){
-        FC.infoBox.open({
-          title:String(err && err.title || 'Nie można utworzyć wyceny'),
-          message:String(err && err.message || 'Nie udało się utworzyć wyceny.'),
-          okOnly:true,
-          dismissOnOverlay:false,
-          dismissOnEsc:false,
-        });
-      }
+      FC.infoBox?.open?.({
+        title:String(err?.title || 'Nie można utworzyć wyceny'),
+        message:String(err?.message || 'Nie udało się utworzyć wyceny.'),
+        okOnly:true, dismissOnOverlay:false, dismissOnEsc:false,
+      });
     }catch(_){ }
   }
 
   const GENERATE_DEDUP_WINDOW_MS = 1500;
   const GENERATE_RELEASE_DEDUP_WINDOW_MS = 1200;
   const generateRuntime = { inFlight:false, lastAcceptedAt:0, lastReleasedAt:0 };
-  let requestPending=false,refreshRequestButton=()=>{};
+  let requestPending=false,progressText='',refreshRequestButton=()=>{};
+  function reportProgress(label){ progressText=label; refreshRequestButton(); }
 
   function recordGenerateSkip(reason, extra){
     try{
-      if(FC.wycenaDiagnostics && typeof FC.wycenaDiagnostics.recordGenerateButtonEvent === 'function'){
-        FC.wycenaDiagnostics.recordGenerateButtonEvent(reason || 'generate-skipped');
-      }
-      if(FC.wycenaDiagnostics && typeof FC.wycenaDiagnostics.recordRenderEvent === 'function'){
-        FC.wycenaDiagnostics.recordRenderEvent(reason || 'generate-skipped', Object.assign({ skipped:true }, extra || {}));
-      }
+      const event=reason||'generate-skipped';
+      FC.wycenaDiagnostics?.recordGenerateButtonEvent?.(event);
+      FC.wycenaDiagnostics?.recordRenderEvent?.(event,{skipped:true,...extra});
     }catch(_){ }
   }
 
@@ -336,6 +329,7 @@
         if(runContext)nav.assertCalculationCurrent(runContext,d.normalizeDraftSelection(d.getOfferDraft()));
       };
       calculationOptions=Object.assign({},calculationOptions,{assertCurrent,offlineQuote});
+      if(requestPending||ctx?.listEl)calculationOptions.reportProgress=label=>{if(sameOwner())reportProgress(label);};
       assertCurrent();
       try{ if(FC.wycenaDiagnostics && typeof FC.wycenaDiagnostics.markGenerateTrace === 'function') FC.wycenaDiagnostics.markGenerateTrace('selection', selection); }catch(_){ }
       const calculation={};
@@ -441,6 +435,7 @@
     }finally{
       releaseGenerateLock();
       if(typeof d.setState === 'function') d.setState({ isBusy:false });
+      reportProgress('');
       const refresh=()=>{if(sameOwner() && (!ctx || !ctx.listEl || !window.uiState || window.uiState.activeTab==='wycena') && typeof d.render === 'function')d.render(ctx);};
       if(FC.applicationWrite)FC.applicationWrite.afterCommit(refresh);else refresh();
     }
@@ -451,11 +446,14 @@
     const h = d.h;
     const state = d.getState ? d.getState() : {};
     const head = h('div', { class:'quote-topbar' });
-    head.appendChild(h('h3', { text:'Wycena', style:'margin:0' }));
+    const heading=h('h3', { text:'Wycena', style:'margin:0' });
+    heading.setAttribute?.('aria-live','polite');
+    head.appendChild(heading);
     const actions = h('div', { class:'quote-topbar__actions' });
     const runBtn = h('button', { class:'btn-success', type:'button', text: state.isBusy&&!FC.buttonWork ? 'Liczę…' : 'Wyceń' });
     runBtn.setAttribute('data-action', 'wycena-generate');
     const refreshButton=()=>{const busy=requestPending||d.getState?.().isBusy===true;runBtn.disabled=busy;
+      heading.textContent=busy&&progressText?'Wycena · '+progressText:'Wycena';
       if(FC.buttonWork)FC.buttonWork.toggle(runBtn,busy,'Liczę…');else runBtn.textContent=busy?'Liczę…':'Wyceń';};
     refreshRequestButton=refreshButton;refreshButton();
     const requestGenerate = (event, source)=> {
@@ -465,6 +463,7 @@
       const generate=policy=>generateQuote(ctx,policy?.readOnly?{...d,syncGeneratedQuoteStatus(){}}:d,{source:source||'generate-button',offlineQuote:policy?.offlineQuote});
       if(!FC.applicationWrite){void generate();return;}
       if(requestPending)return;requestPending=true;
+      progressText='Sprawdzam dane';
       // The existing busy button covers source confirmation as well as math.
       // Do not rerender the whole quotation just to acknowledge a gesture.
       refreshButton();
@@ -489,7 +488,7 @@
         }
         if(current())d.render?.(ctx);
         showQuoteValidationError(error);
-      }).finally(()=>{requestPending=false;refreshButton();refreshRequestButton();});
+      }).finally(()=>{requestPending=false;progressText='';refreshButton();refreshRequestButton();});
     };
     FC.wycenaGenerateAction = {
       run(event, source){

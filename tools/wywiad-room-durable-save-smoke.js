@@ -189,6 +189,74 @@ test('4 SETTINGS SUCCESS adopts confirmed project only after save', ()=>{
   assert.equal(r.s.projectData,result.project); assert.equal(r.s.projectData.kuchnia.settings.roomHeight,280);
   assert.equal(raw(original),before); assert.equal(r.storage.getItem(PROJECTS),centralRaw(r.s.projectData));
 });
+test('Handle direction is local to each zone and saved only on confirmation', async()=>{
+  const r = runtime(), api = r.FC.roomPreferences;
+  assert.equal(api.hasMeaningfulPreferences({zones:{upper:{handleOrientation:'vertical'}}}),true);
+  assert.equal('handleOrientation' in api.normalizeZonePreferences({handleOrientation:'diagonal'}),false);
+  assert.equal('handleOrientation' in api.resolveZoneDefaults('kuchnia','upper'),false);
+  r.FC.wywiadRoomPreferences.open();
+  const panel = r.ui.panel.contentNode;
+  const choice = zone=> button(panel.querySelector('.wywiad-zone-card--'+zone),'Poziomo');
+  for(const zone of ['lower','middle','upper']) assert.ok(choice(zone));
+  r.ui.picks = ['vertical','horizontal'];
+  await choose(choice('lower')); await choose(choice('middle'));
+  assert.ok(button(panel.querySelector('.wywiad-zone-card--lower'),'Pionowo'));
+  assert.equal('handleOrientation' in r.s.projectData.kuchnia.preferences.zones.lower,false);
+  button(panel,'Zapisz').click();
+  const prefs = api.getRoomPreferences('kuchnia');
+  assert.equal(api.resolveZoneDefaults('kuchnia','stojąca').handleOrientation,'vertical');
+  assert.equal(api.resolveZoneDefaults('kuchnia','moduł').handleOrientation,'horizontal');
+  assert.equal('handleOrientation' in prefs.zones.upper,false);
+  assert.equal(api.applyPreferencesToDraft('kuchnia',{type:'stojąca'}).handleOrientation,'vertical');
+  for(const subType of ['szuflady','uchylne']){
+    assert.equal('handleOrientation' in api.applyPreferencesToDraft('kuchnia',{type:'stojąca',subType}),false);
+  }
+  assert.match(api.getSummary(prefs),/uchwyty pionowo/);
+  delete r.FC.roomPreferences;
+  r.load('js/app/shared/schema.js');
+  const zones = r.FC.schema.normalizeRoomPreferences(prefs).zones;
+  assert.equal(zones.lower.handleOrientation,'vertical');
+  assert.equal(zones.middle.handleOrientation,'horizontal');
+  assert.equal('handleOrientation' in zones.upper,false);
+});
+test('Bulk opening counts each cabinet once, preserves manual positions, drawers and flaps', ()=>{
+  const r = runtime(), room = r.s.projectData.kuchnia;
+  const options = {zones:{lower:true,middle:true},fields:{opening:true}};
+  room.preferences.zones.lower.openingSystem='Uchwyt';
+  room.preferences.zones.middle={handleOrientation:'vertical'};
+  room.cabinets.push({...room.cabinets[0],id:'door',subType:'standardowa'},
+    {...room.cabinets[0],id:'flap',type:'moduł',subType:'uchylne'});
+  room.drawing2d={handleLayouts:{door:{orientation:'horizontal',overrides:{
+    'door-1':{center:80,series:'uz',orientation:'horizontal',edge:'top'}
+  }}}};
+  const drawing = raw(room.drawing2d);
+  assert.equal(r.apply(options).ok,false);
+  room.preferences.zones.lower.handleOrientation='vertical';
+  const before = raw(r.s.projectData);
+  r.ui.saveMode='fail';
+  const failed=r.apply(options);
+  assert.equal(failed.ok,false);
+  assert.equal(failed.plan.byField.opening,2);
+  assert.equal(raw(r.s.projectData),before);
+  r.ui.saveMode='ok';
+  const result=r.apply(options);
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.hasChanges,false);
+  assert.equal(result.changed.opening,2);
+  const current=()=>r.s.projectData.kuchnia;
+  assert.deepEqual(Array.from(current().cabinets,c=>c.handleOrientation),[undefined,'vertical','vertical',undefined]);
+  assert.equal(current().sets[0].handleOrientation,'vertical');
+  assert.equal(r.apply(options).ok,false);
+  delete current().preferences.zones.lower.handleOrientation;
+  assert.equal(r.apply(options).ok,false);
+  current().preferences.zones.lower.handleOrientation='horizontal';
+  current().preferences.zones.lower.openingSystem='TIP-ON';
+  assert.equal(r.apply(options).changed.opening,3);
+  assert.equal(current().sets[0].handleOrientation,'horizontal');
+  assert.equal(current().cabinets[2].handleOrientation,'horizontal');
+  assert.equal(raw(current().drawing2d),drawing);
+  assert.equal(r.ui.generated,0);
+});
 test('5 PREFERENCES normalized NO-OP and read-only preparation', ()=>{
   const r = runtime(); const before = raw(r.s.projectData);
   const p = r.FC.roomPreferences.getRoomPreferences('kuchnia');

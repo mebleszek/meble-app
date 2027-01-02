@@ -105,6 +105,7 @@
       frontColor: text(src.frontColor || legacySrc.frontColor),
       backMaterial: text(src.backMaterial || legacySrc.backMaterial),
       openingSystem: text(src.openingSystem || legacySrc.openingSystem),
+      ...(['horizontal','vertical'].includes(src.handleOrientation) ? { handleOrientation:src.handleOrientation } : {}),
       bodyPcvMode: normalizePcvOverride(src.bodyPcvMode || src.pcvMode || src.edgeColorMode || legacySrc.bodyPcvMode || legacySrc.pcvMode || legacySrc.edgeColorMode),
       bodyPcvCustomColor: text(src.bodyPcvCustomColor || legacySrc.bodyPcvCustomColor)
     };
@@ -486,6 +487,10 @@
     return {};
   }
 
+  function canSetHandleOrientation(cab){
+    return !['szuflady','uchylne'].includes(cab?.subType);
+  }
+
   function applyMaterialFields(target, source){
     const out = target && typeof target === 'object' ? target : {};
     const src = source && typeof source === 'object' ? source : {};
@@ -495,6 +500,7 @@
     if(text(src.frontColor)) out.frontColor = text(src.frontColor);
     if(text(src.backMaterial)) out.backMaterial = text(src.backMaterial);
     if(text(src.openingSystem)) out.openingSystem = text(src.openingSystem);
+    if(src.handleOrientation && canSetHandleOrientation(out)) out.handleOrientation = src.handleOrientation;
     if(text(src.bodyPcvMode || src.pcvMode || src.edgeColorMode)) out.bodyPcvMode = normalizePcvMode(src.bodyPcvMode || src.pcvMode || src.edgeColorMode);
     if(text(src.bodyPcvCustomColor)) out.bodyPcvCustomColor = text(src.bodyPcvCustomColor);
     return out;
@@ -521,6 +527,9 @@
     });
     const zone=getZonePreferences(prefs,zoneOrType);
     if(resolved.frontMaterial==='lakier'&&zone.frontLacquer)resolved.frontLacquer=zone.frontLacquer;
+    // Brak wyboru w starym wywiadzie nie powinien nadpisywać orientacji szafki.
+    const orientation = zone.handleOrientation;
+    if(orientation) resolved.handleOrientation = orientation;
     return resolved;
   }
 
@@ -591,6 +600,7 @@
   function getEffectiveZonePreference(preferences, zoneKey, field, fallback){
     const zone = getZonePreferences(preferences, zoneKey);
     if(text(zone[field])) return { value:text(zone[field]), source:'room' };
+    if(field === 'handleOrientation') return { value:'horizontal', source:'standard' };
     const globalValue = text(getProgramMaterialDefaults(zoneKey)[field]);
     if(globalValue) return { value:globalValue, source:'global' };
     const value = field === 'bodyPcvMode' ? normalizePcvMode(fallback) : text(fallback);
@@ -659,12 +669,12 @@
   }
 
   function preferenceSourceLabel(source){
-    return { room:'ustawienie tego pomieszczenia', global:'z ustawień globalnych', fallback:'wartość awaryjna programu' }[source] || '';
+    return { room:'ustawienie tego pomieszczenia', global:'z ustawień globalnych', fallback:'wartość awaryjna programu', standard:'domyślnie' }[source] || '';
   }
 
   function hasMeaningfulZone(zone){
     const normalized = normalizeZonePreferences(zone);
-    return !!normalized.frontLacquer||Object.keys(DEFAULT_ZONE_PREFERENCES).some((key)=> !!text(normalized[key]));
+    return !!normalized.frontLacquer||!!normalized.handleOrientation||Object.keys(DEFAULT_ZONE_PREFERENCES).some((key)=> !!text(normalized[key]));
   }
 
   function hasMeaningfulHardwareProducers(preferences){
@@ -685,6 +695,7 @@
     if(z.frontMaterial || z.frontColor) chunks.push('front: ' + [z.frontMaterial, z.frontColor].filter(Boolean).join(' / '));
     if(z.backMaterial) chunks.push('plecy: ' + z.backMaterial);
     if(z.openingSystem) chunks.push('otwieranie: ' + z.openingSystem);
+    if(z.handleOrientation) chunks.push(z.handleOrientation === 'vertical' ? 'uchwyty pionowo' : 'uchwyty poziomo');
     if(z.bodyPcvMode && normalizePcvMode(z.bodyPcvMode) !== 'body') chunks.push('PCV: ' + pcvModeLabel(z.bodyPcvMode));
     return chunks.length ? (ZONE_META[zoneKey].shortLabel + ': ' + chunks.join(', ')) : '';
   }
@@ -757,6 +768,7 @@
     runRoomDraft,
     notifyRoomSaveFailure,
     zoneKeyForCabinetType,
+    canSetHandleOrientation,
     openingKeyForType,
     getZonePreferences,
     getOpeningSystemForCabinetType,

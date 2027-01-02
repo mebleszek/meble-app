@@ -143,6 +143,7 @@
       c.frontCount=Number(count.value)||1;
       const shared=Array.from({length:c.frontCount},(_,i)=>({key:'front-'+(i+1)}));
       FC.cabinetModalFields.populateOpeningOptionsTo(opening,c.type,c.openingSystem,c);
+      FC.cabinetModalSetMaterials?.refreshOrientation?.();
       FC.lacquerPicker.mount(byId('Lacquer'),c,room,()=>{});
       mount(host,c,room,render,()=>{},shared);
       FC.cabinetChoiceLaunchers?.refreshCabinetChoices(document.getElementById('cabinetModal'));

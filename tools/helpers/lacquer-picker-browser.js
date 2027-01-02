@@ -225,7 +225,11 @@ module.exports=async function({evaluate,send,until,touch,savedProjects,reload}){
  await field('setServicesType','smooth');
  await field('setServicesFinish','paint.smooth.matt.deep');
  assert.ok(await evaluate('document.querySelector("#setOpeningSystem").textContent.includes("Frez UKW wybiórczy")'));
+ await field('setOpeningSystem','Frez UKW wybiórczy');
+ const axisVisible=()=>evaluate('document.getElementById("setHandleOrientation").parentElement.style.display!=="none"');
+ assert.ok(await axisVisible());
  await field('setServicesType','english');
+ assert.equal(await axisVisible(),false);
  assert.equal(await evaluate('document.querySelector("#setOpeningSystem").textContent.includes("Frez UKW")'),false);
  const zone=await evaluate(`(()=>{
    const api=window.FC,room={preferences:{zones:{lower:{frontMaterial:'lakier',frontColor:'Lakier standard',frontLacquer:${JSON.stringify(saved.frontLacquer)}}}}};

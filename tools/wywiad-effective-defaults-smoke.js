@@ -8,6 +8,17 @@ const { makeMiniDocument } = require('./app-dev-smoke-lib/mini-document');
 const ROOT = path.resolve(__dirname, '..');
 const GLOBAL = 'fc_program_defaults_v1';
 const clone = value=> JSON.parse(JSON.stringify(value));
+{
+  // Start can read the saved zone before the room preferences module is ready.
+  const window={FC:{utils:{clone}}};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT,'js/app/shared/schema.js'),'utf8'),{window});
+  const frontLacquer={id:'ML1-00003',hex:'#353B40',name:'Antracyt',reference:'RAL 7016'};
+  const raw={zones:{lower:{frontMaterial:'lakier',frontLacquer,handleOrientation:'vertical'}}};
+  const zone=window.FC.schema.normalizeRoomPreferences(raw).zones.lower;
+  assert.deepEqual(clone(zone.frontLacquer),frontLacquer);
+  assert.notEqual(zone.frontLacquer,frontLacquer);
+  assert.equal(zone.handleOrientation,'vertical');
+}
 function runtime(){
   const rows = new Map(); const writes = [];
   const ui = { begin:0, save:0, choices:[], picked:null, bulk:null };
@@ -62,7 +73,9 @@ test('GLOBAL MATERIALS',()=>{
   const r = runtime(); const fields = r.materials().querySelectorAll('.wywiad-zone-card--lower .wywiad-zone-field');
   ['Egger W1100','akryl','Front global','HDF 3mm biała'].forEach((value,i)=> shows(fields[i],value,'global'));
   assert.equal(fields[4].querySelector('.wywiad-zone-field__source').getAttribute('data-preference-source'),'');
-  assert.equal(fields[5].querySelector('.wywiad-zone-field__source').getAttribute('data-preference-source'),'global');
+  assert.equal(fields[5].querySelector('.wywiad-zone-field__source').getAttribute('data-preference-source'),'standard');
+  assert.equal(fields[5].querySelector('button').textContent,'Poziomo');
+  assert.equal(fields[6].querySelector('.wywiad-zone-field__source').getAttribute('data-preference-source'),'global');
 });
 test('CLEAR OVERRIDE persists empty room value',async()=>{
   const r = runtime(); r.s.projectData.kuchnia.preferences = { zones:{ lower:{ bodyColor:'Egger U999' } } };
