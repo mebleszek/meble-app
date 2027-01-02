@@ -453,7 +453,7 @@
       if(code === 'leg.count') value = q ? q.legs : null;
       else if(code === 'hanger.count') value = q ? q.hangers : null;
       else if(code === 'hdf.cutout_count' || code === 'nut.workshop_count'){
-        const standard = q && q.hanging && q.hdf && ['standardowa','standard'].includes(text(cabinet.subType));
+        const standard = q && q.hanging && q.hdf && ['standardowa','standard','ociekarka'].includes(text(cabinet.subType));
         value = !q?null:standard ? (code === 'hdf.cutout_count' ? 4 : 2) : 0;
         source = 'zatwierdzony standard wiszącej szafki HDF: 2 otwory + 2 podcięcia, 2 własne NUT-y';
       }else if(code.startsWith('shelf.')){

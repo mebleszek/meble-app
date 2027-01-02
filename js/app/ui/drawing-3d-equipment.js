@@ -332,14 +332,15 @@
     const back=FC.cabinetCutlist.backGeometry(cab,room);
     const board=back.ok?back.materialThicknessMm:0;
     const rear=-depth,insideRear=back.ok?-Math.min(depth,back.usableDepthMm):rear;
-    slab(0,1,low,low+t,rear,0,tint,'body.bottom','flat');
+    const rack=FC.dishRack?.is(cab)&&FC.dishRack.selected(cab),bottom=rack?low:low+t;
+    if(!rack)slab(0,1,low,bottom,rear,0,tint,'body.bottom','flat');
     slab(0,1,high-t,high,rear,0,tint,'body.top','flat');
-    slab(0,edge,low+t,high-t,rear,0,tint,'body.side.left','side');
-    slab(1-edge,1,low+t,high-t,rear,0,tint,'body.side.right','side');
-    if(board>0)slab(edge,1-edge,low+t,high-t,insideRear-board,insideRear,tint,'body.back','body-back');
+    slab(0,edge,bottom,high-t,rear,0,tint,'body.side.left','side');
+    slab(1-edge,1,bottom,high-t,rear,0,tint,'body.side.right','side');
+    if(board>0)slab(edge,1-edge,bottom,high-t,insideRear-board,insideRear,tint,'body.back','body-back');
     const shelves=drawerOnly?0:FC.cabinetCutlist.shelfCount(cab);
     const zone=FC.ovenModule?.isModule(cab)?FC.cabinetCutlist.ovenShelfZone(cab):null;
-    const base=zone?high-zone.height:low;
+    const base=zone?high-zone.height:rack?low+(rack.levels===2?FC.dishRack.second:26)+75-t:low;
     const shelfT=displayCase?.shelf?6:t;
     const gap=(high-base-2*t-shelves*shelfT)/(shelves+1);
     if(gap>0)for(let i=1;i<=shelves;i++){
@@ -354,16 +355,18 @@
     if(surface.work&&!surface.work.lighting?.enabled)return;
     const {along,length,inset,depth,elevation,height}=section;
     const vertical=surface.plane==='vertical';
-    const profile=FC.drawingSurfaces.profile(vertical?{depth:height}:section,surface.work);
+    const frame=section.rackPart==='frame';
+    const profile=frame?{fits:true,width:10,flange:14,start:2}:FC.drawingSurfaces.profile(vertical?{depth:height}:section,surface.work);
     if(!profile.fits)return;
     const center=(vertical?elevation+height:inset+depth)-profile.start-profile.width/2;
     const band=(half,a,b,tint)=>{
       const box=wallBox(wall,along,along+length,vertical?inset+depth+a:center-half,vertical?inset+depth+b:center+half);
       prism(mesh,box,vertical?center-half:elevation-b,vertical?center+half:elevation-a,tint);
     };
-    band(profile.flange/2,0,1,[.57,.60,.61]);
+    const face=frame?7-height:1;
+    band(profile.flange/2,frame?-height:0,face,[.57,.60,.61]);
     const start=mesh.length;
-    band(profile.width/2,1,1.5,[.97,.94,.86]);
+    band(profile.width/2,face,face+.5,[.97,.94,.86]);
     marks.push({start,end:mesh.length,led:true});
   }
 

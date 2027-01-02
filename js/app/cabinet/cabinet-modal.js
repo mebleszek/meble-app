@@ -792,8 +792,7 @@ function renderCabinetModal(){
       ensureFrontCountRulesSafe(draft);
       ns.ovenModuleView?.refresh(draft);
       ns.cabinetModalFields.refreshDrawerEditor();
-
-      // Szuflady systemowe GTV/Rejs nie są już blokowane w formularzu.
+      ns.dishRack?.refresh(draft,room);
       // Szafka zapisuje wymaganie techniczne, a WYCENA dobiera konkretny wpis z katalogu albo pokazuje brak ceny.
       applyAventosValidationUISafe(room, draft);
       refreshCabinetHardwareRequirementsPanel();

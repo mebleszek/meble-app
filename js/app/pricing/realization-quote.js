@@ -9,7 +9,7 @@
 
   function priced(id,quantity,defs,rates,extra={}){
     if(!(quantity>0)) return null;
-    const key=id==='hob_mount'?id:id==='hob_unpack'?'pdf_hob_unpack':'realization_'+id;
+    const key=id==='base_nut'?'labor_nuts_workshop':id==='hob_mount'?id:id==='hob_unpack'?'pdf_hob_unpack':'realization_'+id;
     const def=defs.get(key);
     if(!def || def.active===false) return null;
     const result=FC.laborCatalog.calculateDefinition(def,{quantity,hourlyRates:rates,vehiclePricePerKm:extra.vehiclePricePerKm});
@@ -38,29 +38,34 @@
   }
 
   function surfaceFacts(total,accessories,surface,materialScope,room,resolved,lightCuts,sealCuts){
-    const fit=surface.work?.kitchenFit;
-    if(materialScope?.includeCorpus!==false&&materialScope?.kind!=='material'){
-      if(surface.work?.kitchenSeal)for(const r of surface.sections)if(r.length>0)sealCuts.push(Math.round(r.length));
-      if(surface.work?.kitchenSide)addFacts(total,'side_handling',surface.sections.length);
-      if(fit==='corner'){
-        for(const key of ['prepare','rip','edge','join','fix'])addFacts(total,'corner_'+key,surface.sections.length);
-      }else if(fit){
-        const length=metre(surface.sections.reduce((sum,r)=>sum+(surface.kind==='side-filler'?r.height:r.length),0));
-        for(const op of fit==='straight'?['straight']:['mark',...(fit==='comfort'?[]:['bevel']),
-          ['wave','uneven'].includes(fit)?'sand_more':'sand',fit==='wave'?'check_more':'check'])addFacts(total,'edge_'+op,length);
-      }
+    if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
+    const plan=FC.rackPanels?.requireValid(surface,room),fit=surface.work?.kitchenFit;
+    const rows=plan?.sections||surface.sections||[];
+    const rear=rows.filter(r=>r.rackPart==='rear').length;
+    const bases=rear+(fit!=='corner'&&['side-filler','top-filler'].includes(surface.kind)?rows.filter(r=>!r.stripDepth).length:0);
+    addFacts(total,'rack_base',rear);
+    for(const key of ['base_route','base_join','base_nut','routingOperations'])addFacts(total,key,bases);
+    const sideLength=metre(rows.reduce((sum,r)=>sum+(r.rackPart==='side'?r.depth:0),0));
+    if(plan&&!fit)addFacts(total,'filler_fit',sideLength+metre(rows.reduce((sum,r)=>sum+(r.rackPart==='rear'?r.length:0),0)));
+    if(surface.work?.kitchenSeal)for(const r of surface.sections)if(r.length>0)sealCuts.push(Math.round(r.length));
+    if(surface.work?.kitchenSide)addFacts(total,'side_handling',surface.sections.length);
+    if(fit==='corner'){
+      for(const key of ['prepare','rip','edge','join','fix'])addFacts(total,'corner_'+key,surface.sections.length);
+    }else if(fit){
+      const length=metre(rows.reduce((sum,r)=>sum+(r.rackPart==='side'?r.depth:surface.kind==='side-filler'?r.height:r.length),0));
+      for(const op of fit==='straight'?['straight']:['mark',...(fit==='comfort'?[]:['bevel']),
+        ['wave','uneven'].includes(fit)?'sand_more':'sand',fit==='wave'?'check_more':'check'])addFacts(total,'edge_'+op,length);
     }
     if(['filler','side','panel','side-filler','top-filler','plinth','closing-side'].includes(surface.kind)){
-      if(surface.kind==='plinth'&&materialScope?.includeCorpus!==false&&materialScope?.kind!=='material')
+      if(surface.kind==='plinth')
         addFacts(total,'drawnPlinth',metre((surface.sections||[]).reduce((sum,section)=>sum+n(section.length),0)));
       return;
     }
     const work=surface.work||{glued:surface.kind==='wall',lighting:{enabled:surface.kind==='led'}};
-    if(materialScope?.includeCorpus===false || materialScope?.kind==='material')return;
     const countertop=surface.kind==='countertop'?resolved:null;
-    const sections=countertop?.pieces||surface.sections||[];
+    const sections=countertop?.pieces||rows.filter(r=>!r.rackPart);
     const length=metre(sections.reduce((sum,row)=>sum+n(row.length),0));
-    if(!(length>0))return;
+    if(!(length>0)&&!plan)return;
     const templates=work.templates?.length||0;
     const top=surface.kind==='countertop'&&FC.catalogStore?.getSheetMaterials?.()?.find(row=>row.id===surface.materialId);
     const hpl=surface.kind==='countertop'&&(top?top.thicknessMm===12&&/hpl|kompakt/i.test(top.name):work.kitchenHpl);
@@ -120,6 +125,7 @@
       addFacts(total,'gas_hob_mount',n(work.gasHobMounts));
       return;
     }
+    addFacts(total,'panel_screw',sideLength);
     if(work.glued){
       addFacts(total,'panel_glue_prep',sections.length);
       addFacts(total,'panel_glue',sections.length);
@@ -131,15 +137,19 @@
     addFacts(total,'panel_size',axes);
     addFacts(total,'panel_fit',n(work.fitLength));
     if(work.lighting?.enabled){
-      addFacts(total,'led_prep_panel',sections.length);
-      addFacts(total,'led_route',length);
-      addFacts(total,'routingOperations',sections.length);
-      addFacts(total,'led_profile',sections.length);
-      addFacts(total,'led_panel',sections.length);
-      addFacts(accessories,'strip',length);
-      addFacts(accessories,'profile',length);
-      for(const section of sections)if(section.length>0)lightCuts.push(Math.round(section.length));
-      fittings(total,accessories,work.lighting,1,!!work.kitchenFit);
+      const lights=plan?.lights||sections;
+      if(!lights.length)return;
+      const routed=lights.filter(r=>r.rackPart!=='frame');
+      const meters=list=>metre(list.reduce((sum,r)=>sum+n(r.length),0));
+      addFacts(total,'led_prep_panel',routed.length);addFacts(total,'led_route',meters(routed));
+      addFacts(total,'routingOperations',routed.length);
+      addFacts(total,'led_profile',lights.length);addFacts(total,'led_panel',lights.length);
+      addFacts(accessories,'strip',meters(lights));addFacts(accessories,'profile',meters(lights));
+      for(const row of lights){
+        if(row.length>0)lightCuts.push(Math.round(row.length));
+        if(row.sensor)fittings(total,accessories,{switch:'integrated'},1,true);
+      }
+      fittings(total,accessories,lights.every(r=>r.sensor)?{supply:work.lighting.supply}:work.lighting,1,!!work.kitchenFit);
     }
   }
 
@@ -459,6 +469,7 @@
         const placements=new Map((room.drawing2d?.placements||[]).map(p=>[p.cabinetId,p]));
         const walls=new Map((room.drawing2d?.walls||[]).map(w=>[w.id,w]));
         for(const cabinet of cabinets){
+          if(FC.dishRack?.is(cabinet)){addFacts(local,'rack_prep');addFacts(local,'rack_install');}
           if(hasBody(cabinet))cabinetLedFacts(local,accessories,roomId,cabinet,room,partsFor,lightCuts);
           const p=placements.get(cabinet.id),wall=walls.get(p?.wallId);
           const gap=wall?.height-p?.elevation-Math.round(cabinet.height*10);
@@ -514,6 +525,7 @@
       row.note+=(packaging==null?' · Szacunek z wymiarów elementów':' · Z paczek w symulatorze')+
         ' · zużycie '+round(usage.length)+' m · długość rolki '+round(usage.roll)+' m';
     }
+    if(totals.base_route)addFacts(totals,'base_router_prep');
     countOrders(totals,materialLines,[...accessoryLines,...bought]);
     const rates=FC.laborCatalog.buildHourlyRates([...defs.values()]);
     const company=FC.companyProfile;

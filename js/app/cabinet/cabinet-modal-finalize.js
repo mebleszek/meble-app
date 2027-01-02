@@ -5,6 +5,10 @@
   function getValidationApi(){ return (window.FC && window.FC.cabinetModalValidation) || {}; }
   function getSetWizardApi(){ return (window.FC && window.FC.cabinetModalSetWizard) || {}; }
   function validateBottomColor(room,draft,showInfo){
+    if(draft.subType==='ociekarka'){
+      const problem=ns.dishRack.refresh(draft,room);
+      if(problem){showInfo?.('Sprawdź ociekarkę',problem);return false;}
+    }
     const back=ns.cabinetCutlist?.backGeometry?.(draft,room);
     if(back?.code==='BACK_POSITION_REQUIRED'){
       if(typeof showInfo==='function')showInfo('Wybierz montaż pleców','Plecy 18 mm wymagają wyboru: wewnętrzne albo zewnętrzne.');

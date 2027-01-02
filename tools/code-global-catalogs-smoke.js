@@ -22,12 +22,16 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   const restored=m.hardware.filter(r=>r.manufacturer==='Rejs');
   assert.ok(m.manufacturers.includes('Rejs'));
   const trays=restored.filter(r=>r.id.includes('cutlery'));
-  assert.equal(restored.length,10);
+  assert.equal(restored.length,42);
+  const racks=restored.filter(r=>r.id.includes('_rack'));
+  assert.equal(racks.length,34);
+  assert.ok(racks.every(r=>r.purchasePriceGross>0&&r.markupPercent===20));
+  assert.deepEqual(racks.filter(r=>r.symbol==='WE06.5951.01.001').map(r=>r.purchasePriceGross),[148.49]);
   assert.deepEqual(trays.map(r=>r.purchasePriceGross),[19.46,21.76,27.23,31.12,35.62,38.63,41.98]);
-  assert.deepEqual(restored.filter(r=>!trays.includes(r)).map(r=>[r.symbol,r.purchasePriceGross]),[
-   ['WE06.5926.01.061',79.69],['WE06.0826.01.010-2',51.56],['WE14.1821.05.049',116.49]]);
-  assert.equal(new Set(restored.map(r=>r.symbol)).size,10);
-  assert.ok(restored.every(r=>r.hardwareCategory==='Inne'&&r.vatRate===23&&r.priceUpdatedAt==='2027-01-01'&&
+  assert.deepEqual(restored.filter(r=>['rack','rack2','sorter'].some(k=>r.id==='hw_realization_kitchen_'+k)).map(r=>[r.symbol,r.purchasePriceGross]).sort(),[
+   ['WE06.5926.01.061',79.69],['WE06.0826.01.010-2',51.56],['WE14.1821.05.049',116.49]].sort());
+  assert.equal(new Set(restored.map(r=>r.symbol)).size,42);
+  assert.ok(restored.every(r=>r.hardwareCategory==='Inne'&&r.vatRate===23&&r.priceUpdatedAt===(/_rack2?_/.test(r.id)?'2027-01-02':'2027-01-01')&&
    r.supplierId==='rejs'&&r.supplierPrices.length===1&&r.supplierPrices[0].supplierId==='rejs'&&r.note.includes('https://e-rejs.eu/')));
   const released=clone(m);
   released.hardware=released.hardware.filter(r=>r.manufacturer!=='Rejs');
@@ -60,7 +64,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.ok(!m.suppliers.some(row=>row.id===previousShop.id));
   const args={current,candidate:m,contract:c},result=plan(args),remote=result.model;
   assert.equal(current.hardware[i].supplierId,'art_meb');assert.deepEqual(remote.hardware[i],m.hardware.find(r=>r.id===old.id));
-  assert.equal(remote.hardware.length,437);assert.ok(remote.manufacturers.includes('Rejs'));
+  assert.equal(remote.hardware.length,469);assert.ok(remote.manufacturers.includes('Rejs'));
   assert.deepEqual(remote.hardware.find(r=>r.id===own.id),own);
   assert.ok(matches({...args,remote}));assert.equal(plan({...args,current:remote}),null);
   assert.deepEqual(remote.suppliers,current.suppliers);
@@ -77,7 +81,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
  test('full validateBundle and runtime contracts, exact record IDs, dictionary closure, rates and quantity source references',async()=>{
   assert.doesNotThrow(()=>c.validateBundle(m));assert.equal(first.runtime.status,'VALIDATED');assert.equal(first.runtime.domains,14);assert.equal(first.runtime.hourlyRates,5);
   assert.deepEqual(first.validation.dependencies.map(d=>d.kind),['programDefaults']);
-  assert.equal(m.materials.length,23);assert.equal(m.hardware.length,437);assert.equal(m.labor.length,250);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,58);
+  assert.equal(m.materials.length,23);assert.equal(m.hardware.length,469);assert.equal(m.labor.length,256);assert.equal(m.categories.length,15);assert.equal(m.technicalParams.length,58);
   const silicone=m.hardware.find(row=>row.id==='hw_realization_silicone');
   assert.deepEqual([silicone.supplierId,silicone.manufacturer,silicone.hardwareUnit,silicone.purchasePriceGross],['castorama','Mapei','szt.',54.98]);
   for(const [id,symbol,name,hasGrain,price] of [
@@ -285,7 +289,7 @@ const tests=[],test=(name,fn)=>tests.push([name,fn]);
   assert.equal(result.model.materials.find(row=>row.id==='m_drawer_bottom_16_white').price,0);
   for(const id of ['m_drawer_bottom_10_white','m_drawer_bottom_10_grey','m_drawer_bottom_16_grey'])assert.ok(result.added.materials.includes(id));
   assert.ok(result.added.suppliers.includes('simal'));assert.ok(result.added.manufacturers.includes('Simal'));
-  assert.equal(result.added.hardware.length,423);assert.ok(result.added.hardware.includes('hw_realization_silicone'));assert.ok(result.added.suppliers.includes('castorama'));for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,127);assert.ok(result.added.suppliers.includes('mago'));assert.ok(!result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
+  assert.equal(result.added.hardware.length,455);assert.ok(result.added.hardware.includes('hw_realization_silicone'));assert.ok(result.added.suppliers.includes('castorama'));for(const id of ['hw_intar_drawer_427212','hw_bivert_drawer_12620','hw_bivert_drawer_13305','hw_bivert_drawer_13963','hw_bivert_drawer_136865','hw_wior_drawer_12212','hw_wior_drawer_12214','hw_bivert_drawer_14536','hw_belmeb_double_450_65_white','hw_belmeb_double_500_65_white','hw_belmeb_double_550_65_white'])assert.ok(result.added.hardware.includes(id));assert.equal(result.added.labor.length,133);assert.ok(result.added.suppliers.includes('mago'));assert.ok(!result.added.suppliers.includes('bimeb'));assert.ok(result.added.suppliers.includes('schachermayer'));assert.ok(result.model.technicalParams.find(row=>row.category==='Zawiasy'&&row.key==='klasa_kata').options.includes('AVENTOS HF środkowy134°'));assert.ok(result.added.suppliers.includes('rik'));assert.ok(result.added.suppliers.includes('belmeb'));assert.ok(result.added.suppliers.includes('wip_rumia'));assert.ok(result.model.technicalParams.find(row=>row.category==='Szuflady / prowadnice'&&row.key==='profil_szuflady').options.includes('A'));
   const withOldSink=clone(result.model),sink=withOldSink.labor.find(row=>row.id==='realization_sink');
   sink.timeBlockHours=0.5;
   assert.equal(plan({current:withOldSink,candidate:m,contract:c}).model.labor.find(row=>row.id===sink.id).timeBlockHours,1);

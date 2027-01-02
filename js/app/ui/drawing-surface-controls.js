@@ -295,7 +295,7 @@
           fields.append(button('Dodaj odcinek • '+G.wallName(wall),'add-counter-section',wall.id));
       }
     }
-    if(!M.isFittingPart(draft.kind))FC.realizationDrawingView?.surfaceForm(fields,draft,walls);
+    if(!M.isFittingPart(draft.kind))FC.realizationDrawingView?.surfaceForm(fields,draft,walls,room);
     if(draft.kind==='countertop'){
       const update=()=>FC.realizationDrawingView?.updateCutCounts(form,draft);
       form.addEventListener('input',update);form.addEventListener('change',update);
@@ -516,6 +516,7 @@
     const placements = align ? FC.drawingSurfaces.alignBodies(next,room) : drawing.placements;
     if(align)next.sections=FC.drawingSurfaces.withOffsets(next.kind,{...room,drawing2d:{...drawing,placements}},next.sections,next.plane,next.sections);
     const updated = rows.some(row=>row.id===next.id) ? rows.map(row=>row.id===next.id?next:row) : [...rows,next];
+    FC.rackPanels?.requireValid(next,{...room,drawing2d:{...drawing,placements,surfaces:updated}});
     return {next,placements,updated};
   }
 

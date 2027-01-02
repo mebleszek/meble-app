@@ -270,6 +270,7 @@
     const decor=details?.decor,boardSlab=slab=>decor?decor.wrap(slab,c):slab;
     const frontSlab=boardSlab(frontVolume(mesh,direct)),bodyStart=mesh.length;
     const displayCase=E.displayCase(mesh,c,details?.marks,p.mirrored);
+    if(FC.dishRack?.is(c))FC.dishRack.draw(c,frontVolume(mesh,direct),low);
     const depth=p.rotation%2?dimensions.span:dimensions.depth;
     const kick=Math.min(A.dishwasherKickMm,high-floor-1);
     const builtInFridge=c.subType==='lodowkowa'&&!looseFridge;
@@ -470,7 +471,8 @@
       const material=FC.drawingMaterials.material(surface,room);
       const countertop=surface.kind==='countertop',side=surface.kind==='closing-side';
       const tint=color(material?.name,countertop?[.70,.52,.33]:surface.kind==='led'?[.94,.84,.57]:[.76,.81,.79]);
-      for(const section of mapped.get(surface.id).pieces.flatMap(row=>FC.drawingSurfaces.pieces(surface,row))){
+      const rackPlan=FC.rackPanels?.project(surface,room);
+      for(const section of rackPlan?.sections??mapped.get(surface.id).pieces.flatMap(row=>FC.drawingSurfaces.pieces(surface,row))){
         const wall=supports.get(section.wallId);
         if(!wall)continue;
         const {along,inset,length,depth,elevation,height}=section;
@@ -485,7 +487,13 @@
         const flat=FC.drawingSurfaces.horizontal(surface);
         details.decor?.surface(start,wall,cross||section.stripDepth||section.basePiece?'closing-side':surface.kind,material,flat);
         if(material?.hasGrain)details.marks.push({start,end:mesh.length,grain:flat||cross?[-wall.dy,0,wall.dx]:[wall.dx,0,wall.dy]});
-        if(surface.kind==='led')E.panelLight(mesh,prism,wallBox,wall,surface,section,details.marks);
+        if(section.rackPart==='rear')prism(mesh,wallBox(wall,along,along+length,inset,inset+16),
+          elevation+height,elevation+height+100,[.78,.78,.78]);
+        if(surface.kind==='led'&&(!rackPlan||rackPlan.lights.includes(section)))E.panelLight(mesh,prism,wallBox,wall,surface,section,details.marks);
+      }
+      for(const light of rackPlan?.lights||[])if(light.rackPart==='frame'){
+        const wall=supports.get(light.wallId);
+        if(wall)E.panelLight(mesh,prism,wallBox,wall,surface,light,details.marks);
       }
       if(countertop)for(const section of surface.sections){
         const wall=supports.get(section.wallId);

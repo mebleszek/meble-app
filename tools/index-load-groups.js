@@ -295,6 +295,7 @@ const INDEX_LOAD_GROUPS = [
     "scripts": [
       "js/app/cabinet/front-material-source.js",
       "js/app/cabinet/cabinet-fronts.js",
+      "js/app/cabinet/cabinet-dish-rack.js",
       "js/app/cabinet/cabinet-modal-validation.js",
       "js/app/cabinet/cabinet-modal-draft.js",
       "js/app/cabinet/cabinet-modal-fields.js",
@@ -330,6 +331,7 @@ const INDEX_LOAD_GROUPS = [
       "js/app/ui/drawing-countertop-joints.js",
       "js/app/project/drawing-cut-parts.js",
       "js/app/ui/drawing-surfaces.js",
+      "js/app/ui/dish-rack-panels.js",
       "js/app/ui/drawing-storage.js",
       "js/app/ui/drawing-canvas.js",
       "js/app/ui/drawing-3d-decor.js",

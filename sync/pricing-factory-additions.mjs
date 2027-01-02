@@ -9,6 +9,7 @@ const labor=new Set(['project_design_concept','project_design_adaptation','labor
  'pdf_cargo_auto_runner','pdf_cargo_auto_catch','pdf_cargo_auto_fit','pdf_cargo_auto_tall_prepare','pdf_cargo_auto_tall_mount']);
 const hardware=id=>/^hw_realization_(?:glue|supply|switch|front_switch|integrated_switch|strip|profile)$/.test(id)||/^hw_(?:intago|gral)_runner_\d+$/.test(id)||/^hw_(?:intar|gral|wior)_drawer_\d+$/.test(id)||/^hw_gral_drawer_\d+_[nhkm]\d+$/.test(id)||/^hw_bivert_(?:drawer|runner)_\d+$/.test(id)||/^hw_bimeb_pb_3d0shx18_\d+_h$/.test(id)
  ||id==='hw_realization_profile_3m'
+ ||/^hw_realization_kitchen_(?:rack_(?:black|chrome|effect)|rack2_(?:white|v3black|v3chrome|v3effect))_(?:450|[4-9]00)$/.test(id)
  ||/^hw_gtv_(?:ua_hexa_\d+(?:_\d+)?_20m|uz_819\d{3}_20)$/.test(id)
  ||/^hw_realization_kitchen_(?:nerka|magic_corner|rack|rack2|cutlery(?:_[345789]00)?|sorter|seal|servo|switch|dimmer|mill|junior|hpl)$/.test(id)
  ||/^hw_simal_(?:mirror_4|shelf_6|f1_optiwhite|f11_mirror|f11_lacobel)$/.test(id)

@@ -1,5 +1,24 @@
 # Hardware catalog seed v1 — 2026-05-07
 
+## Ociekarki REJS 02.01.2027
+
+Baza 73769486. [Konstrukcja i reguły](../../docs/plans/KITCHEN.md#okucia-na-rysunku-i-w-cenniku). 32 nowe pozycje i dwa dotychczasowe identyfikatory 600 mm. 42 akcesoria REJS w 469 pozycjach fabrycznych. Warianty i ceny zakupu brutto wg sklepu REJS, VAT 23%, narzut startowy 20%. Kody, daty i ceny w [źródle cennika](../../js/app/catalog/hardware-catalog-seed-data.js). Ceny promocyjne do sprawdzenia przy zakupie.
+
+| Sklep producenta | Warianty | Szerokości nominalne łącznie, mm |
+|---|---:|---|
+| [Jeden poziom](https://e-rejs.eu/ociekarka-jednopoziomowa) | 14 | 400, 450, 500, 600, 700, 800, 900 |
+| [Variant 1](https://e-rejs.eu/ociekarka-variant-1) | 7 | 400, 450, 500, 600, 700, 800, 900 |
+| [Variant 3](https://e-rejs.eu/ociekarka-variant-3) | 13 | 400, 450, 500, 600, 700, 800, 900 |
+
+Dostępność zależy od wykończenia. Model poglądowy. Przed produkcją sprawdzić wymiary wybranego kompletu i miejsce na naczynia. Przyjęto 75 mm rezerwy nad poziomem kosza, tylną zaślepkę z zakryciem 20 mm aluminium oraz dotychczasowe stawki profili LINE. Cennik nie rozdziela cen profili według kołnierza. Pióro jest w opisie technologicznym i pracy, bez nowej pozycji zakupu.
+
+Próby lokalne na danych syntetycznych, bez operacji LIVE
+
+- [Katalogi](../code-global-catalogs-smoke.js) 15/15. [Kalkulacja](../labor-work-plan-smoke.js) 45 grup. [Próby ociekarki](../helpers/rack-cases.js) obejmują zmianę szerokości i serii, rozkrój, PCV, bazówkę, dopasowanie, światło, zasilanie i sterowanie.
+- [Projektant](../design-tools-smoke.js) cztery standardy, dobór 800 zamiast 600 mm, zachowanie starej szafki, jedna cena albo ręczna dopłata, odczyt czterech wariantów LED i geometria 3D. [Galeria](../helpers/fitting-cases.js) wszystkie 34 modele.
+- [Walidacja](../local-cabinet-validation-smoke.js) 21 wariantów wraz z odtworzeniem danych projektu. [Chrome 158 Windows](../helpers/local-cabinet-native-cases.js) w oddzielnym profilu DEMO, odmowa 650 mm przed zapisem, zmiana na Variant 3 chrom 900, 26 szafek po restarcie offline. Próba formularza poprzedza ostatnie korekty dopłaty i geometrii LED, które sprawdzono odrębnie w kalkulatorze i scenie.
+- Brak odbioru na telefonie, na danych właściciela i aktualizacji ze starego workera. Pełny Preflight dopiero przy wydaniu.
+
 ## Akcesoria REJS 01.01.2027
 
 Właściciel skorygował zakres [#274](https://github.com/mebleszek/meble-app/pull/274). Najpierw przywrócenie czterech akcesoriów bez 108 pozycji szuflad i prowadnic (7f410be6). Następnie usunięcie czterech zamienników, wszystkie rozmiary wkładów i zakup bezpośrednio w REJS. [Zasady Projektanta](../../docs/plans/KITCHEN.md#okucia-na-rysunku-i-w-cenniku). Pozostałe marki tylko do analizy.

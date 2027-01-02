@@ -25,7 +25,13 @@ Przy automatycznym dopasowaniu tył cokołu na klipsach styka się z przednią k
 
 ### Okucia na rysunku i w cenniku
 
-01.01.2027 · [Akcesoria REJS](../../tools/reports/hardware-catalog-seed-v1.md#akcesoria-rejs-01012027). Dla 600 mm Projektant dobiera ociekarkę dwupoziomową w Budżetowej i jednopoziomową w Standardowej. Komfortowa i Premium bez ociekarki. Od Standardowej dobiera pod zlew segregator PRAKTIKO, gdy układ na to pozwala. Szuflady i prowadnice REJS pozostają wycofane.
+01.01.2027 · [Akcesoria REJS](../../tools/reports/hardware-catalog-seed-v1.md#akcesoria-rejs-01012027). Od Standardowej dobieramy pod zlew segregator PRAKTIKO, gdy układ na to pozwala. Szuflady i prowadnice REJS pozostają wycofane.
+
+**Ociekarki 02.01.2027.** Wisząca „Z ociekarką” ma stelaż zamiast dolnego wieńca, plecy HDF i domyślnie zero półek. Półki można dodać powyżej koszy. Projektant kieruje się profilami powyżej. Dobiera zestaw do faktycznej szerokości nad zlewem, sprawdza głębokość do HDF i miejsce w pionie. Ręczny wybór ma pierwszeństwo. Zachowujemy osobną dopłatę użytkownika dla tego samego modelu. Dawne dopłaty w szafkach standardowych pozostają bez automatycznej zmiany konstrukcji.
+
+- Zaznaczenie ciągu paneli zostaje wspólne. Rozkrój, wycena i widoki korzystają z podziału w pamięci. Przy stelażu panel sąsiada zachodzi na bok 18 mm również bez naddatku. Poziome panele podszafkowe oklejamy dookoła.
+- Zaślepka tylna na szerokość wewnętrzną, boczna na odsłonięty bok z ewentualną blendą. Dekor panelu, dwie krótkie i jedna długa krawędź PCV. Formatka min. 100 mm z zapasem już wliczonym. Za HDF między bokami bazówka z płyty szufladowej 16 mm. Połączenie L jak w blendach na pióro HDF 3 × 20 mm. Nut i frez 3 × 12 mm od 10 mm. Bazówka +5 min, przygotowanie i montaż ociekarki 5 + 30 min w warsztacie. Wspólne normy obróbki, klejenia i dopasowania.
+- LED domyślnie przerwany. Przy tylnym przebiegu można wybrać tylną zaślepkę, gdy jest miejsce. Frez 16 mm zaczyna się 18 mm od tyłu zaślepki, aby kołnierz omijał bazówkę i nut. Alternatywa na stelażu to profil naklejany bez kołnierza i bez frezowania, sterowany z ciągu lub osobnym czujnikiem dłoni. [Zakres prób i założenia](../../tools/reports/hardware-catalog-seed-v1.md#ociekarki-rejs-02012027).
 
 Od Standardowej jeden biały wkład PRO w szufladówce. Najpierw szafka o zgodnej szerokości nominalnej z prowadnicą 450 lub 500 mm. Gdy zostaje wyłącznie niestandardowa szerokość, największy węższy rozmiar i ostrzeżenie o luzie. Gdy brak miejsca, pominięcie z komunikatem. Rozmiar w wycenie i widoku 3D wynika z bieżącej szerokości. Ceny z aktywnego katalogu, istniejące oferty pozostają zamrożone.
 
